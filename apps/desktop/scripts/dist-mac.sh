@@ -18,6 +18,7 @@ node scripts/node.mjs
 node ../../packages/video-engine/scripts/build.mjs
 codesign --force --timestamp --options runtime --entitlements build/entitlements.vengine.plist \
   --sign "$identity" ../../packages/video-engine/out/bin/vengine
+codesign --force --timestamp --options runtime --sign "$identity" out/native/pitter-control
 out=dist/signed
 # Build each architecture on its own host so Node, trackpad and vengine match Electron.
 arch=$(node -p process.arch)

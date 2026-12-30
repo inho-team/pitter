@@ -1,6 +1,7 @@
+import type { ShellChoice } from '@pitter/protocol'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { PTY_DRIVER, SessionManager } from '@pitter/daemon'
+import { launchProfile, windowsShells, posixShells, PTY_DRIVER, SessionManager } from '@pitter/daemon'
 import type { DaemonStreamSink } from '../hosts/daemon-connection.js'
 import { DaemonRequestFailed } from '../shared/errors.js'
 
@@ -66,13 +67,21 @@ export class LocalTerminals {
       }))
   }
 
-  async create(worktreeId: string) {
+  async create(worktreeId: string, choice?: ShellChoice) {
     const cwd = await this.root(worktreeId)
     const cold = !this.manager
     const manager = await this.connect()
     if (cold && cwd !== (await this.root(worktreeId))) throw new Error('Choose the project folder again.')
     if (this.closed) throw unavailable()
-    return manager.create({ cwd, worktreeId, cols: 80, rows: 24 }).catch(() => {
+    const shell =
+      choice &&
+      launchProfile(
+        { windowsShell: choice.shell ?? undefined, wslDistro: choice.wslDistro, posix: choice.posix },
+        process.platform === 'win32' ? windowsShells() : undefined,
+        process.platform === 'win32' ? [] : posixShells(),
+        undefined,
+      )
+    return manager.create({ cwd, worktreeId, cols: 80, rows: 24, shell }).catch(() => {
       throw new Error('Could not create the terminal')
     })
   }

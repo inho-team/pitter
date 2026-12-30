@@ -1,3 +1,4 @@
+import { visualFolder } from './local-visual-files.js'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -28,9 +29,8 @@ export function prepareFiles(take?: TakeFiles) {
     .sort((a, b) => Number(b.image) - Number(a.image))
   const paths: ProviderTurn['files'] = []
   const images: AgentImage[] = []
-  const tempId = attachments.length ? randomUUID() : undefined
+  const tempId = randomUUID()
   const cleanup = () => cleanupFiles(tempId)
-  if (!tempId) return { paths, images, cleanup, tempId }
   const root = directory(tempId)
   try {
     mkdirSync(root, { mode: 0o700 })
@@ -44,7 +44,9 @@ export function prepareFiles(take?: TakeFiles) {
       paths.push({ name, path, image })
       if (image) images.push({ ok: true, mimeType, data: bytes.toString('base64') })
     }
-    return { paths, images, cleanup, tempId }
+    const folder = join(root, 'visuals')
+    mkdirSync(folder, { mode: 0o700 })
+    return { paths, images, cleanup, tempId, visuals: visualFolder(folder) }
   } catch {
     cleanup()
     throw new Error('The uploaded files have expired. Send them again.')

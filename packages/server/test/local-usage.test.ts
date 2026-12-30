@@ -28,6 +28,7 @@ function fixture(run: LocalProvider['run']) {
     const sessions = new LocalSessions({ store, providers: [provider], resolve: () => root })
     sessions.meter(ledger, () => ({ bot: { id: 'member', name: 'Writer' }, project: { id: 'project', name: 'Guide' } }))
     return {
+      store,
       sessions,
       ledger,
       close: () => {
@@ -129,4 +130,19 @@ test('provider launch failures count and an interrupted running turn remains unk
     missingTokenCounts: 2,
     groups: [{ failures: 1, unknown: 1 }],
   })
+})
+
+test('disabling provider history keeps budget reservations without retaining token totals', async () => {
+  const { sessions, ledger, store, restart } = fixture(async (t) => {
+    t.connected('chat')
+    t.started('turn')
+    t.usage({ input: 5, output: 2 })
+  })
+  store.setSetting('local-usage.enabled.fake', false)
+  ledger.configure(budget)
+  await sessions.create(create)
+  await vi.waitFor(() => expect(sessions.list('host')[0]?.status).toBe('idle'))
+  const next = restart()
+  expect(next.ledger.report()).toMatchObject({ attempts: 1, providerTokens: null, missingTokenCounts: 1 })
+  await expect(next.sessions.create({ ...create, reqId: 'next' })).rejects.toThrow(blocked)
 })

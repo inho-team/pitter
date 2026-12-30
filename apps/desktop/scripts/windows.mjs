@@ -12,20 +12,26 @@ const zip = join(target, name + '.zip')
 const triple = 'x86_64-pc-windows-gnu'
 const cross = process.platform !== 'win32'
 mkdirSync(out, { recursive: true })
-execFileSync(
-  'cargo',
-  [
-    'build',
-    '--release',
-    '--locked',
-    '--manifest-path',
-    'native/windows/Cargo.toml',
-    '--target-dir',
-    target,
-    ...(cross ? ['--target', triple] : []),
-  ],
-  { stdio: 'inherit', env: { ...process.env, CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: 'x86_64-w64-mingw32-gcc' } },
-)
+function build(manifest) {
+  execFileSync(
+    'cargo',
+    [
+      'build',
+      '--release',
+      '--locked',
+      '--manifest-path',
+      manifest,
+      '--target-dir',
+      target,
+      ...(cross ? ['--target', triple] : []),
+    ],
+    { stdio: 'inherit', env: { ...process.env, CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: 'x86_64-w64-mingw32-gcc' } },
+  )
+}
+build('../../packages/control-windows/Cargo.toml')
+copyFileSync(join(target, cross ? triple : '', 'release/pitter-control.exe'), join(out, 'pitter-control.exe'))
+if (process.argv.includes('--control-only')) process.exit(0)
+build('native/windows/Cargo.toml')
 copyFileSync(join(target, cross ? triple : '', 'release/pitter-consent.exe'), join(out, 'pitter-consent.exe'))
 for (const [src, dest] of [
   ['pitter_job.dll', 'pitter-job.node'],

@@ -47,8 +47,8 @@ export async function fetchListings(source: CatalogSource, signal: AbortSignal) 
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
     })
-  let response = await get('orca-catalog.json')
-  if (response.status === 404) response = await get('orca-marketplace.json')
+  let response = await get('pitter-catalog.json')
+  if (response.status === 404) response = await get('pitter-marketplace.json')
   return readListings(await boundedJson(response))
 }
 export async function fileListings(file: File) {
@@ -58,7 +58,7 @@ export async function fileListings(file: File) {
 
 export async function fetchRevocations(signal: AbortSignal) {
   return boundedJson(
-    await fetch('https://orca.dev/plugins/kill-list.json', {
+    await fetch('https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json', {
       signal,
       credentials: 'omit',
       redirect: 'error',

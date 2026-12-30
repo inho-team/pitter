@@ -39,6 +39,7 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
     connected: vi.fn(),
     started: vi.fn(),
     item: vi.fn(),
+    quota: vi.fn(),
     usage: vi.fn(),
     approve: vi.fn<ProviderTurn['approve']>().mockResolvedValue('decline'),
   } satisfies ProviderTurn
@@ -78,9 +79,9 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
         break
     }
   })
-  const run = (onStart?: () => void, providerId?: string) => {
+  const run = (onStart?: () => void, providerId?: string, mcpServers?: ProviderTurn['mcpServers']) => {
     if (onStart) begin = onStart
-    return codexProvider().run({ ...turn, providerId })
+    return codexProvider().run({ ...turn, providerId, mcpServers })
   }
   return { controller, turn, notify, finish, messages, run, stdout }
 }
@@ -228,6 +229,34 @@ test('does not retry a lost submission', async () => {
   await expect(f.run(() => f.stdout.end())).rejects.toThrow()
   expect(f.messages.filter((m) => m.method === 'turn/start')).toHaveLength(1)
   expect(launch).toHaveBeenCalledTimes(1)
+})
+
+test('records quota notifications without thread IDs or account data', async () => {
+  const f = fixture()
+  await f.run(() => {
+    f.stdout.write(
+      JSON.stringify({
+        method: 'account/rateLimits/updated',
+        params: {
+          rateLimits: {
+            primary: { usedPercent: 89, windowDurationMins: 300, resetsAt: 2000000000 },
+            account: 'private',
+          },
+        },
+      }) + '\n',
+    )
+    f.finish()
+  })
+  expect(f.turn.quota).toHaveBeenCalledWith([{ kind: 'session', usedPercent: 89, resetsAt: 2000000000000 }])
+})
+
+test('adds the chat bridge without enabling inherited MCP commands', async () => {
+  const f = fixture()
+  const url = 'http://127.0.0.1:1234/demo'
+  await f.run(undefined, undefined, [{ name: 'docs', url }])
+  expect(f.messages.find((m) => m.method === 'thread/start')?.params).toMatchObject({
+    config: { mcp_servers: { tool: { enabled: false }, docs: { enabled: true, url } } },
+  })
 })
 
 test('large patch and shell snapshots distinguish equal-length changes from repeated deliveries', () => {

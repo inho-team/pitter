@@ -31,7 +31,5 @@ export type Options = {
 }
 /** The instructions around the user's text are in English, so say which language to answer in. */
 export const ANSWER_LANGUAGE = "Write your answer in the language of the user's request."
-/** Images (HTML) inside an answer are read from the private folder of the session that wrote it. */
-export const VISUAL_GUIDE =
-  'When an image such as a chart, table or mockup would help the answer be understood, save an HTML file in the ORCA_CHAT_SCRATCH_DIR folder and, in your final answer, write ::orca-visual{file="file-name.html" title="Title"} on its own line where it should appear. You may use this folder even though it is outside the worktree. If this environment variable is not set, answer in text only.'
+export { VISUAL_GUIDE } from '../agents/local-provider.js'
 export const active = (r: ChannelRun) => r.state === 'running' || r.state === 'waiting'

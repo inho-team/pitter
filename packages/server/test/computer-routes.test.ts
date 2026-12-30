@@ -238,7 +238,7 @@ test('a refusal is changed to allowed on the screen', async () => {
   w.ws.close()
 })
 
-test('a phone has to open the lock to see and change the device switch', async () => {
+test('an unlocked phone can inspect and revoke app control but only the local window can enable it', async () => {
   const t = await server()
   const path = `/api/v1/hosts/${t.hostId}/computer`
   for (const m of ['GET', 'POST', 'DELETE'])
@@ -260,7 +260,8 @@ test('a phone has to open the lock to see and change the device switch', async (
   }
   expect((await t.phone('POST', policy, rule, unlocked)).status).toBe(200)
   expect(await t.phone('GET', policy, undefined, unlocked)).toMatchObject({ status: 200, body: { rules: [rule] } })
-  expect(await t.phone('POST', path, {}, unlocked)).toEqual({ status: 200, body: { on: true } })
+  expect(await t.phone('POST', path, {}, unlocked)).toMatchObject({ status: 403, body: { code: 'forbidden' } })
+  expect((await t.ui('POST', path, {})).status).toBe(200)
   expect((await t.ui<HostComputer>('GET', path)).body).toEqual({ on: true })
   expect(await t.phone('DELETE', path, undefined, unlocked)).toEqual({ status: 200, body: {} })
   expect(await t.phone('GET', path, undefined, unlocked)).toEqual({ status: 200, body: { on: false } })

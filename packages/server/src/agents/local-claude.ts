@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { providerPrompt, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { ClaudeStream } from './local-claude-stream.js'
 
 // --help does not describe the stdio permission handshake. Qualify each version
@@ -65,10 +65,15 @@ const baseOptions = [
 
 function options(turn: ProviderTurn, id: string) {
   const args = [...baseOptions, turn.providerId === undefined ? '--session-id' : '--resume', id]
+  if (turn.mcpServers?.length) {
+    const mcpServers = Object.fromEntries(turn.mcpServers.map(({ name, url }) => [name, { type: 'http', url }]))
+    args.push('--mcp-config', JSON.stringify({ mcpServers }))
+  }
   if (turn.model) args.push('--model', modelId.parse(turn.model))
   if (turn.effort) args.push('--effort', effortLevel.parse(turn.effort))
   // The owner creates a private directory containing only this turn's files.
   if (turn.files[0]) args.push('--add-dir', dirname(turn.files[0].path))
+  if (turn.visualDir) args.push('--add-dir', turn.visualDir)
   return args
 }
 
@@ -77,7 +82,7 @@ function prompt(turn: ProviderTurn, session_id: string, uuid: string) {
     type: 'text',
     text: 'Attached file: ' + JSON.stringify({ name, path }),
   }))
-  if (turn.text) content.push({ type: 'text', text: turn.text })
+  if (turn.text) content.push({ type: 'text', text: providerPrompt(turn) })
   return { type: 'user', uuid, session_id, parent_tool_use_id: null, message: { role: 'user', content } }
 }
 
@@ -146,22 +151,27 @@ async function run(command: string, turn: ProviderTurn) {
 export function claudeProvider(command = 'claude'): LocalProvider {
   return {
     id: 'claude',
-    async available() {
-      const opts = { timeout: 5000, windowsHide: true }
+    async available(profile) {
+      const opts = () => ({
+        timeout: 5000,
+        windowsHide: true,
+        ...(profile ? { env: providerEnvironment(undefined, profile) } : {}),
+      })
       try {
-        const result = await execute(command, ['--version'], opts)
+        const result = await execute(command, ['--version'], opts())
         if (result.stdout.trim() !== version + ' (Claude Code)') return false
-        const auth = await execute(command, ['auth', 'status', '--json'], opts)
+        const auth = await execute(command, ['auth', 'status', '--json'], opts())
         return JSON.parse(auth.stdout)?.loggedIn === true
       } catch {
         return false
       }
     },
-    async models() {
+    async models(profile) {
       try {
-        if (!(await this.available())) return []
+        if (!(await this.available(profile))) return []
         const result = execute(command, [...baseOptions, '--no-session-persistence'], {
           cwd: homedir(),
+          ...(profile ? { env: providerEnvironment(undefined, profile) } : {}),
           windowsHide: true,
           timeout: 15000,
         })

@@ -1,3 +1,5 @@
+import { reconnectScreen } from './device-reconnect.js'
+export { RECONNECT_LIMIT_MS } from './device-reconnect.js'
 import { randomUUID } from 'node:crypto'
 import { OrcaRpcError } from '../orca/client.js'
 import type { DeviceInput, DeviceListResponse, DeviceStatus } from '@pitter/protocol'
@@ -13,6 +15,8 @@ import {
 } from './device-errors.js'
 import { flush } from './device-frames.js'
 import { checkBlocked, iosInput, startIos } from './device-ios.js'
+import { listLocal, shutdownLocal } from './local-devices.js'
+import { startLocal } from './local-screen.js'
 import { listDevices } from './device-list.js'
 import {
   setState,
@@ -28,11 +32,6 @@ import { refresh, syncVideo, want } from './device-video.js'
 
 /** From the last screen leaving to closing the session (ms). */
 export const IDLE_CLOSE_MS = 60_000
-/** How long to keep trying to reattach after a disconnect (ms). */
-export const RECONNECT_LIMIT_MS = 30_000
-const RECONNECT_FIRST_MS = 500
-const RECONNECT_MAX_STEP_MS = 5_000
-
 /**
  * List, screen sessions and input for the device pane (iOS simulators and Android emulators).
  * Screens share one session per device, and sessions share one orca tunnel per host.
@@ -57,6 +56,7 @@ export class DeviceService {
   }
 
   async list(hostId: string): Promise<DeviceListResponse> {
+    if (this.opts.local?.(hostId)) return listLocal(hostId)
     return await listDevices(hostId, this.opts.connection(hostId), this.deps, this.tunnels)
   }
 
@@ -65,7 +65,7 @@ export class DeviceService {
   /** Opens a device screen session (or returns the existing one). The start continues in the background, and the state is reported to the screens. */
   async open(hostId: string, deviceId: string, phone: boolean): Promise<string> {
     const { platform, orcaId } = parseDeviceId(deviceId)
-    this.opts.connection(hostId)
+    if (!this.opts.local?.(hostId)) this.opts.connection(hostId)
     const key = `${hostId}\u0000${deviceId}`
     const cur = this.byDevice.get(key)
     if (cur && !cur.closed) {
@@ -125,7 +125,7 @@ export class DeviceService {
     clearTimeout(s.idleTimer)
     s.idleTimer = undefined
     viewer.status(s.state)
-    if (s.platform === 'ios' && (jpeg || !s.video?.h264Path)) {
+    if (s.platform === 'ios' && (jpeg || (!s.video?.h264Path && !s.config))) {
       if (s.lastJpeg) q.queue.push(s.lastJpeg)
     } else {
       // On a still screen, keyframes are seconds apart (up to a minute on iOS), so give a new screen the last config, keyframe and deltas right away.
@@ -166,6 +166,7 @@ export class DeviceService {
     // Input while attaching or disconnected is dropped (so it does not press the wrong place after reattaching).
     if (s.state.state !== 'live') return
     if (m.type === 'touch') s.touching = m.phase === 'end' ? undefined : m
+    if (s.localInput) return s.localInput(m)
     if (s.ios) {
       // Send in the order received (measured: "7", "8", backspace became "78").
       const ios = s.ios
@@ -196,8 +197,13 @@ export class DeviceService {
    */
   async shutdown(hostId: string, deviceId: string): Promise<void> {
     const { platform, orcaId } = parseDeviceId(deviceId)
-    const conn = this.opts.connection(hostId)
     const cur = this.byDevice.get(`${hostId}\u0000${deviceId}`)
+    if (this.opts.local?.(hostId)) {
+      await shutdownLocal(platform, orcaId)
+      if (cur) this.closeSession(cur)
+      return
+    }
+    const conn = this.opts.connection(hostId)
     if (platform === 'ios') await this.deps.emulator.shutdown(conn, orcaId)
     else
       try {
@@ -260,6 +266,8 @@ export class DeviceService {
         // Already closed
       }
     }
+    s.localVideo = undefined
+    s.localInput = undefined
     s.ios = undefined
     s.video = undefined
     s.blocked = false
@@ -279,53 +287,22 @@ export class DeviceService {
     this.tunnels.release(s.hostId, s)
   }
 
-  /** The stream ended. Reattaches if the tunnel died; otherwise (such as the device being turned off) disconnected. */
+  /** The stream ended. Reconnect after a tunnel failure or a lost local simulator capture. */
   private lost(s: Session, gen: number): void {
     if (s.closed || gen !== s.gen) return
     const viaTunnel = s.tunnel?.closed === true
     this.teardown(s)
-    if (viaTunnel) this.reconnect(s)
+    if (viaTunnel || (s.platform === 'ios' && this.opts.local?.(s.hostId) && s.state.state === 'live'))
+      reconnectScreen(
+        s,
+        () => this.start(s),
+        () => this.teardown(s),
+        this.opts.log,
+      )
     else {
       this.opts.log(`device screen ended: ${s.platform}`)
       setState(s, { state: 'disconnected' })
     }
-  }
-
-  private reconnect(s: Session): void {
-    this.opts.log(`device screen reconnecting: ${s.platform}`)
-    setState(s, { state: 'reconnecting' })
-    clearTimeout(s.limitTimer)
-    clearTimeout(s.retryTimer)
-    const deadline = Date.now() + RECONNECT_LIMIT_MS
-    s.limitTimer = setTimeout(() => {
-      s.limitTimer = undefined
-      if (s.closed || s.state.state !== 'reconnecting') return
-      clearTimeout(s.retryTimer)
-      this.teardown(s)
-      setState(s, { state: 'disconnected' })
-    }, RECONNECT_LIMIT_MS)
-    s.limitTimer.unref?.()
-    let step = 0
-    const attempt = async () => {
-      s.retryTimer = undefined
-      if (s.closed || s.state.state !== 'reconnecting') return
-      try {
-        await this.start(s)
-        clearTimeout(s.limitTimer)
-        s.limitTimer = undefined
-      } catch (e) {
-        if (e instanceof Stale || s.closed || s.state.state !== 'reconnecting') return
-        this.teardown(s)
-        const delay = Math.min(1000 * 2 ** step++, RECONNECT_MAX_STEP_MS)
-        if (Date.now() + delay >= deadline) return
-        clearTimeout(s.retryTimer)
-        s.retryTimer = setTimeout(() => void attempt(), delay)
-        s.retryTimer.unref?.()
-      }
-    }
-    clearTimeout(s.retryTimer)
-    s.retryTimer = setTimeout(() => void attempt(), RECONNECT_FIRST_MS)
-    s.retryTimer.unref?.()
   }
 
   // ── Start ──
@@ -358,6 +335,7 @@ export class DeviceService {
       s.closers.push(() => close(thing))
       return thing
     }
+    if (this.opts.local?.(s.hostId)) return startLocal(s, () => this.lost(s, gen), this.opts.scrcpyJarPath)
     const conn = this.opts.connection(s.hostId)
     const tunnel = await this.tunnels.acquire(s.hostId, s)
     if (s.closed || s.gen !== gen) throw new Stale()

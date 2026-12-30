@@ -1,3 +1,4 @@
+import { formatText, type Formatter } from './local-formatter.js'
 import { isUtf8 } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import {
@@ -141,7 +142,10 @@ function document(root: string, a: DocumentRange) {
   }
 }
 
-export function localFiles(root: (worktreeId: string) => Promise<string>) {
+export function localFiles(
+  root: (worktreeId: string) => Promise<string>,
+  formatter?: (id: string) => Promise<Formatter | undefined>,
+) {
   async function run<T>(id: string, operation: (dir: string) => T | Promise<T>, signal?: AbortSignal): Promise<T> {
     signal?.throwIfAborted()
     const dir = await root(id)
@@ -167,11 +171,7 @@ export function localFiles(root: (worktreeId: string) => Promise<string>) {
           .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
       }),
     read: (_: unknown, id, path) => run(id, (dir) => read(dir, path)),
-    format: (_: unknown, id, a) =>
-      run(id, (dir) => {
-        target(dir, a.path)
-        return { kind: 'skipped' } as const
-      }),
+    format: (_: unknown, id, a) => run(id, async (dir) => formatText(dir, a, await formatter?.(id))),
     chunk: (_: unknown, id, a, signal?: AbortSignal) =>
       run(
         id,

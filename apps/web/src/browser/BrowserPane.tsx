@@ -1,3 +1,4 @@
+import { useSharedPorts } from './use-shared-ports.js'
 import { useBrowserPane, type BrowserPaneModel, type BrowserPaneProps } from './use-browser-pane.js'
 import { DEVICE_UNREACHABLE } from '@pitter/protocol'
 import { browserTabId } from '../api/store.js'
@@ -32,11 +33,12 @@ type VisiblePage = BrowserPaneModel & { page: NonNullable<BrowserPaneModel['page
 export function BrowserPane(props: BrowserPaneProps) {
   const model = useBrowserPane(props)
   const { focused, t, pageId, api, page, hosts, selected, login, pick, voice, tell, act, local } = model
+  const shared = useSharedPorts(props.store.client.remote?.execution, local && props.active ? page?.url : undefined)
   if (!page) return null
   if (page.remote) return <LentTab page={page} reclaim={() => api.reclaim(pageId).catch(tell)} />
   const host = hosts.find((h) => h.id === selected?.hostId)
   /** The other device that opens localhost. Its name is unknown if it was unregistered. */
-  const via = page.via && (hosts.find((h) => h.id === page.via)?.name ?? t('browser.viaGone'))
+  const via = page.via && ([...hosts, ...shared].find((h) => h.id === page.via)?.name ?? t('browser.viaGone'))
   const elsewhere = local && !page.via && host && !host.isLocal ? host : undefined
   const current = { ...model, page, via }
   return (
@@ -62,6 +64,14 @@ export function BrowserPane(props: BrowserPaneProps) {
           )}
         </div>
       )}
+      {!page.via &&
+        shared.map((peer) => (
+          <div className="browser-strip" key={peer.id}>
+            <button type="button" className="text" onClick={() => act({ do: 'via', host: peer.id })}>
+              {t('browser.viaOpen', { host: peer.name })}
+            </button>
+          </div>
+        ))}
       {elsewhere && (
         <div role="note" className="browser-strip">
           <span className="browser-clip" style={{ flex: 1 }}>

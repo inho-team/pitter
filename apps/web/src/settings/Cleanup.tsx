@@ -271,6 +271,12 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
               {r.project} / {r.workspace}
             </div>
           ))}
+          {!!preview.archive?.length && <p>{t('settings.cleanupArchiveCount', { n: preview.archive.length })}</p>}
+          {preview.archive?.map((r, i) => (
+            <div key={'archive' + i}>
+              {r.project} / {r.workspace}
+            </div>
+          ))}
           <p>{t('settings.cleanupSchedule')}</p>
         </div>
       )}

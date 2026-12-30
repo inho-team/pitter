@@ -1,3 +1,11 @@
+import * as profiles from './local-profile-provider.js'
+import { profileHome } from '../hosts/local-profile-files.js'
+import { publishVisuals } from './local-visuals.js'
+import { forgetMcp } from '../hosts/mcp-sessions.js'
+import { disposeMcp } from '../hosts/local-mcp.js'
+import { runWithMcp } from './mcp-bridge.js'
+import { localQuotas, recordQuota, QuotaReached } from '../hosts/local-quota.js'
+import { savedLaunch } from '../hosts/local-launch.js'
 import { automationChat, automationRequest, request, waitForAutomation } from './local-automation.js'
 import type { AutomationChat, AutomationMessage, AutomationWait } from '../hosts/local-session-port.js'
 import { randomUUID } from 'node:crypto'
@@ -11,9 +19,9 @@ import type {
   QueueAction,
 } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
-import type { LocalProvider, ProviderTurn } from './local-provider.js'
+import type { LocalProvider } from './local-provider.js'
 import { cleanupFiles, prepareFiles, type TakeFiles } from './local-session-files.js'
-import { opening, terminalItems, LocalHistory, type Session, type Receipt } from './local-session-history.js'
+import { control, opening, terminalItems, LocalHistory, type Session, type Receipt } from './local-session-history.js'
 import { editQueue, enqueue, publicQueue } from './local-queue.js'
 
 type Target = { hostId: string; sessionId: string }
@@ -23,6 +31,7 @@ type Send = Command<'agent.send'>
 type Event = Extract<AgentServerMessage, { type: 'agent.items' | 'agent.ended' }>
 type Options = {
   dataDir?: string
+  onQuota?: (host: string, readings: ReturnType<typeof localQuotas>) => void
   store: Store
   providers: LocalProvider[]
   resolve: (hostId: string, worktreeId: string) => string | Promise<string>
@@ -34,7 +43,6 @@ type Active = {
   approvals: Map<string, Approval>
   cleanup: () => void
 }
-const unavailable = 'This agent is not available on this device.'
 const changed = 'This request has already ended or changed.'
 const busy = 'Wait for the current reply or stop it before sending another message.'
 const interrupted = 'The reply was interrupted. Check what changed before starting a new chat.'
@@ -44,11 +52,6 @@ function ask(mode?: string) {
     throw new Error('Auto-approval is not available on this device or account. Choose another permission.')
 }
 
-function control(s: Session) {
-  const { hostId, sessionId } = s.summary
-  const working = s.phase === 'opening' || s.phase === 'sending' || s.phase === 'running'
-  return { hostId, sessionId, working, ...(working ? { startedAt: s.startedAt, turnId: s.turnId ?? s.userId } : {}) }
-}
 export class LocalSessions {
   private readonly history: LocalHistory
   private readonly listeners = new Set<(e: Event) => void>()
@@ -97,11 +100,8 @@ export class LocalSessions {
     return this.history.list(hostId)
   }
 
-  async available() {
-    const available = await Promise.all(
-      this.options.providers.map(async (p) => ((await p.available().catch(() => false)) ? [p.id] : [])),
-    )
-    return available.flat()
+  available(includeDisabled = false) {
+    return profiles.availableProviders(this.options, includeDisabled)
   }
 
   // A prompt keeps its identity while the provider assigns its own turn id.
@@ -123,11 +123,12 @@ export class LocalSessions {
     }
   }
 
+  visual(hostId: string, sessionId: string, file: string) {
+    return this.disposed ? ({ ok: false, reason: 'missing' } as const) : this.history.visual(hostId, sessionId, file)
+  }
+
   async image(hostId: string, sessionId: string, itemId: string, index: number): Promise<AgentImage> {
-    const s = this.history.sessions.get(sessionId)
-    if (!s || s.phase === 'closed' || s.summary.hostId !== hostId || !Number.isSafeInteger(index) || index < 0)
-      return { ok: false }
-    return this.history.image(sessionId, itemId, index)
+    return this.disposed ? { ok: false } : this.history.image(hostId, sessionId, itemId, index)
   }
 
   admitted(m: Create | Send) {
@@ -137,11 +138,12 @@ export class LocalSessions {
 
   async ensureAutomation(m: AutomationChat) {
     ask(m.permissionMode)
-    await this.validateModel(m)
-    const { cwd } = await this.ready(m)
+    const prior = this.history.sessions.has(m.sessionId) ? this.get(m) : undefined
+    if (prior && prior.summary.agent !== m.agent) throw new Error(changed)
+    const { cwd, profile } = await this.ready(m, prior)
     const existing = this.history.sessions.has(m.sessionId) ? this.get(m) : undefined
     const session = automationChat(m, cwd, existing)
-    if (!existing) this.update(session, [])
+    if (!existing) this.update({ ...session, profile }, [])
     return { ...this.get(m).summary }
   }
 
@@ -159,7 +161,15 @@ export class LocalSessions {
 
   async create(m: Create, take?: TakeFiles, text?: () => string) {
     ask(m.permissionMode)
-    return this.submit(m, take, text)
+    const defaults = savedLaunch(this.options.store).agents.find((a) => a.id === m.agent)
+    if (!defaults) return this.submit(m, take, text)
+    const req = request(m)
+    const prior = this.replay(m, req)
+    if (prior) return prior
+    if (!defaults.enabled) throw new Error(profiles.unavailable)
+    const model = m.model ?? defaults.model ?? undefined
+    const effort = m.effort ?? (model === (defaults.model ?? undefined) ? (defaults.effort ?? undefined) : undefined)
+    return this.submit({ ...m, model, effort }, take, text, req)
   }
   async send(m: Send, take?: TakeFiles, text?: () => string) {
     await this.submit(m, take, text)
@@ -179,23 +189,26 @@ export class LocalSessions {
     const prior = this.replay(m, req)
     if (prior) return prior
     if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text)) return m.sessionId
-    if (m.type === 'agent.create') await this.validateModel(m)
-    const { provider, cwd } = await this.ready(m.type === 'agent.create' ? m : this.get(m).summary)
+    const previous = m.type === 'agent.send' ? this.get(m) : undefined
+    const ready = await this.ready(m.type === 'agent.create' ? m : previous!.summary, previous)
     // Another socket may have submitted while availability or the root was being checked.
     const duplicate = this.replay(m, req)
     if (duplicate) return duplicate
     if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text)) return m.sessionId
     const old = m.type === 'agent.send' ? this.idle(m) : undefined
-    if (old && old.cwd !== cwd) throw new Error(changed)
-    return this.start(provider, cwd, m, old, text?.() ?? m.text, take, req)
+    if (old && old.cwd !== ready.cwd) throw new Error(changed)
+    return this.start(ready, m, old, text?.() ?? m.text, take, req)
   }
 
-  private async ready({ hostId, agent, worktreeId }: Pick<AgentSummary, 'hostId' | 'agent' | 'worktreeId'>) {
-    const provider = this.options.providers.find((p) => p.id === agent)
-    if (!provider || !(await provider.available().catch(() => false))) throw new Error(unavailable)
-    const cwd = await this.options.resolve(hostId, worktreeId)
-    if (this.disposed || !isAbsolute(cwd)) throw new Error(unavailable)
-    return { provider, cwd }
+  private async ready(
+    choice: Pick<AgentSummary, 'hostId' | 'agent' | 'worktreeId' | 'model' | 'effort'>,
+    old?: Session,
+  ) {
+    const { provider, profile } = await profiles.readyProvider(this.options, choice, old)
+    const cwd = await this.options.resolve(choice.hostId, choice.worktreeId)
+    if (this.disposed || !isAbsolute(cwd)) throw new Error(profiles.unavailable)
+    profiles.confirmProfile(this.options, provider.id, profile, old)
+    return { provider, cwd, profile }
   }
 
   private enqueueIfBusy(m: Send, req: ReturnType<typeof request>, text?: () => string) {
@@ -222,21 +235,20 @@ export class LocalSessions {
 
   private async dispatch(previous: Session, selected?: string) {
     const { hostId, sessionId } = previous.summary
-    const { provider, cwd } = await this.ready(previous.summary)
+    const ready = await this.ready(previous.summary, previous)
     // Re-read after both checks so edits, moves and removals win until the opening checkpoint.
     const s = this.idle(previous.summary)
-    if (s.userId !== previous.userId || s.cwd !== cwd) throw new Error(changed)
+    if (s.userId !== previous.userId || s.cwd !== ready.cwd) throw new Error(changed)
     const message = selected ? s.queue?.messages.find((m) => m.id === selected) : s.queue?.messages[0]
     if (!message || !s.queue) throw new Error(changed)
     const messages = s.queue.messages.filter((m) => m.id !== message.id)
     const queue = { messages, paused: !!selected && s.queue.paused && messages.length > 0 }
     const send: Send = { v: 1, type: 'agent.send', hostId, sessionId, text: message.text }
-    this.start(provider, cwd, send, { ...s, queue }, message.prompt, undefined, undefined, message.automation)
+    this.start(ready, send, { ...s, queue }, message.prompt, undefined, undefined, message.automation)
   }
 
   private start(
-    provider: LocalProvider,
-    cwd: string,
+    { provider, cwd, profile }: Awaited<ReturnType<LocalSessions['ready']>>,
     m: Create | Send,
     old: Session | undefined,
     prompt: string,
@@ -247,6 +259,7 @@ export class LocalSessions {
     const sessionId = old?.summary.sessionId ?? randomUUID()
     const files = prepareFiles(take)
     const { s, user } = opening(m, old, sessionId, cwd, files)
+    s.profile = profile
     s.automation = automation
     const active: Active = {
       controller: new AbortController(),
@@ -262,7 +275,7 @@ export class LocalSessions {
       files.cleanup()
       throw error
     }
-    void this.run(provider, active, s, prompt, files.paths).catch(() => {
+    void this.run(provider, active, s, prompt, files).catch(() => {
       // A failed final checkpoint must never allow a second submission.
       console.error('[pitter] Could not finish saving the local chat.')
     })
@@ -289,7 +302,7 @@ export class LocalSessions {
     active: Active,
     initial: Session,
     text: string,
-    files: ProviderTurn['files'],
+    files: ReturnType<typeof prepareFiles>,
   ) {
     const { sessionId, model, effort } = initial.summary
     const { signal } = active.controller
@@ -306,14 +319,16 @@ export class LocalSessions {
     let reason: string | undefined
     try {
       current()
-      await provider.run({
+      await runWithMcp(this.options.store, initial.summary.worktreeId, provider, {
         dataDir: this.options.dataDir,
+        profile: profileHome(this.options.dataDir, provider.id, initial.profile),
         sessionId,
         model,
         effort,
         cwd: initial.cwd,
         text,
-        files,
+        files: files.paths,
+        visualDir: files.visuals.path,
         signal,
         providerId: initial.providerId,
         connected: (providerId) => {
@@ -341,10 +356,19 @@ export class LocalSessions {
         },
         item: (item) => this.item(running(), active, item),
         approve: (item) => this.ask(running(), active, item),
+        quota: (windows) => {
+          const { agent, hostId } = current().summary
+          recordQuota(this.options.store, agent, windows)
+          this.options.onQuota?.(hostId, localQuotas(this.options.store))
+        },
         usage: (usage) => this.update({ ...running(), usage }, []),
       })
       if (this.get(initial.summary).phase !== 'running' || active.approvals.size) throw new Error(changed)
       if (signal.aborted) label = 'interrupted'
+      else {
+        const visuals = publishVisuals(this.options.store, sessionId, files.visuals, active.items.values())
+        if (visuals.length) this.update(running(), visuals)
+      }
     } catch (error) {
       if (this.active.get(sessionId) !== active) return
       const s = this.get(initial.summary)
@@ -352,7 +376,7 @@ export class LocalSessions {
         label = 'interrupted'
       else {
         label = 'failed'
-        reason = s.phase === 'opening' ? failed : interrupted
+        reason = error instanceof QuotaReached ? error.message : s.phase === 'opening' ? failed : interrupted
       }
     } finally {
       active.cleanup()
@@ -469,16 +493,8 @@ export class LocalSessions {
     this.rejectPending(active)
   }
 
-  async models(agent: string) {
-    const provider = this.options.providers.find((p) => p.id === agent)
-    return (await provider?.models?.().catch(() => [])) ?? []
-  }
-
-  private async validateModel({ agent, model, effort }: Pick<AgentSummary, 'agent' | 'model' | 'effort'>) {
-    if (model === undefined && effort === undefined) return
-    const selected = (await this.models(agent)).find((m) => (model === undefined ? m.isDefault : m.id === model))
-    if (!selected || (effort !== undefined && !selected.efforts.some((e) => e.value === effort)))
-      throw new Error(unavailable)
+  models(agent: string) {
+    return profiles.providerModels(this.options, agent)
   }
 
   setOption(m: Command<'agent.setOption'>) {
@@ -486,7 +502,7 @@ export class LocalSessions {
     if (m.key === 'permissionMode') return ask(m.value)
     const summary =
       m.key === 'model' ? { ...s.summary, model: m.value, effort: undefined } : { ...s.summary, effort: m.value }
-    return this.validateModel(summary).then(() => {
+    return profiles.validateModel(this.options, summary, s).then(() => {
       if (this.idle(m) !== s) throw new Error(changed)
       this.update({ ...s, summary }, [])
     })
@@ -496,6 +512,7 @@ export class LocalSessions {
     const s = this.get(m)
     if (control(s).working) throw new Error(busy)
     this.history.save({ ...s, queue: undefined, phase: 'closed' }, [])
+    forgetMcp(this.options.store, m.sessionId)
     this.emit({
       v: 1,
       type: 'agent.ended',
@@ -507,6 +524,7 @@ export class LocalSessions {
 
   dispose() {
     this.disposed = true
+    disposeMcp(this.options.store)
     this.history.cancelWaits()
     this.listeners.clear()
     for (const active of this.active.values()) {

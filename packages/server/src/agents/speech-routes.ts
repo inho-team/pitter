@@ -4,7 +4,7 @@ import type * as z from 'zod'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { toApiError } from '../shared/http.js'
 
-/** Voice input. Audio is only passed on to orca on that device; neither the audio nor the transcript is stored or logged. */
+/** Voice input. Audio stays on the selected device unless a cloud model was chosen. Do not log audio or transcripts. */
 export function mountSpeechRoutes(app: Hono, hosts: HostsService): void {
   const path = (p: string) => `/api/v1/hosts/:id/speech${p}`
   const lang = (c: Context) => (c.req.query('lang') === 'en' ? 'en' : 'ko')

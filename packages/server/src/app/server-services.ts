@@ -1,3 +1,4 @@
+import { configureMcp } from '../hosts/local-mcp.js'
 import { AgentUsage } from '../hosts/agent-usage.js'
 import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
@@ -31,6 +32,7 @@ import { EngineRouter } from '../hosts/engine-router.js'
 import { type HostSummary } from '@pitter/protocol'
 import { TerminalRelay } from '../terminals/terminal-relay.js'
 import { Terminals } from '../terminals/terminals.js'
+import { localLogcat } from '../devices/local-devices.js'
 import { LogError, LogService } from '../devices/logs.js'
 import { branchRecorder } from '../git/removed-branches.js'
 import { WorktreeService } from '../git/worktree-service.js'
@@ -42,8 +44,9 @@ export function createServerServices(opts: PitterServerOptions) {
   const deps = serverAdapter(opts, join(opts.dataDir, 'orca-client'))
   const logs = new LogService({
     logcat: (device, lines) => {
+      if (deps.disabled) return localLogcat(device, lines)
       const local = hosts.summaries().find((h) => h.isLocal)
-      if (!local) throw new LogError('Not connected to orca on this computer.')
+      if (!local) throw new LogError('Choose this computer in Pitter settings.')
       return deps.emulator.logcat(hosts.connection(local.id), device, lines)
     },
   })
@@ -109,6 +112,8 @@ export function createServerServices(opts: PitterServerOptions) {
     store,
     () => workflows.snapshot().runs,
   )
+  hosts.cleanupRuns = () => workflows.snapshot().runs
+  hosts.onCleanupRemoved = (host, id) => notes.dropWorktree(host, id)
   const relay = new TerminalRelay({
     deps,
     connection: (id) => hosts.connection(id),
@@ -119,8 +124,10 @@ export function createServerServices(opts: PitterServerOptions) {
         hosts.reportFailure(hostId, why.error ?? why.reason ?? 'stream closed')
     },
   })
+  if (deps.disabled) configureMcp(store, opts.secrets)
   const sessions = deps.disabled
     ? new LocalSessions({
+        onQuota: (host, readings) => hosts.router?.set(host, readings),
         dataDir: opts.dataDir,
         store,
         providers: opts.localProviders ?? [codexProvider(), claudeProvider(), antigravityProvider()],
