@@ -156,6 +156,7 @@ export const workflow = {
   'flow.who.previous': '앞 단계의 Bot',
   'flow.stop.limit': '이어 묻기 한도에 닿아 남은 요청은 보내지 않았어요.',
   'flow.stop.duplicate': '되풀이된 요청은 건너뛰었어요.',
+  'flow.stop.tooLong': '답변이 너무 길어 후속 요청을 확인하지 못했어요. 필요한 요청은 따로 보내세요.',
   'flow.stop.unavailable': '맡을 Bot이 바뀌어 요청을 건너뛰었어요.',
   'flow.kind.trigger.ticket': '티켓이 바뀔 때',
   'flow.kind.trigger.pr': 'PR이 열릴 때',
