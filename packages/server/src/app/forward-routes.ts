@@ -8,7 +8,7 @@ import { ExecutionTunnels } from './execution-tunnels.js'
 import type { ExecutionGrants } from '../remote/execution-grants.js'
 
 export function deviceRoutes(hosts: HostsService, ports: () => number[], grants: ExecutionGrants) {
-  const blocked = (p: number) => ports().includes(p) || (p >= 47800 && p <= 47803)
+  const blocked = (p: number) => ports().includes(p) || (p >= 47800 && p <= 47804)
   const executionTunnels = new ExecutionTunnels(grants, blocked, (host) => {
     browserRoutes.revoke(host)
     forwards.revoke()

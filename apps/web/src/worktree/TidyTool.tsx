@@ -371,6 +371,7 @@ function TidyRow(p: {
 /** What will be shut down and which files lost by removing, or a notice that it cannot be removed. */
 function Losses({ check: c }: { check: RemovalCheck }) {
   const { t } = useI18n()
+  if (blocked(c)) return <small style={{ ...small, color: 'var(--redtext)' }}>{t('tidy.blocked')}</small>
   const files = c.localOnly
   const servers = c.servers ?? 0
   return (
@@ -378,14 +379,13 @@ function Losses({ check: c }: { check: RemovalCheck }) {
       {servers + c.sessions + c.terminals > 0 && (
         <small style={small}>{t('tidy.closes', { servers, sessions: c.sessions, terminals: c.terminals })}</small>
       )}
-      {!blocked(c) && (!files || files.count > 0 || !files.complete) && (
+      {(!files || files.count > 0 || !files.complete) && (
         <small style={{ ...small, color: 'var(--redtext)' }}>
           {files?.count ? t('wt.lost.localOnly', { n: files.count }) : t('wt.lost.unknown')}
           {files?.count ? `: ${files.samples.slice(0, 3).join(', ')}` : ''}
           {files && files.count > 3 ? ' …' : ''}
         </small>
       )}
-      {blocked(c) && <small style={{ ...small, color: 'var(--redtext)' }}>{t('tidy.blocked')}</small>}
     </>
   )
 }

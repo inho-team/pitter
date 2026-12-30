@@ -36,6 +36,33 @@ test('reads only registered projects and validates the comparison, blame and act
   expect((await post('ignored', { paths: [] })).status).toBe(400)
   expect((await post('commit-draft', { command: 'other' })).status).toBe(400)
 })
+test('rejects unsafe file paths before accessing a local repository', async () => {
+  const { get, post } = await rig()
+  const at = { head: 'a'.repeat(40), mergeBase: 'b'.repeat(40) }
+  for (const path of [
+    '',
+    '../a',
+    '..\\a',
+    '.git/config',
+    '/abs',
+    'C:\\a',
+    'a\0b',
+    'src\\..\\a',
+    '.GiT/config',
+    'a'.repeat(4097),
+  ]) {
+    expect((await get('diff', { path })).status).toBe(400)
+    expect((await get('compare/diff', { ...at, path })).status).toBe(400)
+    expect((await get('compare/diff', { ...at, path: 'a', oldPath: path })).status).toBe(400)
+    const paths = ['src/main.ts', path]
+    for (const op of ['stage', 'unstage']) {
+      expect((await post('action', { action: { op, paths } })).status).toBe(400)
+    }
+    expect((await post('ignored', { paths })).status).toBe(400)
+    const files = paths.map((path) => ({ path, area: 'staged', token: 't' }))
+    expect((await post('discard', { files })).status).toBe(400)
+  }
+})
 test('staging updates the index and a later file edit invalidates discard confirmation', async () => {
   const { get, post, put, run } = await rig()
   put('file', 'second\n')

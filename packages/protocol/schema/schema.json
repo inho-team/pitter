@@ -219,6 +219,42 @@
     "required": ["hostId", "sessionId", "text"],
     "additionalProperties": false
   },
+  "AssistantAccessPatch": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "enabled": { "type": "boolean" } },
+    "required": ["enabled"],
+    "additionalProperties": false
+  },
+  "AssistantConnection": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+      "service": { "type": "string", "enum": ["pickle", "muse", "dots"] },
+      "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 2048 },
+      "createdAt": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+      "lastUsedAt": {
+        "anyOf": [{ "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }, { "type": "null" }]
+      }
+    },
+    "required": ["id", "service", "name", "hostId", "worktreeId", "createdAt", "lastUsedAt"],
+    "additionalProperties": false
+  },
+  "AssistantConnectionInput": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "service": { "type": "string", "enum": ["pickle", "muse", "dots"] },
+      "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 2048 }
+    },
+    "required": ["service", "name", "hostId", "worktreeId"],
+    "additionalProperties": false
+  },
   "AssistantPatch": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -6185,6 +6221,11 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
     "enum": ["resolved", "keep", "delete"]
+  },
+  "ConnectableAssistant": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["pickle", "muse", "dots"]
   },
   "Connection": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

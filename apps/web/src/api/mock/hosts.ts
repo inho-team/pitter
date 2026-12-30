@@ -1,11 +1,20 @@
+import type { AssistantAccess } from '@pitter/protocol'
 import { ApiFailure, type PitterClient } from '../client.js'
 import { hosts as initialHosts, trees, MOCK_PIN } from './fixtures.js'
 import { type MockContext } from './context.js'
 
 export function hostsApi(
   ctx: MockContext,
-): Pick<PitterClient, 'listHosts' | 'tree' | 'adminLock' | 'unlock' | 'daemon' | 'cliDevices' | 'computer'> {
+): Pick<
+  PitterClient,
+  'listHosts' | 'tree' | 'adminLock' | 'unlock' | 'daemon' | 'cliDevices' | 'assistants' | 'computer'
+> {
   const hosts = [...initialHosts]
+  let assistants: AssistantAccess = { enabled: false, connections: [] }
+  const assistantAccess = () => {
+    const { enabled, connections } = assistants
+    return enabled && connections.length ? { ...assistants, address: 'https://mac.example.ts.net:10000' } : assistants
+  }
   return {
     listHosts: async () => [...hosts],
     tree: async (id) => trees[id] ?? [],
@@ -76,6 +85,26 @@ export function hostsApi(
       }),
       setEverywhere: async () => undefined,
       revoke: async () => undefined,
+    },
+    assistants: {
+      status: () => ctx.admin(assistantAccess),
+      enable: (enabled) =>
+        ctx.admin(() => {
+          assistants = { ...assistants, enabled }
+          return assistantAccess()
+        }),
+      connect: (input) =>
+        ctx.admin(() => {
+          const id = `${input.service}-${++ctx.n}`
+          const connection = { ...input, id, createdAt: Date.now(), lastUsedAt: null }
+          assistants = { ...assistants, connections: [...assistants.connections, connection] }
+          return { connection, ...(input.service === 'dots' ? {} : { key: 'example-key' }) }
+        }),
+      code: () => ctx.admin(() => ({ code: 'ABCD2345', expiresAt: Date.now() + 300_000 })),
+      disconnect: (id) =>
+        ctx.admin(() => {
+          assistants = { ...assistants, connections: assistants.connections.filter((c) => c.id !== id) }
+        }),
     },
     computer: {
       global: async () => undefined,

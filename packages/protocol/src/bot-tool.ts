@@ -64,6 +64,8 @@ const SECRETS = [
   /\bgithub_pat_[A-Za-z0-9_]{20,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/,
+  // Credentials Pitter gives to a connected assistant.
+  /\bpitter_(?:key|access|refresh)_[A-Za-z0-9_-]{20,}/,
 ]
 
 export const looksSecret = (text: string): boolean => SECRETS.some((s) => s.test(text))

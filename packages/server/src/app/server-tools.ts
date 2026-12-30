@@ -63,11 +63,9 @@ export function createServerTools(
     log,
     ...(opts.scrcpyJarPath ? { scrcpyJarPath: opts.scrcpyJarPath } : {}),
   })
-  const pitterPorts = () =>
-    [port(), opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0)
   const { browserRoutes, forwards, executionTunnels } = deviceRoutes(
     hosts,
-    () => [...pitterPorts(), ...listeningPorts()],
+    () => [...pitterPorts(opts, port), ...listeningPorts()],
     new ExecutionGrants(store, opts.secrets),
   )
   const browser = new BrowserService({
@@ -79,7 +77,7 @@ export function createServerTools(
       return h.files.docChunk(doc.worktreeId, a, signal)
     },
     routes: browserRoutes,
-    pitterPorts,
+    pitterPorts: () => pitterPorts(opts, port),
   })
   browser.on('pages', (snap: BrowserSnapshot) => alerter.onSpaces(snap.spaces))
   browser.on('pages', (snap: BrowserSnapshot) => logs.keepPages(snap.pages.map((p) => p.id)))
@@ -225,6 +223,16 @@ export function createServerTools(
   }
 }
 export const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined
+
+function pitterPorts(opts: PitterServerOptions, port: () => number) {
+  return [
+    port(),
+    opts.externalPort ?? 47801,
+    opts.cloudflarePort ?? 47802,
+    opts.cliPort ?? 47803,
+    opts.assistantPort ?? 47804,
+  ].filter((p) => p > 0)
+}
 
 function articleOptions(files: KnowledgeFiles | undefined) {
   return files ? { article: publicArticle({ file: files.reader, spawn: files.spawnReader }) } : {}

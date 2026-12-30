@@ -12,6 +12,50 @@ export const terminalFailures: Row[] = [
 ]
 
 export const connections: Row[] = [
+  // external-assistants
+  [
+    'Tailscale is not on this computer. Install it, sign in, then try again.',
+    '이 컴퓨터에 Tailscale이 없습니다. 설치하고 로그인한 후 다시 시도하세요.',
+  ],
+  [
+    'Tailscale is off or signed out on this computer. Turn it on and sign in.',
+    '이 컴퓨터에서 Tailscale이 꺼져 있거나 로그아웃되어 있습니다. Tailscale을 켜고 로그인하세요.',
+  ],
+  [
+    'Tailscale did not open the public address. Allow Funnel for this computer in your Tailscale settings.',
+    'Tailscale이 공개 주소를 열지 못했습니다. Tailscale 설정에서 이 컴퓨터의 Funnel을 허용하세요.',
+  ],
+  [
+    'Another program on this computer already uses Tailscale port 10000. Remove it from Tailscale, then try again.',
+    '이 컴퓨터의 다른 프로그램이 이미 Tailscale 포트 10000을 쓰고 있습니다. Tailscale에서 그 연결을 제거한 후 다시 시도하세요.',
+  ],
+  [
+    'Another program is using port {0}. Close it, then try again.',
+    '다른 프로그램이 포트 {0}을(를) 쓰고 있습니다. 그 프로그램을 닫은 후 다시 시도하세요.',
+  ],
+  ['Could not reach Tailscale. Check that it is running.', 'Tailscale에 연결할 수 없습니다. 실행 중인지 확인하세요.'],
+  ['Choose an assistant and a project.', '어시스턴트와 프로젝트를 선택하세요.'],
+  [
+    'This project is no longer on this computer. Choose another project.',
+    '이 컴퓨터에 해당 프로젝트가 더는 없습니다. 다른 프로젝트를 선택하세요.',
+  ],
+  ['This assistant is already disconnected.', '이 어시스턴트는 이미 연결이 해제되었습니다.'],
+  ['Connect to Pitter', 'Pitter에 연결'],
+  [
+    '{0} asks to hand tasks to the bots in your Pitter project, read their replies and answer their questions.',
+    '{0}에서 내 Pitter 프로젝트의 봇에게 일을 맡기고, 답을 읽고, 질문에 답하려고 합니다.',
+  ],
+  [
+    'Enter a code only if you started this connection yourself. You can get the code in Pitter settings.',
+    '직접 시작한 연결일 때만 코드를 입력하세요. 코드는 Pitter 설정에서 받을 수 있습니다.',
+  ],
+  ['Code from Pitter', 'Pitter에서 받은 코드'],
+  ['Allow this access', '이 접속 허용'],
+  ['Do not allow', '허용하지 않음'],
+  [
+    'This connection link does not work. Start again from the assistant.',
+    '이 연결 링크를 사용할 수 없습니다. 어시스턴트에서 다시 시작하세요.',
+  ],
   ['Allow once', '한 번 허용'],
   ['Cancel', '취소'],
   [

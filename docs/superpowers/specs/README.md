@@ -47,6 +47,7 @@ Earlier records use the former product name `krill`. Keep historical examples, f
 | [Stopping and closing sessions](2026-12-25-pitter-session-stop-design.md) | 2026-12-25 | implemented |
 | [Stopping delegated tasks and cleaning up (O1)](2026-12-25-pitter-task-stop-design.md) | 2026-12-25 | approved |
 | [Human approval for assistant and workflow actions](2026-12-27-human-approvals.md) | 2026-12-27 | unspecified |
+| [Connecting Pickle, Muse and Dots](2026-12-30-pitter-assistant-connect-design.md) | 2026-12-30 | in progress |
 
 ## Commands and skills
 

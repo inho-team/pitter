@@ -65,6 +65,7 @@ export function createServerWorkflows(
   })
   const push = new PushService({
     store,
+    box: opts.secrets,
     keyDir: join(opts.dataDir, 'push-keys'),
     ...(opts.pushFetch ? { fetch: opts.pushFetch } : {}),
     ...(opts.pushApns ? { apns: opts.pushApns } : {}),

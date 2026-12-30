@@ -9,7 +9,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { httpTimeouts } from '../shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
-import { serveStatic } from '@hono/node-server/serve-static'
+import { mountWebUi } from './web-ui.js'
 import {
   API_VERSION,
   ClaimRequest,
@@ -454,8 +454,7 @@ export class ExternalAccess {
       app.use('/*', htmlNoCache)
       app.use('/sw.js', noCache)
       app.use('/manifest.webmanifest', noCache)
-      app.use('/*', serveStatic({ root: this.opts.webRoot }))
-      app.get('*', serveStatic({ root: this.opts.webRoot, path: 'index.html' }))
+      mountWebUi(app, this.opts.webRoot)
     }
     this.opts.onRoutes?.('phone', app.routes)
     const ws = this.opts.createWs(
