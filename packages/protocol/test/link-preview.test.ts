@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { PagePreview, previewUrl } from '../src/link-preview.js'
 test('drops only the document position from public web addresses and rejects local addresses and credentials', () => {
   expect(previewUrl('https://example.org/page?k=1#x')).toBe('https://example.org/page?k=1')
+  expect(previewUrl('https://example.org./')).toBe('https://example.org./')
   for (const url of [
     'file:///etc/hosts',
     'https://user:name@example.org',
@@ -10,6 +11,11 @@ test('drops only the document position from public web addresses and rejects loc
     'http://a.internal.',
     'http://a.LAN',
     'https://api.home.arpa',
+    'https://home.arpa.',
+    'https://api.internal..',
+    'https://printer.lan%2e%2e',
+    'https://localhost..',
+    'https://a..example.org',
     'http://127.1',
     'http://[::1]',
     'http://10.1.1.1',

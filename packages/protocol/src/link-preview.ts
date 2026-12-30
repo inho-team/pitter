@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
-// Allows only the same range as Orca's chat. The host's linkPreview.get checks DNS and redirects.
-const localNames = ['.localhost', '.local', '.internal', '.lan', '.home.arpa']
+// Name filter only. The conversation host (or its proxy) resolves the destination on each hop.
+const localNames = ['localhost', 'local', 'internal', 'lan', 'home.arpa']
 export function previewUrl(href: string): string | null {
   if (href.length > 8192) return null
   try {
@@ -12,9 +12,10 @@ export function previewUrl(href: string): string | null {
       url.username ||
       url.password ||
       !host.includes('.') ||
+      host.split('.').includes('') ||
       /^[\d.]+$/.test(host) ||
       host.startsWith('[') ||
-      localNames.some((s) => host.endsWith(s))
+      localNames.some((name) => host === name || host.endsWith('.' + name))
     )
       return null
     url.hash = ''
