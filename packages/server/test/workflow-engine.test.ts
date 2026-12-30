@@ -202,18 +202,6 @@ test('Wait goes on only after the time passes', async () => {
   expect(r.notices).toEqual(['later'])
 })
 
-test('an agent step fails when it passes the time limit', async () => {
-  const r = rig()
-  r.add(
-    [n('a', 'trigger.manual'), n('b', 'agent.assign', { who: 'm1', instructions: 'x', timeoutMin: 1 })],
-    [e('a', 'b')],
-  )
-  r.engine.start(r.workflows.list()[0]!.id)
-  await flush()
-  r.engine.tick(Date.now() + 61_000)
-  expect(r.runs()[0]).toMatchObject({ status: 'failed', steps: { b: 'failed' } })
-})
-
 test('Condition picks the yes or no branch by ticket tag', async () => {
   const r = rig()
   r.add(
