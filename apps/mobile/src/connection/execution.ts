@@ -18,7 +18,7 @@ export type Mutation =
 export type Snapshot = { open: boolean; output: string } | { open: boolean; working: boolean; items: AgentItem[] }
 
 export async function available(c: Credentials) {
-  const data = (await call(fetch, c.origin, '/api/v1/execution/available', { token: c.token })) as { grants: Grant[] }
+  const data = (await call(fetch, c, '/api/v1/execution/available')) as { grants: Grant[] }
   if (!Array.isArray(data?.grants)) throw new RequestFailed('refused')
   return data.grants
 }
@@ -26,7 +26,7 @@ export async function available(c: Credentials) {
 export async function execute(c: Credentials, { grant, mode }: Target, mutation?: Mutation) {
   const path = '/api/v1/execution/' + encodeURIComponent(grant.id) + '/command'
   const body = mutation ? { ...mutation, requestId: newId() } : { op: mode + '.read' }
-  const result = (await call(fetch, c.origin, path, { token: c.token, method: 'POST', body })) as Snapshot
+  const result = (await call(fetch, c, path, { method: 'POST', body })) as Snapshot
   if (typeof result?.open !== 'boolean') throw new RequestFailed('refused')
   if (mode === 'terminal' && 'output' in result && typeof result.output === 'string') return result
   if (mode === 'chat' && 'items' in result && Array.isArray(result.items)) return result

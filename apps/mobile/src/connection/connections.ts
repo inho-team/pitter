@@ -26,7 +26,7 @@ export function connections(doFetch: Fetch, c: Credentials) {
     init: Parameters<typeof call>[3] = {},
   ): Promise<T> => {
     const headers: Record<string, string> = token ? { [UNLOCK_HEADER]: token } : {}
-    const v = await call(doFetch, c.origin, `/api/v1/connections${path}`, { token: c.token, headers, ...init })
+    const v = await call(doFetch, c, `/api/v1/connections${path}`, { headers, ...init })
     if (typeof v !== 'object' || v === null || !(key in v)) throw new RequestFailed('refused')
     return v as T
   }

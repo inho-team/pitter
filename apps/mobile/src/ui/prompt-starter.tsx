@@ -22,9 +22,9 @@ export function PromptStarter(field: StarterField) {
   const [request] = useState(() => new DraftRequest())
   useEffect(() => {
     let live = true
-    if (!origin || !token) return
+    if (!credentials || !origin || !token) return
     const body = host && worktree ? { host, worktree } : { personal: true }
-    void call(fetch, origin, '/api/v1/templates', { method: 'POST', token, body }).then(
+    void call(fetch, credentials, '/api/v1/templates', { method: 'POST', body }).then(
       (value) => {
         const parsed = DraftLayers.safeParse(value)
         if (live && parsed.success) setLayers({ scope, layers: parsed.data })
@@ -34,7 +34,7 @@ export function PromptStarter(field: StarterField) {
     return () => {
       live = false
     }
-  }, [origin, token, host, worktree, scope])
+  }, [credentials, origin, token, host, worktree, scope])
   useLayoutEffect(() => {
     request.bind(field.onChange)
   })
@@ -47,9 +47,8 @@ export function PromptStarter(field: StarterField) {
   const refine =
     available && credentials
       ? (body: RefinePrompt) =>
-          call(fetch, credentials.origin, '/api/v1/templates/refine', {
+          call(fetch, credentials, '/api/v1/templates/refine', {
             method: 'POST',
-            token: credentials.token,
             body,
             timeoutMs: 185000,
           })

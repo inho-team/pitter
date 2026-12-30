@@ -23,10 +23,9 @@ function Account({ credentials, preview }: { credentials: Credentials; preview?:
       new GitHubScreen(
         reportClient((path, method, body) => {
           const held = unlock.token()
-          return call(fetch, credentials.origin, path, {
+          return call(fetch, credentials, path, {
             method,
             body,
-            token: credentials.token,
             headers: held ? { [UNLOCK_HEADER]: held } : {},
             timeoutMs: 45000,
           })
