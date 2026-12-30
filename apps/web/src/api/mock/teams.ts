@@ -59,7 +59,7 @@ export function mockTickets(lang: 'ko' | 'en' = 'en'): Ticket[] {
 }
 
 /** 시안 2.3절 팀·팀원. 서하·도윤은 위 세션에 묶는다. */
-export function mockTeams(): TeamsSnapshot {
+export function mockTeams(lang?: 'ko' | 'en'): TeamsSnapshot {
   const p = DEFAULT_PERSONALITY
   const m = (
     id: string,
@@ -80,16 +80,36 @@ export function mockTeams(): TeamsSnapshot {
     ...extra,
   })
   const members = [
-    m('m1', '서하', '#D0694A', 'Release manager', 'claude', {
-      session: { hostId: 'mac', worktreeId: 'k-1', sessionId: 'a1' },
-    }),
-    m('m2', '태오', '#4B76D1', 'Build engineer', 'claude'),
-    m('m3', '하린', '#348F63', 'QA', 'antigravity'),
-    m('m4', '민재', '#8455C9', 'Backend developer', 'claude'),
-    m('m5', '도윤', '#5B6675', 'Windows engineer', 'codex', {
-      session: { hostId: 'mini', worktreeId: 's-main', sessionId: 'a2' },
-    }),
-    m('m6', '지안', '#B8507A', 'Docs reviewer', 'claude'),
+    m(
+      'm1',
+      lang === 'en' ? 'Seoha' : '서하',
+      '#D0694A',
+      lang === 'ko' ? '릴리스 매니저' : 'Release manager',
+      'claude',
+      {
+        session: { hostId: 'mac', worktreeId: 'k-1', sessionId: 'a1' },
+      },
+    ),
+    m('m2', lang === 'en' ? 'Taeo' : '태오', '#4B76D1', lang === 'ko' ? '빌드 엔지니어' : 'Build engineer', 'claude'),
+    m('m3', lang === 'en' ? 'Harin' : '하린', '#348F63', lang === 'ko' ? '품질 관리' : 'QA', 'antigravity'),
+    m(
+      'm4',
+      lang === 'en' ? 'Minjae' : '민재',
+      '#8455C9',
+      lang === 'ko' ? '백엔드 개발자' : 'Backend developer',
+      'claude',
+    ),
+    m(
+      'm5',
+      lang === 'en' ? 'Doyun' : '도윤',
+      '#5B6675',
+      lang === 'ko' ? 'Windows 엔지니어' : 'Windows engineer',
+      'codex',
+      {
+        session: { hostId: 'mini', worktreeId: 's-main', sessionId: 'a2' },
+      },
+    ),
+    m('m6', lang === 'en' ? 'Jian' : '지안', '#B8507A', lang === 'ko' ? '문서 검토자' : 'Docs reviewer', 'claude'),
   ]
   const t = (id: string, name: string, color: Team['color'], memberIds: string[], leadId: string): Team => ({
     id,
