@@ -17,7 +17,7 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 test('skins.css는 팔레트에서 만든 그대로다', () => {
-  expect(readFileSync(join(web, 'src/theme/skins.css'), 'utf8')).toBe(skinsCss())
+  expect(readFileSync(join(web, 'src/theme/skins.css'), 'utf8').replaceAll('\r\n', '\n')).toBe(skinsCss())
 })
 
 test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘는다', () => {

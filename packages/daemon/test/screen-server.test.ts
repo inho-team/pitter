@@ -232,7 +232,8 @@ test('a corrupt settings file counts as off', async () => {
   await (await watch()).live()
 })
 
-test('revoking the registration also drops the screen with 4401', async () => {
+// Synchronous setup in other tests can block this worker across the timer deadline.
+test('revoking the registration also drops the screen with 4401', { concurrent: false }, async () => {
   const { launcher, clients, id, watch } = await start({ on: true })
   const a = await watch()
   await a.live()
@@ -251,7 +252,8 @@ test('held keys are released even for a screen that dropped silently', async () 
   await until(() => a.closed.length === 1)
 })
 
-test('screens are checked for liveness more often than terminals', async () => {
+// Synchronous setup in other tests can block this worker across the timer deadline.
+test('screens are checked for liveness more often than terminals', { concurrent: false }, async () => {
   const { daemon, token, watch } = await start({ on: true })
   const pings = { screen: 0, terminal: 0 }
   const terminal = new WebSocket(`ws://127.0.0.1:${daemon.port}/v1/ws`, {

@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p .",
-    "test": "pnpm --filter @pitter/web build >/dev/null && node scripts/build.mjs && vitest run --dir test",
+    "test": "pnpm --filter @pitter/web build && node scripts/build.mjs && vitest run --dir test",
     "dist:mac": "bash scripts/dist-mac.sh",
     "pack:win": "node scripts/windows.mjs && electron-builder --win --x64 --publish never -c.electronFuses.enableEmbeddedAsarIntegrityValidation=false",
     "dist:win": "pnpm --filter @pitter/web build && node scripts/build.mjs && node ../../packages/video-engine/scripts/build.mjs --windows && pnpm pack:win",
