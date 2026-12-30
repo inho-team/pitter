@@ -1,4 +1,5 @@
 import type {
+  Workflow,
   Ticket,
   ChannelSnapshot,
   AgentItem,
@@ -98,9 +99,47 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
   }
 }
 
-export function seedWorkThread(channels: ChannelSnapshot, tickets: Ticket[]) {
+export const reviewWorkflow: Workflow = {
+  id: 'wf-review',
+  scope: 'member',
+  ownerId: 'm1',
+  name: 'Release',
+  on: true,
+  chatRule: 'Review release notes',
+  updatedAt: 1,
+  nodes: [
+    { id: 'start', kind: 'trigger.manual', title: 'Start', sub: '', x: 0, y: 0, config: {} },
+    { id: 'dev', kind: 'agent.assign', title: 'Build', sub: '', x: 0, y: 0, config: {} },
+    { id: 'qa', kind: 'agent.assign', title: 'Check', sub: '', x: 0, y: 110, config: { reviewTargets: ['dev'] } },
+  ],
+  edges: [
+    { id: 'start-dev', from: 'start', to: 'dev' },
+    { id: 'a', from: 'dev', to: 'qa' },
+  ],
+}
+
+export function seedWorkThread(channels: ChannelSnapshot, tickets: Ticket[], workflows: Workflow[]) {
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('workThread')) {
     const roomId = channels.rooms[0]!.id
+    if (new URLSearchParams(location.search).has('workReview')) {
+      workflows.push(reviewWorkflow)
+      channels.runs.push({
+        id: 'release-review',
+        messageId: 'upload',
+        origin: '',
+        memberId: 'm1',
+        ref: { hostId: 'mini', worktreeId: 's-main' },
+        state: 'done',
+        flow: {
+          id: reviewWorkflow.id,
+          name: reviewWorkflow.name,
+          runId: 'release-check',
+          number: 1,
+          posted: 0,
+          step: '',
+        },
+      })
+    }
     if (new URLSearchParams(location.search).has('workTicket'))
       Object.assign(tickets[0]!, { thread: { roomId, threadId: 'upload' } })
     for (const [hostId, id] of [

@@ -24,7 +24,10 @@ export function TicketThread({
   const trees = usePitter(store, (s) => s.trees)
   const spaces = useMemo(
     () =>
-      worktreeOptions(hosts, trees).map(({ hostId, worktreeId, host, repo, w }) => ({
+      worktreeOptions(
+        hosts.filter((host) => host.state === 'connected'),
+        trees,
+      ).map(({ hostId, worktreeId, host, repo, w }) => ({
         hostId,
         worktreeId,
         label: [host.name, repo.name, w.displayName].join(' · '),
@@ -38,12 +41,11 @@ export function TicketThread({
     dmLocations: useDmLocations(spaces),
     teams: usePitter(store, (s) => s.teams),
     members: usePitter(store, (s) => s.members),
-    workflows: [],
+    workflows: usePitter(store, (s) => s.workflows),
     selected: undefined,
     skills: store.client.channels.skills,
     tools: store.client.botTools,
     choose: store.selectWorktree,
-    openProcess: store.selectProcess,
     openRoom: store.openRoom,
     configureRoom: store.openRoom,
     editMember: (id) => rooms.edit({ person: id }),
