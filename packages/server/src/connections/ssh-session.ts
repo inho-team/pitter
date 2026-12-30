@@ -1,4 +1,4 @@
-import type { SshShell } from '@pitter/connections'
+import type { SshShell } from '@pitter/connections/ssh'
 import serialize from '@xterm/addon-serialize'
 import unicode11 from '@xterm/addon-unicode11'
 import headless from '@xterm/headless'

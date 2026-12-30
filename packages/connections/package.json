@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./drive": "./src/drive-files.ts",
+    "./ssh": "./src/ssh-link.ts",
     "./files": "./src/remote-files.ts"
   },
   "scripts": {
