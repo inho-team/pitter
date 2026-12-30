@@ -1,6 +1,7 @@
 .chat .approval-dock {
   width: 100%;
-  max-width: 768px;
+  max-width: var(--chat-width);
+  box-sizing: border-box;
   max-height: 42%;
   margin: 0 auto;
   overflow-y: auto;

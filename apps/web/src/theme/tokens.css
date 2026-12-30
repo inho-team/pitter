@@ -10,6 +10,16 @@
 }
 
 :root {
+  --chat-width: 768px;
+}
+:root[data-chat-width='wide'] {
+  --chat-width: 1024px;
+}
+:root[data-chat-width='full'] {
+  --chat-width: 100%;
+}
+
+:root {
   --dialog-shadow: 0 18px 54px rgb(0 0 0 / 24%), 0 4px 12px rgb(0 0 0 / 12%);
   --popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   --composer-shadow: 0 1px 2px 0 rgb(0 0 0 / 5%);

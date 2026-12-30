@@ -34,16 +34,6 @@
   margin: 0 0 0 -5px;
   color: var(--ch-secondary);
 }
-.ch-mode [data-agent-pane] :is([data-queue], .approval-dock) {
-  max-width: 1100px !important;
-}
-/* 채널 대화의 최대 폭이 768px에서 1100px로 늘어도 질문 눈금 자리를 남긴다. */
-@container transcript (min-width: 798px) and (max-width: 1129px) {
-  .ch-mode [data-agent-pane] [role='log'] {
-    padding-right: 41px !important;
-  }
-}
-
 .kr.ch-mode .pane-header {
   --title: var(--ch-secondary);
   --selected: var(--ch-ink);
