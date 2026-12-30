@@ -326,15 +326,7 @@ async function answer(
     }
     if (req.method === 'PUT' && req.url === '/v1/screen') {
       if (!verify(clients, req)) return void reply(401)
-      if (!screen.hub) return void reply(404)
-      // The on/off state is not known yet during startup.
-      if (!screen.started()) return void reply(503)
-      const body = ScreenToggle.safeParse(JSON.parse(String(await readBody(req, MAX_BODY_BYTES))))
-      if (!body.success) return void reply(400)
-      if (body.data.enabled) return void reply(403)
-      screen.disable()
-      const permission = screen.setting.permission()
-      return void reply(200, { enabled: body.data.enabled, ...(permission ? { permission } : {}) })
+      return await disableScreen(req, screen, reply)
     }
     await cacheRoute(req, clients, reply)
   } catch (e) {
@@ -349,6 +341,22 @@ async function answer(
 
 type ScreenRoute = { hub: ScreenHub | undefined; setting: ScreenSetting; started(): boolean; disable(): void }
 const ScreenToggle = z.object({ enabled: z.boolean() })
+
+async function disableScreen(
+  req: IncomingMessage,
+  screen: ScreenRoute,
+  reply: (status: number, body?: object) => void,
+): Promise<void> {
+  if (!screen.hub) return void reply(404)
+  // The on/off state is not known yet during startup.
+  if (!screen.started()) return void reply(503)
+  const body = ScreenToggle.safeParse(JSON.parse(String(await readBody(req, MAX_BODY_BYTES))))
+  if (!body.success) return void reply(400)
+  if (body.data.enabled) return void reply(403)
+  screen.disable()
+  const permission = screen.setting.permission()
+  return void reply(200, { enabled: false, ...(permission ? { permission } : {}) })
+}
 
 class TooLarge extends Error {}
 
