@@ -86,6 +86,7 @@ export const settingsGeneral = {
   'settings.permissions': 'Developer permissions',
   'settings.emulator': 'Mobile emulator',
   'settings.links': 'Shared links',
+  'settings.assistants': 'AI assistants: Pickle, Muse, Dots',
   'settings.servicesList': 'Linear, Jira, Bitbucket',
   'settings.servicesInfo': 'Review saved connections and choose a Linear workspace or Jira site.',
   'settings.chooseService': 'Choose a connection',

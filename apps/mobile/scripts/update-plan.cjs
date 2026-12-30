@@ -10,6 +10,23 @@ function nativeFiles(value) {
 
 const resources = new Set(nativeFiles(config))
 
+function workspaceRoots(manifest) {
+  const roots = new Set()
+  function visit({ dependencies = {} }) {
+    for (const [name, version] of Object.entries(dependencies)) {
+      if (!name.startsWith('@pitter/') || !version.startsWith('workspace:')) continue
+      const root = 'packages/' + name.slice('@pitter/'.length) + '/'
+      if (roots.has(root)) continue
+      roots.add(root)
+      visit(require('../../../' + root + 'package.json'))
+    }
+  }
+  visit(manifest)
+  return [...roots]
+}
+
+const sharedRoots = workspaceRoots(require('../package.json'))
+
 // Compare the complete lockfiles, ignoring only direct local workspace links in
 // the desktop and web importers. New packages, snapshots and shared dependencies
 // must still block publication. Never ignore the mobile importer.
@@ -60,6 +77,14 @@ function planPush(paths, locks, manifests) {
       continue
     }
     if (resources.has(path)) return 'native'
+    const root = sharedRoots.find((prefix) => path.startsWith(prefix))
+    if (root) {
+      const file = path.slice(root.length)
+      if (file === 'package.json') return 'native'
+      if (!file.startsWith('src/') || /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[^/]+$|\.md$/i.test(file)) continue
+      bundleChanged = true
+      continue
+    }
     if (!path.startsWith('apps/mobile/')) continue
     const file = path.slice('apps/mobile/'.length)
     if (file === 'scripts/update-plan.cjs' || file === 'scripts/update-config.test.cjs') continue
@@ -70,18 +95,22 @@ function planPush(paths, locks, manifests) {
   return bundleChanged ? 'ready' : 'skip'
 }
 
-module.exports = { planPush }
+function runGit(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+}
+
+function planDiff(base, head, git = runGit) {
+  const roots = ['apps/mobile', 'pnpm-lock.yaml', ...sharedRoots]
+  const diff = git(['diff', '--name-only', '--no-renames', '-z', base, head, '--', ...roots])
+  const paths = diff.split('\0')
+  const show = (ref, file) => git(['show', ref + ':' + file])
+  const both = (file) => (paths.includes(file) ? { before: show(base, file), after: show(head, file) } : undefined)
+  return planPush(paths, both('pnpm-lock.yaml'), both('apps/mobile/app.json'))
+}
+
+module.exports = { planPush, planDiff, workspaceRoots }
 
 if (require.main === module) {
   const [base, head] = process.argv.slice(2)
-  const diff = execFileSync(
-    'git',
-    ['diff', '--name-only', '--no-renames', '-z', base, head, '--', 'apps/mobile', 'pnpm-lock.yaml'],
-    { encoding: 'utf8' },
-  )
-  const paths = diff.split('\0')
-  const show = (ref, file) =>
-    execFileSync('git', ['show', ref + ':' + file], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-  const both = (file) => (paths.includes(file) ? { before: show(base, file), after: show(head, file) } : undefined)
-  console.log(planPush(paths, both('pnpm-lock.yaml'), both('apps/mobile/app.json')))
+  console.log(planDiff(base, head))
 }

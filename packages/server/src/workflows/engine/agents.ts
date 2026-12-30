@@ -161,7 +161,7 @@ export abstract class AgentSteps extends RunState {
     if (!question) l.followups?.join(m, who)
     const terminal = textOnly && !l.wf.edges.some((e) => e.from === n.id)
     const min = Number(n.config.timeoutMin ?? 30)
-    const limit = (Number.isFinite(min) && min > 0 ? min : 30) * 60_000
+    const limit = (Number.isFinite(min) && min > 0 ? Math.min(min, 240) : 30) * 60_000
     const a: Extract<Active, { kind: 'agent' }> = {
       kind: 'agent',
       memberId: m.id,

@@ -12,9 +12,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
 })
-function open(key: string) {
+function open(key: string, lang: 'en' | 'ko' = 'en') {
   const scene = scenarios.find((s) => s.key === key)!
-  const client = createMockClient(scene.viewport === 'mobile', mockChat(scene.query.chat!, 'en'))
+  const client = createMockClient(scene.viewport === 'mobile', mockChat(scene.query.chat!, lang))
   const events: ServerMessage[] = []
   client.onMessage((m) => events.push(m))
   const updates = () => {
@@ -90,6 +90,37 @@ test('declining opens a free response, then records it without editing', () => {
       .some((i) => i.kind === 'diff'),
   ).toBe(false)
   expect(open('questions').snapshot?.items.at(-1)?.ask?.questions).toHaveLength(2)
+})
+
+test.each([
+  ['ko', '릴리스 노트 초안 써줘', '릴리스 노트 초안', '초안 승인', '첨부 파일'],
+  ['en', 'Draft release notes', 'Release notes draft', 'Approve', 'attachments'],
+] as const)('new chats draft release notes with separate changes in %s', (lang, text, title, approval, files) => {
+  const { client, updates } = open('empty', lang)
+  client.send({ ...ref, type: 'agent.send', text })
+  expect(updates().at(-1)?.items.at(-1)?.text?.split('\n')).toEqual([
+    '## ' + title,
+    '',
+    expect.stringContaining(approval),
+    expect.stringContaining(files),
+  ])
+})
+
+test.each([
+  ['ko', '0', '0', '1. 새 대화를 여세요.', '4. ', '답변'],
+  ['en', '1', '1', '- [ ] Create a team.', '- [ ] ', 'teammates'],
+] as const)('guides follow the selected audience and format in %s', (lang, readers, format, first, last, topic) => {
+  const { client, updates } = open('questions', lang)
+  const answers = [
+    { questionId: 'readers', optionIds: [readers] },
+    { questionId: 'format', optionIds: [format] },
+  ]
+  client.send({ ...ref, type: 'agent.answer', itemId: 'choices', revision: 1, answers })
+  const lines = updates().at(-1)?.items.at(-1)?.text?.split('\n')
+  expect(lines).toHaveLength(4)
+  expect(lines?.[0]).toBe(first)
+  expect(lines?.[3]?.startsWith(last)).toBe(true)
+  expect(lines?.[3]).toContain(topic)
 })
 
 test('stream revisions end with a table and code, and stop cancels pending chunks', () => {

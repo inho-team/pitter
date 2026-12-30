@@ -60,3 +60,43 @@ export const TaskAnswer = z.strictObject({
   answeredBy: ref.optional(),
 })
 export type TaskAnswer = z.infer<typeof TaskAnswer>
+
+/** Assistants a person can connect in Settings. */
+export const ConnectableAssistant = z.enum(['pickle', 'muse', 'dots'])
+export type ConnectableAssistant = z.infer<typeof ConnectableAssistant>
+/** How each one proves who it is. Pickle and Muse keep a key themselves. ChatGPT accepts only OAuth. */
+export const ASSISTANT_CREDENTIAL = {
+  pickle: 'key',
+  muse: 'key',
+  dots: 'oauth',
+} as const satisfies Record<ConnectableAssistant, 'key' | 'oauth'>
+
+export const AssistantConnection = z.strictObject({
+  id: ExternalAssistantId,
+  service: ConnectableAssistant,
+  name: z.string().trim().min(1).max(80),
+  hostId: ref,
+  worktreeId: z.string().min(1).max(2048),
+  createdAt: z.int(),
+  lastUsedAt: z.int().nullable(),
+})
+export type AssistantConnection = z.infer<typeof AssistantConnection>
+export const AssistantConnectionInput = AssistantConnection.pick({
+  service: true,
+  name: true,
+  hostId: true,
+  worktreeId: true,
+})
+export type AssistantConnectionInput = z.infer<typeof AssistantConnectionInput>
+/** The key is shown once. Pitter keeps only its hash. */
+export type AssistantConnectionAdded = { connection: AssistantConnection; key?: string }
+export const AssistantAccessPatch = z.strictObject({ enabled: z.boolean() })
+export type AssistantAccess = {
+  enabled: boolean
+  /** The public address, only while assistants can reach it. */
+  address?: string
+  /** Why the address could not be opened. */
+  problem?: string
+  connections: AssistantConnection[]
+}
+export type AssistantApprovalCode = { code: string; expiresAt: number }

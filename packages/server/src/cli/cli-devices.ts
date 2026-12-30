@@ -10,6 +10,8 @@ import type { Store } from '../storage/store.js'
 
 /** Interval for recording the last use. */
 const TOUCH_MS = 60_000
+const MAX_IDLE_MS = 30 * 86_400_000
+const MAX_AGE_MS = 90 * 86_400_000
 const Saved = CliDevice.extend({ tokenHash: z.string() })
 type Saved = z.infer<typeof Saved>
 
@@ -56,6 +58,7 @@ export class CliDevices extends EventEmitter {
     const d = this.saved().find((x) => sameToken(digest, x.tokenHash))
     if (!d) return undefined
     const now = Date.now()
+    if (now - d.createdAt >= MAX_AGE_MS || now - (d.lastUsedAt ?? d.createdAt) >= MAX_IDLE_MS) return undefined
     if (d.lastUsedAt === null || now - d.lastUsedAt > TOUCH_MS) this.save({ ...d, lastUsedAt: now })
     return { hostId: d.hostId, local: false, everywhere: d.everywhere }
   }

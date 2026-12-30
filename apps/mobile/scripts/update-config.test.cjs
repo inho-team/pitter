@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { updateConfig, checkProduction } = require('./update-config.cjs')
-const { planPush } = require('./update-plan.cjs')
+const { planPush, planDiff, workspaceRoots } = require('./update-plan.cjs')
 const config = require('../app.json').expo
 const id = require('node:crypto').randomUUID()
 
@@ -56,6 +56,48 @@ test('only changes that affect the mobile bundle need automatic publication', ()
   assert.equal(planPush(['apps/mobile/assets/help.png']), 'ready')
 })
 
+test('shared mobile sources alone change the bundle', () => {
+  for (const path of [
+    'packages/app-core/src/github.ts',
+    'packages/core-runtime/src/errors.ts',
+    'packages/protocol/src/domains/agent.ts',
+    'packages/recovery/src/report.ts',
+  ]) {
+    assert.equal(planPush([path]), 'ready', path)
+    const mockDiff = (args) => {
+      assert.equal(args[0], 'diff')
+      const roots = args.slice(args.indexOf('--') + 1)
+      return roots.some((root) => path.startsWith(root)) ? path + '\0' : ''
+    }
+    assert.equal(planDiff('base', 'head', mockDiff), 'ready', path)
+  }
+})
+
+test('core-runtime brings in protocol even without a direct mobile dependency', () => {
+  const roots = workspaceRoots({ dependencies: { '@pitter/core-runtime': 'workspace:*' } })
+  assert.ok(roots.includes('packages/protocol/'))
+})
+
+test('unrelated packages and shared documentation and tests do not change the bundle', () => {
+  assert.equal(
+    planPush([
+      'packages/game-unity/src/index.ts',
+      'packages/protocol-extra/src/index.ts',
+      'packages/protocol/README.md',
+      'packages/app-core/test/github.test.ts',
+      'packages/recovery/src/report.test.ts',
+    ]),
+    'skip',
+  )
+})
+
+test('native changes take precedence over shared mobile sources', () => {
+  const source = 'packages/protocol/src/index.ts'
+  for (const path of ['pnpm-lock.yaml', 'packages/protocol/package.json']) {
+    assert.equal(planPush([source, path]), 'native', path)
+  }
+})
+
 test('only local links in web and desktop dependency lists can differ without a native release', () => {
   const paths = [
     'pnpm-lock.yaml',
@@ -69,7 +111,9 @@ test('only local links in web and desktop dependency lists can differ without a 
     const before =
       'importers:\n  ' + app + (app === 'apps/desktop' ? ':\n    devDependencies:\n' : ':\n    dependencies:\n')
     const after = before + link
-    assert.equal(planPush(paths, { before, after }), ['apps/web', 'apps/desktop'].includes(app) ? 'ready' : 'native')
+    const expected = ['apps/web', 'apps/desktop'].includes(app) ? 'ready' : 'native'
+    assert.equal(planPush(['packages/protocol/src/index.ts', 'pnpm-lock.yaml'], { before, after }), expected)
+    assert.equal(planPush(paths, { before, after }), expected)
     for (const other of [
       after + 'snapshots:\n',
       after.replace('workspace:*', '1.0.0'),
