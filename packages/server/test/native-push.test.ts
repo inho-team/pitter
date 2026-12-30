@@ -106,7 +106,9 @@ function googleReply(send: () => Response) {
   const calls: { url: string; init: RequestInit }[] = []
   const fetch = (async (url: string, init: RequestInit) => {
     calls.push({ url, init })
-    return url.includes('oauth2') ? Response.json({ access_token: 'at', expires_in: 3600 }) : send()
+    return url === 'https://oauth2.googleapis.com/token'
+      ? Response.json({ access_token: 'at', expires_in: 3600 })
+      : send()
   }) as unknown as typeof globalThis.fetch
   return { calls, fetch }
 }
@@ -370,7 +372,8 @@ test('FCM refreshes once on 401 and preserves the ID and remaining lifetime acro
       keyDir: keys(),
       now: Date.now,
       fetch: async (url, init) => {
-        if (String(url).includes('oauth2')) return Response.json({ access_token: String(++tokens), expires_in: 3600 })
+        if (String(url) === 'https://oauth2.googleapis.com/token')
+          return Response.json({ access_token: String(++tokens), expires_in: 3600 })
         const { message } = JSON.parse(String(init?.body))
         attempts.push([
           Date.now(),
@@ -441,7 +444,8 @@ test('a late invalidation cannot remove a rotated token', async () => {
       keyDir: keys(),
       log: vi.fn(),
       fetch: async (url, init) => {
-        if (String(url).includes('oauth2')) return Response.json({ access_token: 'mock', expires_in: 3600 })
+        if (String(url) === 'https://oauth2.googleapis.com/token')
+          return Response.json({ access_token: 'mock', expires_in: 3600 })
         tokens.push(JSON.parse(String(init?.body)).message.token)
         if (tokens.length === 1) {
           push.subscribe('phone', { ...droid, token: 'rotated' })

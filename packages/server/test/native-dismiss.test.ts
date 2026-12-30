@@ -33,7 +33,7 @@ function setup() {
       return { status: 200, body: '' }
     },
     fetch: async (url, init) => {
-      if (String(url).includes('oauth2.googleapis.com'))
+      if (String(url) === 'https://oauth2.googleapis.com/token')
         return Response.json({ access_token: 'mock', expires_in: 3600 })
       google.push(JSON.parse(String(init?.body)))
       return Response.json({})

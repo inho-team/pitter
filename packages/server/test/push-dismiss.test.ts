@@ -48,7 +48,7 @@ function setup(failKind?: string) {
       body: '',
     }),
     fetch: async (url, init) => {
-      if (String(url).includes('oauth2.googleapis.com'))
+      if (String(url) === 'https://oauth2.googleapis.com/token')
         return Response.json({ access_token: 'mock', expires_in: 3600 })
       if (String(url) === 'https://web.invalid/') {
         web()

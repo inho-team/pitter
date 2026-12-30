@@ -369,6 +369,13 @@ export class Alerter extends EventEmitter {
     return { ...(bot ? { bot } : {}), session }
   }
 
+  private trackNotification(a: Alert): OutgoingAlert {
+    if (!this.o.push.dismiss || !a.session || (a.kind !== 'needsYou' && a.kind !== 'workDone')) return a
+    const notificationId = randomUUID()
+    this.replaceNotification(a.session.hostId, a.session.sessionId, notificationId)
+    return { ...a, notificationId }
+  }
+
   private fire(a: OutgoingAlert, ref = a.session, workspace?: { hostId: string; worktreeId: string }): void {
     const now = this.o.now()
     const settings = this.o.settings()
@@ -382,11 +389,7 @@ export class Alerter extends EventEmitter {
       a.kind === 'bell' ? BELL_MS : REPEAT_MS,
     )
     if (!accept) return
-    if (this.o.push.dismiss && a.session && (a.kind === 'needsYou' || a.kind === 'workDone')) {
-      const notificationId = randomUUID()
-      this.replaceNotification(a.session.hostId, a.session.sessionId, notificationId)
-      a = { ...a, notificationId }
-    }
+    a = this.trackNotification(a)
     this.activity.alert(a, ref, workspace)
     this.sent.set(key, cooldown)
     if (this.sent.size > 1000) this.sent.delete(this.sent.keys().next().value!)

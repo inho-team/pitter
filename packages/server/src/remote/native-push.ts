@@ -252,12 +252,9 @@ export class NativePush {
           throw error
         }
         if (await attempt.retry(r.status, r.retryAfter)) continue
-        if (r.status === 200) return { kind: 'ok' }
-        const { reason, invalidatedAt } = appleError(r.body)
-        if (r.status === 410) return invalidatedAt === undefined ? { kind: 'gone' } : { kind: 'gone', invalidatedAt }
-        if (r.status === 400 && reason === 'Unregistered') return { kind: 'gone' }
-        if (r.status === 400 && reason === 'BadDeviceToken') break
-        return { kind: 'failed', why: `APNs HTTP ${r.status}${reason ? ` ${reason}` : ''}` }
+        const result = appleResult(r.status, r.body)
+        if (result) return result
+        break
       }
     }
     return { kind: 'gone' }
@@ -406,6 +403,16 @@ function isUnregistered(body: string): boolean {
   } catch {
     return false
   }
+}
+
+/** Only BadDeviceToken warrants trying the other APNs environment. */
+function appleResult(status: number, body: string): Sent | undefined {
+  if (status === 200) return { kind: 'ok' }
+  const { reason, invalidatedAt } = appleError(body)
+  if (status === 410) return invalidatedAt === undefined ? { kind: 'gone' } : { kind: 'gone', invalidatedAt }
+  if (status === 400 && reason === 'Unregistered') return { kind: 'gone' }
+  if (status === 400 && reason === 'BadDeviceToken') return undefined
+  return { kind: 'failed', why: `APNs HTTP ${status}${reason ? ` ${reason}` : ''}` }
 }
 
 function appleError(body: string): { reason: string; invalidatedAt?: number } {
