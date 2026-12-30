@@ -4,7 +4,8 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { PushService, pushPayload } from '../src/remote/push.js'
+import { Hono } from 'hono'
+import { mountPushRoutes, PushService, pushPayload } from '../src/remote/push.js'
 import { openStore } from '../src/storage/store.js'
 
 function ua() {
@@ -144,4 +145,27 @@ test('push copies only opaque routing coordinates, with legacy chat support', ()
   const bell = { ...alert, kind: 'bell' as const, terminal }
   expect(JSON.parse(pushPayload(bell, 'en')).terminal).toEqual(terminal)
   expect(alertData(bell)).toEqual({ kind: 'bell', terminalHostId: 'h', terminalId: 't' })
+})
+
+test.each([404, 410, 503, 'offline'])('reports a failed web test push (%s) only to its sender', async (status) => {
+  const t = setup(() => {
+    if (status === 'offline') throw new Error('private transport detail')
+    return Number(status)
+  })
+  const app = new Hono()
+  mountPushRoutes(app, t.push, () => 'phone')
+  t.push.subscribe('phone', sub('one'))
+  t.push.subscribe('other', sub('two'))
+  const response = await app.request('/api/v1/push/test', { method: 'POST' })
+  expect(response.status).toBe(502)
+  const gone = status === 404 || status === 410
+  expect(await response.json()).toEqual({
+    code: 'push_failed',
+    message: gone
+      ? "The phone's notification address no longer works. Turn notifications on again."
+      : 'Could not send the test notification. Try again later.',
+  })
+  expect(t.calls.map((c) => c.url)).toEqual(['https://push.test/one'])
+  expect(t.push.status('phone').subscribed).toBe(!gone)
+  expect(t.push.status('other').subscribed).toBe(true)
 })
