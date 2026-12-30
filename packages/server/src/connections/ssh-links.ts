@@ -1,6 +1,6 @@
 import { open } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import type { SshAuth, SshLink, SshPrompt } from '@pitter/connections'
+import type { SshAuth, SshLink, SshPrompt } from '@pitter/connections/ssh'
 import type { Connection, ConnectionFailure, ConnectionPrompt, HostKey } from '@pitter/protocol'
 import type { ConnectionsStore } from './connections-store.js'
 
@@ -86,7 +86,7 @@ export class SshLinks {
 
   private async connect(c: Connection, parent: Held | undefined, ask: Ask): Promise<SshLink> {
     // Load it only when used.
-    const { SshFailure, SshLink } = await import('@pitter/connections')
+    const { SshFailure, SshLink } = await import('@pitter/connections/ssh')
     const trusted = this.store.hostKey(c.id)
     try {
       // Without an accepted host key, always stop before authentication. Do not take out or ask for secrets.
@@ -116,7 +116,7 @@ export class SshLinks {
     const askOne = async (kind: 'password' | 'passphrase') =>
       (await ask(c.id, kind, [{ prompt: '', echo: false }]))[0] ?? ''
     if (c.auth === 'password') return { kind: 'password', password: saved.password ?? (await askOne('password')) }
-    const { needsPassphrase } = await import('@pitter/connections')
+    const { needsPassphrase } = await import('@pitter/connections/ssh')
     const privateKey = saved.privateKey ?? (await this.readKey(c))
     const passphrase = needsPassphrase(privateKey) ? (saved.passphrase ?? (await askOne('passphrase'))) : undefined
     return { kind: 'key', privateKey, ...(passphrase === undefined ? {} : { passphrase }) }

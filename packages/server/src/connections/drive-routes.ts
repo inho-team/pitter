@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono'
 import type { DriveService } from './drive-service.js'
-import { DriveFailure } from '@pitter/connections'
+import { DriveFailure } from '@pitter/connections/drive'
 
 export class GoogleAuthError extends Error {
   constructor(readonly reason: 'signin' | 'network' | 'storage') {
