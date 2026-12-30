@@ -8,7 +8,7 @@ export const common = {
   'github.help':
     '연결된 컴퓨터에 제보용 GitHub 계정 하나를 저장해요. 등록된 기기에서 계정 이름을 확인하고 GitHub에서 프로필 사진을 불러올 수 있어요.',
   'github.temporary': 'Pitter를 다시 시작하면 계정 연결이 해제돼요.',
-  'github.share': 'inho-team/pitter에서 누구나 제목과 아래 내용, GitHub 사용자 이름을 볼 수 있어요.',
+  'github.share': 'inho-team/pitter-releases에서 누구나 제목과 아래 내용, GitHub 사용자 이름을 볼 수 있어요.',
   'github.submit': '공개 이슈 바로 등록',
   'github.view': '이슈 열기',
   'github.refresh': 'GitHub 계정 다시 확인',
@@ -51,7 +51,7 @@ export const common = {
   'report.masked': '가린 항목',
   'report.edit': '미리보기 편집',
   'report.warning':
-    'inho-team/pitter는 공개 저장소예요. 누구나 등록한 내용과 첨부 파일을 볼 수 있으며, 삭제해도 검색 결과나 미러에 남을 수 있어요.',
+    'inho-team/pitter-releases는 공개 저장소예요. 누구나 등록한 내용과 첨부 파일을 볼 수 있으며, 삭제해도 검색 결과나 미러에 남을 수 있어요.',
   'report.attachment':
     '가려지지 않은 비밀 정보가 있는지 확인하세요. 스크린샷은 개인정보와 위치 정보를 제거한 뒤 GitHub에서 직접 첨부하세요.',
   'report.long': '본문이 길어 링크에는 제목만 포함돼요. 먼저 본문을 복사한 뒤 GitHub 제보란에 붙여 넣으세요.',

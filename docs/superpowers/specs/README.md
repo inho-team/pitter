@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) · [Design system](../../../DESIGN.md) · [Implementation plans](../plans/README.md) · [Analysis](../../analysis/README.md)
 
-Read the status as a record of the decision on that date. Approval covers the stated scope. Implementation can refer to a branch or a single stage. Check [release notes](https://github.com/inho-team/pitter/releases) for shipped behavior.
+Read the status as a record of the decision on that date. Approval covers the stated scope. Implementation can refer to a branch or a single stage. Check [release notes](https://github.com/inho-team/pitter-releases/releases) for shipped behavior.
 
 Earlier records use the former product name `krill`. Keep historical examples, file names, and protocol identifiers intact. Use `pitter` for new commands. See [identifier compatibility](../../identifier-compatibility.md) before changing an integration.
 

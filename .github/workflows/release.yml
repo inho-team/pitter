@@ -20,11 +20,15 @@ permissions:
 concurrency:
   group: desktop-release-${{ github.sha }}
   cancel-in-progress: false
+env:
+  # Installed apps read updates from this public repository.
+  PUBLIC_REPOSITORY: inho-team/pitter-releases
 
 jobs:
   version:
     if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.PITTER_NIGHTLY_ENABLED == 'true')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -48,7 +52,7 @@ jobs:
           fi
           # Only a missing release permits a new build. Fail on API or authorization errors.
           status=$(curl --silent --show-error --max-time 30 -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+            -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$PUBLIC_REPOSITORY/releases/tags/$tag")
           case "$status" in
             200) echo "Release already exists" ;;
             404) echo "tag=$tag" >> "$GITHUB_OUTPUT" ;;
@@ -66,15 +70,19 @@ jobs:
       matrix:
         include:
           - runner: macos-15
+            timeout: 60
             directory: apps/desktop/dist/signed
             asset: pitter-mac-arm64.dmg
           - runner: macos-15-intel
+            timeout: 180
             directory: apps/desktop/dist/signed
             asset: pitter-mac-x64.dmg
           - runner: windows-latest
+            timeout: 60
             directory: apps/desktop/dist
             asset: pitter-win-x64.exe
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
     defaults:
       run:
         shell: bash
@@ -145,9 +153,15 @@ jobs:
     environment: desktop-update-signing
     needs: [version, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
+      - name: Require access to the public release repository
+        env:
+          PUBLIC_TOKEN: ${{ secrets.PITTER_RELEASES_TOKEN }}
+        run: |
+          test -n "$PUBLIC_TOKEN" || { echo "::error::Set PITTER_RELEASES_TOKEN in the desktop-update-signing environment"; exit 1; }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           merge-multiple: true
@@ -168,24 +182,43 @@ jobs:
           if (!verify(null, payload, publicKey, signature)) throw Error('Unexpected release key')
           writeFileSync('release-note.txt', '<!-- pitter-update-v1 ' + signature.toString('base64') + ' -->\n', { flag: 'wx' })
           NODE
-      - env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Publish to the source and public repositories
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          PUBLIC_TOKEN: ${{ secrets.PITTER_RELEASES_TOKEN }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
           args=(--verify-tag)
+          public=(--target main)
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             args=(--prerelease --target "$GITHUB_SHA")
+            public+=(--prerelease)
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" --generate-notes --notes-file release-note.txt \
-            pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | sed -n '1p' > published-note.txt
-          cmp release-note.txt published-note.txt
-          # Verify the actual uploads for both release tracks.
-          expected=$(sha256sum --binary pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS | LC_ALL=C sort)
-          published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft \
-            --jq 'select(.isDraft == false and (.assets | length) == 4) | .assets[] | select(.state == "uploaded" and .size > 0) | select(.digest | startswith("sha256:")) | (.digest[7:] + " *" + .name)' | LC_ALL=C sort)
-          if [[ "$expected" != "$published" ]]; then
-            echo "::error::Published assets differ from the verified installers and checksums."
-            exit 1
-          fi
+          # Generated notes list internal pull requests, so the public notes carry only the signature and a link.
+          cp release-note.txt public-note.txt
+          printf '\n[Changelog](https://github.com/%s/blob/main/CHANGELOG.md)\n' "$PUBLIC_REPOSITORY" >> public-note.txt
+          publish() {
+            local repo=$1
+            shift
+            # A rerun keeps a release that was already created and only checks it.
+            if ! gh release view "$TAG" --repo "$repo" --json tagName > /dev/null 2>&1; then
+              gh release create "$TAG" --repo "$repo" "$@" \
+                pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS
+            fi
+            gh release view "$TAG" --repo "$repo" --json body --jq .body | sed -n '1p' > published-note.txt
+            cmp release-note.txt published-note.txt
+            # Verify the actual uploads for both release tracks.
+            local expected published
+            expected=$(sha256sum --binary pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS | LC_ALL=C sort)
+            published=$(gh release view "$TAG" --repo "$repo" --json assets,isDraft \
+              --jq 'select(.isDraft == false and (.assets | length) == 4) | .assets[] | select(.state == "uploaded" and .size > 0) | select(.digest | startswith("sha256:")) | (.digest[7:] + " *" + .name)' | LC_ALL=C sort)
+            if [[ "$expected" != "$published" ]]; then
+              echo "::error::Published assets in $repo differ from the verified installers and checksums."
+              return 1
+            fi
+          }
+          export GH_TOKEN="$SOURCE_TOKEN"
+          publish "$GITHUB_REPOSITORY" "${args[@]}" --generate-notes --notes-file release-note.txt
+          export GH_TOKEN="$PUBLIC_TOKEN"
+          publish "$PUBLIC_REPOSITORY" "${public[@]}" --notes-file public-note.txt
