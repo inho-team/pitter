@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CliDevices } from '../src/cli/cli-devices.js'
+import { openStore } from '../src/storage/store.js'
 import { rig } from './cli-fixture.js'
 
 const make = async () => {
@@ -68,6 +69,55 @@ test('deleting a device also removes its registration and code', async () => {
   expect(devices.verify(token)).toBeUndefined()
   expect(() => devices.claim(code)).toThrow(/code/i)
   expect(open().list()).toEqual([])
+})
+
+const idleLimit = 30 * 86_400_000
+
+test('an unused token expires exactly 30 days after registration', async () => {
+  const { devices, mini } = await make()
+  const { token } = devices.claim(devices.createCode(mini).code)
+  vi.advanceTimersByTime(idleLimit)
+  expect(devices.verify(token)).toBeUndefined()
+  expect(devices.list()[0]!.lastUsedAt).toBeNull()
+})
+
+test('successful use renews the 30-day window, but an expired token cannot renew it', async () => {
+  const { devices, mini } = await make()
+  const { token } = devices.claim(devices.createCode(mini).code)
+  for (let i = 0; i < 2; i++) {
+    vi.advanceTimersByTime(idleLimit - 1)
+    expect(devices.verify(token)?.hostId).toBe(mini)
+    expect(devices.list()[0]!.lastUsedAt).toBe(Date.now())
+  }
+  const lastUsedAt = Date.now()
+  vi.advanceTimersByTime(idleLimit)
+  expect(devices.verify(token)).toBeUndefined()
+  expect(devices.list()[0]!.lastUsedAt).toBe(lastUsedAt)
+})
+
+test('even an active token expires at 90 days after reopening and a fresh code still works', async () => {
+  const { devices, mini, dir, hosts } = await make()
+  const { token } = devices.claim(devices.createCode(mini).code)
+  const issued = Date.now()
+  for (const day of [25, 50, 75]) {
+    vi.setSystemTime(issued + day * 86_400_000)
+    expect(devices.verify(token)?.hostId).toBe(mini)
+  }
+  const limit = issued + 90 * 86_400_000
+  vi.setSystemTime(limit - 1)
+  expect(devices.verify(token)?.hostId).toBe(mini)
+  const store = openStore(dir)
+  try {
+    const reopened = new CliDevices(store, hosts)
+    const { code } = reopened.createCode(mini)
+    vi.setSystemTime(limit)
+    expect(reopened.verify(token)).toBeUndefined()
+    const replacement = reopened.claim(code)
+    expect(reopened.verify(token)).toBeUndefined()
+    expect(reopened.verify(replacement.token)?.hostId).toBe(mini)
+  } finally {
+    store.close()
+  }
 })
 
 test('the last use is written only once a minute', async () => {
