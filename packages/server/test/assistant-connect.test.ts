@@ -1,7 +1,8 @@
 import { statSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ConnectableAssistant } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { LookupError } from '../src/shared/errors.js'
 import type { AssistantActions } from '../src/external-assistants/actions.js'
 import { RelayAdapter } from '../src/external-assistants/adapter.js'
 import { ConnectedAssistants } from '../src/external-assistants/connected.js'
@@ -70,6 +71,21 @@ test('starting needs only a request, and a repeated request_id runs the work onc
   expect(a.get(next.task_id).status).toBe('running')
   expect(sent).toHaveLength(2)
   expect(a.list().tasks.map((t) => t.title)).toEqual(['Something else', 'Review the tests'])
+})
+
+test('a connected assistant can recover from a refused answer without sending twice', async () => {
+  const { actions, tasks, settle, sent } = await setup()
+  const a = actions()
+  const { task_id } = await a.start({ request: 'Review' })
+  settle('question', 'Which file?')
+  a.get(task_id)
+  vi.spyOn(tasks, 'send').mockRejectedValueOnce(new LookupError(502, 'Not sent'))
+  const reply = { task_id, answer: 'a.ts' }
+  await expect(a.answer(reply)).rejects.toThrow('Check the current question')
+  expect(a.get(task_id).question?.text).toBe('Which file?')
+  expect((await a.answer(reply)).status).toBe('running')
+  await expect(a.answer(reply)).rejects.toThrow('not waiting')
+  expect(sent).toHaveLength(2)
 })
 
 test('a question is answered once, and never one that the assistant has not read', async () => {
