@@ -4,7 +4,9 @@ Pitter is a local-first app for working with AI bots in chat. Start with the [fi
 
 Each desktop can [run a server or connect to one](docs/desktop.md). A phone uses one registered server at a time. Each server has its own SQLite database. Optional [computer sync](docs/peer-sync.md) shares selected records. Processes, permissions, and credentials stay local.
 
-## UI copy
+## Shared agent rules
+
+Follow the [issue and pull request rules](AGENTS.md#issues-and-pull-requests) below when choosing work, preparing PRs, and merging changes.
 
 Text the user sees follows the rules in [AGENTS.md](AGENTS.md), shared with Codex. The checklist and before/after examples are in [.claude/skills/ui-copy/SKILL.md](.claude/skills/ui-copy/SKILL.md).
 

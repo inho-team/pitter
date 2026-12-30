@@ -39,7 +39,7 @@ export function redact(text: string, counts: Counts = {}) {
     )
     .replace(/\b(?:authorization|(?:set-)?cookie)["']?[ \t]*[:=].*/gi, () => mark('header'))
     .replace(
-      /\b(?:[\w-]+[_-])?(?:key|token|secret|password)["']?[ \t]*[:=][ \t]*(?:"[^"\n]*"|'[^'\n]*'|[^\r\n]*)/gi,
+      /\b(?:[\w-]+[_-])?(?:key|token|secret|password|(?:device|user)[ _-]?code|(?:access|refresh)token)["']?[ \t]*[:=][ \t]*(?:"[^"\n]*"|'[^'\n]*'|[^\r\n]*)/gi,
       () => mark('secret'),
     )
     .replace(/\b[a-z]+:\/\/[^\s/]+@[^\s/]+/gi, () => mark('secret'))

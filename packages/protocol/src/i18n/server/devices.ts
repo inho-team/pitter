@@ -402,6 +402,7 @@ export const devices: Row[] = [
   ['user verified', '사용자 확인'],
   ['Could not verify the passkey (public key).', '패스키를 확인하지 못했다(공개키).'],
   // remote/push.ts
+  ['Could not send the test notification. Try again later.', '시험 알림을 보내지 못했어요. 잠시 후 다시 시도하세요.'],
   ['timed out', '시간 초과'],
   ['The push subscription is not in the right format.', '푸시 구독 형식이 맞지 않다.'],
   ['The app notification registration is not in the right format.', '앱 알림 등록 형식이 맞지 않다.'],
