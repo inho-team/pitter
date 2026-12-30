@@ -2,10 +2,10 @@
 
 [Documentation](README.md) · [Build and maintain Pitter](README.md#build-and-maintain-pitter)
 
-Search [open and closed issues](https://github.com/inho-team/pitter/issues?q=is%3Aissue) first. Add reproduction details to an existing report if the problem matches.
+Search [open and closed issues](https://github.com/inho-team/pitter-releases/issues?q=is%3Aissue) first. Add reproduction details to an existing report if the problem matches.
 
-- For a bug, use the [bug report form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml). Include the app version, platform, screen, steps, expected result, and actual result. Review [redaction guidance](bug-report-redaction.md). Remove personal data and secrets from text and attachments before posting.
-- For a feature, [open an issue](https://github.com/inho-team/pitter/issues/new) describing the task, what happens now, and what result you need. Include a short example with fictional data.
+- For a bug, use the [bug report form](https://github.com/inho-team/pitter-releases/issues/new?template=bug_report.yml). Include the app version, platform, screen, steps, expected result, and actual result. Review [redaction guidance](bug-report-redaction.md). Remove personal data and secrets from text and attachments before posting.
+- For a feature, [open an issue](https://github.com/inho-team/pitter-releases/issues/new) describing the task, what happens now, and what result you need. Include a short example with fictional data.
 
 ## Before preparing an external patch
 

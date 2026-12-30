@@ -15,8 +15,10 @@ import { createLaunch } from './launch.js'
 import { createSessions } from './sessions.js'
 
 function initialTeams() {
-  const teams = mockTeams()
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('soloChat'))
+  const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+  const lang = query.get('lang') === 'ko' ? 'ko' : 'en'
+  const teams = mockTeams(import.meta.env.VITE_PITTER_DEMO === '1' ? lang : undefined)
+  if (query.has('soloChat'))
     teams.members = teams.members.map((m) => {
       if (m.id !== 'm1') return m
       const copy = { ...m }
@@ -68,8 +70,8 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
-  seedWorkThread(channels, tickets)
   let flows = mockWorkflows(teams.members)
+  seedWorkThread(channels, tickets, flows.workflows)
   if (ctx.chat?.demo?.key === 'empty-list') {
     teams = { ...teams, members: teams.members.filter((member) => member.id === teams.assistantBot?.id), teams: [] }
     channels = emptyChannels()

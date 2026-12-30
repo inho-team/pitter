@@ -40,7 +40,8 @@ export const SubmitReport = z.strictObject({
 export type SubmitReport = z.infer<typeof SubmitReport>
 export const ReportReceipt = z.object({
   issueNumber: z.int().positive(),
-  issueUrl: z.string().regex(/^https:\/\/github\.com\/inho-team\/pitter\/issues\/[1-9]\d*$/),
+  // Computers that have not updated yet still report to the original repository.
+  issueUrl: z.string().regex(/^https:\/\/github\.com\/inho-team\/pitter(?:-releases)?\/issues\/[1-9]\d*$/),
 })
 export type ReportReceipt = z.infer<typeof ReportReceipt>
 

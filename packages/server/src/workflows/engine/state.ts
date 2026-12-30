@@ -155,7 +155,7 @@ export abstract class RunState {
     if (l.done || l.active.size > 0 || l.pending.size > 0) return
     if (l.followups) {
       const request = l.followups.take(this.o.teams.snapshot())
-      if (l.followups.stopped) l.run.followUpStop = l.followups.stopped
+      if (l.followups.stopped && l.run.followUpStop !== 'tooLong') l.run.followUpStop = l.followups.stopped
       if (request) {
         const { from, to, question, memberId } = request
         const id = 'follow-' + this.o.newId()

@@ -26,7 +26,7 @@ export function Composer(props: ComposerProps) {
     <div
       style={{
         padding: 'var(--composer-padding, 8px 16px 16px)',
-        maxWidth: 768,
+        maxWidth: 'var(--chat-width)',
         width: '100%',
         margin: '0 auto',
         boxSizing: 'border-box',

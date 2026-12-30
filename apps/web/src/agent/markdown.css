@@ -389,6 +389,9 @@
   overflow-wrap: anywhere;
 }
 .reasoning-text {
+  max-height: min(32vh, 20rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: var(--muted);
 }
 .sr-only {

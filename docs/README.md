@@ -1,6 +1,6 @@
 # Pitter documentation
 
-Start with [installation and your first chat](../README.md#english). For a particular version, check its [release notes and installers](https://github.com/inho-team/pitter/releases). The guides here describe the code on this branch.
+Start with [installation and your first chat](../README.md#english). For a particular version, check its [release notes and installers](https://github.com/inho-team/pitter-releases/releases). The guides here describe the code on this branch.
 
 ## Work with a bot
 

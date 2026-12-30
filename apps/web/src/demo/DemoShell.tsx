@@ -35,6 +35,8 @@ const en: typeof ko = {
   next: 'Next scenario',
   desktop: 'Desktop',
   mobile: 'Mobile web',
+  mobileView: 'Showing this scenario on a phone.',
+  desktopView: 'Showing this scenario on a computer.',
   light: 'Switch to light mode',
   dark: 'Switch to dark mode',
   skin: 'Skin',
@@ -110,12 +112,17 @@ function Preview({ view, next }: { view: View; next: () => void }) {
   useLayoutEffect(() => {
     const node = stage.current!
     if (typeof ResizeObserver === 'undefined') return
-    const resize = () => setScale(Math.min(1, node.clientWidth / width, node.clientHeight / height))
+    const resize = () =>
+      setScale(
+        view.viewport === 'mobile' && window.innerWidth <= 700
+          ? 1
+          : Math.min(1, node.clientWidth / width, node.clientHeight / height),
+      )
     const observer = new ResizeObserver(resize)
     observer.observe(node)
     resize()
     return () => observer.disconnect()
-  }, [width, height])
+  }, [width, height, view.viewport])
   return (
     <>
       {tour && (
@@ -140,6 +147,7 @@ function Preview({ view, next }: { view: View; next: () => void }) {
       )}
       <div className="demo-stage" ref={stage}>
         <iframe
+          data-viewport={view.viewport}
           ref={frame}
           onLoad={({ currentTarget }) => {
             if (!tour) return
@@ -324,7 +332,7 @@ function Display({ view, update }: { view: View; update: (patch: Partial<View>) 
 
 export function DemoShell() {
   const [view, setView] = useState(readView)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 700)
   const { item, lang, theme, skin } = view
   const t = lang === 'ko' ? ko : en
   const index = scenarios.indexOf(item)
@@ -380,20 +388,21 @@ export function DemoShell() {
           title={toggle}
           onClick={() => setCollapsed(!collapsed)}
         >
+          <span>{toggle}</span>
           {collapsed ? <ChevronDown /> : <ChevronUp />}
         </button>
       </header>
-      {!collapsed && item.key !== 'tour' && (
+      {item.key !== 'tour' && (
         <div className="demo-caption" aria-live="polite" aria-atomic="true">
           <strong>
             {index + 1} / {scenarios.length} · {item.group[lang]}
           </strong>
-          <span>{item.description[lang]}</span>
+          <span>{collapsed ? item.title[lang] : item.description[lang]}</span>
         </div>
       )}
       <Preview key={frameUrl(view)} view={view} next={() => choose(scenarios.find((s) => s.key === 'questions')!)} />
       <footer className="demo-meta">
-        <span>{view.viewport === 'mobile' ? t.mobile + ' · 390 × 844' : t.desktop + ' · 1440 × 900'}</span>
+        <span aria-live="polite">{view.viewport === 'mobile' ? t.mobileView : t.desktopView}</span>
         <span>
           {sha ? t.build + ' ' + sha.slice(0, 9) : t.local}{' '}
           {built && <time dateTime={built}>{built.slice(0, 16).replace('T', ' ')} UTC</time>}

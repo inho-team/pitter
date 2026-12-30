@@ -171,16 +171,17 @@ describe('text files', () => {
 
   test.skipIf(windows)('keeps permissions and line endings, and saves to the file a link points to', async () => {
     const s = await setup()
-    fs.writeFileSync(join(s.remote, 'real.conf'), 'a\r\n값\r\n')
-    // The umask would narrow a mode given at creation.
-    fs.chmodSync(join(s.remote, 'real.conf'), 0o640)
+    const real = join(s.remote, 'real.conf')
+    fs.writeFileSync(real, 'a\r\n값\r\n', { mode: 0o640 })
+    fs.chmodSync(real, 0o640)
+    expect(fs.statSync(real).mode & 0o777).toBe(0o640)
     fs.symlinkSync('real.conf', join(s.remote, 'link.conf'))
     const { body: file } = await read(s, 'link.conf')
     expect(file.text).toBe('a\r\n값\r\n')
     const r = await save(s, { path: file.path, text: 'b\r\n', base: file.hash })
     expect(r.body).toMatchObject({ state: 'saved', file: { text: 'b\r\n' } })
-    expect(fs.readFileSync(join(s.remote, 'real.conf'), 'utf8')).toBe('b\r\n')
-    expect(fs.statSync(join(s.remote, 'real.conf')).mode & 0o777).toBe(0o640)
+    expect(fs.readFileSync(real, 'utf8')).toBe('b\r\n')
+    expect(fs.statSync(real).mode & 0o777).toBe(0o640)
     expect(fs.lstatSync(join(s.remote, 'link.conf')).isSymbolicLink()).toBe(true)
     expect(parts(s.remote)).toEqual([])
     // Saves again from the mark after the save.

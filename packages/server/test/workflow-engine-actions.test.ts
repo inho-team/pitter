@@ -149,7 +149,7 @@ test('passes the review comments to the assignee for fixes and completes the reg
   expect(r.runs()[0]?.status).toBe('done')
   expect(r.runs()[0]?.replies?.at(-1)?.text).toContain('Re-review passed')
 })
-test.each(['There is a problem', '[수정 2]\nOut of scope', '[수정 1]'])(
+test.each(['There is a problem', '[수정 2]\nOut of scope', '[수정 1]', '[FIX 0]\nInvalid', '[FIX 1]', '[P**ASS]'])(
   'refuses an ambiguous or disallowed review result: %s',
   async (answer) => {
     const r = reviewRig(['First draft', 'Verified', answer])
@@ -166,4 +166,22 @@ test('when it still fails after three fixes, it is not completed', async () => {
   expect(r.runs()[0]?.status).toBe('failed')
   expect(r.runs()[0]?.reworks).toHaveLength(3)
   expect(r.order).toHaveLength(12)
+})
+
+test('English review verdicts repeat only the designated work and pass re-review', async () => {
+  const r = reviewRig(['Draft', 'Verified', '[FIX 1]\nInput error', 'Fixed', 'Verified', '[PASS]\nChecked'])
+  r.engine.start(r.id)
+  await flush()
+  await flush()
+  expect(r.order).toEqual(['m1@wt', 'm2@wt', 'm2@wt', 'm1@wt', 'm2@wt', 'm2@wt'])
+  expect(r.runs()[0]?.status).toBe('done')
+})
+test.each(['[STOP]', '[중단]'])('ends review on %s without dispatching another step', async (marker) => {
+  const answer = marker + '\nCannot verify.'
+  const r = reviewRig(['Draft', 'Verified', answer])
+  r.engine.start(r.id)
+  await flush()
+  expect(r.runs()[0]?.status).toBe('canceled')
+  expect(r.runs()[0]?.replies?.at(-1)?.text).toBe(answer)
+  expect(r.order).toHaveLength(3)
 })
