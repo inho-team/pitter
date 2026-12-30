@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { TEAM_WORKFLOWS } from './team.js'
+import { TEAM_WORKFLOWS, type Team } from './team.js'
 import { ticketKey, type Ticket } from './ticket.js'
 
 export const NODE_GROUPS = ['trigger', 'agent', 'flow', 'human', 'action'] as const
@@ -169,6 +169,28 @@ export const CHECK_OPTIONS = ['Approve', 'Reject'] as const
 export function unrunnable(wf: Pick<Workflow, 'nodes'>): WorkflowNode[] {
   const off = new Set<string>(NODE_KINDS.filter((k) => !k.runnable).map((k) => k.kind))
   return wf.nodes.filter((n) => off.has(n.kind))
+}
+
+export function canRunInChat(w: Workflow, memberId: string, teams: Team[]) {
+  return (
+    w.on &&
+    !!w.chatRule?.trim() &&
+    !unrunnable(w).length &&
+    (w.scope === 'member'
+      ? w.ownerId === memberId
+      : teams.some((t) => t.id === w.ownerId && t.memberIds.includes(memberId))) &&
+    w.nodes.some((n) => n.kind === 'trigger.manual' || n.kind === 'trigger.schedule') &&
+    w.nodes.some((n) => n.kind.startsWith('agent.'))
+  )
+}
+
+export function hasFinalReview(w: Workflow) {
+  return w.nodes.some(
+    (n) =>
+      Array.isArray(n.config.reviewTargets) &&
+      n.config.reviewTargets.length > 0 &&
+      !w.edges.some((e) => e.from === n.id),
+  )
 }
 
 /** Order of the mobile step list: breadth first from the trigger. Edges to nodes already seen (going back) are not followed again. */
