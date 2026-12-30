@@ -8,20 +8,20 @@ export function registerAgentLayoutTests() {
   // Measurements from the agent tab mockup (01-design-mockup section 4.2). Opens a sample session from the mock API.
   test('the agent tab matches the mockup measurements', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto('/?mock=1&lang=en')
+    await page.goto('/?mock=1&lang=en&chatWidth=comfortable')
     await page.getByRole('button', { name: 'Bots', exact: true }).click()
     // Sample session a1 is linked to the member Seoha.
     await page.locator('[data-member="m1"] button').first().click()
     await expect(page.locator('[data-item="tool"]')).toBeVisible()
-    // The body and composer grow up to 1100. In a 1600 window they fill the middle left between the side panels.
+    // The comfortable column is 768px including the composer gutters.
     const c = (await page.locator('[data-composer]').boundingBox())!
-    expect(c.width).toBe(878)
+    expect(c.width).toBe(736)
     const status = (await page.locator('footer').boundingBox())!
     expect(status.y - (c.y + c.height)).toBe(16)
     // Text sits 5px inside the composer so both line up.
     const answer = (await page.locator('[data-item="answer"]').first().boundingBox())!
     expect(answer.x - c.x).toBe(5)
-    expect(answer.width).toBe(848)
+    expect(answer.width).toBe(726)
     const style = (sel: string) =>
       page
         .locator(sel)

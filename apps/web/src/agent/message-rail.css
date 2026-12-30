@@ -6,6 +6,16 @@
     padding-right: 41px !important;
   }
 }
+@container transcript (min-width: 798px) and (max-width: 1053px) {
+  [data-chat-width='wide'] .transcript-viewport [role='log'] {
+    padding-right: 41px !important;
+  }
+}
+@container transcript (min-width: 798px) {
+  [data-chat-width='full'] .transcript-viewport [role='log'] {
+    padding-right: 41px !important;
+  }
+}
 .message-rail {
   letter-spacing: 0.16px;
   font-family:

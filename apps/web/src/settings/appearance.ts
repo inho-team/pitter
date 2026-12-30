@@ -6,6 +6,7 @@ export function applyAppearance(root: HTMLElement, s: PitterSettings, prefersLig
   root.classList.toggle('reduce-effects', s.reduceVisualEffects)
   root.classList.toggle('light', light)
   root.dataset.skin = s.skin
+  root.dataset.chatWidth = s.nativeChatWidth
   // 설치한 앱(PWA)의 상태 표시줄과 데스크톱 창의 바탕도 스킨을 따른다.
   root.ownerDocument
     .querySelector('meta[name="theme-color"]')
