@@ -58,6 +58,14 @@ GitHub Releases still distributes the unsigned NSIS installer. ZIP and NSIS reta
 
 **Stage 2 is deferred pending the owner's decision.** Revisit direct EXE signing if account, policy or certification blocks the Store route, or if rising direct downloads and reported SmartScreen blocks justify the expense. No provider, purchase or signing change is approved. Record the date, evidence, eligibility, cost and owner decision here before closing #430.
 
+## macOS self-update
+
+Choosing **Update** on macOS checks the downloaded disk image again and copies the app next to the installed one. The copy must have a valid signature from the same team as the running app, Apple notarization, the Pitter app identifier and the offered version. Pitter then quits, replaces itself and opens again. The previous app is kept in a hidden `.pitter-update-*` folder beside it until the new version has loaded its first window. If macOS cannot open the new app, the previous one is put back.
+
+Pitter opens the disk image instead, as earlier versions did, when it cannot write to its own folder, runs from a disk image or a quarantined location, has no Developer ID signature, or already failed to install that version. Versions without this change also need one manual installation.
+
+Before a release, upgrade from the previous signed build on Apple Silicon and Intel, and from the Intel build under Rosetta. Confirm that the new version opens and that macOS does not ask for keychain access.
+
 ## Recover a previous version
 
 Save your work and back up the app data before reinstalling. An older version may not understand a newer database. Restoring the executable does not restore the database. If startup reports an unsupported database version, quit and use a compatible build. Keep the original data and any quarantined database intact.

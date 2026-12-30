@@ -180,7 +180,7 @@ export const common = {
   'appUpdate.confirmTitle': '지금 재시작할까요?',
   'appUpdate.confirmBody': '실행 중인 터미널 {terminals}개, 에이전트 {agents}개가 있어요.',
   'appUpdate.unsaved': '탭 {count}개에 저장하지 않은 변경 사항이 있어요. 재시작하기 전에 저장해 주세요.',
-  'appUpdate.mac': '설치 화면이 열려요. Pitter를 종료하고 응용 프로그램 폴더로 옮긴 뒤 다시 여세요.',
+  'appUpdate.mac': 'Pitter가 종료되고, 업데이트를 설치한 뒤 다시 열려요.',
   'appUpdate.rosetta': '이번 업데이트를 설치하면 Rosetta 대신 Apple Silicon용 앱을 사용하게 돼요.',
   'appUpdate.restart': '재시작',
   'appUpdate.cancel': '취소',
