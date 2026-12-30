@@ -134,6 +134,15 @@ async function start(
   return { dataDir, server, stop, runs, logs, daemons, ask, ui, serves, base, add, install, claim, devices }
 }
 
+test('CLI registration rejects 4097 bytes without spending the code and accepts 4096 bytes', async () => {
+  const t = await start()
+  const { code } = await t.install(await t.add('mini'))
+  const body = JSON.stringify({ code }).padEnd(4096)
+  const claim = (body: string) => phoneFetch(`${t.base()}/claim`, { method: 'POST', body })
+  expect((await claim(body + ' ')).status).toBe(413)
+  expect((await claim(body)).status).toBe(200)
+})
+
 test('opens when a code is made, and closes when there is neither a registration nor a code', async () => {
   const t = await start()
   const mini = await t.add('mini')
