@@ -55,7 +55,8 @@ export function hosts(
     },
     adminLock: {
       status: () => ctx.call('/api/v1/admin-lock'),
-      setPin: (pin) => ctx.call('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin }) }),
+      setPin: (pin, currentPin) =>
+        ctx.call('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin, currentPin }) }),
       clearPin: () => ctx.call('/api/v1/admin-lock/pin', { method: 'DELETE' }),
       reset: (id) => ctx.call(`/api/v1/admin-lock/devices/${encodeURIComponent(id)}/reset`, { method: 'POST' }),
     },

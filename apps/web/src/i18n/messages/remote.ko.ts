@@ -198,6 +198,8 @@ export const remote = {
     '연속되거나 반복되는 숫자와 흔한 조합을 피해 6~12자리로 정하세요. 한 번 풀면 그 기기에서 10분 동안 이어지고, 5번 틀리면 잠겨요.',
   'lock.passkeysStay': 'PIN을 바꿔도 등록한 Face ID·지문은 그대로 통해요. 막으려면 폰 목록에서 그 기기를 지워 주세요.',
   'lock.recheck': '잠금 풀고 다시 확인',
+  'lock.current': '현재 PIN',
+  'lock.checkCurrent': '현재 PIN을 확인하고 다시 시도해 주세요.',
   'lock.new': '새 PIN',
   'lock.again': '새 PIN 다시',
   'lock.save': '저장',

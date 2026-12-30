@@ -1,5 +1,6 @@
 import {
   AdminPin,
+  AdminPinUpdate,
   strongAdminPin,
   CloudflarePatch,
   CUT_HEADER,
@@ -24,10 +25,15 @@ const json = (c: Context) => c.req.json<unknown>().catch(() => null)
 export function mountAdminLockRoutes(app: Hono, lock: AdminLock): void {
   app.get('/api/v1/admin-lock', (c) => c.json(lock.status()))
   app.put('/api/v1/admin-lock/pin', async (c) => {
-    const body = AdminPin.safeParse(await json(c))
+    const body = AdminPinUpdate.safeParse(await json(c))
     if (!body.success) return refuse(c, 400, 'bad_request', 'The PIN must be 6 to 12 digits.')
     if (!strongAdminPin(body.data.pin)) return refuse(c, 400, 'bad_request', 'Choose a less predictable PIN.')
-    await lock.setPin(body.data.pin)
+    try {
+      await lock.setPin(body.data.pin, body.data.currentPin)
+    } catch (e) {
+      if (e instanceof LockRefused) return refuse(c, 403, e.code, e.message)
+      throw e
+    }
     return c.json(lock.status())
   })
   app.delete('/api/v1/admin-lock/pin', (c) => {

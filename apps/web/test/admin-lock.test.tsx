@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { ApiFailure } from '../src/api/api-failure.js'
 import { AdminGate } from '../src/admin/AdminGate.js'
 import { AdminLockSection } from '../src/admin/AdminLockSection.js'
 import { UnlockSheet } from '../src/admin/UnlockSheet.js'
@@ -98,6 +99,7 @@ test('in the Mac window the PIN must be entered twice the same to be set, and ca
   show(<AdminLockSection api={fake.client.adminLock} names={{}} />)
   await flush()
   await press('PIN 정하기')
+  expect(screen.queryByLabelText('현재 PIN')).toBeNull()
   type('새 PIN', '123456')
   expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).disabled).toBe(true)
   type('새 PIN', '12345')
@@ -146,4 +148,27 @@ test('changing the PIN says that registered Face ID and fingerprint keep working
   await flush()
   await press('PIN 바꾸기')
   expect(screen.getByText(NOTE)).toBeTruthy()
+})
+
+test('the Mac window requires the current PIN and sends it with the new PIN', async () => {
+  const fake = fakeClient()
+  const setPin = vi.spyOn(fake.client.adminLock, 'setPin')
+  show(<AdminLockSection api={fake.client.adminLock} names={{}} />)
+  await flush()
+  await press('PIN 바꾸기')
+  type('새 PIN', '905271')
+  type('새 PIN 다시', '905271')
+  await press('저장')
+  expect(setPin).not.toHaveBeenCalled()
+  setPin.mockRejectedValueOnce(new ApiFailure({ code: 'pin_wrong', message: 'Check your current PIN and try again.' }))
+  type('현재 PIN', '839215')
+  await press('저장')
+  expect(screen.getByRole('alert').textContent).toBe('현재 PIN을 확인하고 다시 시도해 주세요.')
+  expect((screen.getByLabelText('현재 PIN') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('새 PIN') as HTMLInputElement).value).toBe('905271')
+  type('현재 PIN', '482913')
+  await press('저장')
+  expect(setPin).toHaveBeenCalledWith('905271', '482913')
+  await press('PIN 바꾸기')
+  expect((screen.getByLabelText('현재 PIN') as HTMLInputElement).value).toBe('')
 })

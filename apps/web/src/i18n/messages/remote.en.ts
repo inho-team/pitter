@@ -202,6 +202,8 @@ export const remote = {
   'lock.passkeysStay':
     'Face ID and fingerprints already set up keep working after you change the PIN. To block a device, remove it from the phone list.',
   'lock.recheck': 'Unlock to check again',
+  'lock.current': 'Current PIN',
+  'lock.checkCurrent': 'Check your current PIN and try again.',
   'lock.new': 'New PIN',
   'lock.again': 'New PIN again',
   'lock.save': 'Save',
