@@ -1,6 +1,6 @@
 import { Check, Wrench as WrenchIcon } from 'lucide-react'
 import type { AgentItem } from '@pitter/protocol'
-import { createContext, useContext, memo, useState, type ReactNode } from 'react'
+import { createContext, useContext, memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown, FileIcon, GlobeIcon, PencilIcon, SearchIcon, TerminalIcon, ThoughtIcon } from '../theme/icons.js'
 import { Markdown } from './LazyMarkdown.js'
@@ -158,6 +158,39 @@ function State({ state }: { state: Tool['state'] }) {
   )
 }
 
+function ReasoningBody({ text, live }: { text: string; live: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const follow = useRef(live)
+  // Lazy Markdown can change height after the last text update.
+  useLayoutEffect(() => {
+    const node = box.current
+    if (!node || !content.current || typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(() => {
+      if (follow.current) node.scrollTop = node.scrollHeight
+    })
+    observer.observe(content.current)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const node = box.current
+    if (node && follow.current) node.scrollTop = node.scrollHeight
+  }, [text])
+  return (
+    <div
+      className="tool-detail reasoning-text"
+      ref={box}
+      onScroll={({ currentTarget: el }) => {
+        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+      }}
+    >
+      <div ref={content}>
+        <Markdown text={text} />
+      </div>
+    </div>
+  )
+}
+
 export function Reasoning({ text, live }: { text?: string | undefined; live: boolean }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -171,11 +204,7 @@ export function Reasoning({ text, live }: { text?: string | undefined; live: boo
       >
         {t(live ? 'agent.thinking' : 'agent.thought')}
       </Line>
-      {open && text && (
-        <div className="tool-detail reasoning-text">
-          <Markdown text={text} />
-        </div>
-      )}
+      {open && text && <ReasoningBody text={text} live={live} />}
     </div>
   )
 }

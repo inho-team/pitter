@@ -405,6 +405,10 @@ function transcriptExample(kind: string | null): MockChat | undefined {
 }
 
 function interactionExample(kind: string | null): MockChat | undefined {
+  if (kind === 'long-reasoning') {
+    const text = Array.from({ length: 60 }, (_, i) => `Reviewing change ${i + 1} of 60.`).join('\n\n')
+    return { items: [user, { id: 'r1', revision: 1, kind: 'reasoning', text }], working: true }
+  }
   if (kind === 'question-queue') return { items: [...work, questions[3]!], working: true, queue }
   if (kind === 'question-fit')
     return {

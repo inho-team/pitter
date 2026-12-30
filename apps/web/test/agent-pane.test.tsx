@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, onTestFinished } from 'vitest'
 import { createPitterStore, usePitter, type AgentTab } from '../src/api/store.js'
 import { AgentItems } from '../src/agent/AgentItems.js'
-import { groupTools } from '../src/agent/ToolLines.js'
+import { groupTools, Reasoning } from '../src/agent/ToolLines.js'
 import { AgentPane } from '../src/agent/AgentPane.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
@@ -383,4 +383,29 @@ test('shows reset and retries just the failed turn without replaying user text',
   expect(request).not.toHaveProperty('text')
   if (request?.type === 'agent.retryLimit')
     await act(async () => fake.emit({ v: 1, type: 'agent.done', reqId: request.reqId }))
+})
+
+test('live reasoning follows new text until the reader scrolls up and resumes at the bottom', () => {
+  const view = (text: string, live = true) => (
+    <I18nProvider lang="en">
+      <Reasoning text={text} live={live} />
+    </I18nProvider>
+  )
+  const { container, rerender } = render(view('First'))
+  fireEvent.click(screen.getByRole('button'))
+  const box = container.querySelector<HTMLDivElement>('.reasoning-text')!
+  Object.defineProperties(box, { scrollHeight: { value: 800 }, clientHeight: { value: 200 } })
+  rerender(view('Next'))
+  expect(box.scrollTop).toBe(800)
+  box.scrollTop = 50
+  fireEvent.scroll(box)
+  rerender(view('More'))
+  expect(box.scrollTop).toBe(50)
+  box.scrollTop = 600
+  fireEvent.scroll(box)
+  rerender(view('Done', false))
+  expect(box.scrollTop).toBe(800)
+  fireEvent.click(screen.getByRole('button'))
+  fireEvent.click(screen.getByRole('button'))
+  expect(container.querySelector('.reasoning-text')!.scrollTop).toBe(0)
 })
