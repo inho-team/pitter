@@ -1,11 +1,16 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readdirSync, readFileSync, existsSync, globSync } from 'node:fs'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 test('build and launch without the retired connector or source archive', () => {
   for (const file of [
     'packages/orca-client/package.json',
+    'spikes/b0-orca/package.json',
+    'spikes/b2-git-probe/probe.ts',
+    'spikes/settings-probe/probe.ts',
     'packages/server/src/orca/client.ts',
     'scripts/orca-source.mjs',
     '.github/actions/orca-archive/action.yml',
@@ -52,7 +57,7 @@ test('build and launch without the retired connector or source archive', () => {
   }
 })
 
-import { checkContent } from './check-independent-artifacts.mjs'
+import { checkContent, scan } from './check-independent-artifacts.mjs'
 test('rejects imports, archive downloads and renamed helpers', () => {
   for (const source of [
     "await import('orca/runtime')",
@@ -89,4 +94,13 @@ test('server fixtures cannot silently pass providers through the retired connect
     const source = readFileSync(join(root, file), 'utf8')
     assert.doesNotMatch(source, /\b(?:orcaEnabled|fakeOrca)\b/, file)
   }
+})
+
+test('checks native output even inside a windows-target directory', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'pitter-artifacts-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const target = join(root, 'windows-target')
+  await mkdir(target)
+  await writeFile(join(target, 'helper.exe'), Buffer.from('orca-terminal-host.exe', 'utf16le'))
+  await assert.rejects(scan(root), /Retired component/)
 })

@@ -113,10 +113,5 @@
     "file": "packages/server/src/knowledge/reader/main.ts",
     "expression": "process as unknown as { parentPort?: ParentPort }",
     "reason": "Electron 유틸리티 프로세스의 선택적 부모 포트를 읽는다."
-  },
-  {
-    "file": "spikes/b0-orca/src/orca-runtime.ts",
-    "expression": "@ts-ignore import * as bundle from '../out/orca.mjs'",
-    "reason": "고정된 Orca 번들이 별도 타입 선언을 제공하지 않는다."
   }
 ]

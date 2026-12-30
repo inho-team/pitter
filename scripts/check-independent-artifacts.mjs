@@ -15,13 +15,13 @@ export function checkContent(name, data) {
   if (match) throw new Error('Retired component in ' + name + ' (' + match[0] + ')')
 }
 
-async function scan(root) {
+export async function scan(root) {
   let count = 0
   for (const item of await readdir(root, { withFileTypes: true })) {
     const path = join(root, item.name)
     checkContent(path, item.name)
     if (item.isDirectory()) {
-      if (item.name !== 'windows-target') count += await scan(path)
+      count += await scan(path)
       continue
     }
     if (item.isSymbolicLink()) continue
