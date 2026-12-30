@@ -1,3 +1,4 @@
+import { mountArchive } from './cli-archive.js'
 import { mountProjectCli } from '../cli/cli-projects.js'
 import { mountAgentUsage } from './cli-usage.js'
 import { localGameCli } from '../game/game-routes.js'
@@ -34,12 +35,14 @@ export function localCli(
     game,
     approveLocalProject,
   }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject'> = {},
+  store?: import('../storage/store.js').Store,
 ) {
   const app = new Hono()
   if (game) app.route('/', localGameCli(game, token))
   else localGame(app, token, cli.approvals, log)
   const reviews = new ReviewService(hosts, deps)
   for (const path of [
+    '/archive/*',
     '/export',
     '/agent-usage',
     '/git/*',
@@ -55,6 +58,7 @@ export function localCli(
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  if (store) mountArchive(app, store, hosts)
   app.get('/export', (c) => {
     c.header('Cache-Control', 'no-store')
     c.header('Content-Type', 'application/x-ndjson')

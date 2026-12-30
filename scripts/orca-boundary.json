@@ -360,7 +360,7 @@
   "packages/server/src/hosts/machine-routes.ts import ../orca/client.js": 1,
   "packages/server/src/hosts/shell-settings.ts cli orca": 1,
   "packages/server/src/hosts/shell-settings.ts import ../orca/orca-deps.js": 1,
-  "packages/server/src/index.ts import ./orca/orca-deps.js": 1,
+  "packages/server/src/index.ts import ./orca/adapter.js": 1,
   "packages/server/src/kibitzer/judge.ts import ../orca/client.js": 1,
   "packages/server/src/orca/adapter.ts env PITTER_ORCA": 1,
   "packages/server/src/orca/client.ts import @pitter/orca-client": 1,
