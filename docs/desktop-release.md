@@ -60,7 +60,7 @@ GitHub Releases still distributes the unsigned NSIS installer. ZIP and NSIS reta
 
 ## macOS self-update
 
-Choosing **Update** on macOS checks the downloaded disk image again and copies the app next to the installed one. The copy must have a valid signature from the same team as the running app, Apple notarization, the Pitter app identifier and the offered version. Pitter then quits, replaces itself and opens again. The previous app is kept in a hidden `.pitter-update-*` folder beside it until the new version has loaded its first window. If macOS cannot open the new app, the previous one is put back.
+Choosing **Update** on macOS checks the downloaded disk image again and copies the app next to the installed one. The copy must have a valid signature from the same team as the running app, Apple notarization, the Pitter app identifier and the offered version. Pitter then quits, replaces itself and opens again. The previous app is kept in a hidden `.pitter-update-*` folder beside it until the new version has loaded its first window. If macOS cannot open the new app, the previous one is put back. Going back from the unsaved changes question cancels the installation.
 
 Pitter opens the disk image instead, as earlier versions did, when it cannot write to its own folder, runs from a disk image or a quarantined location, has no Developer ID signature, or already failed to install that version. Versions without this change also need one manual installation.
 

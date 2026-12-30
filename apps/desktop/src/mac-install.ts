@@ -44,12 +44,14 @@ export const requirement = (team: string) =>
  */
 export const REOPEN = `
 i=0
-while kill -0 "$1" 2>/dev/null && [ "$i" -lt 300 ]; do sleep 0.2; i=$((i+1)); done
+while kill -0 "$1" 2>/dev/null && [ "$i" -lt 300 ]; do /bin/sleep 0.2; i=$((i+1)); done
 /usr/bin/open "$2" && exit 0
 [ -d "$3/old.app" ] || exit 1
 /bin/mv "$2" "$3/failed.app" && /bin/mv "$3/old.app" "$2" && /usr/bin/open "$2"
 `
 
+// The script is fixed and the paths are only positional arguments, so the shell never parses them.
+// It inherits the environment on purpose: open passes it on, and the new app starts like the old one did.
 function reopen(bundle: string, dir: string) {
   spawn('/bin/sh', ['-c', REOPEN, 'pitter-update', String(process.pid), bundle, dir], {
     cwd: '/',
@@ -73,6 +75,7 @@ export type MacInstallDeps = {
 export function macInstaller({ file, execPath = process.execPath, run = runTool, open = reopen }: MacInstallDeps) {
   const bundle = replaceableBundle(execPath)
   let ready: { version: string; dir: string } | undefined
+  let stayed: (() => void) | undefined
 
   function read(): State | undefined {
     try {
@@ -191,8 +194,20 @@ export function macInstaller({ file, execPath = process.execPath, run = runTool,
   /** The offer changed. The copy is deleted at the next launch. */
   function forget() {
     ready = undefined
+    stayed = undefined
   }
 
-  return { prepare, swap, finish, forget }
+  /** What to do if the user cancels the quit that would have installed the update. */
+  function onStay(run: () => void) {
+    stayed = run
+  }
+  /** The user cancelled quitting. A later quit must not replace and reopen the app by surprise. */
+  function stay() {
+    const run = stayed
+    forget()
+    run?.()
+  }
+
+  return { prepare, swap, finish, forget, onStay, stay }
 }
 export type MacInstaller = ReturnType<typeof macInstaller>

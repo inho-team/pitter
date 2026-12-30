@@ -330,21 +330,28 @@ test('a missing signature invalidates the previous offer before another download
 })
 
 function fakeInstaller(prepare: MacInstaller['prepare']) {
-  return { prepare: vi.fn(prepare), swap: vi.fn(), finish: vi.fn(async () => {}), forget: vi.fn() }
+  return {
+    prepare: vi.fn(prepare),
+    swap: vi.fn(),
+    finish: vi.fn(async () => {}),
+    forget: vi.fn(),
+    onStay: vi.fn(),
+    stay: vi.fn(),
+  }
 }
 test('macOS quits to replace itself, and offers the update again if the user stays', async () => {
   const installer = fakeInstaller(async () => true)
   const { check, news } = setup('darwin', 'abc', 'completed', installer)
   await check(true)
   await check.act('download', '1.1.0')
-  vi.useFakeTimers()
   await check.act('install', '1.1.0')
   expect(installer.prepare).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('pitter-mac-arm64.dmg'), '1.1.0')
   expect(fake.quit).toHaveBeenCalledOnce()
   expect(fake.openPath).not.toHaveBeenCalled()
   expect(news.at(-1)?.phase).toBe('installing')
-  await vi.advanceTimersByTimeAsync(10_000)
+  installer.onStay.mock.calls[0]![0]()
   expect(news.at(-1)?.phase).toBe('verified')
+  await expect.poll(() => readdirSync(dir)).not.toContain('pending-update.txt')
   check.confirm()
   expect(installer.finish).toHaveBeenCalledOnce()
 })

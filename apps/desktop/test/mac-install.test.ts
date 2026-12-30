@@ -170,6 +170,21 @@ test('never deletes a folder outside the staging area, whatever the record says'
   expect(existsSync(other)).toBe(true)
 })
 
+test('going back from quitting drops the copy, so a later quit does not install it', async () => {
+  const { installer, open } = setup()
+  const back = vi.fn()
+  await installer.prepare('/image.dmg', '1.1.0')
+  installer.onStay(back)
+  installer.stay()
+  installer.stay()
+  installer.swap()
+  expect(back).toHaveBeenCalledOnce()
+  expect(open).not.toHaveBeenCalled()
+  expect(versionAt(bundle)).toBe('1.0.0')
+  expect(await installer.prepare('/image.dmg', '1.1.0')).toBe(true)
+  expect(staged()).toHaveLength(1)
+})
+
 /** Runs the real script with a stand-in for open that succeeds only for the given version. */
 function reopen(opens: string) {
   const dir = join(apps, '.pitter-update-abcdef')
@@ -182,7 +197,8 @@ function reopen(opens: string) {
   rmSync(bundle, { recursive: true })
   makeApp(bundle, '1.1.0')
   const gone = execFileSync('/bin/sh', ['-c', 'echo $$'], { encoding: 'utf8' }).trim()
-  execFileSync('/bin/sh', ['-c', REOPEN.replaceAll('/usr/bin/open', stub), 'x', gone, bundle, dir])
+  execFileSync('/bin/sh', ['-c', REOPEN.replaceAll('/usr/bin/open', stub), 'x', gone, bundle, dir], { cwd: root })
+  expect(existsSync(join(root, 'ran'))).toBe(false)
   return readFileSync(log, 'utf8').trim().split('\n')
 }
 test.skipIf(process.platform === 'win32')('opens the new app after Pitter exits', () => {
@@ -190,6 +206,14 @@ test.skipIf(process.platform === 'win32')('opens the new app after Pitter exits'
   expect(versionAt(bundle)).toBe('1.1.0')
 })
 test.skipIf(process.platform === 'win32')('goes back to the old app if the new one does not open', () => {
+  expect(reopen('1.0.0')).toEqual(['1.1.0', '1.0.0'])
+  expect(versionAt(bundle)).toBe('1.0.0')
+})
+test.skipIf(process.platform === 'win32')('the shell does not run anything written in the path', () => {
+  apps = join(root, `a "$(touch ran)" \`touch ran\`; touch ran; 'b'`)
+  mkdirSync(apps)
+  bundle = join(apps, 'Pitter.app')
+  makeApp(bundle, '1.0.0')
   expect(reopen('1.0.0')).toEqual(['1.1.0', '1.0.0'])
   expect(versionAt(bundle)).toBe('1.0.0')
 })

@@ -134,6 +134,7 @@ let server: PitterServer | undefined
 let win: BrowserWindow | undefined
 let quitting = false
 let leave: ReturnType<typeof guardLeave> | undefined
+let update: ReturnType<typeof startUpdates> | undefined
 const sessionToken = randomBytes(32).toString('hex')
 const stateFile = () => join(app.getPath('userData'), 'window-state.json')
 const webRoot = () => (app.isPackaged ? join(process.resourcesPath, 'web') : join(here, '../../web/dist'))
@@ -312,6 +313,7 @@ function showWindow(checksTarget?: string, query?: string): void {
     ko,
     quitting: () => quitting,
     stay: () => void (quitting = false),
+    back: () => update?.stay(),
     quit: () => app.quit(),
     show: () => void (hidden || showWindow()),
   })
@@ -389,7 +391,7 @@ void app
 async function startDesktop() {
   installMainPermissions(session.defaultSession, () => win?.webContents, origin)
   const modeItems = startupModeItems(remote, remoteFile, ko)
-  const update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
+  update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
   const caffeinate = createCaffeinate({

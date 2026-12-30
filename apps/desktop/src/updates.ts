@@ -111,7 +111,10 @@ function updateDialogs({
       pending = true
       if (replaces) {
         // The app is replaced on the quit event. If the user stays to save something, offer the update again.
-        setTimeout(() => report(update, 'verified'), QUIT_LIMIT).unref()
+        installer?.onStay(() => {
+          void rm(receipt, { force: true }).catch(() => {})
+          report(update, 'verified')
+        })
         app.quit()
       } else if (mac) {
         await openImage(update, file)
@@ -196,9 +199,6 @@ function updateDialogs({
   }
   return { ask, install, offerReleases, offerRollback, confirm }
 }
-
-/** Quitting takes at most five seconds (boundedQuit). After this, the user must have cancelled it. */
-const QUIT_LIMIT = 10_000
 
 async function saveInstaller(
   update: Update,
@@ -498,5 +498,6 @@ export function startUpdates(
     reset: check.reset,
     confirm: check.confirm,
     rollback: () => void check.rollback(),
+    stay: () => installer?.stay(),
   })
 }
