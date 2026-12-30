@@ -134,8 +134,47 @@ test('pressing Esc returns focus to Pitter', { timeout: 60_000 }, async () => {
 
 test('a version that fails to run keeps the current one, and the command says why', { timeout: 60_000 }, async () => {
   await openBox()
-  await save('Broken', 'export default () => { nope.x = 1 }')
-  await win.getByRole('alert').getByText('nope is not defined').waitFor({ timeout: 20_000 })
+  // Start before save so a fast replacement frame cannot report its error before we listen.
+  const trace = await win.evaluateHandle(() => {
+    const start = performance.now()
+    const events: { kind: string; ms: number }[] = []
+    const frames = () => [...document.querySelectorAll<HTMLIFrameElement>('.scene-pane iframe.scene-frame')]
+    const listen = (e: MessageEvent) => {
+      const kind = (e.data as { pitterScene?: { kind?: unknown } } | null)?.pitterScene?.kind
+      if (kind !== 'loaded' && kind !== 'ready' && kind !== 'error') return
+      if (events.length < 12 && frames().some((f) => f.contentWindow === e.source))
+        events.push({ kind, ms: Math.round(performance.now() - start) })
+    }
+    window.addEventListener('message', listen)
+    return (failed: boolean) => {
+      window.removeEventListener('message', listen)
+      if (!failed) return
+      const version = document.querySelector<HTMLSelectElement>('.scene-bar select')?.value
+      const front = frames().map(({ dataset: { front } }) => (front === 'true' || front === 'false' ? front : null))
+      const alert = document.querySelector('.scene-problem[role=alert] code')?.textContent
+      // Other errors may include local paths. Only emit messages known to this fixture.
+      return {
+        version: version && /^\d+$/.test(version) ? version : null,
+        count: front.length,
+        front,
+        alert:
+          alert && !['nope is not defined', 'The scene is not responding.'].includes(alert)
+            ? '[redacted]'
+            : (alert ?? null),
+        events,
+      }
+    }
+  })
+  let failed = true
+  try {
+    await save('Broken', 'export default () => { nope.x = 1 }')
+    await win.getByRole('alert').getByText('nope is not defined').waitFor({ timeout: 20_000 })
+    failed = false
+  } finally {
+    const state = await trace.evaluate((finish, failed) => finish(failed), failed).catch(() => undefined)
+    if (state) console.error('Broken scene', JSON.stringify(state))
+    await trace.dispose().catch(() => {})
+  }
   expect(await front().getAttribute('title')).toBe('Blue box')
   const png = join(userData, 'shot.png')
   const bad = await pitter('scene', 'shot', 'box', '--out', png)

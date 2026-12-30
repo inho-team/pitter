@@ -168,12 +168,22 @@ test('only confirmed, already masked content reaches a bot with the verified cre
   )
   reports.mount(app)
   const send = (q: unknown) => app.request('/api/v1/reports', { method: 'POST', body: JSON.stringify(q) })
-  const q = creditedReport(reportPreview('Title', '@other gh' + 'r_sample me@example.com'), 'example')
+  const codes = JSON.stringify({
+    user_code: 'ABCD-EFGH',
+    deviceCode: 'private-device',
+    refreshToken: 'private-refresh',
+  })
+  const preview = reportPreview('Title', '@other gh' + 'r_sample me@example.com\n' + codes)
+  expect(preview.body).not.toMatch(/ABCD-EFGH|private-device|private-refresh/)
+  expect(preview.counts.secret).toBe(3)
+  const q = creditedReport(preview, 'example')
   const count = f.request.mock.calls.length
   for (const invalid of [
     { consent: false },
     { repo: 'other' },
     { body: 'unsafe @other' },
+    { title: 'user_code=ABCD-EFGH' },
+    creditedReport({ title: 'Title', body: codes }, 'example'),
     { title: 'a'.repeat(121) },
     { body: 'a'.repeat(16001) },
   ]) {
