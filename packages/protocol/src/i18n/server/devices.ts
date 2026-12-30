@@ -382,6 +382,7 @@ export const devices: Row[] = [
   ['The web page is too large.', '웹 글이 너무 크다.'],
   // remote/admin-lock-routes.ts
   ['The PIN must be 6 to 12 digits.', 'PIN은 숫자 6~12자리다.'],
+  ['Check your current PIN and try again.', '현재 PIN을 확인하고 다시 시도하세요.'],
   ['Passkeys cannot be used at this address.', '이 주소에서는 패스키를 쓸 수 없다.'],
   ['This origin is not allowed.', '허용하지 않은 출처다.'],
   ['The passkey value is not valid.', '패스키 값이 맞지 않다.'],

@@ -1,6 +1,8 @@
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Hono } from 'hono'
+import { mountAdminLockRoutes } from '../src/remote/admin-lock-routes.js'
 import { beforeEach, expect, test } from 'vitest'
 import { AdminLock } from '../src/remote/admin-lock.js'
 import { RemoteAccess } from '../src/remote/remote.js'
@@ -20,6 +22,38 @@ beforeEach(() => {
   for (const id of ['d1', 'd2']) store.saveDevice({ id, name: id, createdAt: 1, tokenHash: id })
 })
 const wrong = (id: string) => lock.unlockWithPin(id, '000000').catch((e: { code: string }) => e.code)
+
+const putPin = (pin: string, currentPin?: string) => {
+  const app = new Hono()
+  mountAdminLockRoutes(app, lock)
+  return app.request('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin, currentPin }) })
+}
+
+test.each([undefined, '839215', 'abc'])('rejects current PIN %s without changing any locks', async (currentPin) => {
+  expect((await putPin(PIN)).status).toBe(200)
+  const saved = store.getSetting('adminPin', null)
+  const { token } = await lock.unlockWithPin('d1', PIN)
+  for (let i = 0; i < 5; i++) await wrong('d2')
+  const before = lock.status()
+  expect((await putPin('905271', currentPin)).status).toBe(currentPin === 'abc' ? 400 : 403)
+  expect(store.getSetting('adminPin', null)).toEqual(saved)
+  expect(lock.status()).toEqual(before)
+  expect(lock.isUnlocked('d1', token)).toBe(true)
+})
+
+test('only the current PIN authorizes replacement and successful replacement closes open locks', async () => {
+  expect((await putPin(PIN)).status).toBe(200)
+  const { token } = await lock.unlockWithPin('d1', PIN)
+  expect((await putPin('905271', PIN)).status).toBe(200)
+  expect(lock.isUnlocked('d1', token)).toBe(false)
+  await expect(lock.unlockWithPin('d1', PIN)).rejects.toMatchObject({ code: 'pin_wrong' })
+  await expect(lock.unlockWithPin('d1', '905271')).resolves.toBeDefined()
+})
+
+test('concurrent first registrations cannot overwrite one another', async () => {
+  const results = await Promise.all([putPin(PIN), putPin('905271')])
+  expect(results.map((r) => r.status).sort()).toEqual([200, 403])
+})
 
 test('the right PIN unlocks only that device for 10 minutes', async () => {
   await lock.setPin(PIN)
@@ -65,7 +99,7 @@ test('cannot be unlocked without a PIN', async () => {
 })
 
 test.each<[string, () => unknown]>([
-  ['changing the PIN', () => lock.setPin('999999')],
+  ['changing the PIN', () => lock.setPin('905271', PIN)],
   ['clearing the PIN', () => lock.clearPin()],
   ['revoking the device', () => remote.revoke('d1')],
   ['locking it directly', () => lock.lock('d1')],
@@ -98,7 +132,7 @@ test('the Mac window sees whether each device is locked, and setting a new PIN l
       { id: 'd2', pinLocked: false, passkeys: 0 },
     ],
   })
-  await lock.setPin('999999')
+  await lock.setPin('905271', PIN)
   expect(lock.status().devices[0]!.pinLocked).toBe(false)
 })
 

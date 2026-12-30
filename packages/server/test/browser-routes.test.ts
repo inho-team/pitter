@@ -367,7 +367,7 @@ test('a lent tab returns when the computer takes it, the PIN changes or the regi
 
   await a.from('POST', `${MINE}/${page.id}/take`, undefined, await unlock(PIN))
   expect(lent()).toBe(true)
-  await call('PUT', '/api/v1/admin-lock/pin', { pin: '905271' })
+  await call('PUT', '/api/v1/admin-lock/pin', { pin: '905271', currentPin: PIN })
   await expect.poll(lent).toBe(false)
 
   await a.from('POST', `${MINE}/${page.id}/take`, undefined, await unlock('905271'))
