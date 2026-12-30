@@ -171,7 +171,9 @@ describe('text files', () => {
 
   test.skipIf(windows)('keeps permissions and line endings, and saves to the file a link points to', async () => {
     const s = await setup()
-    fs.writeFileSync(join(s.remote, 'real.conf'), 'a\r\n값\r\n', { mode: 0o640 })
+    fs.writeFileSync(join(s.remote, 'real.conf'), 'a\r\n값\r\n')
+    // The umask would narrow a mode given at creation.
+    fs.chmodSync(join(s.remote, 'real.conf'), 0o640)
     fs.symlinkSync('real.conf', join(s.remote, 'link.conf'))
     const { body: file } = await read(s, 'link.conf')
     expect(file.text).toBe('a\r\n값\r\n')
