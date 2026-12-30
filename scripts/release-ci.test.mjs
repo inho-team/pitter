@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { requireReleaseCI } from './release-ci.mjs'
 
@@ -7,14 +8,14 @@ const success = {
   id: 123,
   head_branch: 'main',
   head_sha: sha,
-  event: 'push',
+  event: 'workflow_dispatch',
   status: 'completed',
   conclusion: 'success',
 }
-const names = ['smoke', 'check', 'secrets', 'cargo-audit', 'video-engine', 'windows']
+const names = ['smoke', 'check', 'mac', 'secrets', 'cargo-audit', 'video-engine', 'windows']
 const jobs = names.map((name) => ({ name, conclusion: 'success' }))
 
-test('only a green main push on the exact release commit qualifies', () => {
+test('only a green full run on the exact release commit qualifies', () => {
   const paths = []
   assert.equal(
     requireReleaseCI(sha, (path) => {
@@ -24,13 +25,12 @@ test('only a green main push on the exact release commit qualifies', () => {
     123,
   )
   assert.deepEqual(paths, [
-    `workflows/ci.yml/runs?branch=main&event=push&head_sha=${sha}&per_page=1`,
+    `workflows/ci.yml/runs?branch=main&head_sha=${sha}&per_page=100`,
     'runs/123/jobs?filter=latest&per_page=100',
   ])
   for (const change of [
     { head_sha: 'b'.repeat(40) },
     { head_branch: 'fork' },
-    { event: 'pull_request' },
     { status: 'in_progress' },
     { conclusion: 'failure' },
   ]) {
@@ -39,6 +39,21 @@ test('only a green main push on the exact release commit qualifies', () => {
       /No successful/,
     )
   }
+  for (const event of ['push', 'pull_request']) {
+    assert.throws(
+      () => requireReleaseCI(sha, () => ({ workflow_runs: [{ ...success, event }], jobs })),
+      /No successful/,
+    )
+  }
+  assert.equal(
+    requireReleaseCI(sha, () => ({ workflow_runs: [{ ...success, event: 'schedule' }], jobs })),
+    123,
+  )
+  const push = { ...success, id: 456, event: 'push' }
+  assert.equal(
+    requireReleaseCI(sha, () => ({ workflow_runs: [push, success], jobs })),
+    123,
+  )
   assert.throws(() => requireReleaseCI(sha, () => ({ workflow_runs: [] })), /No successful/)
   assert.throws(
     () =>
@@ -49,14 +64,24 @@ test('only a green main push on the exact release commit qualifies', () => {
   )
 })
 
-test('successful runs with missing or skipped required jobs cannot ship', () => {
+test('successful runs with missing, skipped or duplicate required jobs cannot ship', () => {
   for (const name of names) {
     const rest = jobs.filter((job) => job.name !== name)
-    for (const incomplete of [rest, [...rest, { name, conclusion: 'skipped' }]]) {
+    const duplicate = [...jobs, { name, conclusion: 'success' }]
+    for (const incomplete of [rest, [...rest, { name, conclusion: 'skipped' }], duplicate]) {
       assert.throws(
         () => requireReleaseCI(sha, () => ({ workflow_runs: [success], jobs: incomplete })),
         new RegExp(name),
       )
     }
   }
+})
+
+test('phone updates can rely on the push run of their own commit', () => {
+  const read = (name) => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8')
+  assert.match(read('mobile-update.yml'), /ci\.yml\/runs\?branch=main&event=push&head_sha=\$GITHUB_SHA&/)
+  const ci = read('ci.yml')
+  // Grouping main pushes together would cancel the run that an earlier commit's update needs.
+  assert.match(ci, /group: ci-.*github\.event_name == 'pull_request' && github\.ref \|\| github\.sha/)
+  assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/)
 })
