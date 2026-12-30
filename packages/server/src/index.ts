@@ -230,6 +230,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     resealSecrets: async (reseal) => {
       await connections.reseal(reseal)
       await peers.reseal(reseal)
+      await flows.push.reseal(reseal)
     },
     wake: () => mail?.wake(),
     close: async () => {

@@ -65,7 +65,7 @@ export function knowledge(doFetch: Fetch, c: Credentials) {
       (await send<{ answers: KnowledgeAnswer[] }>(`${topicAt(topic)}/answers`, 'answers')).answers,
     cancel: async (id: string) =>
       void (await send(`/answers/${encodeURIComponent(id)}/cancel`, 'answer', { method: 'POST' })),
-    reindex: async () => void (await send('/reindex', 'ok', { method: 'POST', timeoutMs: SLOW_MS })),
+    reindex: async () => void (await send('/reindex', 'ok', { method: 'POST', timeoutMs: 10 * 60_000 })),
   }
 }
 export type Knowledge = ReturnType<typeof knowledge>
