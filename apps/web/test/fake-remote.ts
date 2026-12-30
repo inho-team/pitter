@@ -105,6 +105,13 @@ export function fakeRemote() {
       },
       registerPasskey: async (c) => void lock.calls.push(`register:${JSON.stringify(c)}`),
     },
+    assistants: {
+      status: async () => ({ enabled: false, connections: [] }),
+      enable: async (enabled) => ({ enabled, connections: [] }),
+      connect: async (input) => ({ connection: { ...input, id: 'a1', createdAt: 0, lastUsedAt: null } }),
+      code: async () => ({ code: 'ABCD2345', expiresAt: Date.now() + 300_000 }),
+      disconnect: async () => undefined,
+    },
     cliDevices: {
       list: async () => [],
       install: async () => ({

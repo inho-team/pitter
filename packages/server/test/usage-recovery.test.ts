@@ -9,6 +9,7 @@ import { UsageRecovery } from '../src/agents/usage-recovery.js'
 function setup(enabled = true) {
   const db = new Map<string, unknown>()
   const store = {
+    pruneSendReceipts: vi.fn(),
     getSetting<T>(key: string, fallback: T): T {
       return db.has(key) ? (structuredClone(db.get(key)) as T) : fallback
     },

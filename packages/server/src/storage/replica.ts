@@ -75,10 +75,28 @@ function materialize(db: DatabaseSync, doc: Document) {
   ).run(id, JSON.stringify(row), Number(row.createdAt ?? row.updatedAt))
 }
 
+// Older clients stored only the first concurrent array in tickets. Replaying an unchanged
+// replica document skips materialization, so repair that projection before the first local edit.
+function restoreTicketComments(db: DatabaseSync) {
+  const rows = db.prepare(`SELECT r.id,r.doc,t.value FROM replica_state r JOIN tickets t ON t.id=r.id
+    WHERE r.kind='tickets' AND json_extract(r.doc,'$.deleted')=0
+      AND json_array_length(r.doc,'$.fields.comments')>1`)
+  const update = db.prepare('UPDATE tickets SET value=? WHERE id=? AND value=?')
+  for (const row of rows.iterate()) {
+    const ticket = JSON.parse(String(row.value)) as Row
+    const doc = JSON.parse(String(row.doc)) as Document
+    if (!isDeepStrictEqual(ticket.comments, doc.fields.comments![0]!.value ?? undefined)) continue
+    const { comments } = visible(doc)
+    if (!isDeepStrictEqual(ticket.comments, comments))
+      update.run(JSON.stringify({ ...ticket, comments }), String(row.id), String(row.value))
+  }
+}
+
 export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
   const { read, write, page, documents, compact } = replicaHistory(db, tx)
   const listeners = new Set<(changed: Set<Kind>) => void>()
   let identity = String(db.prepare('SELECT author FROM replica_identity').get()?.author ?? '')
+  if (identity) restoreTicketComments(db)
   function enable() {
     if (identity) return identity
     const author = randomUUID()

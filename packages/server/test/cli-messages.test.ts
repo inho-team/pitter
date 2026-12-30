@@ -130,6 +130,47 @@ test('does not send when the target is missing, is on several devices or runs in
 const start = { ...q, agent: 'codex', worktreeId: 'r1::/p/krill' }
 const unknown = async () => Promise.reject(new OrcaRpcError('agent.show', 'agent_unknown', 'none'))
 
+test.each([
+  { host: 'mini', target: 1, everywhere: false, canStart: true },
+  { host: 'mac', target: 0, everywhere: false, canStart: false },
+  { host: 'mac', target: 0, everywhere: true, canStart: true },
+])('remote replies on $host with everywhere=$everywhere', async ({ host, target, everywhere, canStart }) => {
+  const chat = agent({ sessionId: 'chat' })
+  const t = await setup([mac({ agents: [chat], root: unknown }), mini({ agents: [chat], root: unknown })], {
+    waitForAgent: async (c, a) =>
+      index(c) === target && a.requestId === ID ? { status: 'done', outcome: 'success', shared: false } : unproven,
+    readAgent: async (c, a) => ({
+      kind: 'chat',
+      entries: [{ kind: 'message', role: 'assistant', text: `${index(c)}/${a.id}`, shortened: false }],
+      limited: false,
+    }),
+  })
+  const caller = remote(t.ids[1]!, everywhere)
+  const from = { here: q.from.here }
+  const sent = await t.send('chat', { ...q, host, from }, caller)
+  expect(t.sent).toMatchObject([{ host: target, id: 'chat', requestId: ID }])
+  const at = { host, hostId: t.ids[target] }
+  expect(sent).toMatchObject(at)
+  expect(await t.messages.wait({ host, requestId: sent.requestId, timeoutMs: 1000 })).toMatchObject({
+    ...at,
+    status: 'done',
+  })
+  expect(await t.messages.read(sent.sessionId, { host, limit: 1 })).toMatchObject({
+    ...at,
+    entries: [{ text: `${target}/chat` }],
+  })
+
+  const opening = t.start({ ...start, host, from, requestId: crypto.randomUUID() }, caller)
+  if (canStart) {
+    expect(await opening).toMatchObject(at)
+    expect(t.made).toMatchObject([{ host: target }])
+  } else {
+    expect((await failure(opening)).status).toBe(403)
+    expect(t.made).toEqual([])
+    expect(t.sent).toHaveLength(1)
+  }
+})
+
 test('creates a chat with the request ID and sends the first text', async () => {
   const t = await setup([mac({ root: async (id) => (id === 'me' ? 'me' : unknown()) })])
   const sessionId = `krill-${ID}`

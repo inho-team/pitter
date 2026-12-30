@@ -9,6 +9,7 @@ import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
+import { assistantAccess } from './external-assistants/access.js'
 import { installProcessErrorLogging } from './shared/process-errors.js'
 import { knowledgeCliRoutes } from './knowledge/knowledge-cli-routes.js'
 import { randomBytes } from 'node:crypto'
@@ -17,7 +18,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { httpTimeouts } from './shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
-import { serveStatic } from '@hono/node-server/serve-static'
+import { mountWebUi } from './app/web-ui.js'
 import { BrowserService } from './browser/browser.js'
 import { BrowserAgents } from './browser/browser-agent.js'
 import { mountComputerSettingRoutes } from './computer/computer-routes.js'
@@ -102,7 +103,7 @@ async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<
     services,
     flows,
     () => port,
-    () => [external.listeningPort ?? 0, cloudflare.listeningPort ?? 0, cliRemote.listeningPort ?? 0],
+    () => [external.listeningPort ?? 0, cloudflare.listeningPort ?? 0, cliRemote.listeningPort ?? 0, access.port ?? 0],
   )
   const routes = createServerRoutes(opts, services, flows, tools, () => assistantRuntime)
   const {
@@ -152,6 +153,7 @@ async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<
   const workOptions = { hosts, lookup, deps, log, teams, watcher, saved, channels, store }
   const { messaging, tasks, taskWatch, botOf, kibitzer } = createCliWork(workOptions)
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
+  const access = assistantAccess(opts, { store, tasks, tickets, hosts, exec: tailscaleExec, log })
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
   const cli = {
     drive: routes.drive,
@@ -208,15 +210,13 @@ async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
     mountCloudflareRoutes(a, cloudflare)
+    access.mount(a)
   }
   mountLocalSetup(app, wsDeps)
   mountAdmin(app)
   opts.onRoutes?.('local', app.routes)
   external.setAdmin(mountAdmin, cloudflare)
-  if (opts.webRoot) {
-    app.use('/*', serveStatic({ root: opts.webRoot }))
-    app.get('*', serveStatic({ root: opts.webRoot, path: 'index.html' }))
-  }
+  if (opts.webRoot) mountWebUi(app, opts.webRoot)
 
   const origins = () => [`http://127.0.0.1:${port}`, `http://localhost:${port}`, ...(opts.extraOrigins ?? [])]
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
@@ -233,6 +233,7 @@ async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<
   peers.start()
   await cloudflare.resume()
   await cliRemote.sync()
+  await access.start()
   log(`server started: http://127.0.0.1:${port}`)
   return {
     url: `http://127.0.0.1:${port}`,
@@ -244,6 +245,7 @@ async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<
     resealSecrets: async (reseal) => {
       await connections.reseal(reseal)
       await peers.reseal(reseal)
+      await flows.push.reseal(reseal)
     },
     wake: () => mail?.wake(),
     close: async () => {
@@ -255,6 +257,7 @@ async function startOwner(opts: PitterServerOptions, upgrade: boolean): Promise<
       live.close()
       kibitzer.stop()
       await assistantRuntime?.close()
+      await access.close()
       peers.close()
       stopApprovals()
       channels.close()

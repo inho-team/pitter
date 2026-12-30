@@ -98,7 +98,7 @@ export const pages = {
   links: { icon: PlugIcon, items: ['stopLink'] },
   taskFilters: { icon: LayersIcon, items: ['taskRepos', 'taskTeams', 'taskFuture'] },
   trends: { icon: GlobeIcon, items: [] },
-  integrations: { icon: PlugIcon, items: ['servicesList'] },
+  integrations: { icon: PlugIcon, items: ['assistants', 'servicesList'] },
   plugins: {
     icon: PlugIcon,
     items: [

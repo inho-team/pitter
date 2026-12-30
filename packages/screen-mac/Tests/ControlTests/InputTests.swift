@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import pitter_control
 
@@ -19,7 +20,7 @@ extension InputTests {
   private func plan(_ json: String) throws -> InputEvents? {
     let frame = CGRect(x: -20, y: 45, width: 100, height: 50)
     let input = try JSONDecoder().decode(Input.self, from: Data(#"{"action":\#(json),"front":true}"#.utf8))
-    return InputEvents(input, frame: frame, resolve: { at, _, _ in at?.resolve(in: frame) })
+    return InputEvents(input, window: WindowIdentity(id: 81, frame: frame), resolve: { at, _, _ in at?.resolve(in: frame) })
   }
 
   func testKeyPairsAndBlockedShortcuts() throws {
@@ -53,6 +54,23 @@ extension InputTests {
     var sent = [CGEvent]()
     XCTAssertThrowsError(try events.send(check: { _ in sent.count < 2 }, post: { sent.append($0) }))
     XCTAssertEqual(sent.map(\.type), [.leftMouseDown, .leftMouseDragged, .leftMouseUp])
-    XCTAssertEqual(sent.last?.location, events.points[1])
+    XCTAssertEqual(sent.last?.location, CGPoint(x: 6, y: 1))
+  }
+}
+
+extension InputTests {
+  func testPointerEventsKeepTheVerifiedWindow() throws {
+    for action in [#"{"kind":"click","at":{"x":20,"y":10}}"#,
+                   #"{"kind":"drag","fromAt":{"x":1,"y":1},"toAt":{"x":81,"y":1}}"#,
+                   #"{"kind":"scroll","at":{"x":10,"y":8},"to":"down"}"#] {
+      let events = try XCTUnwrap(plan(action))
+      for step in events.steps {
+        for event in [step.event, step.release].compactMap({ $0 }) {
+          XCTAssertEqual(NSEvent(cgEvent: event)?.windowNumber, 81)
+          let point = try XCTUnwrap(step.point)
+          XCTAssertEqual(event.location, CGPoint(x: point.x + 20, y: point.y - 45))
+        }
+      }
+    }
   }
 }

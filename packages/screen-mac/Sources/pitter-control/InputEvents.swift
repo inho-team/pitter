@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 
 struct InputEvents {
@@ -11,7 +11,8 @@ struct InputEvents {
   var steps: [Step] = []
   var points: [CGPoint] { steps.compactMap(\.point) }
 
-  init?(_ request: Input, frame: CGRect, resolve: (Input.Point?, Int?, String?) -> CGPoint?) {
+  init?(_ request: Input, window: WindowIdentity, resolve: (Input.Point?, Int?, String?) -> CGPoint?) {
+    let frame = window.frame
     let a = request.action
     dragging = a.kind == .drag
     switch a.kind {
@@ -60,6 +61,39 @@ struct InputEvents {
       steps.append(Step(point: p, event: event, release: nil))
     default: return nil
     }
+    for i in steps.indices {
+      let step = steps[i]
+      guard let point = step.point else { continue }
+      guard let event = Self.bound(step.event, to: window, at: point) else { return nil }
+      let release = step.release.flatMap { Self.bound($0, to: window, at: point) }
+      if step.release != nil && release == nil { return nil }
+      steps[i] = Step(point: point, event: event, release: release)
+    }
+  }
+
+  // postToPid selects the process. AppKit also needs the verified window number
+  // to deliver pointer events to its views. Setting CGEvent.location invalidates that local point.
+  private static func bound(_ source: CGEvent, to window: WindowIdentity, at point: CGPoint) -> CGEvent? {
+    // The target window is owned by a different process. The sender has no
+    // NSWindow for it, so AppKit flips Y against the primary display here.
+    let offset = CGPoint(x: point.x - window.frame.minX, y: point.y - window.frame.minY)
+    let local = CGPoint(x: offset.x, y: CGDisplayBounds(CGMainDisplayID()).height - offset.y)
+    guard window.id != 0, window.frame.contains(point),
+          let event = NSEvent.mouseEvent(with: .leftMouseDown, location: local, modifierFlags: [],
+            timestamp: 0, windowNumber: Int(window.id), context: nil, eventNumber: 0,
+            clickCount: 1, pressure: 1)?.cgEvent else { return nil }
+    event.type = source.type
+    event.flags = source.flags
+    let fields: [CGEventField] = source.type == .scrollWheel
+      ? [.scrollWheelEventIsContinuous, .scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2,
+         .scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2,
+         .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2]
+      : [.mouseEventButtonNumber, .mouseEventClickState, .mouseEventPressure]
+    for field in fields {
+      event.setIntegerValueField(field, value: source.getIntegerValueField(field))
+    }
+    guard let routed = NSEvent(cgEvent: event), routed.windowNumber == Int(window.id), event.location == offset else { return nil }
+    return event
   }
 
   private static func mouse(_ p: CGPoint, _ button: CGMouseButton, _ flags: CGEventFlags,

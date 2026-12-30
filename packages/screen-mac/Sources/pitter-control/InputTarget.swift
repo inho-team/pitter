@@ -86,7 +86,7 @@ struct InputTarget {
       guard result == .success else { throw InputFailure.uncertain }
       return true
     }
-    guard let events = InputEvents(request, frame: window.identity.frame, resolve: point),
+    guard let events = InputEvents(request, window: window.identity, resolve: point),
           events.points.allSatisfy(hit) else { return false }
     let focus = focused()
     return try events.send(check: { position in

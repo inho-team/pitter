@@ -6,10 +6,44 @@ function guideReply(lang: 'ko' | 'en', answers: import('@pitter/protocol').Agent
   const t = localize(lang)
   const second = (id: string) => answers.find((a) => a.questionId === id)?.optionIds.includes('1')
   const steps = second('readers')
-    ? [t('팀을 만드세요.', 'Create a team.'), t('팀원을 초대하세요.', 'Invite your teammates.')]
-    : [t('새 대화를 여세요.', 'Open a new chat.'), t('하고 싶은 일을 적고 보내세요.', 'Describe the task and send it.')]
+    ? [
+        t('팀을 만드세요.', 'Create a team.'),
+        t('팀원을 초대하세요.', 'Invite your teammates.'),
+        t('첫 공지에 팀의 목표와 이번 주 할 일을 적으세요.', 'Post your team goal and this week’s tasks.'),
+        t('팀원에게 맡을 일을 댓글로 남겨 달라고 하세요.', 'Ask teammates to reply with the tasks they’ll take.'),
+      ]
+    : [
+        t('새 대화를 여세요.', 'Open a new chat.'),
+        t('무엇을 만들지, 누가 볼지 적으세요.', 'Describe what you need and who it’s for.'),
+        t(
+          '예를 들어 “신입 팀원에게 보낼 환영 인사를 써 줘”라고 보내세요.',
+          'Try sending “Write a welcome note for a new teammate.”',
+        ),
+        t(
+          '답변을 읽고 같은 대화에서 “두 문장으로 줄여 줘”처럼 수정을 요청하세요.',
+          'Read the reply and follow up with “Shorten it to two sentences.”',
+        ),
+      ]
   const checklist = second('format')
   return steps.map((step, i) => (checklist ? '- [ ] ' : `${i + 1}. `) + step).join('\n')
+}
+
+function releaseNotes(lang: 'ko' | 'en') {
+  const t = localize(lang)
+  return [
+    '## ' + t('릴리스 노트 초안', 'Release notes draft'),
+    '',
+    '- ' +
+      t(
+        '영상 소개 문구를 검토한 뒤 ‘초안 승인’을 누르면 초안에 저장됩니다.',
+        'Choose “Approve draft” to save a video caption after reviewing it.',
+      ),
+    '- ' +
+      t(
+        '대기 중인 메시지를 보낼 때 첨부 파일도 함께 전송됩니다.',
+        'Queued messages now include their attachments when sent.',
+      ),
+  ].join('\n')
 }
 
 function report(lang: 'ko' | 'en') {
@@ -196,10 +230,7 @@ export function demoSender(ctx: MockContext) {
           { kind: 'user', id: 'message-' + ++serial, revision: 1, text: m.text },
           answer(
             /릴리스|배포|release/i.test(m.text)
-              ? t(
-                  '릴리스 노트 초안입니다. 휴대폰에서도 표를 좌우로 밀어 모든 열을 볼 수 있습니다.',
-                  'Release notes draft: On phones, swipe tables to view every column.',
-                )
+              ? releaseNotes(lang)
               : t(
                   '어떤 결과를 원하시나요? 원하는 형식이나 예시를 알려 주세요.',
                   'What should the result look like? Share a format or an example.',
