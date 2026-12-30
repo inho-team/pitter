@@ -149,7 +149,7 @@ test('only confirmed, already masked content reaches a bot with the verified cre
     beforeWrite()
     return {
       issueNumber: 2,
-      issueUrl: 'https://github.com/inho-team/pitter/issues/2',
+      issueUrl: 'https://github.com/inho-team/pitter-releases/issues/2',
     }
   })
   const app = new Hono()
@@ -210,10 +210,10 @@ test('only the installation token writes to the fixed repository with both label
   })
   expect(await post('Title', 'preview', vi.fn())).toEqual({
     issueNumber: 123,
-    issueUrl: 'https://github.com/inho-team/pitter/issues/123',
+    issueUrl: 'https://github.com/inho-team/pitter-releases/issues/123',
   })
-  expect(await requests[0]!.json()).toEqual({ repositories: ['pitter'], permissions: { issues: 'write' } })
-  expect(requests[1]!.url).toBe('https://api.github.com/repos/inho-team/pitter/issues')
+  expect(await requests[0]!.json()).toEqual({ repositories: ['pitter-releases'], permissions: { issues: 'write' } })
+  expect(requests[1]!.url).toBe('https://api.github.com/repos/inho-team/pitter-releases/issues')
   expect(requests[1]!.headers.get('authorization')).toBe('Bearer installation')
   expect(await requests[1]!.json()).toEqual({ title: 'Title', body: 'preview', labels: ['bug', 'user-report'] })
 })

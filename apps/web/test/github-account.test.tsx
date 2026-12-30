@@ -17,7 +17,9 @@ const profile = {
 }
 test('the in-app report sends exactly the visible masked preview after consent and publication', async () => {
   const request = vi.fn(async (path: string, _method: string, _body?: unknown) =>
-    path === '/api/v1/reports' ? { issueNumber: 7, issueUrl: 'https://github.com/inho-team/pitter/issues/7' } : profile,
+    path === '/api/v1/reports'
+      ? { issueNumber: 7, issueUrl: 'https://github.com/inho-team/pitter-releases/issues/7' }
+      : profile,
   )
   render(
     <ReportSource.Provider value={{ reports: reportClient(request), hosts: () => [], tab: () => undefined }}>
