@@ -52,7 +52,7 @@ Disconnecting deletes the credentials at once and refuses later requests. Work a
 
 ## Screen
 
-Settings gets one place to connect an assistant: choose the service, choose the project, copy what the service needs, see when it was last used, disconnect. The text to copy tells the assistant how to call Pitter and never contains the key itself, because Pickle and Muse both take secrets through their own secure entry. Phones need the admin lock. Managing connections is for the user only, so the CLI parity entries say `user`.
+Settings gets one place to connect an assistant: choose the service, choose the project, copy what the service needs, see when it was last used, disconnect. The text to copy tells the assistant how to call Pitter and never contains the key itself, because Pickle and Muse both take secrets through their own secure entry. Assistants are connected on the computer, so the phone screens leave this out. People use the assistant's own app on a phone. The admin lock still guards the routes for remote devices. Managing connections is for the user only, so the CLI parity entries say `user`.
 
 ## Order of work
 

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { pickValue, select } from './pick.js'
 
-// Connects an assistant with the mock API, in the settings window and in phone access behind the admin lock.
+// Connects an assistant with the mock API, in the settings window. Phones do not offer it.
 const text = {
   ko: { access: '연결한 어시스턴트가', project: '프로젝트', connect: '어시스턴트 연결', copy: '메시지 복사' },
   en: { access: 'Let connected assistants', project: 'Project', connect: 'Connect assistant', copy: 'Copy message' },
@@ -48,19 +48,12 @@ for (const lang of ['ko', 'en'] as const)
 
 test.describe('phone', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
-  test('connects an assistant from a phone after unlocking', async ({ page }, info) => {
+  test('leaves connecting assistants to the computer', async ({ page }) => {
     await page.goto('/?mock=1&device=1&lang=en')
     await page.getByRole('button', { name: 'Settings', exact: true }).tap()
     await page.getByRole('button', { name: 'Phone access' }).tap()
-    const root = page.locator('[data-setting=assistants]')
-    await expect(root).toHaveCount(0)
     await unlock(page)
-    await connect(root, 'en')
-    await root.screenshot({ path: info.outputPath('phone-en.png') })
-    expect(await overflow(root)).toEqual([])
-    const small = await root
-      .getByRole('button')
-      .evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent))
-    expect(small).toEqual([])
+    await expect(page.getByRole('button', { name: 'Unlock to manage' })).toHaveCount(0)
+    await expect(page.locator('[data-setting=assistants]')).toHaveCount(0)
   })
 })

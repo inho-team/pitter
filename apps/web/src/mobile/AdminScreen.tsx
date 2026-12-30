@@ -6,7 +6,6 @@ import type { PitterStore } from '../api/store.js'
 import { AddHostDialog } from '../chrome/AddHostDialog.js'
 import { RemotePanel } from '../chrome/RemotePanel.js'
 import { useI18n } from '../i18n/index.js'
-import { Assistants } from '../settings/Assistants.js'
 import { DaemonsPanel } from '../settings/DaemonsPanel.js'
 import { BackIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
@@ -58,7 +57,6 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
         ) : (
           <AdminGate unlock={client.unlock} local={local}>
             <RemotePanel client={client} local={local} />
-            <Assistants client={client} hosts={hosts} />
           </AdminGate>
         )}
       </div>
