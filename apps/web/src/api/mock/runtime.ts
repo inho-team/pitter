@@ -70,8 +70,8 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
-  seedWorkThread(channels, tickets)
   let flows = mockWorkflows(teams.members)
+  seedWorkThread(channels, tickets, flows.workflows)
   if (ctx.chat?.demo?.key === 'empty-list') {
     teams = { ...teams, members: teams.members.filter((member) => member.id === teams.assistantBot?.id), teams: [] }
     channels = emptyChannels()

@@ -1,18 +1,9 @@
-import { unrunnable, type Member, type Workflow, type Team } from '@pitter/protocol'
+import { canRunInChat, type Member, type Workflow, type Team } from '@pitter/protocol'
 import { botChat } from './usage.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 
 export function candidates(memberId: string, teams: Team[], workflows: Workflow[]) {
-  const mine = teams.filter((t) => t.memberIds.includes(memberId))
-  return workflows.filter(
-    (w) =>
-      w.on &&
-      w.chatRule?.trim() &&
-      !unrunnable(w).length &&
-      (w.scope === 'member' ? w.ownerId === memberId : mine.some((t) => t.id === w.ownerId)) &&
-      w.nodes.some((n) => n.kind === 'trigger.manual' || n.kind === 'trigger.schedule') &&
-      w.nodes.some((n) => n.kind.startsWith('agent.')),
-  )
+  return workflows.filter((w) => canRunInChat(w, memberId, teams))
 }
 
 // The model only picks candidate numbers. The server rechecks what to run and whether it may.

@@ -5,7 +5,7 @@ import { channelStatus } from '../workflow/request-runs.js'
 import { ChatVideo } from './ChatVideo.js'
 import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { RoomText } from './RoomText.js'
-import { isPending, messagePlace, messageSession } from '@pitter/protocol'
+import { canRunInChat, hasFinalReview, isPending, messagePlace, messageSession } from '@pitter/protocol'
 import { MessageTickets, messageAnchor } from '../ticket/room-tickets.js'
 import type { ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
 import { useI18n, serverText } from '../i18n/index.js'
@@ -90,8 +90,8 @@ function runLabel({ p, members, t }: RoomViewModel, x: ChannelRun, status: Retur
   return x.flow ? (
     <button
       className="room-link"
-      disabled={!p.workflows.some((w) => w.id === x.flow?.id)}
-      onClick={() => p.openProcess(x.flow!.id, x.flow!.runId)}
+      disabled={!p.openProcess || !p.workflows.some((w) => w.id === x.flow?.id)}
+      onClick={() => p.openProcess?.(x.flow!.id, x.flow!.runId)}
     >
       {x.flow.name} #{x.flow.number} · {status === 'canceled' ? t('wf.run.canceled') : t(`room.${status}`)}{' '}
       {status === x.state && serverText(x.flow.step)}
@@ -157,9 +157,14 @@ function runDetails(
           {x.choices.map((w) => (
             <button
               key={w.id}
-              disabled={(!!x.recheck && !selectedTree) || (w.work && lost)}
+              disabled={x.recheck ? !selectedTree || !reviewWorkflow(p, x, w.id, w.updatedAt) : w.work && lost}
               onClick={() =>
-                void chooseFlow(x.id, w.id, w.work ? selectedTree : undefined, !!w.work && targets[x.id] === 'new')
+                void chooseFlow(
+                  x.id,
+                  w.id,
+                  w.work ? selectedTree : undefined,
+                  !!workChoice && w.work === true && targets[x.id] === 'new',
+                )
               }
             >
               {x.recheck ? serverText(w.name) : w.name}
@@ -180,37 +185,37 @@ function runDetails(
   )
 }
 
+function reviewWorkflow(p: Props, run: ChannelRun, id: string, updatedAt?: number) {
+  return p.workflows.some(
+    (w) =>
+      w.id === id &&
+      (updatedAt === undefined || w.updatedAt === updatedAt) &&
+      canRunInChat(w, run.memberId, p.teams) &&
+      hasFinalReview(w),
+  )
+}
+
 function recheckButton(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun) {
   const { p, r, thread, t, input } = model
+  if (
+    !thread ||
+    msg.id !== thread ||
+    !x.flow ||
+    !x.ref ||
+    !['done', 'failed'].includes(x.state) ||
+    !reviewWorkflow(p, x, x.flow.id)
+  )
+    return null
   return (
-    <>
-      {thread &&
-        msg.id === thread &&
-        x.flow &&
-        x.ref &&
-        ['done', 'failed'].includes(x.state) &&
-        p.workflows.some(
-          (w) =>
-            w.id === x.flow?.id &&
-            w.on &&
-            w.nodes.some(
-              (n) =>
-                Array.isArray(n.config.reviewTargets) &&
-                n.config.reviewTargets.length &&
-                !w.edges.some((e) => e.from === n.id),
-            ),
-        ) && (
-          <button
-            className="room-link"
-            onClick={() => {
-              r.write('/recheck ' + r.draft.replace(/^\/(?:recheck|재검수)\s*/, ''))
-              input.current?.focus()
-            }}
-          >
-            {t('wf.recheck')}
-          </button>
-        )}
-    </>
+    <button
+      className="room-link"
+      onClick={() => {
+        r.write('/recheck ' + r.draft.replace(/^\s*(?:\/(?:recheck|재검수)(?:\s+|$))+/, ''))
+        input.current?.focus()
+      }}
+    >
+      {t('wf.recheck')}
+    </button>
   )
 }
 
