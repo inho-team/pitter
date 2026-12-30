@@ -63,6 +63,14 @@ describe('git.ts actions', () => {
     expect(ResolveConflictRequest.safeParse({ ...conflict, fix: 'manual' }).success).toBe(false)
   })
   const file = { path: 'a', area: 'staged', token: 't' }
+  it('rejects empty paths even after a valid entry', () => {
+    const entries = ['src/main.ts', '']
+    for (const op of ['stage', 'unstage']) {
+      expect(GitActionRequest.safeParse({ worktree, action: { op, paths: entries } }).success).toBe(false)
+    }
+    expect(GitIgnoredRequest.safeParse({ worktree, paths: entries }).success).toBe(false)
+    expect(DiscardRequest.safeParse({ worktree, files: [file, { ...file, path: '' }] }).success).toBe(false)
+  })
   it('DiscardRequest requires a token per change', () => {
     expect(DiscardRequest.safeParse({ worktree, files: [file] }).success).toBe(true)
     expect(DiscardRequest.safeParse({ worktree, files: [{ path: 'a', area: 'staged' }] }).success).toBe(false)

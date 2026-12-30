@@ -56,6 +56,13 @@ async function resolveConflict(g: Git, a: ResolveConflictRequest): Promise<Resol
 
 class BadRequest extends Error {}
 
+// Keep the published request shapes intact and validate repository paths at the HTTP boundary.
+const validPath = (path: string) => FilePath.safeParse(path).success
+const actionRequest = GitActionRequest.refine(({ action }) => !('paths' in action) || action.paths.every(validPath))
+const ignoredRequest = GitIgnoredRequest.refine(({ paths }) => paths.every(validPath))
+const discardRequest = DiscardRequest.refine(({ files }) => files.every(({ path }) => validPath(path)))
+const compareDiffQuery = GitComparePoints.extend({ path: FilePath, oldPath: FilePath.optional() })
+
 /**
  * REST for the Git panel. Worktree ids contain `::`, `/` and spaces, so they come in the query (worktree=) instead of the path.
  * Phones (external) use the same routes (committing from the mobile Changes screen).
@@ -69,7 +76,7 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
         let worktree = c.req.query('worktree')
         let action: GitAction | undefined
         if (post) {
-          const body = GitActionRequest.safeParse(await c.req.json().catch(() => null))
+          const body = actionRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success) throw new BadRequest('The git action is not in the right format.')
           worktree = body.data.worktree
           action = body.data.action
@@ -130,8 +137,9 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
   app.get(
     `${base}/git/diff`,
     handle((g, c, wt) => {
-      if (!path(c)) throw new BadRequest('path is required.')
-      return g.git.diff(g.conn, wt, path(c), c.req.query('staged') === '1', readDiffEncoding(c))
+      const file = FilePath.safeParse(path(c))
+      if (!file.success) throw new BadRequest('Check the file path.')
+      return g.git.diff(g.conn, wt, file.data, c.req.query('staged') === '1', readDiffEncoding(c))
     }),
   )
   app.get(
@@ -147,15 +155,9 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
   app.get(
     `${base}/git/compare/diff`,
     handle((g, c, wt) => {
-      const points = GitComparePoints.safeParse(c.req.query())
-      if (!path(c) || !points.success) throw new BadRequest('path and the compared commits are required.')
-      const oldPath = c.req.query('oldPath')
-      return g.git.compareDiff(
-        g.conn,
-        wt,
-        { ...points.data, path: path(c), ...(oldPath ? { oldPath } : {}) },
-        readDiffEncoding(c),
-      )
+      const query = compareDiffQuery.safeParse(c.req.query())
+      if (!query.success) throw new BadRequest('Check the file paths and commit IDs.')
+      return g.git.compareDiff(g.conn, wt, query.data, readDiffEncoding(c))
     }),
   )
   app.post(
@@ -163,7 +165,7 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
     handle((g, _c, wt, action) => g.git.act(g.conn, wt, action!), true),
   )
   app.post(`${base}/git/ignored`, async (c) => {
-    const body = GitIgnoredRequest.safeParse(await c.req.json().catch(() => null))
+    const body = ignoredRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success)
       return c.json(
         { code: 'bad_request', message: 'The paths to check are not in the right format.' } satisfies ApiError,
@@ -196,7 +198,7 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
     handle(async (g, _c, wt) => ({ files: await discardable(g.git, g.conn, wt) })),
   )
   app.post(`${base}/git/discard`, async (c) => {
-    const body = DiscardRequest.safeParse(await c.req.json().catch(() => null))
+    const body = discardRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success)
       return c.json(
         { code: 'bad_request', message: 'The files to discard are not in the right format.' } satisfies ApiError,
