@@ -132,6 +132,12 @@ export class PushService {
     return s && isApp(s) ? this.app(s, { kind: 'test', tag: 'krill-test' }, 10_000) : undefined
   }
 
+  async testWeb(deviceId: string): Promise<Sent | undefined> {
+    const s = this.subs.get(deviceId)
+    if (!s || isApp(s)) return
+    return this.one(s, { kind: 'test', tag: 'krill-test' }, 10_000)
+  }
+
   private async app(s: AppSub, alert: Alert, timeoutMs: number): Promise<Sent> {
     const r = await this.native.send(s, alert, timeoutMs)
     if (r.kind === 'gone') {
@@ -142,7 +148,7 @@ export class PushService {
     return r
   }
 
-  private async one(s: WebSub, alert: Alert, timeoutMs: number): Promise<void> {
+  private async one(s: WebSub, alert: Alert, timeoutMs: number): Promise<Sent> {
     const host = new URL(s.endpoint).host
     try {
       const body = encryptPayload(Buffer.from(pushPayload(alert, s.lang)), s.keys)
@@ -173,10 +179,14 @@ export class PushService {
         // If the same device subscribed anew meanwhile, keep that one.
         const now = this.subs.get(s.deviceId)
         if (now && !isApp(now) && now.endpoint === s.endpoint) this.unsubscribe(s.deviceId)
-      } else if (!res.ok) this.o.log(`could not send push (${host}): HTTP ${res.status}`)
+        return { kind: 'gone' }
+      }
+      if (res.ok) return { kind: 'ok' }
+      this.o.log(`could not send push (${host}): HTTP ${res.status}`)
     } catch (e) {
       this.o.log(`could not send push (${host}): ${e instanceof Error ? e.message : String(e)}`)
     }
+    return { kind: 'failed', why: 'Could not send the test notification. Try again later.' }
   }
 }
 
@@ -216,8 +226,7 @@ export function mountPushRoutes(app: Hono, push: PushService, deviceOf: (c: Cont
     push.unsubscribe(deviceOf(c))
     return c.json(push.appStatus(deviceOf(c)))
   })
-  app.post('/api/v1/push/app/test', async (c) => {
-    const r = await push.testApp(deviceOf(c))
+  function result(c: Context, r: Sent | undefined) {
     if (!r)
       return c.json(
         { code: 'bad_request', message: 'Notifications are not turned on for this device.' } satisfies ApiError,
@@ -227,15 +236,7 @@ export function mountPushRoutes(app: Hono, push: PushService, deviceOf: (c: Cont
     const message =
       r.kind === 'gone' ? "The phone's notification address no longer works. Turn notifications on again." : r.why
     return c.json({ code: 'push_failed', message } satisfies ApiError, 502)
-  })
-  app.post('/api/v1/push/test', async (c) => {
-    const id = deviceOf(c)
-    if (!push.status(id).subscribed)
-      return c.json(
-        { code: 'bad_request', message: 'Notifications are not turned on for this device.' } satisfies ApiError,
-        400,
-      )
-    await push.send({ kind: 'test', tag: 'krill-test' }, { only: id })
-    return c.json({ ok: true })
-  })
+  }
+  app.post('/api/v1/push/app/test', async (c) => result(c, await push.testApp(deviceOf(c))))
+  app.post('/api/v1/push/test', async (c) => result(c, await push.testWeb(deviceOf(c))))
 }

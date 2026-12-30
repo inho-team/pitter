@@ -358,6 +358,7 @@ function PushRow({ push, lang, onError }: { push: PushControl; lang: Lang; onErr
             disabled={busy}
             onClick={() =>
               run(async () => {
+                setSent(false)
                 await push.api.test()
                 setSent(true)
               })

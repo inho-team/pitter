@@ -1,5 +1,5 @@
 import { ArchiveLink, ArchiveReview } from '../src/worktree/ArchiveReview.js'
-import { emptyChannels, type ChannelRun, type Ticket } from '@pitter/protocol'
+import { emptyChannels, type ChannelRun, type Ticket, type WorkflowRun } from '@pitter/protocol'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -72,6 +72,45 @@ test('deduplicates completed workers and replies, and holds back the whole threa
     archiveCandidates(hosts, snapshot, { ...data, runs: [run, { ...reply, state: 'running', workers: [] }] }).size,
   ).toBe(0)
   expect(archiveCandidates(hosts, { ...snapshot, tickets: [] }, { ...data, runs: [reply] }).size).toBe(1)
+})
+
+const workflow = {
+  id: 'wf-run',
+  workflowId: 'review',
+  number: 1,
+  ticketId: null,
+  trigger: 'Review',
+  status: 'running',
+  startedAt: 3,
+  steps: {},
+  space: ref,
+} satisfies WorkflowRun
+
+test.each(['running', 'waiting'] as const)('holds back completed work during a separate %s workflow', (status) => {
+  const active = { ...workflow, status }
+  const candidates = (run: WorkflowRun) => archiveCandidates(hosts, { ...snapshot, runs: [run] }, channels)
+  expect(candidates(active).size).toBe(0)
+  expect(candidates({ ...active, space: { ...ref, hostId: 'other' } }).size).toBe(1)
+  expect(candidates({ ...active, status: 'done' }).size).toBe(1)
+})
+
+test('checks the actual session and task folders when they differ from the workflow default', () => {
+  const other = { ...workflow, space: { ...ref, worktreeId: 'other' } }
+  const session = { ...ref, sessionId: 's', memberId: 'bot', nodeId: 'review' }
+  const graph: WorkflowRun = { ...other, sessions: [session], steps: { review: 'running' } }
+  const task = { ...ref, id: 'review', title: 'Review', prompt: 'Check', dependsOn: [], state: 'working' as const }
+  const dag: WorkflowRun = {
+    ...other,
+    kind: 'dag',
+    brief: 'Check',
+    phase: 'tasks',
+    tasks: [task],
+    waves: [[task.id]],
+    verify: true,
+  }
+  for (const active of [graph, dag]) {
+    expect(archiveCandidates(hosts, { ...snapshot, tickets: [], runs: [active] }, channels).size).toBe(0)
+  }
 })
 
 async function show(merged: boolean) {
