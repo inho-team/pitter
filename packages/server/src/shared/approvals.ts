@@ -76,6 +76,11 @@ export class Approvals {
         clearTimeout(timer)
         signal.removeEventListener('abort', abort)
         this.entries.delete(id)
+        // Computer previews can contain typed text and field values. Keep them only until the decision.
+        if (operation === 'computer.use') {
+          request.target = ''
+          request.impact = ''
+        }
         this.history.set(id, request)
         if (this.history.size > 100) this.history.delete(this.history.keys().next().value!)
         resolve(state)

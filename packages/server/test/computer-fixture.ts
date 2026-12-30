@@ -2,6 +2,7 @@ import { OrcaRpcError, type ComputerTarget, type OrcaApp, type OrcaComputerState
 import type { ComputerAction } from '@pitter/protocol'
 import { vi } from 'vitest'
 import type { CliCaller } from '../src/callers/cli-caller.js'
+import type { ReviewAction } from '../src/computer/computer-approval.js'
 import type { ComputerGuard } from '../src/computer/computer-permissions.js'
 import { ComputerControl } from '../src/computer/computer-control.js'
 import { ComputerLinks } from '../src/computer/computer-links.js'
@@ -17,6 +18,7 @@ export async function control(
     dataDir?: string
     guard?: ComputerGuard
     approveAction?: boolean
+    approvals?: ReviewAction
     platform?: string
     confirm?: (action: 'stop' | 'resume') => Promise<boolean>
   } = {},
@@ -93,7 +95,7 @@ export async function control(
   const make = () => {
     const c = new ComputerControl({
       ...(over.dataDir ? { dataDir: over.dataDir } : {}),
-      approvals: { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
+      approvals: over.approvals ?? { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
       links,
       guard: over.guard ?? {
         ...(over.confirm ? { confirm: over.confirm } : {}),
