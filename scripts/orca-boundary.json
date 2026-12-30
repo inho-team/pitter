@@ -217,6 +217,8 @@
   "packages/orca-client/test/bundle.test.ts cli orca": 1,
   "packages/orca-client/test/global-setup.ts build out/orca.mjs": 1,
   "packages/orca-client/test/global-setup.ts import src/orca.ts": 1,
+  "packages/orca-client/test/link-preview-host.test.mjs fetch orca-source.mjs": 1,
+  "packages/orca-client/test/link-preview-host.test.mjs fetch orcaSource": 2,
   "packages/orca-client/test/rpc-reasons.test.ts env ORCA_OPERATION_RUN_CHANGED": 3,
   "packages/orca-client/test/rpc.test.ts import ../src/orca-runtime.js": 1,
   "packages/orca-client/test/speech.test.ts import ../src/orca-runtime.js": 1,
