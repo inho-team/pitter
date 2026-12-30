@@ -56,6 +56,11 @@ async function resolveConflict(g: Git, a: ResolveConflictRequest): Promise<Resol
 
 class BadRequest extends Error {}
 
+// Keep the published request shapes intact and validate repository paths at the HTTP boundary.
+const validPath = (path: string) => FilePath.safeParse(path).success
+const actionRequest = GitActionRequest.refine(({ action }) => !('paths' in action) || action.paths.every(validPath))
+const ignoredRequest = GitIgnoredRequest.refine(({ paths }) => paths.every(validPath))
+const discardRequest = DiscardRequest.refine(({ files }) => files.every(({ path }) => validPath(path)))
 const compareDiffQuery = GitComparePoints.extend({ path: FilePath, oldPath: FilePath.optional() })
 
 /**
@@ -71,7 +76,7 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
         let worktree = c.req.query('worktree')
         let action: GitAction | undefined
         if (post) {
-          const body = GitActionRequest.safeParse(await c.req.json().catch(() => null))
+          const body = actionRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success) throw new BadRequest('The git action is not in the right format.')
           worktree = body.data.worktree
           action = body.data.action
@@ -160,7 +165,7 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
     handle((g, _c, wt, action) => g.git.act(g.conn, wt, action!), true),
   )
   app.post(`${base}/git/ignored`, async (c) => {
-    const body = GitIgnoredRequest.safeParse(await c.req.json().catch(() => null))
+    const body = ignoredRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success)
       return c.json(
         { code: 'bad_request', message: 'The paths to check are not in the right format.' } satisfies ApiError,
@@ -193,7 +198,7 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
     handle(async (g, _c, wt) => ({ files: await discardable(g.git, g.conn, wt) })),
   )
   app.post(`${base}/git/discard`, async (c) => {
-    const body = DiscardRequest.safeParse(await c.req.json().catch(() => null))
+    const body = discardRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success)
       return c.json(
         { code: 'bad_request', message: 'The files to discard are not in the right format.' } satisfies ApiError,

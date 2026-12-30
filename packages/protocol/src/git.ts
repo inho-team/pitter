@@ -118,7 +118,9 @@ export const DiscardRequest = z
     worktree: z.string().min(1),
     files: z
       .array(
-        z.object({ path: FilePath, area: z.enum(['staged', 'unstaged', 'untracked']), token: z.string() }).strict(),
+        z
+          .object({ path: z.string().min(1), area: z.enum(['staged', 'unstaged', 'untracked']), token: z.string() })
+          .strict(),
       )
       .min(1),
   })
@@ -127,7 +129,7 @@ export type DiscardRequest = z.infer<typeof DiscardRequest>
 /** kept: files that were only unstaged because they still have working changes. With changed, nothing was discarded. */
 export type DiscardResult = { state: 'discarded'; kept: string[] } | { state: 'changed'; files: DiscardableChange[] }
 
-const paths = z.array(FilePath).min(1)
+const paths = z.array(z.string().min(1)).min(1)
 
 /** Paths to check for being ignored. This is asked every time a folder is expanded, so only the ignored ones come back. */
 export const GitIgnoredRequest = z.object({ worktree: z.string().min(1), paths: paths.max(5000) }).strict()

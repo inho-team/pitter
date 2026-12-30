@@ -80,7 +80,18 @@ test('rejects invalid Git paths before calling orca', async () => {
   const { get, post, fake } = await rig()
   const worktree = 'wt-1'
   const at = `worktree=${worktree}&mergeBase=${A}&head=${'b'.repeat(40)}`
-  for (const path of ['', '../a', '..\\a', '.git/config', '/abs', 'C:\\a', 'a\0b']) {
+  for (const path of [
+    '',
+    '../a',
+    '..\\a',
+    '.git/config',
+    '/abs',
+    'C:\\a',
+    'a\0b',
+    'src\\..\\a',
+    '.GiT/config',
+    'a'.repeat(4097),
+  ]) {
     const encoded = encodeURIComponent(path)
     expect((await get(`/git/diff?worktree=${worktree}&path=${encoded}`)).status).toBe(400)
     expect((await get(`/git/compare/diff?${at}&path=${encoded}`)).status).toBe(400)

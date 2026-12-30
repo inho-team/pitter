@@ -63,17 +63,14 @@ describe('git.ts actions', () => {
     expect(ResolveConflictRequest.safeParse({ ...conflict, fix: 'manual' }).success).toBe(false)
   })
   const file = { path: 'a', area: 'staged', token: 't' }
-  it.each(['', '../a', 'src\\..\\a', '/a', 'C:\\a', '.GiT/config', 'a\0b', 'a'.repeat(4097)])(
-    'rejects a bad path anywhere in a Git request (case %#)',
-    (path) => {
-      const paths = ['src/main.ts', path]
-      for (const op of ['stage', 'unstage']) {
-        expect(GitActionRequest.safeParse({ worktree, action: { op, paths } }).success).toBe(false)
-      }
-      expect(GitIgnoredRequest.safeParse({ worktree, paths }).success).toBe(false)
-      expect(DiscardRequest.safeParse({ worktree, files: [file, { ...file, path }] }).success).toBe(false)
-    },
-  )
+  it('rejects empty paths even after a valid entry', () => {
+    const entries = ['src/main.ts', '']
+    for (const op of ['stage', 'unstage']) {
+      expect(GitActionRequest.safeParse({ worktree, action: { op, paths: entries } }).success).toBe(false)
+    }
+    expect(GitIgnoredRequest.safeParse({ worktree, paths: entries }).success).toBe(false)
+    expect(DiscardRequest.safeParse({ worktree, files: [file, { ...file, path: '' }] }).success).toBe(false)
+  })
   it('DiscardRequest requires a token per change', () => {
     expect(DiscardRequest.safeParse({ worktree, files: [file] }).success).toBe(true)
     expect(DiscardRequest.safeParse({ worktree, files: [{ path: 'a', area: 'staged' }] }).success).toBe(false)
