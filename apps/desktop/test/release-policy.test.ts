@@ -92,17 +92,13 @@ test('synchronizes manifests without advertising a draft or prerelease and rejec
   expect(() => run('sync')).toThrow(/Invalid version/)
 })
 
-test('release builds prepare the connector on clean runners and use the verified commit', () => {
+test('release builds install dependencies on clean runners and use the verified commit', () => {
   const workflow = readFileSync(join(root, '.github/workflows/release.yml'), 'utf8').replaceAll('\r\n', '\n')
   const build = workflow.slice(workflow.indexOf('\n  build:\n'), workflow.indexOf('\n  publish:\n'))
   const install = build.indexOf('pnpm install --frozen-lockfile')
-  const archive = build.indexOf('uses: ./.github/actions/orca-archive')
-  const bundle = build.indexOf('pnpm --filter @pitter/orca-client bundle')
   expect(install).toBeGreaterThan(0)
-  expect(archive).toBeGreaterThan(install)
-  expect(bundle).toBeGreaterThan(archive)
   for (const platform of ['mac', 'win']) {
-    expect(build.indexOf('pnpm --filter @pitter/desktop dist:' + platform)).toBeGreaterThan(bundle)
+    expect(build.indexOf('pnpm --filter @pitter/desktop dist:' + platform)).toBeGreaterThan(install)
   }
   expect(workflow).toContain("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'")
   expect(workflow).toContain('git merge-base --is-ancestor "$commit" "$GITHUB_SHA"')

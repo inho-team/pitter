@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { githubFor, MissingReference, projectServices } from '../src/hosts/local-project-github.js'
+import { MissingReference, projectServices } from '../src/hosts/local-project-github.js'
 
 const cli = vi.hoisted(() =>
   vi.fn<(command: string, args: string[], options: { env: NodeJS.ProcessEnv }) => Promise<{ stdout: string }>>(),
@@ -44,7 +44,7 @@ test.each(['github.com', 'git.example.test'])(
   'checks account ownership and permits only a non-forced update at %s',
   async (host) => {
     const { account, commands } = github(host)
-    const api = await githubFor(host, account)
+    const api = await projectServices.connect(host, account)
     const sha = 'a'.repeat(40)
     const path = 'repos/example/demo/git/refs/heads/main'
     expect(await api(path, { sha, force: false })).toEqual({ ok: true })
@@ -61,14 +61,14 @@ test.each(['github.com', 'git.example.test'])(
       'force=false',
     ])
     await expect(api('repos/example/demo/git/ref/heads/missing')).rejects.toBeInstanceOf(MissingReference)
-    await expect(api('repos/example/missing')).rejects.toThrow('Check the item')
+    await expect(api('repos/example/missing')).rejects.toThrow('Check your GitHub account')
   },
 )
 test('rejects an unregistered host and mismatched account before requesting a credential', async () => {
   const { account, commands } = github('github.com')
-  await expect(githubFor('other.example.test', account)).rejects.toThrow()
-  await expect(githubFor('other.example.test', null)).rejects.toThrow()
-  await expect(githubFor('github.com', { ...account, user: 'other' })).rejects.toThrow()
+  await expect(projectServices.connect('other.example.test', account)).rejects.toThrow()
+  await expect(projectServices.connect('other.example.test', null)).rejects.toThrow()
+  await expect(projectServices.connect('github.com', { ...account, user: 'other' })).rejects.toThrow()
   expect(commands.every((args) => args[1] === 'status')).toBe(true)
 })
 function jira() {

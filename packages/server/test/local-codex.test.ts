@@ -39,6 +39,7 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
     connected: vi.fn(),
     started: vi.fn(),
     item: vi.fn(),
+    question: vi.fn<NonNullable<ProviderTurn['question']>>(),
     quota: vi.fn(),
     usage: vi.fn(),
     approve: vi.fn<ProviderTurn['approve']>().mockResolvedValue('decline'),
@@ -58,6 +59,9 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
     switch (message.method) {
       case 'initialize':
         reply({})
+        break
+      case 'account/rateLimits/read':
+        reply({ rateLimits: { primary: { usedPercent: 8, windowDurationMins: 300, resetsAt: 2000000000 } } })
         break
       case 'account/read':
         reply({ account: options.account === null ? null : { type: 'apiKey' } })
@@ -257,6 +261,57 @@ test('adds the chat bridge without enabling inherited MCP commands', async () =>
   expect(f.messages.find((m) => m.method === 'thread/start')?.params).toMatchObject({
     config: { mcp_servers: { tool: { enabled: false }, docs: { enabled: true, url } } },
   })
+})
+
+test('reads quota without opening a thread and recognizes only structured limit failures', async () => {
+  const probe = fixture()
+  expect(await codexProvider().readQuota?.()).toEqual([{ kind: 'session', usedPercent: 8, resetsAt: 2000000000000 }])
+  expect(probe.messages.some((m) => m.method?.startsWith('thread/'))).toBe(false)
+  const f = fixture()
+  await expect(
+    f.run(() =>
+      f.notify('turn/completed', {
+        turn: { id: 'turn', status: 'failed', error: { codexErrorInfo: 'usageLimitExceeded' } },
+      }),
+    ),
+  ).rejects.toThrow('usage limit')
+  const other = fixture()
+  await expect(
+    other.run(() =>
+      other.notify('turn/completed', {
+        turn: { id: 'turn', status: 'failed', error: { message: 'usageLimitExceeded' } },
+      }),
+    ),
+  ).rejects.toThrow('Codex turn failed')
+})
+
+test('answers only a current non-secret requestUserInput using its provider question id', async () => {
+  const t = fixture()
+  const question = {
+    id: 'color',
+    header: 'Color',
+    question: 'Choose one',
+    isOther: false,
+    isSecret: false,
+    options: [{ label: 'Blue', description: 'Cool' }],
+  }
+  t.turn.question.mockResolvedValue([{ questionId: 'color', optionIds: ['0'] }])
+  const result = t.run(() => {
+    t.notify('item/tool/requestUserInput', { itemId: 'a', questions: [question] }, 21)
+    t.notify('item/tool/requestUserInput', { itemId: 'b', questions: [question], turnId: 'old' }, 22)
+    t.notify('item/tool/requestUserInput', { itemId: 'c', questions: [{ ...question, isSecret: true }] }, 23)
+  })
+  try {
+    await vi.waitFor(() =>
+      expect(t.messages).toContainEqual({ id: 21, result: { answers: { color: { answers: ['Blue'] } } } }),
+    )
+    expect(t.messages.find((m) => m.id === 22)?.error).toBeDefined()
+    expect(t.messages.find((m) => m.id === 23)?.error).toBeDefined()
+    expect(t.turn.question).toHaveBeenCalledTimes(1)
+  } finally {
+    t.finish()
+    await result
+  }
 })
 
 test('large patch and shell snapshots distinguish equal-length changes from repeated deliveries', () => {

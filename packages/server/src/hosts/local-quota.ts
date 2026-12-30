@@ -1,3 +1,4 @@
+import type { ProfileRef } from './local-profile-files.js'
 import { ENGINES, type EngineUsage, type UsageWindow } from '@pitter/protocol'
 import { z } from 'zod'
 import type { Store } from '../storage/store.js'
@@ -60,19 +61,30 @@ export function agyLimit(text: string): UsageWindow | undefined {
   if (seconds > 0) return { kind: 'session', usedPercent: 100, resetsAt: Date.now() + seconds * 1000 }
 }
 
-const key = (engine: string) => 'local-quota.' + engine
-export function recordQuota(store: Store, engine: string, windows: UsageWindow[]) {
+export function quotaKey(engine: string, profile?: ProfileRef) {
+  return 'local-quota.' + engine + (profile ? '.' + profile.id + '.' + profile.stamp : '')
+}
+export function recordQuota(store: Store, engine: string, windows: UsageWindow[], profile?: ProfileRef) {
   if (!windows.length) return
   const updatedAt = Date.now()
-  const old = store.getSetting<EngineUsage | null>(key(engine), null)
+  const key = quotaKey(engine, profile)
+  const old = store.getSetting<EngineUsage | null>(key, null)
   const previous =
     old?.windows.filter((w) => w.resetsAt && w.resetsAt > updatedAt && !windows.some((n) => n.kind === w.kind)) ?? []
-  store.setSetting(key(engine), { engine, status: 'ok', updatedAt, windows: [...windows, ...previous] })
+  const reading = { engine, status: 'ok', updatedAt, windows: [...windows, ...previous] }
+  store.setSetting(key, reading)
+  store.setSetting('latest-quota.' + engine, reading)
+}
+function current(reading: EngineUsage | null) {
+  const windows = reading?.windows.filter((w) => w.resetsAt && w.resetsAt > Date.now())
+  if (reading && windows?.length) return { ...reading, windows }
+}
+export function accountQuota(store: Store, engine: string, profile?: ProfileRef) {
+  return current(store.getSetting<EngineUsage | null>(quotaKey(engine, profile), null))
 }
 export function localQuotas(store: Store): EngineUsage[] {
   return ENGINES.map((engine) => {
-    const reading = store.getSetting<EngineUsage | null>(key(engine), null)
-    const windows = reading?.windows.filter((w) => w.resetsAt && w.resetsAt > Date.now())
-    return reading && windows?.length ? { ...reading, windows } : { engine, status: 'unavailable', windows: [] }
+    const reading = store.getSetting<EngineUsage | null>('latest-quota.' + engine, null)
+    return (reading ? current(reading) : accountQuota(store, engine)) ?? { engine, status: 'unavailable', windows: [] }
   })
 }

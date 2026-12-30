@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
+import { DaemonConnection } from '../src/hosts/daemon-connection.js'
 import { Clients } from '../../daemon/src/clients.js'
 import { cleanup, conptyDllPath, hostBinary, printLine, root, testDir, waitFor } from '../../daemon/test/helpers.js'
 import { encodeCode } from '../../daemon/src/protocol.js'
@@ -45,27 +46,32 @@ test(
     onTestFinished(() => cleanup(dir))
     const first = await startDaemon(dir, 0)
     const cwd = mkdtempSync(join(tmpdir(), 'krill-e2e-'))
-    const { server, auth } = await startTestServer({
-      listWorktrees: async () => ({
-        truncated: false,
-        worktrees: [{ id: 'wt-1', repoId: 'repo-1', branch: 'main', path: cwd, isMain: true }],
-      }),
-    })
+    const clients = new Clients(dir)
+    const { token } = clients.claim(clients.createCode())!
+    const seed = new DaemonConnection({ address: '127.0.0.1', port: first.port, token, log: () => {} })
+    seed.start()
+    onTestFinished(() => seed.stop())
+    await waitFor(() => expect(seed.state).toBe('connected'))
+    const session = await seed.create({ cwd, cols: 100, rows: 30 })
+    seed.stop()
+    const { server, auth } = await startTestServer()
     onTestFinished(() => server.close())
     const api = async (path: string, method: string, body: object) => {
       const r = await fetch(`${server.url}/api/v1${path}`, { method, headers: auth, body: JSON.stringify(body) })
       expect(r.status).toBeLessThan(300)
       return r.json() as Promise<{ id: string }>
     }
-    const { id: hostId } = await api('/hosts', 'POST', { name: 'Test', pairingCode: 'x' })
     const [a, b] = [await screen(server.url), await screen(server.url)]
     const code = encodeCode({ address: '127.0.0.1', port: first.port, secret: new Clients(dir).createCode() })
-    await api(`/hosts/${hostId}/daemon`, 'PUT', { code })
-    const state = () => a.ofType('hosts.changed').at(-1)?.hosts[0]?.daemon?.state
+    const { id: hostId } = await api('/hosts/daemon', 'POST', { name: 'Test', code })
+    const state = () =>
+      a
+        .ofType('hosts.changed')
+        .at(-1)
+        ?.hosts.find((h) => h.id === hostId)?.daemon?.state
     await waitFor(() => expect(state()).toBe('connected'))
 
-    a.send({ type: 'terminal.open', reqId: 'r1', hostId, worktreeId: 'wt-1' })
-    const terminalId = await waitFor(() => a.ofType('terminal.opened')[0]!.terminalId)
+    const terminalId = 'krill:' + session.id
     const ref = { hostId, terminalId }
     const shown = (s: typeof a) =>
       s

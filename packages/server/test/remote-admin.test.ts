@@ -8,10 +8,10 @@ import { CUT_HEADER, UNLOCK_HEADER, type CloudflareStatus, type HostSummary, typ
 import { Hono } from 'hono'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { mountLocked } from '../src/remote/admin-lock-routes.js'
-import { createApi, mountHostAdminRoutes } from '../src/app/http.js'
+import { createApi } from '../src/app/http.js'
 import { accessJwt, accessKey } from './access-fixture.js'
 import { pair, start } from './external-fixture.js'
-import { fakeOrca } from './fake-orca.js'
+import { mountDaemonRoutes } from '../src/hosts/daemon-routes.js'
 import { fakeDaemon } from './fake-daemon.js'
 import { TOKEN } from './helpers.js'
 
@@ -46,42 +46,27 @@ async function setup(more: Parameters<typeof start>[2] = {}) {
   return { t, ext, ...(await phoneOf(t, ext)) }
 }
 
-test('the lock has to be opened only for deleting a worktree that has something to lose', async () => {
-  const { deps } = fakeOrca()
-  const remove = vi.spyOn(deps, 'removeWorktree')
-  deps.listWorktrees = async () => ({
-    truncated: false,
-    worktrees: [{ id: 'wt-2', repoId: 'repo-1', branch: 'fix', path: '/p/fix', isMain: false }],
-  })
-  const { t, call, unlock } = await setup({ orca: deps })
-  const host = (await (
-    await t.local('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'x' }) })
-  ).json()) as HostSummary
-  const base = `/hosts/${host.id}/worktrees`
-  const preview = await call(`${base}/removal?worktree=wt-2`)
-  const check = (await preview.json()) as { token: string }
-  expect(check).toMatchObject({ token: expect.any(String) })
-  const { token } = check
-  const ask = (force: boolean) => ({
-    method: 'POST',
-    body: JSON.stringify({ worktree: 'wt-2', token, deleteBranch: false, force }),
-  })
-  const refused = await call(`${base}/remove`, ask(true))
-  expect([refused.status, ((await refused.json()) as { code: string }).code]).toEqual([403, 'locked'])
-  expect(remove).not.toHaveBeenCalled()
-  expect((await call(`${base}/remove`, ask(false))).status).toBe(200)
-  expect((await (await unlock())(`${base}/remove`, ask(true))).status).toBe(200)
-  expect(remove).toHaveBeenCalledTimes(2)
+test('a phone cannot remove a local checkout even while unlocked', async () => {
+  const { call, unlock } = await setup()
+  const [host] = (await (await call('/hosts')).json()) as [HostSummary]
+  const admin = await unlock()
+  for (const send of [call, admin])
+    for (const force of [false, true]) {
+      const res = await send(`/hosts/${host.id}/worktrees/remove`, {
+        method: 'POST',
+        body: JSON.stringify({ worktree: 'wt-2', token: 'test', force, deleteBranch: false }),
+      })
+      expect(res.status).toBe(403)
+      expect(await res.json()).toMatchObject({ code: 'forbidden' })
+    }
 })
 
 test('every admin route needs the lock to be opened', async () => {
   const { call, ext } = await setup()
   for (const [method, path] of [
-    ['POST', '/hosts'],
-    ['POST', '/hosts/local'],
+    ['POST', '/hosts/daemon'],
     ['POST', '/hosts/h1/ports/stop'],
     ['POST', '/hosts/h1/cli-updates'],
-    ['DELETE', '/hosts/h1'],
     ['GET', '/remote'],
     ['PATCH', '/remote'],
     ['POST', '/remote/code'],
@@ -135,7 +120,7 @@ test('a route attached behind the lock is locked by itself, even a newly added o
   expect(await status()).toEqual([200, 200])
 })
 
-test('an unlocked phone registers a new device, and adds and deletes an orca device', async () => {
+test('an unlocked phone registers a new device, and adds and deletes a terminal device', async () => {
   const { call, unlock, ext } = await setup()
   const admin = await unlock()
   const { code, url } = (await (await admin('/remote/code', { method: 'POST' })).json()) as {
@@ -149,9 +134,13 @@ test('an unlocked phone registers a new device, and adds and deletes an orca dev
     'iPhone',
     'iPad',
   ])
-  const body = JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' })
-  const host = (await (await admin('/hosts', { method: 'POST', body })).json()) as HostSummary
-  expect((await admin(`/hosts/${host.id}`, { method: 'DELETE' })).status).toBe(200)
+  const daemon = await fakeDaemon()
+  onTestFinished(() => daemon.stop())
+  const body = JSON.stringify({ name: 'mini', code: daemon.codeText() })
+  const host = (await (await admin('/hosts/daemon', { method: 'POST', body })).json()) as HostSummary
+  expect(host.isLocal).toBe(false)
+  expect((await admin(`/hosts/${host.id}/daemon`, { method: 'DELETE' })).status).toBe(200)
+  expect(daemon.state.token).toBe('revoked')
   // The token works only for that request.
   expect((await call('/devices')).status).toBe(403)
 })
@@ -170,13 +159,15 @@ test('an unlocked phone updates the daemon', async () => {
   daemon.state.app = '000000000000'
   const { unlock } = await setup({ daemonFile })
   const admin = await unlock()
-  const body = JSON.stringify({ name: 'win', pairingCode: 'orca://pair?x' })
-  const { id } = (await (await admin('/hosts', { method: 'POST', body })).json()) as HostSummary
-  const link = await admin(`/hosts/${id}/daemon`, { method: 'PUT', body: JSON.stringify({ code: daemon.codeText() }) })
+  const link = await admin('/hosts/daemon', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'win', code: daemon.codeText() }),
+  })
+  const { id } = (await link.json()) as HostSummary
   expect(link.status).toBe(200)
   await vi.waitFor(
     async () =>
-      expect(((await (await admin('/hosts')).json()) as HostSummary[])[0]?.daemon).toMatchObject({
+      expect(((await (await admin('/hosts')).json()) as HostSummary[]).find((h) => h.id === id)?.daemon).toMatchObject({
         state: 'connected',
         update: 'available',
       }),
@@ -324,16 +315,15 @@ test('a page of another origin cannot touch the lock (locking it by entering wro
 
 test('the routes for adding and deleting devices are in the admin API group too', () => {
   const admin = new Hono()
-  mountHostAdminRoutes(admin, {} as never, () => {})
-  expect(admin.routes.map((r) => `${r.method} ${r.path}`)).toEqual([
-    'POST /api/v1/past-sessions',
-    'POST /api/v1/hosts',
-    'POST /api/v1/hosts/local',
-    'DELETE /api/v1/hosts/:id',
-  ])
+  mountDaemonRoutes(admin, {} as never, {} as never)
+  expect(admin.routes.map((r) => r.method + ' ' + r.path)).toEqual(
+    expect.arrayContaining(['POST /api/v1/hosts/daemon', 'DELETE /api/v1/hosts/:id/daemon']),
+  )
   // The common API outside the group has no route that changes the device list.
   const common = createApi({} as never, { auth: () => true, teams: { assistant: {} }, store: {} as never } as never)
-  const writes = common.routes.filter((r) => /^\/api\/v1\/hosts(\/(local|:id))?$/.test(r.path) && r.method !== 'GET')
+  const writes = common.routes.filter(
+    (r) => /^\/api\/v1\/hosts(\/(daemon|:id\/daemon))?$/.test(r.path) && r.method !== 'GET',
+  )
   expect(writes).toEqual([])
 })
 

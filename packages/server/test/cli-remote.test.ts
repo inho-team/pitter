@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CliBundle, CliDevice, CliInstall, RemoteStatus } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
-import { startPitterServer, type TailscaleExec } from '../src/index.js'
-import type { OrcaDeps } from '../src/orca/orca-deps.js'
-import { cleanup, fakeDeps } from './cli-fixture.js'
+import { startPitterServer } from '../src/index.js'
+import type { TailscaleExec } from '../src/remote/tailscale.js'
+import { fakeDaemon, session } from './fake-daemon.js'
+import { cleanup } from './cli-fixture.js'
 import { TOKEN } from './helpers.js'
 
 const URL47844 = 'https://mac.tail1.ts.net:47844'
@@ -53,7 +54,6 @@ async function start(
   o: {
     dataDir?: string
     tailscale?: TailscaleExec | null
-    orca?: Partial<OrcaDeps>
     cliBundle?: string | null
     cliRetryMs?: number
     cliPort?: number
@@ -70,7 +70,7 @@ async function start(
     cliPort: o.cliPort ?? 0,
     ...(o.cliRetryMs === undefined ? {} : { cliRetryMs: o.cliRetryMs }),
     ...(o.cliBundle === null ? {} : { cliBundle: o.cliBundle ?? bundle() }),
-    orca: { ...fakeDeps([{ name: 'mac', local: true }, { name: 'mini' }]), ...o.orca },
+    localProviders: [],
     log: (l) => logs.push(l),
     tailscale:
       o.tailscale === undefined
@@ -109,20 +109,34 @@ async function start(
       .findLast((r) => r[1] === '--bg')![3]!
       .split(':')
       .at(-1)}`
-  const add = async (name: string, code: string) =>
-    (await ui('POST', '/api/v1/hosts', { name, pairingCode: code })).json.id as string
+  const daemons = new Map<string, Awaited<ReturnType<typeof fakeDaemon>>>()
+  const add = async (name: string) => {
+    const daemon = await fakeDaemon()
+    cleanup.push(() => daemon.stop())
+    daemon.state.sessions = [session('seed', { cwd: 'C:\\p' })]
+    const r = await ui('POST', '/api/v1/hosts/daemon', { name, code: daemon.codeText() })
+    expect(r.status).toBe(200)
+    const id = r.json.id as string
+    daemons.set(id, daemon)
+    await vi.waitFor(async () =>
+      expect(
+        await (await fetch(server.url + '/api/v1/hosts', { headers: { authorization: 'Bearer ' + TOKEN } })).json(),
+      ).toContainEqual(expect.objectContaining({ id, state: 'connected' })),
+    )
+    return id
+  }
   const install = async (id: string) => (await ui('POST', `/api/v1/hosts/${id}/cli`)).json as unknown as CliInstall
   const claim = async (id: string) => {
     const { code } = await install(id)
     return (await ask(base(), undefined, 'POST', '/claim', { code })).json as { token: string; hostId: string }
   }
   const devices = async () => (await ui('GET', '/api/v1/cli-devices')).json.devices as CliDevice[]
-  return { dataDir, server, stop, runs, logs, ask, ui, serves, base, add, install, claim, devices }
+  return { dataDir, server, stop, runs, logs, daemons, ask, ui, serves, base, add, install, claim, devices }
 }
 
 test('opens when a code is made, and closes when there is neither a registration nor a code', async () => {
   const t = await start()
-  const mini = await t.add('mini', '1')
+  const mini = await t.add('mini')
   expect(t.serves()).toEqual([])
   const made = await t.install(mini)
   expect(t.serves()).toEqual([on(t.base().split(':').at(-1)!)])
@@ -156,7 +170,7 @@ test('opens when a code is made, and closes when there is neither a registration
 
 test('after an app restart, opens only when there is a registration', async () => {
   const a = await start()
-  const { token } = await a.claim(await a.add('mini', '1'))
+  const { token } = await a.claim(await a.add('mini'))
   await a.stop()
   expect(a.serves()).not.toContainEqual(OFF)
   const b = await start({ dataDir: a.dataDir })
@@ -165,7 +179,7 @@ test('after an app restart, opens only when there is a registration', async () =
 
   // If it was quit after only making a code, the leftover serve entry is removed at the next start.
   const c = await start()
-  await c.install(await c.add('mini', '1'))
+  await c.install(await c.add('mini'))
   await c.stop()
   const d = await start({ dataDir: c.dataDir })
   expect(d.serves()).toEqual([OFF])
@@ -176,7 +190,7 @@ test('after an app restart, opens only when there is a registration', async () =
 
 test('each token works only at its own door', async () => {
   const t = await start()
-  const mini = await t.add('mini', '1')
+  const mini = await t.add('mini')
   const { token } = await t.claim(mini)
   const base = t.base()
   const local = (JSON.parse(readFileSync(join(t.dataDir, 'cli.json'), 'utf8')) as { token: string }).token
@@ -211,7 +225,7 @@ test('each token works only at its own door', async () => {
 
 test('the install file holds only the address, and the bundle only the command and the skills', async () => {
   const t = await start()
-  const { code } = await t.install(await t.add('mini', '1'))
+  const { code } = await t.install(await t.add('mini'))
   const base = t.base()
   for (const [path, text] of [
     ['/install.sh', `url='${URL47844}'`],
@@ -238,22 +252,23 @@ test('the install file holds only the address, and the bundle only the command a
 })
 
 test('the switch acts at once, and revoking also cuts waiting requests', async () => {
-  let asked = () => {}
-  const waiting = new Promise<void>((r) => (asked = r))
-  const t = await start({ orca: { waitForAgent: () => (asked(), new Promise(() => {})) } })
+  const t = await start()
   // The registration of another device remains, so the door does not close.
-  const other = await t.claim(await t.add('other', '0'))
-  const mini = await t.add('mini', '1')
+  const other = await t.claim(await t.add('other'))
+  const mini = await t.add('mini')
   const { token } = await t.claim(mini)
   const base = t.base()
-  const body = { requestId: crypto.randomUUID(), retry: false, worktreeId: 'r1::/p/krill', host: 'other' }
+  const body = { requestId: crypto.randomUUID(), retry: false, worktreeId: 'krill:C:\\p', host: 'other' }
   expect((await t.ask(base, token, 'POST', '/cli/v1/terminals', body)).status).toBe(403)
   expect((await t.ui('PATCH', `/api/v1/hosts/${mini}/cli`, { everywhere: true })).status).toBe(200)
   expect((await t.ask(base, token, 'POST', '/cli/v1/terminals', body)).status).toBe(200)
   expect((await t.ui('PATCH', `/api/v1/hosts/${mini}/cli`, { everywhere: 1 })).status).toBe(400)
 
-  const wait = t.ask(base, token, 'GET', `/cli/v1/requests/${body.requestId}/wait?timeoutMs=50000&host=mini`)
-  await Promise.all([waiting.then(() => t.ui('DELETE', `/api/v1/hosts/${mini}/cli`)), expect(wait).rejects.toThrow()])
+  const wait = t.ask(base, token, 'POST', '/cli/v1/terminals/krill:seed/wait', { host: mini, ended: true })
+  await vi.waitFor(() =>
+    expect(t.daemons.get(mini)?.got).toContainEqual(expect.objectContaining({ type: 'attach', id: 'seed' })),
+  )
+  await Promise.all([t.ui('DELETE', `/api/v1/hosts/${mini}/cli`), expect(wait).rejects.toThrow()])
   expect(await t.devices()).toMatchObject([{ hostId: other.hostId }])
   expect((await t.ask(base, token, 'GET', '/cli/v1/hosts')).status).toBe(401)
   expect((await t.ask(base, other.token, 'GET', '/cli/v1/hosts')).status).toBe(200)
@@ -261,19 +276,19 @@ test('the switch acts at once, and revoking also cuts waiting requests', async (
 
 test('installing again does not reopen the door and only cuts the previous token', async () => {
   const t = await start()
-  const mini = await t.add('mini', '1')
+  const mini = await t.add('mini')
   const first = await t.claim(mini)
   const second = await t.claim(mini)
   const base = t.base()
   expect((await t.ask(base, first.token, 'GET', '/cli/v1/hosts')).status).toBe(401)
   const hosts = await t.ask(base, second.token, 'GET', '/cli/v1/hosts')
-  expect(hosts.json).toMatchObject({ hosts: [{ id: mini, isLocal: true }] })
+  expect(hosts.json.hosts).toContainEqual(expect.objectContaining({ id: mini, isLocal: true }))
   expect(t.serves()).toHaveLength(1)
 })
 
 test('gives the reason instead of a code when it cannot be opened', async () => {
   const none = await start({ tailscale: null })
-  expect((await none.ui('POST', `/api/v1/hosts/${await none.add('mini', '1')}/cli`)).json).toMatchObject({
+  expect((await none.ui('POST', `/api/v1/hosts/${await none.add('mini')}/cli`)).json).toMatchObject({
     code: 'cli_tailscale_missing',
   })
   const broken = await start({
@@ -282,14 +297,18 @@ test('gives the reason instead of a code when it cannot be opened', async () => 
       throw new Error('serve failed')
     },
   })
-  const id = await broken.add('mini', '1')
+  const id = await broken.add('mini')
   expect((await broken.ui('POST', `/api/v1/hosts/${id}/cli`)).json).toMatchObject({ code: 'cli_tailscale_error' })
   const bare = await start({ cliBundle: null })
-  expect((await bare.ui('POST', `/api/v1/hosts/${await bare.add('mini', '1')}/cli`)).json).toMatchObject({
+  expect((await bare.ui('POST', `/api/v1/hosts/${await bare.add('mini')}/cli`)).json).toMatchObject({
     code: 'cli_no_bundle',
   })
-  const t = await start({ orca: { localPairingCode: async () => '0' } })
-  const mac = (await t.ui('POST', '/api/v1/hosts/local', { name: 'mac' })).json.id as string
+  const t = await start()
+  const mac = (
+    (await (await fetch(t.server.url + '/api/v1/hosts', { headers: { authorization: 'Bearer ' + TOKEN } })).json()) as {
+      id: string
+    }[]
+  )[0]!.id
   expect(mac).toEqual(expect.any(String))
   expect((await t.ui('POST', `/api/v1/hosts/${mac}/cli`)).status).toBe(400)
   expect((await t.ui('POST', '/api/v1/hosts/none/cli')).status).toBe(404)
@@ -307,7 +326,7 @@ test('makes no code when Tailscale goes off after access opened, and reopens at 
       return a[0] === 'status' ? JSON.stringify({ BackendState: state, Self: { DNSName: name } }) : ''
     },
   })
-  const mini = await t.add('mini', '1')
+  const mini = await t.add('mini')
   expect((await t.install(mini)).mac).toContain(URL47844)
   // Even when off, tailscale tells the device name.
   state = 'Stopped'
@@ -327,7 +346,7 @@ test('gives the reason when another program uses the port', async () => {
   await new Promise<void>((r) => other.listen(0, '127.0.0.1', r))
   cleanup.push(() => new Promise<void>((r) => other.close(() => r())))
   const t = await start({ cliPort: (other.address() as AddressInfo).port })
-  const { json } = await t.ui('POST', `/api/v1/hosts/${await t.add('mini', '1')}/cli`)
+  const { json } = await t.ui('POST', `/api/v1/hosts/${await t.add('mini')}/cli`)
   expect(json.code).toBe('cli_port_busy')
   expect(t.serves()).toEqual([])
 })
@@ -335,7 +354,7 @@ test('gives the reason when another program uses the port', async () => {
 test('closes when an unused code expires', async () => {
   const t = await start()
   const timers = vi.spyOn(globalThis, 'setTimeout')
-  const mini = await t.add('mini', '1')
+  const mini = await t.add('mini')
   const { expiresAt } = await t.install(mini)
   const expire = timers.mock.calls.find(([, ms]) => ms! > 290_000 && ms! < 310_000)![0] as () => void
   timers.mockRestore()
@@ -347,7 +366,7 @@ test('closes when an unused code expires', async () => {
 
 test('registered devices attach again even when Tailscale starts later than Pitter', async () => {
   const a = await start()
-  const { token } = await a.claim(await a.add('mini', '1'))
+  const { token } = await a.claim(await a.add('mini'))
   await a.stop()
   let up = false
   const runs: string[][] = []
@@ -371,7 +390,7 @@ test('registered devices attach again even when Tailscale starts later than Pitt
 
 test('paired CLI and local CLI share read-only references without a personal library', async () => {
   const t = await start()
-  const { token } = await t.claim(await t.add('mini', '1'))
+  const { token } = await t.claim(await t.add('mini'))
   const local = (JSON.parse(readFileSync(join(t.dataDir, 'cli.json'), 'utf8')) as { token: string }).token
   const at = '/cli/v1/knowledge/refs/'
   const path = at + 'search?set=arch&where=cat%3Dstore&where=stack%3DSQLite&limit=1'
@@ -393,9 +412,46 @@ test('paired CLI and local CLI share read-only references without a personal lib
   expect((await t.ask(t.base(), token, 'GET', at + 'get?set=ux&id=H1')).json.items).toMatchObject([{ id: 'H1' }])
 })
 
+test('unlinking the daemon revokes its remote command token', async () => {
+  const t = await start()
+  const id = await t.add('mini')
+  const { token } = await t.claim(id)
+  await t.claim(await t.add('other'))
+  expect((await t.ui('DELETE', `/api/v1/hosts/${id}/daemon`)).status).toBe(200)
+  expect((await t.ask(t.base(), token, 'GET', '/cli/v1/hosts')).status).toBe(401)
+})
+
+test('unlinking during install cancels the code and closes the unused command port', async () => {
+  const opening = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const calls: string[][] = []
+  const t = await start({
+    tailscale: async (args) => {
+      calls.push(args)
+      if (args[0] === 'status') return JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } })
+      if (args[1] === '--bg') {
+        opening.resolve()
+        await resume.promise
+      }
+      return ''
+    },
+  })
+  const id = await t.add('mini')
+  const pending = t.ui('POST', `/api/v1/hosts/${id}/cli`)
+  await opening.promise
+  try {
+    expect((await t.ui('DELETE', `/api/v1/hosts/${id}/daemon`)).status).toBe(200)
+  } finally {
+    resume.resolve()
+  }
+  expect((await pending).status).toBe(404)
+  await vi.waitFor(() => expect(calls.at(-1)).toEqual(OFF))
+  expect(await t.devices()).toEqual([])
+})
+
 test('a paired CLI cannot use Drive even if it claims to be local', async () => {
   const t = await start()
-  const { token } = await t.claim(await t.add('mini', '1'))
+  const { token } = await t.claim(await t.add('mini'))
   const response = await t.ask(t.base(), token, 'POST', '/cli/v1/drive', { action: 'roots', local: true })
   expect(response.status).toBe(403)
 })

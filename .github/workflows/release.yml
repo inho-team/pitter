@@ -122,8 +122,6 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             node -e "const f='./apps/desktop/package.json';require('fs').writeFileSync(f,JSON.stringify({...require(f),version:process.env.TAG.slice(1)}))"
           fi
-      - uses: ./.github/actions/orca-archive
-      - run: pnpm --filter @pitter/orca-client bundle
       - if: runner.os == 'Windows'
         run: pnpm --filter @pitter/desktop dist:win
       - name: Windows Store AppX validation

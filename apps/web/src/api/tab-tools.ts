@@ -1,10 +1,11 @@
+import { uiText } from '../i18n/server-text.js'
 import type { TerminalRunning } from '@pitter/protocol'
 import { isShown } from '../chrome/tab-groups.js'
 import { layoutOf, replaceNode } from '../terminal/pane-layout.js'
 import type { PitterClient } from './client.js'
 import { asksBefore } from '../chrome/close-prompts.js'
 import type { Pane, PitterState, Tab, TerminalTab, WorktreeRef } from './store-types.js'
-import { connectionIdOf, isSshHost } from './terminal-id.js'
+import { connectionIdOf, isSshHost, isLocalTerminal } from './terminal-id.js'
 
 /** 닫은 탭을 기억하는 수. orca와 같다. */
 const MAX_CLOSED = 30
@@ -65,6 +66,13 @@ type Deps = {
   openBrowser(url: string): Promise<void>
   leaveTab(id: string): void
   hasRoom(roomId: string): boolean
+}
+
+async function renameTerminal(d: Deps, pane: PaneRef, title: string) {
+  const { disconnected, hosts } = d.get()
+  if (disconnected || !isLocalTerminal(hosts, pane)) throw new Error(uiText('storeError.check'))
+  await d.client.renameTerminal(pane.hostId, pane.terminalId, title)
+  await d.refreshTree(pane.hostId)
 }
 
 /** 닫은 탭 되살리기, 최근에 본 순서, 셸의 현재 폴더, 터미널 이름과 끝내기 확인. */
@@ -240,11 +248,7 @@ export function createTabTools(d: Deps) {
       d.set({ bells: rest })
     },
 
-    /** orca의 터미널 이름을 바꾼다. 제목은 목록을 다시 읽어 맞춘다. */
-    renameTerminal: async (pane: PaneRef, title: string) => {
-      await d.client.renameTerminal(pane.hostId, pane.terminalId, title)
-      await d.refreshTree(pane.hostId)
-    },
+    renameTerminal: (pane: PaneRef, title: string) => renameTerminal(d, pane, title),
 
     /** 사용자가 끝내기를 골랐다. 도는 프로그램이 있거나 알 수 없으면 먼저 묻는다. */
     endTerminal: async (pane: Pane): Promise<void> => {

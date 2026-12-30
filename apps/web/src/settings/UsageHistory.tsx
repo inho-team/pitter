@@ -18,18 +18,18 @@ import './usage-history.css'
 
 type Props = { id: string; client: PitterClient['settings'] }
 type Source = HistoryProvider | 'overview'
-type Scope = 'orca' | 'all'
+type Scope = 'projects' | 'all'
 type Reports = Partial<Record<HistoryProvider, HistoryReport | null>>
 const names = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', muse: 'Muse' }
 const rangeLabel = (t: Translate, r: HistoryRange) =>
   r === 'all' ? t('settings.historyAlways') : t('settings.historyDays', { n: parseInt(r) })
-const scopeLabel = (t: Translate, s: Scope) => t(s === 'orca' ? 'settings.historyOrca' : 'settings.historyAll')
+const scopeLabel = (t: Translate, s: Scope) => t(s === 'projects' ? 'settings.historyProjects' : 'settings.historyAll')
 const usd = (n: number | null) => (n === null ? '—' : n > 0 && n < 0.01 ? '< $0.01' : '$' + n.toFixed(2))
 
 export function UsageHistory({ client, id }: Props) {
   const { t, lang } = useI18n()
   const [provider, select] = useState<Source>('overview')
-  const [scope, setScope] = useState<Scope>('orca')
+  const [scope, setScope] = useState<Scope>('projects')
   const [range, setRange] = useState<HistoryRange>('30d')
   const [stats, show] = useState<ActivityStats | null>()
   const [busy, lock] = useState(false)
@@ -85,7 +85,7 @@ export function UsageHistory({ client, id }: Props) {
             aria-label={t('settings.historyScope')}
             value={scope}
             onChange={(v) => setScope(v)}
-            options={(['orca', 'all'] as const).map((s) => ({ value: s, label: scopeLabel(t, s) }))}
+            options={(['projects', 'all'] as const).map((s) => ({ value: s, label: scopeLabel(t, s) }))}
           />
         </label>
         <label data-setting="historyRange">

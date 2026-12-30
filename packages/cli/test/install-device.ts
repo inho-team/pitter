@@ -1,5 +1,4 @@
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import type { CliBundle } from '@pitter/protocol'
@@ -15,7 +14,7 @@ const WINDOWS = process.platform === 'win32'
 /** A command that prints the arguments and environment it received. */
 const ECHO = `import { text } from 'node:stream/consumers'
 console.log(JSON.stringify({
-  args: process.argv.slice(2), connection: process.env.PITTER_CONNECTION ?? process.env.KRILL_CONNECTION, node: process.env.ELECTRON_RUN_AS_NODE,
+  args: process.argv.slice(2), connection: process.env.PITTER_CONNECTION ?? process.env.KRILL_CONNECTION, runtime: process.execPath,
   options: process.env.NODE_OPTIONS ?? null, stdin: process.argv.includes('-') ? await text(process.stdin) : null,
 }))
 if (process.env.PITTER_TEST_SWAP) {
@@ -27,9 +26,6 @@ if (process.argv.includes('fail')) {
   process.exitCode = 3
 }
 `
-/** The Electron used by the desktop app tests. */
-const electron = () =>
-  createRequire(new URL('../../../apps/desktop/package.json', import.meta.url))('electron') as string
 const files = {
   'krill.mjs': ECHO,
   'skills/pitter-tickets.md': '# Body',
@@ -99,4 +95,4 @@ function device(platform: 'darwin' | 'win32' = 'darwin', over: Record<string, Re
   return { home, env, paths, calls, bodies, replies, go, install, installed, tree }
 }
 
-export { URL_, V1, V2, WINDOWS, electron, files, type Reply, reply, device }
+export { URL_, V1, V2, WINDOWS, files, type Reply, reply, device }

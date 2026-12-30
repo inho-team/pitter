@@ -8,7 +8,6 @@ import type { KnowledgeAnswer, KnowledgeSnapshot, KnowledgeText } from '../../pa
 import { chat } from '../../packages/server/src/channels/channel-chat.js'
 import { startPitterServer } from '../../packages/server/src/index.js'
 import type { AiRun } from '../../packages/server/src/knowledge/ask.js'
-import { fakeOrca } from '../../packages/server/test/fake-orca.js'
 
 const base = mkdtempSync(join(tmpdir(), 'pitter-k1-serve-'))
 const dir = join(base, 'Knowledge')
@@ -25,7 +24,6 @@ async function open(ai?: AiRun) {
     cloudflarePort: 0,
     cliPort: 0,
     tailscale: null,
-    orca: fakeOrca().deps,
     log: (line) => line.includes('knowledge') && console.log(line),
     knowledge: {
       dir,

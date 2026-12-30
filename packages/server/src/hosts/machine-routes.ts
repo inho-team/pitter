@@ -1,7 +1,6 @@
-import { CLI_UPDATE_CAPABILITY } from '../orca/client.js'
-import { RunCliUpdateRequest, StopPortRequest, type ApiError, type CliUpdates } from '@pitter/protocol'
+import { RunCliUpdateRequest, StopPortRequest, type ApiError } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
-import type { HostsService } from './hosts-service.js'
+import type { localMachine } from './local-machine.js'
 import { toApiError } from '../shared/http.js'
 
 /**
@@ -10,16 +9,14 @@ import { toApiError } from '../shared/http.js'
  */
 export function mountMachineRoutes(
   app: Hono,
-  hosts: Pick<HostsService, 'capabilities'> & {
-    machineFor(id: string): Pick<ReturnType<HostsService['machineFor']>, 'conn' | 'machine'>
-  },
+  hosts: { machineFor(id: string): { machine: ReturnType<typeof localMachine> } },
   unlocked: (c: Context) => boolean = () => true,
 ): void {
   const base = '/api/v1/hosts/:id'
-  type Machine = ReturnType<typeof hosts.machineFor>
-  const handle = (run: (m: Machine, c: Context) => Promise<object>) => async (c: Context) => {
+  type Machine = ReturnType<typeof localMachine>
+  const handle = (run: (m: Machine) => Promise<object>) => async (c: Context) => {
     try {
-      return c.json(await run(hosts.machineFor(c.req.param('id')!), c))
+      return c.json(await run(hosts.machineFor(c.req.param('id')!).machine))
     } catch (e) {
       const { status, body } = toApiError(e)
       return c.json(body, status)
@@ -31,30 +28,26 @@ export function mountMachineRoutes(
 
   app.get(
     `${base}/ports`,
-    handle((m) => m.machine.ports(m.conn)),
+    handle((m) => m.ports()),
   )
   app.get(
     `${base}/resources`,
-    handle((m) => m.machine.resources(m.conn)),
+    handle((m) => m.resources()),
   )
   app.get(
     `${base}/cli-updates`,
-    handle(async (m, c) =>
-      m.conn === undefined || hosts.capabilities(c.req.param('id')!).includes(CLI_UPDATE_CAPABILITY)
-        ? m.machine.updates(m.conn)
-        : ({ supported: false, updates: [] } satisfies CliUpdates),
-    ),
+    handle((m) => m.updates()),
   )
   app.post(`${base}/ports/stop`, async (c) => {
     if (!unlocked(c)) return locked(c)
     const body = StopPortRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return bad(c, 'pid and port are required.')
-    return handle((m) => m.machine.stopPort(m.conn, body.data))(c)
+    return handle((m) => m.stopPort(body.data))(c)
   })
   app.post(`${base}/cli-updates`, async (c) => {
     if (!unlocked(c)) return locked(c)
     const body = RunCliUpdateRequest.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return bad(c, 'agent is required.')
-    return handle((m) => m.machine.runUpdate(m.conn, body.data.agent))(c)
+    return handle((m) => m.runUpdate(body.data.agent))(c)
   })
 }

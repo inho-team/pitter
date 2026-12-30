@@ -1,24 +1,16 @@
 import { createHash } from 'node:crypto'
 import type { At } from '../callers/cli-caller.js'
+import type { NativeControl, RunningApp, WindowState, WindowTarget } from './local-computer.js'
 import {
-  showTree,
-  treeElements,
-  type OrcaComputerState,
-  type OrcaApp,
-  type OrcaComputer,
-  type OrcaConnection,
-  type ComputerTarget,
-} from '../orca/client.js'
-import {
+  type CliComputerAct,
   type CliComputerView,
   flat,
   type ComputerAppRef,
   type ComputerAction,
-  type CliComputerAct,
 } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
 import { appToLaunch } from './computer-apps.js'
-export type { OrcaConnection, OrcaComputer }
+
 type Seen = { last?: number | null; seen: Map<number | null, Map<number, string>> }
 type Known = { app: ComputerAppRef; launch?: string }
 type Found = Known & { pids: number[] }
@@ -26,7 +18,7 @@ export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase(
 export const READ_AGAIN = 'The element number is old or was never read. Read again with pitter computer read.'
 /** Settles on one app by name or ID. If several match, does not choose. */
 export function find(
-  apps: OrcaApp[],
+  apps: RunningApp[],
   given: string,
   platform: string,
   granted: (app: string) => Known | undefined,
@@ -95,7 +87,7 @@ export function describe(g: Seen, a: ComputerAction, window: number | undefined)
 }
 
 /** On Windows the name field holds the window title. Use only the process name. */
-export const refOf = (a: OrcaApp, platform: string): ComputerAppRef => ({
+export const refOf = (a: RunningApp, platform: string): ComputerAppRef => ({
   id: a.id!,
   name: platform === 'win32' ? a.id! : a.name,
 })
@@ -104,13 +96,6 @@ export const launchOf = (g: Known, platform: string) => {
   const launch = g.launch ?? (platform === 'win32' ? undefined : g.app.id)
   return launch ? { launch } : {}
 }
-
-/** orca's guidance has sentences telling the reader to use orca commands. Drop them, since that would bypass the permission. */
-export const plain = (message: string) =>
-  message
-    .split(/(?<=[.;])\s+/)
-    .filter((s) => !/restore-window|orca computer/i.test(s))
-    .join(' ') || 'It failed.'
 
 export const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -138,24 +123,73 @@ export function pid(w: { found: Found }): string {
   return `pid:${pids[0]}`
 }
 
-/** orca keeps element numbers separately for each session. */
-export function target(
-  w: { found: Found; chat: { hostId: string; sessionId: string } },
-  window: number | undefined,
-): ComputerTarget {
-  const session = createHash('sha256')
-    .update(w.chat.hostId + '\0' + w.chat.sessionId)
-    .digest('hex')
-    .slice(0, 16)
-  return { app: pid(w), session: `krill-${session}`, ...(window === undefined ? {} : { window }) }
+export function target(w: { found: Found }, window: number | undefined): WindowTarget {
+  return { app: pid(w), ...(window === undefined ? {} : { window }) }
 }
 
-/** Orca sends matching down/up events within a single RPC. Never split a pair or repeat unverified input. */
+/** Screen text returned at a time. */
+const TREE_MAX = 20_000
+const WINDOWS_MAX = 8
+export function elements(text: string) {
+  return text.split('\n').flatMap((line) => {
+    const match = /^(\t*)(\d+) (.*)$/.exec(line)
+    return match ? [{ index: Number(match[2]), depth: match[1]!.length, label: match[3]!, text: line }] : []
+  })
+}
+
+export function view(
+  w: { at: At },
+  g: Known & Seen,
+  s: WindowState,
+  find?: string,
+  includeShot = false,
+): CliComputerView {
+  const els = elements(s.treeText)
+  g.seen.delete(s.window.id)
+  g.seen.set(s.window.id, new Map(els.map((e) => [e.index, e.label])))
+  if (g.seen.size > WINDOWS_MAX) g.seen.delete(g.seen.keys().next().value!)
+  g.last = s.window.id
+  const { text, shown, cut } = visibleTree(els, find)
+  return {
+    ...w.at,
+    app: g.app,
+    window: s.window,
+    tree: text,
+    total: els.length,
+    shown,
+    cut,
+    partial: s.partial,
+    shot: includeShot ? s.shot : null,
+    ...(includeShot && s.shotFailed ? { shotFailed: s.shotFailed } : {}),
+  }
+}
+
+export const matches = (label: string, value: string) => label.toLowerCase().includes(value.toLowerCase())
+
+function visibleTree(rows: ReturnType<typeof elements>, find?: string) {
+  let text = ''
+  let shown = 0
+  const parents: typeof rows = []
+  for (const row of rows) {
+    while (parents.length && parents.at(-1)!.depth >= row.depth) parents.pop()
+    if (find && !matches(row.label, find)) {
+      parents.push(row)
+      continue
+    }
+    const block = [...parents, row].map((r) => r.text).join('\n')
+    if (text.length + block.length + 1 > TREE_MAX) return { text, shown, cut: true }
+    text += (text ? '\n' : '') + block
+    shown++
+    parents.length = 0
+  }
+  return { text, shown, cut: false }
+}
+
 export async function sendAction(
   q: CliComputerAct,
   id: string,
   ready: () => void,
-  send: (action: ComputerAction) => ReturnType<OrcaComputer['act']>,
+  send: (action: ComputerAction) => ReturnType<NativeControl['act']>,
 ) {
   const a = q.action
   ready()
@@ -170,43 +204,4 @@ export async function sendAction(
   }
   if (!result) throw new LookupError(400, 'Empty text.')
   return result
-}
-
-/** Screen text returned at a time. */
-const TREE_MAX = 20_000
-const WINDOWS_MAX = 8
-export function elements(native: boolean, text: string) {
-  if (!native) return treeElements(text)
-  return text.split('\n').flatMap((line) => {
-    const match = /^(\t*)(\d+) (.*)$/.exec(line)
-    return match ? [{ index: Number(match[2]), depth: match[1]!.length, label: match[3]!, text: line }] : []
-  })
-}
-
-export function view(
-  w: { at: At; native: boolean },
-  g: Known & Seen,
-  s: OrcaComputerState,
-  find?: string,
-  includeShot = false,
-): CliComputerView {
-  const els = elements(w.native, s.treeText)
-  g.seen.delete(s.window.id)
-  g.seen.set(s.window.id, new Map(els.map((e) => [e.index, e.label])))
-  if (g.seen.size > WINDOWS_MAX) g.seen.delete(g.seen.keys().next().value!)
-  g.last = s.window.id
-  const { text, shown, cut } = showTree(els, { find, max: TREE_MAX })
-  return {
-    ...w.at,
-    app: g.app,
-    window: s.window,
-    tree: text,
-    total: els.length,
-    shown,
-    cut,
-    partial: s.partial,
-    // Never forward unsolicited images or image errors from act, wait or a text-only read.
-    shot: includeShot ? s.shot : null,
-    ...(includeShot && s.shotFailed ? { shotFailed: s.shotFailed } : {}),
-  }
 }

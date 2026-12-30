@@ -1,5 +1,5 @@
-import { isOrcaTerminal } from '../api/terminal-id.js'
-import { addressOf, isRetiredAgent } from '@pitter/protocol'
+import { isLocalTerminal } from '../api/terminal-id.js'
+import { addressOf } from '@pitter/protocol'
 import { paneHint } from '../terminal/pane-shortcuts.js'
 import type { PitterStore, Pane, Tab } from '../api/store.js'
 import type { Translate } from '../i18n/index.js'
@@ -22,9 +22,14 @@ export function tabMenuItems(store: PitterStore, tab: Tab, t: Translate, pane?: 
   if (tab.kind === 'agent') {
     if (tab.assistant) return []
     const close = { label: t('tabs.closeSession'), danger: true, run: () => store.closeAgentSession(tab.id) }
-    if (isRetiredAgent(tab.agent) || store.get().hosts.some((h) => h.id === tab.hostId && h.localChat)) return [close]
+    const terminal = store.agentTerminalState(tab.id)
+    if (terminal === 'hidden') return [close]
     return [
-      { label: t('tabs.openInTerminal'), disabled: !tab.sessionId, run: () => store.openAgentTerminal(tab.id) },
+      {
+        label: t('tabs.openInTerminal'),
+        disabled: terminal !== 'ready',
+        run: () => store.openAgentTerminal(tab.id),
+      },
       close,
     ]
   }
@@ -81,6 +86,8 @@ export function tabMenuItems(store: PitterStore, tab: Tab, t: Translate, pane?: 
   return items
 }
 
-/** The name is saved in orca. Daemon terminals cannot be renamed yet, and SSH terminals use the connection's name. */
-export const renamable = (tab: Tab | undefined): boolean =>
-  tab?.kind === 'terminal' && !!tab.panes[0] && isOrcaTerminal(tab.panes[0].terminalId)
+export const renamable = (store: PitterStore, tab: Tab | undefined): boolean =>
+  tab?.kind === 'terminal' &&
+  !!tab.panes[0] &&
+  !store.get().disconnected &&
+  isLocalTerminal(store.get().hosts, tab.panes[0])

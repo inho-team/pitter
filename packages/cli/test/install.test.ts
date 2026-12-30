@@ -19,7 +19,7 @@ import type { CliBundle } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 import { netError, REQUEST } from './helpers.js'
 
-import { URL_, V1, V2, WINDOWS, electron, files, type Reply, reply, device } from './install-device.js'
+import { URL_, V1, V2, WINDOWS, files, type Reply, reply, device } from './install-device.js'
 
 test.each(WINDOWS ? (['win32'] as const) : (['darwin', 'win32'] as const))(
   'remote installation on %s includes the four method guides and both agent stubs',
@@ -45,6 +45,28 @@ test.each(WINDOWS ? (['win32'] as const) : (['darwin', 'win32'] as const))(
     }
   },
 )
+
+test.skipIf(WINDOWS)('the Mac installer runs the downloaded command with Pitter’s bundled Node', () => {
+  const home = mkdtempSync(join(tmpdir(), 'pitter install '))
+  const bin = join(home, 'Applications/Pitter.app/Contents/Resources/node')
+  mkdirSync(bin, { recursive: true })
+  symlinkSync(process.execPath, join(bin, 'node'))
+  const install = readFileSync(new URL('../install/install.sh', import.meta.url), 'utf8')
+    .replace('/Applications/Pitter.app ', '/missing/Pitter.app ')
+    .replace('__PITTER_URL__', URL_)
+  const script = `uname() { echo Darwin; }
+curl() { cp "$HOME/command.mjs" "$4"; }
+${install}`
+  writeFileSync(join(home, 'command.mjs'), 'console.log(JSON.stringify(process.argv.slice(2)))')
+  const result = spawnSync('sh', ['-s', '--', 'CODE'], {
+    input: script,
+    env: { HOME: home, PATH: '/usr/bin:/bin', NODE_OPTIONS: '--bad' },
+    encoding: 'utf8',
+  })
+  expect(result.stderr).toBe('')
+  expect(result.status).toBe(0)
+  expect(JSON.parse(result.stdout)).toEqual(['install', '--url', URL_, '--code', 'CODE'])
+})
 
 test.skipIf(WINDOWS)('installs on macOS for the first time', async () => {
   const d = device()
@@ -82,7 +104,7 @@ test.skipIf(WINDOWS)('installs on macOS for the first time', async () => {
   expect(JSON.parse(ran.stdout.toString())).toEqual({
     args: odd,
     connection: d.paths.connection,
-    node: '1',
+    runtime: process.execPath,
     options: null,
     stdin: '본문',
   })
@@ -140,12 +162,11 @@ test.skipIf(WINDOWS)('the launcher for Git Bash converts only file arguments to 
 test.runIf(WINDOWS)(
   'runs in cmd and PowerShell on Windows',
   async () => {
-    // Runs with Electron, which is a windowed program like Orca.
-    const d = device('win32', {}, electron())
+    const d = device('win32')
     expect(await d.install()).toMatchObject({ code: 0 })
     const env = { ...process.env, LOCALAPPDATA: d.env.LOCALAPPDATA }
     const cmd = execFileSync('cmd.exe', ['/d', '/c', join(d.paths.bin, 'pitter.cmd'), 'one', 'two'], { env })
-    expect(JSON.parse(cmd.toString())).toMatchObject({ args: ['one', 'two'], node: '1' })
+    expect(JSON.parse(cmd.toString())).toMatchObject({ args: ['one', 'two'], runtime: process.execPath })
     const file = join(d.paths.bin, 'pitter.cmd')
     expect(spawnSync('cmd.exe', ['/d', '/c', file, 'fail'], { env }).status).toBe(3)
     // Even if update changes the file itself, cmd does not go on to read the new content.
@@ -164,7 +185,7 @@ test.runIf(WINDOWS)(
     const script = `$ProgressPreference = 'SilentlyContinue'
 $OutputEncoding = [Text.Encoding]::ASCII
 '한글' | & '${join(d.paths.bin, 'pitter.ps1')}' 'q"q' '' 'a b' '-' 'fail'
-"$LASTEXITCODE $($env:ELECTRON_RUN_AS_NODE) $($OutputEncoding.WebName)"`
+"$LASTEXITCODE $($OutputEncoding.WebName)"`
     const ps = spawnSync(
       'powershell.exe',
       [
@@ -183,7 +204,7 @@ $OutputEncoding = [Text.Encoding]::ASCII
       args: ['q"q', '', 'a b', '-', 'fail'],
       stdin: expect.stringContaining('한글'),
     })
-    expect(after).toBe('3  us-ascii')
+    expect(after).toBe('3 us-ascii')
     // Only the error text comes out, without the position and category that PowerShell adds.
     expect(ps.stderr.toString().trim()).toBe('오류 글')
   },

@@ -1,8 +1,5 @@
 import { EventEmitter } from 'node:events'
 
-/** The client id used for phone-size requests and phone input (mostly a label, since orca goes by pairing). */
-export const PHONE_CLIENT_ID = 'krill-phone'
-
 type Size = { cols: number; rows: number }
 type FitResult = { mode: 'mobile-fit' | 'desktop-fit'; cols: number; rows: number }
 
@@ -20,7 +17,6 @@ export type FitEvent = {
 }
 
 export type PhoneFitOptions = {
-  /** orca `terminal.resizeForClient` (phone size or restore). */
   resize(hostId: string, terminalId: string, size: Size | 'restore'): Promise<FitResult>
   settings(): { keepPhoneSize: boolean; restoreMinutes: number }
   log(line: string): void
@@ -39,11 +35,7 @@ type Entry = {
 
 const key = (hostId: string, terminalId: string) => `${hostId}\u0000${terminalId}`
 
-/**
- * Phone-size terminals (design 6.4). While a phone screen is watching, asks orca for the phone size,
- * and after the last phone screen leaves, restores it itself N minutes later as configured (orca did not restore by itself, B0).
- * Emits a 'fit' event on every state change.
- */
+/** Restores the desktop size after the last phone leaves and the configured delay expires. */
 export class PhoneFit extends EventEmitter {
   private readonly entries = new Map<string, Entry>()
 

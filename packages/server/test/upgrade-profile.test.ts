@@ -30,7 +30,6 @@ test.each([true, false])(
     const sessionToken = randomUUID()
     const server = await startPitterServer({
       dataDir,
-      orcaEnabled: false,
       sessionToken,
       localProviders: [],
       tailscale: null,

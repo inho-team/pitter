@@ -17,7 +17,7 @@ export async function debugSource(
   if (!/\.(?:[cm]?[jt]sx?|py)$/i.test(file) || /(?:^|\/)\.|(?:^|\/)node_modules\/|[\p{Cc}\p{Cf}]/u.test(file))
     throw Error()
   const files = localFiles(root)
-  const current = await files.read(undefined, project, file)
+  const current = await files.read(project, file)
   const { version, content } = current
   if (!version || current.binary || current.truncated) throw Error()
   const target = (await root(project)) + '/' + file
@@ -59,7 +59,7 @@ export async function debugSource(
         .map((s) => '+ ' + s)
         .join('\n'),
   })
-  const result = await files.write(undefined, project, {
+  const result = await files.write(project, {
     path: file,
     version,
     content: content.slice(0, offset) + newText + content.slice(offset + oldText.length),

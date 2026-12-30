@@ -20,6 +20,7 @@ const SWITCH_MS = 60_000
 const SETTLE_MS = 2000
 const Link = z.object({
   hostId: z.string(),
+  name: z.string().min(1).max(64).optional(),
   address: z.string(),
   port: z.number(),
   token: z.string(),
@@ -90,7 +91,10 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     return this.live.get(hostId)?.conn
   }
 
-  async link(hostId: string, text: string): Promise<void> {
+  namedHosts() {
+    return [...this.live.values()].flatMap(({ link }) => (link.name ? [{ id: link.hostId, name: link.name }] : []))
+  }
+  async link(hostId: string, text: string, name?: string): Promise<void> {
     const { address, port, secret } = parse(text)
     const res = await call(`http://${address}:${port}/v1/claim`, {
       method: 'POST',
@@ -99,7 +103,8 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     if (!res) throw new LinkRefused('unreachable')
     if (!res.ok) throw new LinkRefused('refused')
     const { token } = z.object({ token: z.string() }).parse(await res.json())
-    const link: Link = { hostId, address, port, token }
+    const label = name ?? this.live.get(hostId)?.link.name
+    const link: Link = { hostId, address, port, token, ...(label ? { name: label } : {}) }
     await this.unlink(hostId)
     this.store.daemons.save(hostId, link, Date.now())
     this.track(link)

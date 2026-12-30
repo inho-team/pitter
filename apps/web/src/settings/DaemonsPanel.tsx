@@ -7,7 +7,7 @@ import { UnlockButton } from '../admin/AdminGate.js'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 import { CliDevice } from './CliDevice.js'
-import { DaemonLink } from './DaemonLink.js'
+import { AddComputer, DaemonLink } from './DaemonLink.js'
 import { HostComputer } from './HostComputer.js'
 import { ScreenSwitch } from './ScreenSwitch.js'
 
@@ -64,7 +64,7 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
                 </span>
                 {h.appVersion && (
                   <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    {`orca ${h.appVersion}`}
+                    {h.appVersion}
                   </span>
                 )}
               </div>
@@ -87,15 +87,18 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
             {open && <DaemonLink host={h} api={client.daemon} />}
             <ScreenSwitch host={h} {...(open ? { api: client.daemon } : {})} />
             {open && !h.isLocal && <CliDevice host={h} api={client.cliDevices} />}
-            {open && <HostComputer host={h} api={client.computer} />}
+            {open && <HostComputer local={local} host={h} api={client.computer} />}
           </div>
         )
       })}
       {open ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '14px 16px' }}>
-          <ActionButton onClick={onConnectRemote} size="small">
-            {t('settings.connectRemote')}
-          </ActionButton>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, padding: '14px 16px' }}>
+          <AddComputer api={client.daemon} />
+          {local && (
+            <ActionButton onClick={onConnectRemote} size="small">
+              {t('settings.connectRemote')}
+            </ActionButton>
+          )}
           {onPairing && (
             <ActionButton onClick={onPairing} size="small">
               {t('settings.pairingQr')}

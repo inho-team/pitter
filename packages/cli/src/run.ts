@@ -90,7 +90,7 @@ export const USAGE = `Usage:
   pitter plan run <slug> [--ticket PIT-12] [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
   pitter session list [--host device] [--worktree ID] [--status ${CLI_SESSION_STATUSES.join('|')}] [--json]
   pitter session show <session ID> [--host device] [--json]
-  pitter session start (--agent claude | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
+  pitter session start (--agent claude|codex|agy | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
   pitter session send <session ID> --body-file file|- [--host device] [--retry requestID] [--json]
   pitter session wait <request ID> [--timeout seconds] [--host device] [--json]
   pitter session read <session ID> [--limit count] [--host device] [--json]

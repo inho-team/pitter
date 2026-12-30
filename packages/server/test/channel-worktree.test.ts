@@ -5,7 +5,7 @@ import { startChannelServer } from './channel-server-fixture.js'
 vi.mock('../src/channels/channel-chat.js', () => ({ chat: async () => '[1]' }))
 
 async function fixture(place: 'missing' | 'stale' | 'linked', hold?: Promise<void>) {
-  const { t, opened, options } = await startChannelServer(() => 'Work delivered', hold)
+  const { t, opened, options, hostId, create, wait, end } = await startChannelServer(() => 'Work delivered', hold)
   onTestFinished(() => t.server.close())
   async function api<T>(path: string, body?: unknown) {
     const response = await fetch(t.server.url + '/api/v1/' + path, {
@@ -16,7 +16,6 @@ async function fixture(place: 'missing' | 'stale' | 'linked', hold?: Promise<voi
     expect(response.status, path).toBe(200)
     return (await response.json()) as T
   }
-  const { id: hostId } = await api<{ id: string }>('hosts', { name: 'test', pairingCode: 'orca://pair?test' })
   const member = (await api<TeamsSnapshot>('members', { name: 'Editor', engine: 'claude' })).members[0]!
   const ref = { hostId, worktreeId: 'wt-1' }
   const team = (
@@ -69,7 +68,7 @@ async function fixture(place: 'missing' | 'stale' | 'linked', hold?: Promise<voi
   await channels({ kind: 'choose', workflowId: workflow.id, runId })
   await vi.waitFor(() => expect(opened).toHaveLength(1))
   const run = (await channels()).runs[0]!.flow!.runId
-  return { api, channels, threadId, ref, member, run, opened, options, fake: t.fake }
+  return { api, channels, threadId, ref, member, run, opened, options, create, wait, end }
 }
 
 test.each(['missing', 'stale'] as const)(
@@ -79,12 +78,13 @@ test.each(['missing', 'stale'] as const)(
     await vi.waitFor(async () => expect((await f.channels()).runs[0]?.state).toBe('done'))
     const space = { ...f.ref, worktreeId: place === 'missing' ? 'wt-new' : 'wt-1' }
     expect(f.options).toMatchObject([{ worktreeId: space.worktreeId }])
-    expect(f.fake.agentCalls.filter((x) => x.method === 'createWorktree')).toHaveLength(place === 'missing' ? 1 : 0)
+    expect(f.create).toHaveBeenCalledTimes(place === 'missing' ? 1 : 0)
     expect((await f.api<WorkflowsSnapshot>('workflows')).runs.find((r) => r.id === f.run)?.space).toEqual(space)
     const data = await f.channels()
     expect(data.runs[0]?.ref).toEqual(space)
     expect(data.messages.some((m) => m.threadId === f.threadId && m.text.includes('Work delivered'))).toBe(true)
   },
+  15000,
 )
 
 test.each(['cancel', 'receipt failure'])(
@@ -93,15 +93,11 @@ test.each(['cancel', 'receipt failure'])(
     const gate = Promise.withResolvers<void>()
     onTestFinished(() => gate.resolve())
     const f = await fixture('linked', gate.promise)
-    const agent = { ...f.ref, sessionId: f.opened[0]!, agent: 'claude', title: 'Editing', updatedAt: 1 }
-    const sink = f.fake.statusSubs.at(-1)!.sink
-    sink.onSnapshot([{ ...agent, status: 'working' }])
     if (mode === 'cancel') {
       await f.api('runs/' + f.run + '/cancel', {})
-      gate.resolve()
     } else {
-      gate.reject(new Error('Lost receipt'))
-      await vi.waitFor(async () => expect((await f.channels()).runs[0]?.state).toBe('failed'))
+      f.wait.mockRejectedValue(new Error('Lost receipt'))
+      await vi.waitFor(async () => expect((await f.channels()).runs[0]?.state).toBe('failed'), { timeout: 12000 })
     }
     const ticket = (
       await f.api<TicketsSnapshot>('tickets', { title: 'Next', workspace: f.ref, assigneeId: f.member.id })
@@ -109,7 +105,9 @@ test.each(['cancel', 'receipt failure'])(
     await f.api('tickets/' + ticket.id + '/start', {})
     const current = async () => (await f.api<TicketsSnapshot>('tickets')).tickets[0]!
     expect((await current()).dispatch).toBe('waiting')
-    sink.onStatus({ ...agent, status: 'idle', updatedAt: 2 })
+    f.wait.mockRestore()
+    gate.resolve()
     await vi.waitFor(async () => expect((await current()).session).toMatchObject(f.ref))
   },
+  15000,
 )

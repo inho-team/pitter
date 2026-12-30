@@ -7,15 +7,15 @@ import { promisify } from 'node:util'
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { E2E_EXT_URL, E2E_PORT, E2E_TOKEN, E2E_URL } from './real-env.js'
 
-// e2e for a real device pane (PITTER_E2E_HOST=macbook PITTER_E2E_DEVICE=1). Creates a test simulator krill-conf-sim-* on this Mac,
+// e2e for a real device pane (PITTER_E2E_HOST=local PITTER_E2E_DEVICE=1). Creates a test simulator krill-conf-sim-* on this Mac,
 // opens it in a Pitter tab, presses where the Settings icon is, checks that the screen changes and returns home. Only that simulator is deleted at the end.
-// With PITTER_E2E_ANDROID=1 it also creates and starts a test AVD krill-conf-avd-*, makes the same checks and shuts it down (orca emulator.shutdown, or adb reboot -p if refused).
+// With PITTER_E2E_ANDROID=1 it also creates and starts a test AVD krill-conf-avd-*, makes the same checks and shuts it down (the shutdown action, or adb reboot -p if refused).
 // If there is not enough disk space for a new AVD (about 7 GB), set PITTER_E2E_AVD_FROM to the name of a stopped AVD. That AVD is cloned and the original is not touched.
-// The real server (real-server.ts) lists only devices with the krill-conf- prefix.
+// Always select the device created by this run by its unique name.
 const host = process.env.PITTER_E2E_HOST
 test.skip(!host || process.env.PITTER_E2E_DEVICE !== '1', 'Skipped without PITTER_E2E_HOST and PITTER_E2E_DEVICE=1')
-// Simulators and AVDs have to be created directly with simctl and avdmanager, so this runs only on this Mac (macbook).
-test.skip(host !== 'macbook', 'Runs only on this Mac (macbook), where test devices can be created')
+// Simulator creation requires simctl on macOS.
+test.skip(process.platform !== 'darwin', 'Requires a local Mac with simctl')
 test.describe.configure({ mode: 'serial' })
 test.use({ screenshot: 'only-on-failure' })
 
@@ -200,7 +200,7 @@ test.describe('phone', () => {
     const sheet = phone.getByRole('dialog', { name: 'Choose a device' })
     const item = sheet.getByRole('menuitem', { name: new RegExp(simName) })
     await expect(item).toBeVisible({ timeout: 30_000 })
-    // Notices from the orca in daily use (usage limits and so on) can cover the sheet items at the bottom of the phone screen, so close them first (measured).
+    // Notices (usage limits and so on) can cover the sheet items at the bottom of the phone screen, so close them first (measured).
     for (const alert of await phone.getByRole('alert').all())
       await alert
         .getByRole('button', { name: 'Dismiss' })
@@ -375,7 +375,7 @@ test.describe('android', () => {
       .toMatch(/text="Wi"[^>]*class="android.widget.(EditText|AutoCompleteTextView)"/)
     expect(shell('dumpsys', 'input')).toMatch(/scrcpy/i)
     if (process.env.PITTER_SHOTS) await page.screenshot({ path: `${process.env.PITTER_SHOTS}/device-android.png` })
-    // Shutdown: after a two-press confirmation the emulator process must end (if orca refuses because it cannot find the SDK, adb reboot -p turns it off).
+    // Shutdown: after a two-press confirmation the emulator process must end (if the SDK is missing, adb reboot -p turns it off).
     await pane.getByRole('button', { name: 'Shut down', exact: true }).click()
     await pane.getByRole('button', { name: 'Shut down now' }).click()
     const exited = new Promise<void>((r) => (emu!.exitCode !== null ? r() : emu!.once('exit', () => r())))

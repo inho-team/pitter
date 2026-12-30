@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { LocalSessions } from '../src/agents/local-session.js'
 import { providerEnvironment, type ProviderTurn } from '../src/agents/local-provider.js'
-import { mountVisualPages } from '../src/agents/visual-routes.js'
+import { mountVisualRoutes } from '../src/agents/visual-routes.js'
 import { visualParts } from '../src/agents/local-visuals.js'
 import { visualDocument } from '../src/agents/local-visual-html.js'
 import { visualFolder, visualHtml } from '../src/agents/local-visual-files.js'
@@ -67,8 +67,9 @@ test('final answers publish only the declared page and retain it across restart,
   const file = part.file
   sessions.dispose()
   sessions = open()
+  expect(sessions.list('local').find((row) => row.sessionId === id)?.lastMessage).toBe('Start\nEnd')
   const app = new Hono()
-  mountVisualPages(app, async (host, session, name) => sessions.visual(host, session, name))
+  mountVisualRoutes(app, { localSessions: sessions }, async () => ({ ok: false }))
   const response = await app.request('/api/v1/hosts/local/visual?session=' + id + '&file=' + file)
   expect(response.headers.get('cache-control')).toBe('no-store')
   expect(await response.json()).toEqual({

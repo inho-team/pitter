@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
-import type { OrcaLogEntry } from '../orca/client.js'
 import type { LogChunk, LogLevel, LogLine, LogRequest } from '@pitter/protocol'
 import { parseDeviceId } from './device-errors.js'
 
@@ -14,6 +13,7 @@ const IDLE_MS = 15_000
 /** Lines read at a time on Android. */
 const LOGCAT_LINES = 500
 
+export type LogcatEntry = { timestamp: string; level: string; tag: string; message: string }
 type Entry = Omit<LogLine, 'seq'>
 
 /** A record with only recent lines. The id changes when the server restarts or reading starts again. */
@@ -102,9 +102,9 @@ const ANDROID_LEVEL: Record<string, LogLevel> = {
   F: 'error',
   A: 'error',
 }
-const androidEntry = (e: OrcaLogEntry): Entry => ({
-  at: timeOf(e.timestamp ?? ''),
-  level: ANDROID_LEVEL[e.level ?? ''] ?? 'info',
+const androidEntry = (e: LogcatEntry): Entry => ({
+  at: timeOf(e.timestamp),
+  level: ANDROID_LEVEL[e.level] ?? 'info',
   ...(e.tag ? { from: e.tag } : {}),
   text: e.message,
 })
@@ -124,7 +124,7 @@ type Ios = { buffer: LogBuffer; stop(): void; idle: ReturnType<typeof setTimeout
 type Android = { buffer: LogBuffer; seen: string[]; busy?: Promise<void> | undefined }
 
 export type LogServiceOptions = {
-  logcat(deviceId: string, lines: number): Promise<OrcaLogEntry[]>
+  logcat(deviceId: string, lines: number): Promise<LogcatEntry[]>
   /** Whether this computer is a Mac. iOS simulator logs are read only on a Mac. */
   mac?: boolean
   iosStream?: StreamIosLog
@@ -161,8 +161,9 @@ export class LogService {
     if (source.kind === 'app') return this.app.read(log, after)
     // A tab that has not written to the console yet has an empty record.
     if (source.kind === 'page') return this.pages.get(source.pageId)?.read(log, after) ?? { log: '', lines: [] }
-    const { platform, orcaId } = parseDeviceId(source.deviceId)
-    const buffer = platform === 'ios' ? this.readIos(orcaId, source.system === true) : await this.readAndroid(orcaId)
+    const { platform, targetId } = parseDeviceId(source.deviceId)
+    const buffer =
+      platform === 'ios' ? this.readIos(targetId, source.system === true) : await this.readAndroid(targetId)
     return buffer.read(log, after)
   }
 
@@ -208,7 +209,7 @@ export class LogService {
     return cur.buffer
   }
 
-  /** orca has no continued reading, so read the tail again and add only the new lines. */
+  /** Read the tail again and add only the new lines. */
   private async readAndroid(id: string): Promise<LogBuffer> {
     let r = this.androids.get(id)
     if (!r) this.androids.set(id, (r = { buffer: new LogBuffer(), seen: [] }))

@@ -92,12 +92,12 @@ export const settingsEditor = {
     'Applies to new regular terminals opened in Pitter on this device. Agents and running terminals are unaffected.',
   'settings.shellPlatform': 'On macOS and Linux, Pitter uses the host’s default shell.',
   'settings.shellUnavailable':
-    'Check the connection and version of Orca or the Pitter background app to enable shell selection.',
+    'Check the connection and version of Pitter or the Pitter background app to enable shell selection.',
   'settings.shellDefault': 'Device default',
   'settings.shellLabel': 'Shell for new terminals',
   'settings.shellDaemon': 'Only shells detected by the Pitter background app are listed.',
-  'settings.shellOrca':
-    'Unsupported workspaces use the Orca default. PowerShell versions depend on the host installation and preferences.',
+  'settings.shellHost':
+    'Unsupported workspaces use the Pitter default. PowerShell versions depend on the host installation and preferences.',
   'settings.terminalWordSeparator': 'Word separators',
   'settings.separatorHint': 'Used when double-clicking a word in the terminal. Spaces count as separators.',
   'settings.customRows': 'Custom row count',
@@ -190,7 +190,7 @@ export const settingsEditor = {
   'settings.useDevicePath': 'Use device directory',
   'settings.symlinkPaths': 'Paths to clone or link in new worktrees',
   'settings.linksHint':
-    'Enter one project-relative path per line. Orca uses APFS clones on macOS when available and symbolic links otherwise.',
+    'Enter one project-relative path per line. Pitter uses APFS clones on macOS when available and symbolic links otherwise.',
   'settings.linksInvalid': 'Avoid overlapping paths, parent directories and .git entries.',
   'settings.confirmLinks': 'I understand that editing linked files changes the originals.',
   'settings.saveLinks': 'Save shared paths',
@@ -210,7 +210,7 @@ export const settingsEditor = {
   'settings.editorFormatter': 'Formatter command',
   'settings.formatterPatterns': 'File patterns (one per line)',
   'settings.formatterHelp':
-    'Only use a trusted command. Orca runs it without a shell in the workspace root. Read from stdin and write to stdout. Use ${file} or ${relativeFile} for the path. Leave blank to disable.',
+    'Only use a trusted command. Pitter runs it without a shell in the workspace root. Read from stdin and write to stdout. Use ${file} or ${relativeFile} for the path. Leave blank to disable.',
   'settings.patternHelp':
     'Patterns start at the workspace root. Include hidden paths explicitly, e.g. .github/**/*.yml. Turn on Format on save in Editor.',
   'settings.saveFormatter': 'Save formatter',

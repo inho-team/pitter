@@ -10,7 +10,7 @@ export type FileContent = {
   binary?: boolean
   /** Only on files that can be edited. Returned as is when saving, so that a file changed in the meantime is not overwritten. */
   version?: string
-  /** Why it cannot be edited although the text is intact. encoding: not UTF-8. update: orca on that device does not know conditional saving. */
+  /** Why it cannot be edited although the text is intact. encoding: not UTF-8. update: the device does not know conditional saving. */
   locked?: 'encoding' | 'update'
 }
 

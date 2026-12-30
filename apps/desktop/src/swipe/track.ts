@@ -1,13 +1,11 @@
-// Pairs trackpad gestures with the page's wheel values to decide back or forward. Ported from history-swipe-tracking.ts in orca (MIT)
-// (source: packages/orca-client/NOTICE.md).
+// Pitter input arbitration. Earlier Orca port (MIT) documented in packages/core-runtime/PORTS.md.
 import { systemPreferences } from 'electron'
 import { SWIPE_GESTURE, SWIPE_LOCK, SWIPE_WHEEL } from './channels.js'
-import { readSwipeWheel, SwipeGesture, type SwipeDirection, type SwipeUpdate } from './gesture.js'
+import { SwipeGesture, readSwipeWheel, type SwipeDirection, type SwipeUpdate } from './gesture.js'
 import { onTrackpad } from './trackpad.js'
 
-/** Windows precision touchpads emit scroll phases directly. */
 export function trackSwipe({
-  contents,
+  contents: page,
   isSuppressed,
   canNavigate = () => true,
   onUpdate,
@@ -16,159 +14,88 @@ export function trackSwipe({
   isSuppressed: () => boolean
   canNavigate?: (direction: SwipeDirection) => boolean
   onUpdate: (update: SwipeUpdate) => void
-}): () => void {
-  const windows = process.platform === 'win32'
-  if (!windows && process.platform !== 'darwin') {
-    return () => {}
+}) {
+  const mac = process.platform === 'darwin'
+  if (!mac && process.platform !== 'win32') return () => {}
+  let scroll = false,
+    touch = false
+  let current: SwipeGesture | undefined
+  const allowed = () =>
+    !page.isDestroyed() && !isSuppressed() && (!mac || systemPreferences.isSwipeTrackingFromScrollEventsEnabled())
+  function start() {
+    if (current || !scroll || (mac && !touch) || !allowed()) return
+    current = new SwipeGesture()
+    page.send(SWIPE_GESTURE, current.begin())
   }
-  const gesture = new SwipeGesture()
-  let touchActive = false
-  let scrollAwaitingTouch = false
-  let armed = false
-  let locked = false
-
-  // Every ending passes through here. It also releases the scrolling the page locked.
-  const disarm = (): void => {
-    if (armed && !contents.isDestroyed()) {
-      contents.send(SWIPE_GESTURE, null)
+  function stop(commit = false) {
+    scroll = touch = false
+    if (!current) return
+    const update = current.end()
+    current = undefined
+    if (page.isDestroyed()) return
+    page.send(SWIPE_GESTURE, null)
+    if (update)
+      onUpdate(
+        commit && allowed() && update.kind === 'commit' && canNavigate(update.direction) ? update : { kind: 'cancel' },
+      )
+  }
+  function cancel() {
+    stop()
+  }
+  const unsubscribe = mac
+    ? onTrackpad((phase) => {
+        if (phase === 'begin') {
+          touch = true
+          start()
+        } else stop(phase === 'lift')
+      })
+    : undefined
+  if (mac && !unsubscribe) return () => {}
+  function input(_: unknown, event: Electron.InputEvent) {
+    if (event.type === 'gestureScrollBegin') {
+      scroll = true
+      start()
     }
-    armed = false
-    locked = false
-    scrollAwaitingTouch = false
-  }
-
-  const arm = (): void => {
-    if (
-      !contents.isDestroyed() &&
-      !isSuppressed() &&
-      (windows || systemPreferences.isSwipeTrackingFromScrollEventsEnabled())
-    ) {
-      armed = true
-      contents.send(SWIPE_GESTURE, gesture.begin())
-    }
-  }
-
-  // It may have been blocked after the last wheel event, so check again before navigating.
-  const settle = (update: SwipeUpdate | null): void => {
-    if (update) {
-      onUpdate(update.kind === 'commit' && isSuppressed() ? { kind: 'cancel' } : update)
-    }
-  }
-
-  const release = (): void => {
-    disarm()
-    settle(gesture.release())
-  }
-
-  const end = (): void => {
-    disarm()
-    settle(gesture.end())
-  }
-
-  // Losing focus is not lifting the fingers, so do not navigate.
-  const cancel = (): void => {
-    touchActive = false
-    disarm()
-    if (gesture.end()) {
-      onUpdate({ kind: 'cancel' })
+    if (event.type === 'gestureScrollEnd') {
+      if (!mac) stop(true)
+      else if (!touch) scroll = false
     }
   }
-
-  // Starts only after seeing the fingers touch. A mouse wheel or momentum does not navigate.
-  const offPhase = onTrackpad((phase) => {
-    if (phase === 'begin') {
-      touchActive = true
-      // The finger touch event can arrive later than the start of scrolling.
-      if (scrollAwaitingTouch) {
-        scrollAwaitingTouch = false
-        arm()
-      }
-    } else if (phase === 'cancel') {
-      cancel()
-    } else {
-      touchActive = false
-      release()
-    }
-  })
-  if (!offPhase && !windows) {
-    return () => {}
-  }
-
-  const onInput = (_event: Electron.Event, input: Electron.InputEvent): void => {
-    if (input.type === 'gestureScrollBegin') {
-      const hadTouch = windows || touchActive
-      touchActive = false
-      end()
-      if (hadTouch) {
-        arm()
-      } else if (!isSuppressed()) {
-        scrollAwaitingTouch = true
-      }
-    } else if (input.type === 'gestureScrollEnd') {
-      end()
-    }
-  }
-
-  const onNavigation = (details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void => {
-    if (details.isMainFrame && !details.isSameDocument) {
-      cancel()
-    }
-  }
-
-  const onWheel = (event: Electron.IpcMainEvent, channel: string, ...args: unknown[]): void => {
-    if (channel !== SWIPE_WHEEL) {
+  function message(event: Electron.IpcMainEvent, name: string, data: unknown) {
+    if (!current || name !== SWIPE_WHEEL || page.isDestroyed() || event.senderFrame !== page.mainFrame) return
+    if (!allowed()) return cancel()
+    const sample = readSwipeWheel(data)
+    if (!sample) return
+    const first = current.isDeciding
+    const update = current.record(sample)
+    if (update?.kind !== 'progress') return
+    if (!canNavigate(update.direction)) {
+      if (!first) return cancel()
+      current = undefined
+      page.send(SWIPE_GESTURE, null)
       return
     }
-    if (contents.isDestroyed()) {
-      cancel()
-      return
-    }
-    if (!contents.mainFrame || event.senderFrame !== contents.mainFrame) {
-      return
-    }
-    const wheel = readSwipeWheel(args[0])
-    if (!wheel) {
-      return
-    }
-    if (isSuppressed()) {
-      cancel()
-      return
-    }
-    const update = gesture.record(wheel)
-    if (update?.kind === 'progress' && !locked) {
-      if (canNavigate(update.direction)) {
-        locked = true
-        contents.send(SWIPE_LOCK, wheel.gestureId)
-      } else {
-        // If there is nowhere to go that way, leave scrolling as is.
-        disarm()
-        gesture.end()
-        return
-      }
-    }
-    if (!gesture.isDeciding) {
-      disarm()
-    }
-    if (update) {
-      onUpdate(update)
-    }
+    if (first) page.send(SWIPE_LOCK, sample.gestureId)
+    onUpdate(update)
   }
-
-  contents.on('input-event', onInput)
-  contents.on('blur', cancel)
-  contents.on('ipc-message', onWheel)
-  contents.on('did-start-navigation', onNavigation)
-  contents.once('destroyed', cancel)
-
-  return () => {
+  function navigate(event: { isMainFrame: boolean; isSameDocument: boolean }) {
+    if (event.isMainFrame && !event.isSameDocument) cancel()
+  }
+  function dispose() {
+    unsubscribe?.()
+    page
+      .off('input-event', input)
+      .off('ipc-message', message)
+      .off('blur', cancel)
+      .off('did-start-navigation', navigate)
+      .off('destroyed', dispose)
     cancel()
-    offPhase?.()
-    if (!contents.isDestroyed()) {
-      contents.off('input-event', onInput)
-      contents.off('blur', cancel)
-      contents.off('ipc-message', onWheel)
-      contents.off('did-start-navigation', onNavigation)
-      contents.off('destroyed', cancel)
-    }
   }
+  page
+    .on('input-event', input)
+    .on('ipc-message', message)
+    .on('blur', cancel)
+    .on('did-start-navigation', navigate)
+    .once('destroyed', dispose)
+  return dispose
 }

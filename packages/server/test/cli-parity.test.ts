@@ -9,7 +9,7 @@ test('scripts/cli-parity.json lists everything the screen calls', async () => {
     expect.arrayContaining([
       'GET /api/v1/browser/history',
       'GET /api/v1/scenes',
-      'POST /api/v1/hosts',
+      'POST /api/v1/hosts/daemon',
       'POST /api/v1/knowledge/ask',
       'POST /api/v1/push/app',
       'POST /api/v1/unlock/pin',

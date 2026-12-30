@@ -161,7 +161,7 @@ function useSession(data: PaneProps & { mobile: boolean }) {
     tree,
     local: !!host?.localChat,
     retired,
-    canDelegate: !retired && !!host && !host.localChat,
+    canDelegate: !retired && !!host,
     reading,
     wantsSuggestions,
     currentSession,
@@ -292,14 +292,14 @@ function useControls(data: ReturnType<typeof useSession>) {
   const [picking, setPicking] = useState(false)
   const [forking, setForking] = useState(false)
   const canFork =
-    !data.local &&
     loaded &&
     settings.nativeChatContinueInTerminalButton &&
     sessionId &&
     worktreeId &&
     !tab.assistant &&
     !tab.memberId &&
-    ['claude', 'codex', 'grok'].includes(tab.agent)
+    ['claude', 'codex', 'grok'].includes(tab.agent) &&
+    (!data.local || store.agentTerminalState(tab.id) === 'ready')
   const closeMenu = useCallback(() => setMenu(null), [setMenu])
   const toggle = (which: 'model' | 'permission') => {
     if (!models?.length) setModels(undefined)

@@ -1,54 +1,60 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { HostState, OpenAgent, OrcaRepo, OrcaTerminal, OrcaWorktree } from '../src/orca/client.js'
+import type { AgentSummary, HostSummary } from '@pitter/protocol'
+import { LocalSessions } from '../src/agents/local-session.js'
+import type { LocalSessionPort } from '../src/hosts/local-session-port.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
 import type { CliHere } from '@pitter/protocol'
-import { afterEach, expect } from 'vitest'
+import { afterEach } from 'vitest'
 import type { CliCaller } from '../src/callers/cli-caller.js'
 import { CliLookup } from '../src/callers/cli-lookup.js'
 import { LookupError } from '../src/shared/errors.js'
 import { HostsService } from '../src/hosts/hosts-service.js'
-import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { openStore } from '../src/storage/store.js'
-import { fakeOrca } from './fake-orca.js'
 
-// A fake device shared by the command lookup and message tests.
+type Inventory = Awaited<ReturnType<HostsService['worktrees']>>
+type Project = Inventory['repos'][number]
+type Checkout = Inventory['worktrees'][number]
+type Terminal = { handle: string; worktreeId: string; title: string; live: boolean }
 
 export const cleanup: (() => unknown)[] = []
 afterEach(async () => {
   for (const f of cleanup.splice(0).reverse()) await f()
 })
 
-export const agent = (over: Partial<OpenAgent> = {}): OpenAgent => ({
+export const agent = (over: Partial<AgentSummary> = {}): AgentSummary => ({
   sessionId: 's1',
-  kind: 'chat',
+  hostId: 'local',
   agent: 'claude',
   status: 'working',
   worktreeId: 'r1::/p/krill',
-  workspace: 'krill',
-  repo: 'krill',
   title: 'Title',
   lastMessage: 'secret answer',
   updatedAt: 1,
   ...over,
 })
-export const repo = (over: Partial<OrcaRepo> = {}): OrcaRepo => ({
+export const repo = (over: Partial<Project> = {}): Project => ({
   id: 'r1',
   name: 'krill',
   path: '/p/krill',
   hidden: false,
+  worktreeBaseRef: 'main',
   ...over,
 })
-export const wt = (path: string, over: Partial<OrcaWorktree> = {}): OrcaWorktree => ({
+export const wt = (path: string, over: Partial<Checkout> = {}): Checkout => ({
   id: `r1::${path}`,
   repoId: 'r1',
   branch: 'main',
+  displayName: 'krill',
+  head: '',
+  locked: false,
   path,
   isMain: false,
   ...over,
 })
 
-export const term = (handle: string, over: Partial<OrcaTerminal> = {}): OrcaTerminal => ({
+export const term = (handle: string, over: Partial<Terminal> = {}): Terminal => ({
   handle,
   worktreeId: 'r1::/p/krill',
   title: 'zsh',
@@ -59,64 +65,66 @@ export const term = (handle: string, over: Partial<OrcaTerminal> = {}): OrcaTerm
 export type Fake = {
   name: string
   local?: boolean
-  state?: HostState
-  agents?: OpenAgent[] | (() => Promise<never>)
-  repos?: OrcaRepo[]
-  worktrees?: OrcaWorktree[]
-  terminals?: OrcaTerminal[]
+  state?: HostSummary['state']
+  agents?: AgentSummary[] | (() => Promise<never>)
+  repos?: Project[]
+  worktrees?: Checkout[]
+  terminals?: Terminal[]
   truncated?: boolean
-  /** The answer of agent.show (the first ID of the conversation). */
   root?: (id: string) => Promise<string>
 }
 
-/** A fake orca that answers differently per device. The address (endpoint) tells the devices apart. */
-export function fakeDeps(hosts: Fake[]): OrcaDeps {
-  const of = (conn: unknown) => hosts[Number((conn as { endpoint: string }).endpoint.split('/').at(-1))]!
-  const { deps } = fakeOrca()
-  const connect = deps.hostConnection
-  return {
-    ...deps,
-    pairFromCode: async (code) =>
-      ({
-        connection: { endpoint: `ws://secret-address/${code}` },
-        status: { runtimeId: 'r', appVersion: '1.4.310', runtimeProtocolVersion: 3 },
-      }) as never,
-    hostConnection: (conn) => {
-      const c = connect(conn)
-      const state = of(conn).state
-      if (state) c.start = () => void (c.state = state)
-      return c
-    },
-    listRepos: async (conn) => of(conn).repos ?? [repo()],
-    listWorktrees: async (conn) => ({
-      worktrees: of(conn).worktrees ?? [wt('/p/krill', { isMain: true })],
-      truncated: of(conn).truncated ?? false,
-    }),
-    listTerminalsPage: async (conn) => ({
-      terminals: of(conn).terminals ?? [],
-      truncated: of(conn).truncated ?? false,
-    }),
-    agentRoot: async (conn, id) => (of(conn).root ? await of(conn).root!(id) : id),
-    listOpenAgents: async (conn) => {
-      const a = of(conn).agents ?? []
-      return { agents: typeof a === 'function' ? await a() : a, truncated: of(conn).truncated ?? false }
-    },
-  }
-}
-
-export async function rig(list: Fake[], timeoutMs?: number, over: Partial<OrcaDeps> = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'krill-lookup-'))
+export async function rig(list: Fake[], timeoutMs?: number, over: Partial<LocalSessionPort> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'pitter-lookup-'))
   const store = openStore(dir)
   const logs: string[] = []
-  const deps = { ...fakeDeps(list), ...over }
-  const hosts = new HostsService(store, deps, (l) => logs.push(l))
+  const ids = list.map((_, i) => 'device-' + i)
+  const log = (line: string) => logs.push(line)
+  const hosts = new HostsService(store, log)
+  const projects = list.map(() => new LocalProjects(store, () => {}))
+  const at = (id: string) => list[ids.indexOf(id)]!
+  const sessions: LocalSessionPort = new LocalSessions({
+    store,
+    providers: [],
+    resolve: (h, id) => projects[ids.indexOf(h)]!.root(id),
+  })
+  const opened = new Map<string, AgentSummary[]>()
+  sessions.list = (hostId) => {
+    const items = at(hostId).agents ?? []
+    if (typeof items === 'function') throw new Error('Unavailable')
+    return [...items, ...(opened.get(hostId) ?? [])].map((s) => ({ ...s, hostId }))
+  }
+  sessions.available = async () => ['claude', 'codex', 'pi']
+  sessions.ensureAutomation = async (a) => {
+    const known = sessions.list(a.hostId).find((x) => x.sessionId === a.sessionId)
+    if (known) return known
+    const chat = agent({ ...a, status: 'idle' })
+    opened.set(a.hostId, [...(opened.get(a.hostId) ?? []), chat])
+    return chat
+  }
+  sessions.snapshot = (hostId, sessionId) => {
+    const chat = sessions.list(hostId).find((s) => s.sessionId === sessionId)
+    if (!chat) throw new Error('Unknown session')
+    return { type: 'agent.snapshot', v: 1, hostId, sessionId, working: chat.status === 'working', items: [] }
+  }
+  sessions.submitAutomation = async ({ sessionId }) => ({ sessionId, status: 'submitted' })
+  Object.assign(sessions, over)
+  hosts.localSessions = sessions
+  hosts.summaries = () =>
+    list.map((h, i) => ({ id: ids[i]!, name: h.name, state: h.state ?? 'connected', isLocal: h.local ?? false }))
+  hosts.localProjects = (id) => projects[ids.indexOf(id)]
+  hosts.worktrees = async (id) => ({
+    repos: at(id).repos ?? [repo()],
+    worktrees: at(id).worktrees ?? [wt('/p/krill', { isMain: true })],
+    truncated: at(id).truncated ?? false,
+  })
+  hosts.agentRoot = async (id, sid) => at(id).root?.(sid) ?? sid
   cleanup.push(
+    () => rmSync(dir, { recursive: true, force: true }),
     () => store.close(),
-    () => hosts.stop(),
+    () => sessions.dispose(),
   )
-  const ids: string[] = []
-  for (const [i, h] of list.entries()) ids.push((await hosts.addFromCode(h.name, String(i), h.local)).id)
-  return { lookup: new CliLookup(hosts, (l) => logs.push(l), timeoutMs), hosts, deps, ids, logs, store, dir }
+  return { lookup: new CliLookup(hosts, log, timeoutMs), hosts, sessions, projects, ids, logs, store, dir }
 }
 
 /** The folder of the caller. It has no links and is not a linked worktree. */
@@ -130,12 +138,8 @@ export async function failure(p: Promise<unknown>) {
     () => undefined,
     (x: unknown) => x,
   )
-  expect(e).toBeInstanceOf(LookupError)
-  return { status: (e as LookupError).status, message: (e as LookupError).message }
+  if (!(e instanceof LookupError)) throw new Error('Expected a lookup failure.', { cause: e })
+  return { status: e.status, message: e.message }
 }
 
-export const down: HostState = {
-  kind: 'disconnected',
-  reason: 'connect ws://secret-address/1',
-  retryAt: 0,
-} as HostState
+export const down = 'disconnected' as const

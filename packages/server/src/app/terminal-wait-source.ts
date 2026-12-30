@@ -1,5 +1,5 @@
 import { allow, type CliCaller } from '../callers/cli-caller.js'
-import { only, type CliLookup } from '../callers/cli-lookup.js'
+import type { CliLookup } from '../callers/cli-lookup.js'
 import type { SshTerminals } from '../connections/ssh-terminals.js'
 import type { DaemonLinks } from '../hosts/daemon-links.js'
 import { LookupError } from '../shared/errors.js'
@@ -8,7 +8,6 @@ import type { TerminalRelay, Viewer } from '../terminals/terminal-relay.js'
 import type { Subscribe } from '../cli/cli-terminal-wait.js'
 import { CliTerminals } from '../cli/cli-terminals.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Store } from '../storage/store.js'
 import type { Terminals } from '../terminals/terminals.js'
 
@@ -17,39 +16,18 @@ type WaitSources = { terminals: Terminals; relay: TerminalRelay; daemons: Daemon
 export function createCliTerminals(
   hosts: HostsService,
   lookup: CliLookup,
-  deps: OrcaDeps,
   store: Store,
   log: (line: string) => void,
   sources: WaitSources,
 ) {
-  return new CliTerminals(
-    hosts,
-    lookup,
-    deps,
-    store,
-    log,
-    undefined,
-    undefined,
-    (id, host, caller) => observeOwned(sources, lookup, id, host, caller),
-    sources.terminals.drafts,
-    async (id, host, caller, limit) => {
-      const bare = bareTerminalId(id)
-      const matches = lookup
-        .pick(host)
-        .filter((h) => sources.daemons.get(h.id)?.sessions.some((s) => s.id === bare))
-        .map((h) => ({ hostId: h.id, host: h.name }))
-      if (!matches.length) throw new LookupError(404, 'Terminal history is unavailable.')
-      const at = only(matches, 'terminal')
-      allow(caller, at)
-      const history = await sources.daemons.get(at.hostId)!.history(bare, limit)
-      return { ...at, id, ...history, screenUnavailable: false }
-    },
+  return new CliTerminals(hosts, lookup, sources.terminals, store, log, (id, host, caller) =>
+    observeOwned(sources, hosts, id, host, caller),
   )
 }
 
 function observeOwned(
   { relay, daemons, ssh }: WaitSources,
-  lookup: CliLookup,
+  hosts: HostsService,
   id: string,
   host: string | undefined,
   caller: CliCaller,
@@ -67,17 +45,14 @@ function observeOwned(
         throw new LookupError(403, 'This SSH terminal requires an unlocked screen.')
       return at
     }
-    const rows = lookup
-      .pick(host)
-      .filter((h) => daemons.get(h.id)?.sessions.some((s) => s.id === bare && s.alive))
-      .map((h) => ({ hostId: h.id, host: h.name }))
-    if (!rows.length) throw missing()
-    const at = only(rows, 'terminal')
+    if (!host) throw missing()
+    const at = { host, hostId: host }
     allow(caller, at)
     return at
   }
   const { hostId } = target()
-  const daemon = isSshTerminal(id) ? undefined : daemons.get(hostId)
+  const local = hosts.localProjects(hostId)
+  const daemon = local || isSshTerminal(id) ? undefined : daemons.get(hostId)
   return (sink, failed) => {
     const status = () => sink.onState(daemon?.sessions.find((s) => s.id === bare)?.agent?.state)
     const viewer: Viewer = {
@@ -93,12 +68,25 @@ function observeOwned(
         if (m.type === 'terminal.ended') sink.onEnd({ reason: m.reason, exitCode: m.exitCode })
       },
     }
+    let active = true
+    const localState = (changed: string) => {
+      if (changed !== hostId) return
+      void hosts.localTerminals?.(hostId).then((sessions) => {
+        if (active) sink.onState(sessions.find((s) => s.id === bare)?.agent?.state)
+      }, failed)
+    }
+    if (local) {
+      hosts.on('tree', localState)
+      localState(hostId)
+    }
     if (daemon) {
       daemon.on('sessions', status)
       status()
     }
     void relay.attach(viewer, hostId, id, 80, 24).catch(failed)
     return () => {
+      active = false
+      if (local) hosts.off('tree', localState)
       daemon?.off('sessions', status)
       relay.detach(viewer, hostId, id)
     }

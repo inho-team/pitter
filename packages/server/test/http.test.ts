@@ -1,110 +1,81 @@
 import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import { toApiError } from '../src/shared/http.js'
-import { afterEach, expect, test } from 'vitest'
+import { join } from 'node:path'
+import { expect, test, vi } from 'vitest'
+import { localProfile, register, ports } from './local-workflow-fixture.js'
+import { openStore } from '../src/storage/store.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import { localHost, terminalHost } from './local-host-fixture.js'
+import { session } from './fake-daemon.js'
 import { startTestServer } from './helpers.js'
 
-let close: (() => Promise<void>) | undefined
-afterEach(async () => {
-  await close?.()
-  close = undefined
-})
-
 test('401 for a request without the session token', async () => {
-  const { server } = await startTestServer()
-  close = server.close
-  const r = await fetch(`${server.url}/api/v1/hosts`)
-  expect(r.status).toBe(401)
+  const { server } = await localHost()
+  expect((await fetch(server.url + '/api/v1/hosts')).status).toBe(401)
 })
 
-test('an added device appears in the list with its connection state', async () => {
-  const { server, auth } = await startTestServer()
-  close = server.close
-  const add = await fetch(`${server.url}/api/v1/hosts`, {
-    method: 'POST',
-    headers: { ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'remote-mac', pairingCode: 'orca://pair?secret-code-123' }),
-  })
-  expect(add.status).toBe(200)
-  const hosts = (await (await fetch(`${server.url}/api/v1/hosts`, { headers: auth })).json()) as unknown[]
-  expect(hosts).toEqual([
-    expect.objectContaining({
-      name: 'remote-mac',
-      isLocal: false,
-      state: 'connected',
-      appVersion: '1.4.310',
-      verified: true,
-    }),
+test('an added Pitter daemon appears alongside the local device and is removed on unlink', async () => {
+  const { req, hostId, name, logs } = await terminalHost()
+  const list = async () => (await req('/api/v1/hosts')).json()
+  expect(await list()).toMatchObject([
+    { isLocal: true, state: 'connected' },
+    { id: hostId, name, isLocal: false, state: 'connected', daemon: { state: 'connected' } },
   ])
+  expect((await req('/api/v1/hosts/' + hostId + '/daemon', { method: 'DELETE' })).ok).toBe(true)
+  await vi.waitFor(async () => expect(await list()).toMatchObject([{ isLocal: true }]))
+  expect(logs.join('')).not.toContain(name)
 })
 
-test('does not write the pairing code to the logs', async () => {
-  const { server, auth, logs } = await startTestServer({
-    pairFromCode: async () => {
-      throw new Error('ticket rejected')
-    },
-  })
-  close = server.close
-  const r = await fetch(`${server.url}/api/v1/hosts`, {
-    method: 'POST',
-    headers: { ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'x', pairingCode: 'orca://pair?secret-code-123' }),
-  })
-  expect(r.status).toBe(400)
-  expect(JSON.stringify(await r.json())).not.toContain('secret-code-123')
-  expect(logs.length).toBeGreaterThan(0)
-  expect(logs.join('\n')).not.toContain('secret-code-123')
+test('rejects old pairing requests and invalid daemon codes without recording the device name or code', async () => {
+  const { req, logs } = await localHost()
+  const name = 'secret-device-name'
+  const code = 'secret-code-123'
+  const legacy = await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name, pairingCode: code }) })
+  expect(legacy.ok).toBe(false)
+  const refused = await req('/api/v1/hosts/daemon', { method: 'POST', body: JSON.stringify({ name, code }) })
+  expect(refused.status).toBe(400)
+  expect((await refused.text()) + (await legacy.text()) + logs.join('')).not.toMatch(
+    /secret-device-name|secret-code-123/,
+  )
+  expect(await (await req('/api/v1/hosts')).json()).toMatchObject([{ isLocal: true }])
 })
 
-test('the device tree leaves out hidden repositories and holds only live terminals', async () => {
-  const { server, auth } = await startTestServer({
-    listRepos: async () => [
-      { id: 'repo-1', name: 'krill', path: '/p/krill', hidden: false },
-      { id: 'repo-h', name: 'krill-conformance', path: '/p/krill-conformance', hidden: true },
-    ],
-    listTerminals: async () => [
-      { handle: 'term-1', worktreeId: 'wt-1', title: 'zsh', live: true },
-      { handle: 'term-2', worktreeId: 'wt-1', title: 'old', live: false },
-    ],
-  })
-  close = server.close
-  const add = (await (
-    await fetch(`${server.url}/api/v1/hosts`, {
-      method: 'POST',
-      headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'm', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
-  const tree = await (await fetch(`${server.url}/api/v1/hosts/${add.id}/tree`, { headers: auth })).json()
-  expect(tree).toEqual([
-    {
-      id: 'repo-1',
-      name: 'krill',
-      worktrees: [
-        {
-          id: 'wt-1',
-          rootPath: '/p/krill',
-          branch: 'main',
-          isMain: true,
-          displayName: 'main',
-          terminals: [{ id: 'term-1', title: 'zsh' }],
-        },
-      ],
-    },
+test('the device tree excludes hidden folders and rejects an unknown device', async ({ onTestFinished }) => {
+  const dataDir = localProfile()
+  const { hostId, roots } = await register(dataDir, [join(dataDir, 'visible'), join(dataDir, 'hidden')])
+  const store = openStore(dataDir)
+  try {
+    new LocalProjects(store, () => {}).setHidden(roots[1]!.id, true)
+  } finally {
+    store.close()
+  }
+  const { server, auth } = await startTestServer({ ...ports, dataDir })
+  onTestFinished(server.close)
+  const tree = (id: string) => fetch(server.url + '/api/v1/hosts/' + id + '/tree', { headers: auth })
+  expect(await (await tree(hostId)).json()).toMatchObject([
+    { id: roots[0]!.id, name: 'visible', worktrees: [{ id: roots[0]!.worktree, terminals: [] }] },
   ])
+  expect((await tree('unknown')).status).toBe(404)
 })
 
-test('does not write the device name to the logs', async () => {
-  const { server, auth, logs } = await startTestServer()
-  close = server.close
-  const r = await fetch(`${server.url}/api/v1/hosts`, {
-    method: 'POST',
-    headers: { ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'secret-device-name', pairingCode: 'orca://pair?c' }),
-  })
-  const { id } = (await r.json()) as { id: string }
-  await fetch(`${server.url}/api/v1/hosts/${id}`, { method: 'DELETE', headers: auth })
-  expect(logs.some((l) => l.includes(id.slice(0, 8)))).toBe(true)
-  expect(logs.join('\n')).not.toContain('secret-device-name')
+test('a retained terminal that exited is never shown as live', async () => {
+  const { daemon, ref, req } = await terminalHost()
+  daemon.state.sessions.push(session('s2', { cwd: 'C:\\p', alive: false, title: 'ended' }))
+  daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
+  await vi.waitFor(async () =>
+    expect(await (await req('/api/v1/hosts/' + ref.hostId + '/tree')).json()).toMatchObject([
+      {
+        worktrees: [
+          {
+            terminals: [
+              { id: ref.terminalId, title: 'shell' },
+              { id: 'krill:s2', ended: true },
+            ],
+          },
+        ],
+      },
+    ]),
+  )
 })
 
 test('only a lost confirmation of Enter gets its own code, and the raw error is not sent', () => {

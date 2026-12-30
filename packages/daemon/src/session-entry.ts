@@ -1,4 +1,4 @@
-import type { AgentState } from '@pitter/protocol'
+import type { AgentState, TerminalCommand } from '@pitter/protocol'
 import type { Screen } from './screen.js'
 import type { StartupDa1 } from './host/startup-da1.js'
 import type { SessionLog, Checkpoint } from './session-log.js'
@@ -8,6 +8,15 @@ import type { Meta } from './restore.js'
 import { sessionInfo } from './resume.js'
 import type { HostClient } from './host/client.js'
 import { shellEnv, type Shell } from './shells.js'
+export type CreateSession = {
+  profile?: () => { ref: NonNullable<SavedSession['managedProfile']>; env: NodeJS.ProcessEnv }
+  cwd: string
+  worktreeId?: string
+  cols: number
+  rows: number
+  command?: TerminalCommand
+  shell?: Shell
+}
 export type SessionSink = {
   snapshot(s: Checkpoint): void
   data(text: string): void
@@ -81,14 +90,20 @@ export function info({ saved, title, hint, agent = hint.current }: Entry): Sessi
   return { ...rest, title: title || saved.shell, ...(saved.alive && agent ? { agent } : {}) }
 }
 
-export async function spawnShell(host: HostClient, saved: SavedSession, shell: Shell, conptyDllPath?: string) {
+export async function spawnShell(
+  host: HostClient,
+  saved: SavedSession,
+  shell: Shell,
+  conptyDllPath?: string,
+  env?: NodeJS.ProcessEnv,
+) {
   const { pid } = await host.call<{ pid: number }>({
     op: 'spawn',
     ptyId: saved.ptyId,
     file: shell.file,
     args: shell.args,
     cwd: saved.cwd,
-    env: Object.entries({ ...shellEnv(), PITTER_RESUME_KEY: saved.resumeKey }),
+    env: Object.entries({ ...shellEnv(env), PITTER_RESUME_KEY: saved.resumeKey }),
     cols: saved.cols,
     rows: saved.rows,
     meta: JSON.stringify(meta(saved)),

@@ -2,10 +2,11 @@ import type { Session } from '@pitter/daemon/protocol'
 import type { TreeRepo, TreeTerminal } from '@pitter/protocol'
 import { TERMINAL_PREFIX } from './daemon-links.js'
 
-type TreeSession = Session & { parent?: string | undefined }
+type TreeSession = Session & { paneTitle?: string; parent?: string | undefined }
 export const daemonTerminal = (s: TreeSession): TreeTerminal => ({
   id: TERMINAL_PREFIX + s.id,
   title: s.title,
+  ...(s.paneTitle ? { paneTitle: s.paneTitle } : {}),
   ...(s.keep ? { keep: true } : {}),
   ...(s.detectTitle ? { detectTitle: true } : {}),
   ...(s.recoveryError ? { recoveryError: s.recoveryError } : {}),

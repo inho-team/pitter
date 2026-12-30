@@ -8,7 +8,7 @@ export type PermissionMode = z.infer<typeof PermissionMode>
 /** Whether the format can be given to an agent directly as an image. Other images are given as files. */
 export const isInlineImage = (name: string) => /\.(gif|jpe?g|png|webp)$/i.test(name)
 
-/** Attachment limits (same as orca): 50MB per file, 20 at once, 64MB in total. */
+/** Attachment limits: 50MB per file, 20 at once, 64MB in total. */
 export const ATTACH_MAX_BYTES = 50 * 1024 * 1024
 export const ATTACH_MAX_FILES = 20
 export const ATTACH_MAX_TOTAL_BYTES = 64 * 1024 * 1024

@@ -1,38 +1,109 @@
-import { terminalChatTarget, sendTerminalChat, stopTerminalChat, type ReadEntry } from '../orca/client.js'
 import type { CliTaskStart } from '@pitter/protocol'
-import type { HostsService } from '../hosts/hosts-service.js'
-import { LookupError } from '../shared/errors.js'
+import type { TerminalSessionPort } from '../hosts/local-session-port.js'
+import type { CliCaller } from '../callers/cli-caller.js'
 import type { SavedTask } from '../storage/records.js'
+import { LookupError } from '../shared/errors.js'
 import { isOver, type TaskStore } from './task-store.js'
 
-const refused = () => new LookupError(400, 'Choose an idle, verified agent in a Pitter terminal.')
-export async function bindTerminal(hosts: HostsService, q: CliTaskStart, hostId: string, probe = terminalChatTarget) {
-  const handle = q.terminal
-  if (!handle) return
-  const capabilities = hosts.capabilities(hostId)
-  if (!capabilities.includes('terminal.send-approval-guard.v1') || !capabilities.includes('terminal.agent-id.v1'))
-    throw refused()
-  const target = await probe(hosts.connection(hostId), handle)
-  if (!target || target.status !== 'idle' || target.agent !== q.agent || target.sessionId === q.from.me) throw refused()
-  return { handle, sessionId: target.sessionId, incarnation: target.incarnation }
+export type TerminalPort = {
+  taskAgent(
+    hostId: string,
+    handle: string,
+    worktreeId: string | null,
+    agent: string,
+  ): { local: TerminalSessionPort; binding: { handle: string; sessionId: string; incarnation: string } }
 }
-export function available(tasks: TaskStore, binding: SavedTask['terminal'], hostId: string) {
-  if (binding && tasks.all().some((x) => x.hostId === hostId && x.sessionId === binding.sessionId && !isOver(x.state)))
-    throw refused()
+const refused = (code: 400 | 403 = 400) =>
+  new LookupError(code, 'Choose an idle agent in a Pitter terminal on this device.')
+export function localCaller(caller: CliCaller, hostId: string) {
+  if (!caller.local || caller.external || caller.hostId !== hostId) throw refused(403)
 }
-export async function terminalWrite(hosts: HostsService, t: SavedTask, stop = false) {
-  const binding = t.terminal!
-  const conn = hosts.connection(t.hostId)
-  const connected = () => hosts.connection(t.hostId) === conn
-  if (stop) {
-    if (!(await stopTerminalChat(conn, binding.handle, binding, t.agent, connected))) throw refused()
-    return
+function check(
+  port: TerminalPort | undefined,
+  hostId: string,
+  handle: string,
+  worktreeId: string | null,
+  agent: string,
+  stop = false,
+) {
+  if (!port) throw refused()
+  const target = port.taskAgent(hostId, handle, worktreeId, agent)
+  const {
+    local,
+    binding: { sessionId },
+  } = target
+  const session = local.list(hostId).find((s) => s.sessionId === sessionId)
+  if (
+    !session ||
+    session.agent !== agent ||
+    session.worktreeId !== worktreeId ||
+    session.status !== (stop ? 'working' : 'idle')
+  )
+    throw refused()
+  const snapshot = local.snapshot(hostId, sessionId)
+  if (
+    snapshot.working !== stop ||
+    snapshot.queue?.messages.length ||
+    snapshot.items.some((i) => i.approval?.state === 'pending' || i.ask?.state === 'pending')
+  )
+    throw refused()
+  return target
+}
+export function bindTerminal(
+  port: TerminalPort | undefined,
+  tasks: TaskStore,
+  q: CliTaskStart,
+  place: { hostId: string; id: string },
+  caller: CliCaller,
+  sender?: string,
+) {
+  localCaller(caller, place.hostId)
+  if (!q.terminal || q.worktreeId !== place.id || q.fresh || q.model || q.effort) throw refused()
+  const { binding } = check(port, place.hostId, q.terminal, place.id, q.agent)
+  if (
+    binding.sessionId === sender ||
+    binding.sessionId === q.from.me ||
+    tasks.all().some((t) => t.hostId === place.hostId && t.sessionId === binding.sessionId && !isOver(t.state))
+  )
+    throw refused()
+  return binding
+}
+export async function terminalWrite(
+  port: TerminalPort | undefined,
+  t: SavedTask,
+  stop: boolean,
+  authorize: () => void,
+) {
+  const { hostId, sessionId, terminal, worktreeId, agent, round } = t
+  if (
+    !terminal ||
+    !worktreeId ||
+    t.owner.hostId !== hostId ||
+    t.owner.sessionId === sessionId ||
+    t.external ||
+    t.permissionMode
+  )
+    throw refused()
+  const verify = () => {
+    const { binding, local } = check(port, hostId, terminal.handle, worktreeId, agent, stop)
+    if (
+      binding.sessionId !== sessionId ||
+      terminal.sessionId !== sessionId ||
+      binding.incarnation !== terminal.incarnation
+    )
+      throw refused()
+    authorize()
+    return local
   }
-  const text = t.round.text.replaceAll('\r\n', '\n')
-  if (/\p{Cc}/u.test(text.replaceAll('\n', '').replaceAll('\t', ''))) throw refused()
-  await sendTerminalChat(conn, binding.handle, binding, text, connected)
-}
-export function terminalTurn(entries: ReadEntry[], text: string) {
-  const ask = entries.findLast((e) => e.kind === 'message' && e.role === 'user')
-  return ask?.kind === 'message' && !ask.shortened && ask.text.trim() === text.replaceAll('\r\n', '\n').trim()
+  const local = verify()
+  const message = { hostId, sessionId, text: round.text, requestId: round.sendId ?? round.requestId }
+  try {
+    if (stop) return local.stopAutomation(message)
+    await local.submitAutomation(message, () => {
+      if (verify() !== local) throw refused()
+    })
+  } catch (error) {
+    if (error instanceof LookupError) throw error
+    throw refused()
+  }
 }

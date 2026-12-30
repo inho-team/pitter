@@ -285,7 +285,7 @@ function composerDetails(data: PaneModel) {
     data
   return {
     recallItems: view.items.length ? transcript : undefined,
-    suggestion: wantsSuggestions && !menuOpen && !view.queue?.messages.length ? view.promptSuggestion : undefined,
+    suggestion: wantsSuggestions && !menuOpen && !pending.length ? view.promptSuggestion : undefined,
     details: tree ? [tree.displayName, tree.branch].filter(Boolean).join('  ·  ') : undefined,
     fixedModel: !!tab.assistant && !sessionId,
     waitForTurn: data.local && !view.queue,
@@ -363,7 +363,7 @@ function ChatInput(data: PaneModel) {
       {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
         key={tab.id}
-        handoff={!local && !mobile && <ChatHandoff data={data} />}
+        handoff={!mobile && <ChatHandoff data={data} />}
         memory={store.draftMemory(tab.id)}
         compareStore={local || tab.assistant || tab.memberId ? undefined : store}
         {...composerDetails(data)}
@@ -455,7 +455,7 @@ export function AgentPane(props: PaneProps) {
             </details>
           ),
       )}
-      {!data.retired && !data.local && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
+      {!data.retired && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
       {canFork && (
         <button
           type="button"

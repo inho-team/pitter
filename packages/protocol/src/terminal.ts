@@ -252,6 +252,5 @@ export type TerminalServerMessage =
       reqId?: string
       code: string
       message: string
-      orcaMethod?: string
       daemonFailure?: DaemonFailure
     }

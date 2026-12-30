@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Creates terminals only in the test worktree.
+// A Pitter server with a temporary local project. Creates terminals only in the test worktree.
 test.skip(
   !process.env.PITTER_E2E_HOST || process.env.PITTER_E2E_WINDOWS === '1',
   'Needs a test device with a POSIX shell',
@@ -66,7 +66,7 @@ test('restoring a closed tab returns to the same shell', async ({ page }) => {
   await expect(rows(page)).toContainText('kept:666#', { timeout: 15_000 })
 })
 
-test('renaming changes the name in orca, and clearing it restores the name', async ({ page }) => {
+test('renaming changes the terminal name, and clearing it restores the name', async ({ page }) => {
   await open(page)
   const before = await tabs(page).first().innerText()
   await tabs(page).first().dblclick()
@@ -95,7 +95,7 @@ test('asks before ending when a program is running, and ends an idle shell at on
   await page.keyboard.press('Control+c')
   await run(page, 'echo idle-$((40+2))')
   await expect(rows(page)).toContainText('idle-42', { timeout: 15_000 })
-  // orca remembers its last verdict for about a second.
+  // The process check caches its last result for about a second.
   await page.waitForTimeout(1500)
   await tabMenu(page, 0, 'Close terminal')
   await expect(tabs(page)).toHaveCount(0, { timeout: 15_000 })

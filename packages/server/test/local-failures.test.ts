@@ -7,8 +7,6 @@ import * as removal from '../src/projects/local-removal.js'
 import { WorktreeService } from '../src/git/worktree-service.js'
 import type { HostsService } from '../src/hosts/hosts-service.js'
 
-type ServiceDeps = ConstructorParameters<typeof WorktreeService>[1]
-
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -54,17 +52,17 @@ test.each([true, false])('reports partial success only after the commit succeeds
 })
 
 test('a live local terminal blocks removal without closing it or touching the folder', async () => {
-  const close = vi.fn()
+  const dropWorktree = vi.fn()
   const checkout = vi.fn()
   const hosts = {
     localProjects: () => ({ checkout }),
     localTerminals: async () => [{ worktreeId: 'w', alive: true }],
   } as unknown as HostsService
-  const service = new WorktreeService(hosts, {} as ServiceDeps, { close }, { dropWorktree: vi.fn() })
+  const service = new WorktreeService(hosts, { dropWorktree })
   await expect(
     service.remove('local', { worktree: 'w', token: 'review', force: false, deleteBranch: false }),
   ).rejects.toThrow('terminal')
-  expect(close).not.toHaveBeenCalled()
+  expect(dropWorktree).not.toHaveBeenCalled()
   expect(checkout).not.toHaveBeenCalled()
 })
 
@@ -88,12 +86,12 @@ test.each(['late terminal', 'server', 'unknown'])('blocks removal without runnin
     localProjects: () => ({ repository: async () => ({ path: 'root' }) }),
     localTerminals: list,
   } as unknown as HostsService
-  const close = vi.fn()
-  const service = new WorktreeService(hosts, {} as ServiceDeps, { close }, { dropWorktree: vi.fn() })
+  const dropWorktree = vi.fn()
+  const service = new WorktreeService(hosts, { dropWorktree })
   await expect(
     service.remove('local', { worktree: 'w', token: 'review', force: false, deleteBranch: false }),
   ).rejects.toThrow(reason === 'late terminal' ? 'Close the terminal' : 'Check for running servers')
   expect(review).toHaveBeenCalledTimes(reason === 'unknown' ? 0 : 1)
   expect(command).not.toHaveBeenCalled()
-  expect(close).not.toHaveBeenCalled()
+  expect(dropWorktree).not.toHaveBeenCalled()
 })

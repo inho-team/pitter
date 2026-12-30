@@ -70,6 +70,7 @@ export function mountSettingsRoutes(
         400,
       )
     const next = mergeSettings(readSettings(store), body.data)
+    if (body.data.usage?.autoResume === false) store.setSetting('usage.autoResumeRevokedAt', Date.now())
     store.setSetting(KEY, next)
     if (body.data.nativeChatPromptSuggestions !== undefined) suggestions?.(next.nativeChatPromptSuggestions)
     return c.json(next)
@@ -90,7 +91,7 @@ export function mountSettingsRoutes(
     const hostId = c.req.param('id')
     try {
       const u = hosts.usageFor(hostId)
-      const pending = u.usage.get(u.conn, { refresh: c.req.query('refresh') === '1' })
+      const pending = u.usage.get()
       c.header('Cache-Control', 'no-store')
       const readings = await (hosts.router?.read(hostId, pending) ?? pending)
       const spend = c.req.query('overview') === '1' ? await hosts.spend?.(hostId) : undefined
@@ -109,8 +110,8 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     const q = HistoryQuery.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return c.json({ code: 'bad_request', message: 'Check the usage query.' }, 400)
     try {
-      const { conn, usage } = hosts.usageFor(c.req.param('id'))
-      return c.json(await usage.history(conn, q.data))
+      const { usage } = hosts.usageFor(c.req.param('id'))
+      return c.json(await usage.history(q.data))
     } catch {
       return c.json({ code: 'unavailable', message: 'Could not read usage from the device.' }, 502)
     }
@@ -120,8 +121,8 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
     const parsed = SpeechChange.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return c.json({ code: 'bad_request', message: 'The dictation settings are not valid.' }, 400)
     try {
-      const { conn, speech } = hosts.speechFor(c.req.param('id'))
-      return c.json(await speech.manage(conn, parsed.data, c.req.query('lang') === 'en' ? 'en' : 'ko'))
+      const { speech } = hosts.speechFor(c.req.param('id'))
+      return c.json(await speech.manage(parsed.data))
     } catch {
       // A key verification failure may contain the raw key.
       return c.json({ code: 'unavailable', message: 'Could not process the dictation settings.' }, 502)
@@ -300,7 +301,7 @@ export function mountHostPreferenceRoutes(app: Hono, hosts: HostsService) {
       const agent = LaunchAgent.optional().safeParse(c.req.query('agent'))
       if (!agent.success) return c.json({ code: 'bad_request', message: 'Check the agent.' } satisfies ApiError, 400)
       c.header('Cache-Control', 'no-store')
-      return c.json(await launch.get(agent.data, c.req.query('refresh') === '1'))
+      return c.json(await launch.get(agent.data))
     } catch (e) {
       const { status, body } = settingsError(e)
       return c.json(body, status)

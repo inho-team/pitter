@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { expectValue, pickValue, select } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 import { closeChannelTab } from './channel-tab.js'
@@ -56,7 +57,7 @@ test('왼쪽 검색과 현재 위치 찾기는 관계와 접힘을 보존한다'
 test('접기와 서랍 전환이 터미널을 재생성하지 않는다', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await closeChannelTab(page)
-  await page.locator('[data-terminal-id=t1]').click()
+  await page.locator(`[data-terminal-id="${mockTerminalId(1)}"]`).click()
   const terminal = page.locator('.xterm').first()
   await expect(terminal).toBeVisible()
   const original = await terminal.elementHandle()

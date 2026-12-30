@@ -7,6 +7,7 @@ import type { LocalProvider } from './local-provider.js'
 import type { Session } from './local-session-history.js'
 
 type Options = { store: Store; dataDir?: string; providers: LocalProvider[] }
+export type ProjectChoice = Choice & Pick<AgentSummary, 'hostId' | 'worktreeId'>
 type Choice = Pick<AgentSummary, 'agent' | 'model' | 'effort'>
 export const unavailable = 'This agent is not available on this device.'
 
@@ -80,4 +81,21 @@ export function confirmProfile(
   // Never submit to a different account if the settings changed during the availability check.
   const current = selectProfile(store, dataDir, id)
   if (current?.id !== profile?.id || current?.stamp !== profile?.stamp) profileUnavailable()
+}
+
+export class LocalCatalog {
+  constructor(private readonly options: Options) {}
+  available(includeDisabled = false) {
+    return availableProviders(this.options, includeDisabled)
+  }
+  models(agent: string) {
+    return providerModels(this.options, agent)
+  }
+  async terminal(choice: Choice, old?: Session) {
+    if (savedLaunch(this.options.store).agents.find((a) => a.id === choice.agent)?.enabled === false)
+      throw new Error(unavailable)
+    const { profile } = await readyProvider(this.options, choice, old)
+    confirmProfile(this.options, choice.agent, profile, old)
+    return profile
+  }
 }

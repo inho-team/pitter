@@ -1,273 +1,214 @@
-import { expect, test, vi } from 'vitest'
-import { DEFAULT_SETTINGS, type AgentItem, type AgentSummary, type EngineUsage } from '@pitter/protocol'
-import { AgentRelay } from '../src/agents/agent-relay.js'
-import { fakeOrca } from './fake-orca.js'
-import { UsageGate } from '../src/shared/usage-gate.js'
-import { SendReceipts } from '../src/agents/send-receipts.js'
-import { UsageRecovery } from '../src/agents/usage-recovery.js'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { startUsageWorker } from '../src/agents/usage-worker.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { QuotaReached, recordQuota } from '../src/hosts/local-quota.js'
+import { create, open } from './agent-socket.js'
+import type { ProviderTurn } from '../src/agents/local-provider.js'
 
-function setup(enabled = true) {
-  const db = new Map<string, unknown>()
-  const store = {
-    pruneSendReceipts: vi.fn(),
-    getSetting<T>(key: string, fallback: T): T {
-      return db.has(key) ? (structuredClone(db.get(key)) as T) : fallback
-    },
-    setSetting(key: string, value: unknown) {
-      db.set(key, structuredClone(value))
-    },
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+const reading = (usedPercent: number) => [{ kind: 'session' as const, usedPercent, resetsAt: Date.now() + 1000 }]
+async function limited(turn: ProviderTurn) {
+  turn.quota?.(reading(100))
+  throw new QuotaReached()
+}
+async function setup(enabled = true, run: (turn: ProviderTurn) => Promise<void> = limited, agent = 'claude') {
+  const t = open(run)
+  const policy = { enabled: vi.fn(() => enabled), lang: () => 'en' as const, check: vi.fn(), notify: vi.fn() }
+  const close = t.sessions.recovery.start(policy)
+  const sessionId = await t.created({ ...create, agent })
+  const snapshot = () => t.sessions.snapshot('h', sessionId)
+  const idle = () => vi.waitFor(() => expect(snapshot().working).toBe(false))
+  const tick = () => t.sessions.recovery.tick()
+  const reset = () => {
+    vi.setSystemTime(Date.now() + 1100)
+    recordQuota(t.options.store, agent, reading(2))
   }
-  const s: AgentSummary = {
-    hostId: 'h',
-    sessionId: 's',
-    agent: 'codex',
-    worktreeId: 'w',
-    title: 'private',
-    status: 'idle',
-    updatedAt: 1900000000000,
-  }
-  const reset = s.updatedAt + 120000
-  const clock = { now: s.updatedAt }
-  const now = () => clock.now
-  const gate = new UsageGate(() => DEFAULT_SETTINGS.usage, now)
-  const items = new Map<string, AgentItem>([
-    ['prompt', { id: 'prompt', kind: 'user', text: 'private', revision: 1 }],
-    ['cut', { id: 'cut', kind: 'turn', label: 'failed', revision: 2 }],
-    ['fact', { id: 'fact', kind: 'status', turnId: 'cut', reason: 'usage_limit', resetsAt: reset, revision: 1 }],
-  ])
-  const sent = vi.fn()
-  const notify = vi.fn()
-  const usage: EngineUsage = { engine: 'codex', status: 'ok', windows: [{ kind: 'session', usedPercent: 1 }] }
-  const o: ConstructorParameters<typeof UsageRecovery>[0] = {
-    now,
-    store,
-    receipts: new SendReceipts(store),
-    enabled: () => enabled,
-    summary: () => s,
-    supported: () => true,
-    exhausted: (h, e) => gate.exhausted(h, e),
-    native: async () => false,
-    load: async () => ({ failedItemId: 'cut', working: false, asks: 0, queued: 0, background: 0, fence: 3 }),
-    refresh: vi.fn(async () => [{ ...usage, updatedAt: now() }]),
-    send: async (target, fence, check) => {
-      await check()
-      sent(target, fence)
-    },
-    notify,
-    update: () => {},
-  }
-  const worker = new UsageRecovery(o)
-  const observe = () => worker.observe('h', 's', items, false, true)
-  const due = () => {
-    clock.now = reset + 60000
-  }
-  return { db, store, s, reset, clock, gate, items, sent, notify, usage, o, worker, observe, due }
+  return { ...t, policy, snapshot, idle, tick, reset, close, sessionId }
 }
 
-test('uses only fresh exhausted windows for the same engine and prefers their reset to text', () => {
-  const { gate, usage, reset, clock, items, observe } = setup()
-  items.delete('fact')
-  const windows = [{ kind: 'session' as const, usedPercent: 100, resetsAt: reset + 1 }]
-  gate.set('h', [{ ...usage, windows, updatedAt: clock.now - 900001 }])
-  expect(observe()).toEqual([])
-  gate.set('h', [{ ...usage, windows, engine: 'claude', updatedAt: clock.now }])
-  expect(observe()).toEqual([])
-  gate.set('h', [{ ...usage, windows, updatedAt: clock.now }])
-  expect(observe()[0]).toMatchObject({
-    reason: 'usage_limit',
-    engine: 'codex',
-    resetsAt: reset + 1,
-    recovery: 'pending',
-  })
-})
-test('preserves a single wake across restart and concurrent ticks without storing private content', async () => {
-  const { db, observe, worker, clock, reset, o, store, sent, notify } = setup()
-  expect(observe()[0]).toMatchObject({ recovery: 'pending', resetsAt: reset })
-  clock.now = reset + 59999
-  await worker.tick()
-  expect(o.refresh).not.toHaveBeenCalled()
-  worker.close()
-  const next = new UsageRecovery({ ...o, receipts: new SendReceipts(store) })
-  clock.now++
-  await Promise.all([next.tick(), next.tick()])
-  expect(o.refresh).toHaveBeenCalledOnce()
-  expect(sent).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ hostId: 'h', sessionId: 's', itemId: 'cut' }),
-    3,
-  )
-  expect(notify.mock.calls).toEqual([
-    ['resuming', 'codex'],
-    ['sent', 'codex'],
-  ])
-  expect(notify.mock.invocationCallOrder[0]).toBeLessThan(sent.mock.invocationCallOrder[0]!)
-  expect(JSON.stringify([...db])).not.toContain('private')
-  await new UsageRecovery(o).tick()
-  expect(sent).toHaveBeenCalledOnce()
-})
-test('opt-in is required and explicit retry consumes the same turn once', async () => {
-  const { observe, worker, due, sent } = setup(false)
-  expect(observe()[0]).toMatchObject({ recovery: 'off', retryLimit: true })
-  due()
-  await worker.tick()
-  expect(sent).not.toHaveBeenCalled()
-  await worker.retry('h', 's', 'cut')
-  await expect(worker.retry('h', 's', 'cut')).rejects.toThrow()
-  expect(sent).toHaveBeenCalledOnce()
-})
-test.each([
-  'working',
-  'native',
-  'scheduled',
-  'cancelled',
-  'stale turn',
-  'user',
-  'unsupported',
-  'opt out',
-  'unreadable',
-  'queued',
-  'wrong workspace',
-])('blocks %s', async (mode) => {
-  const { o, s, reset, worker, observe, due, sent } = setup()
-  if (mode === 'unsupported') o.supported = () => false
-  observe()
-  if (mode === 'working') s.status = 'working'
-  if (mode === 'native') o.native = async () => true
-  if (mode === 'scheduled' || mode === 'cancelled') {
-    s.usageLimitContinue = { turnItemId: 'cut', resetsAt: reset, state: mode }
-    worker.status(s)
+test('only one continuation survives concurrent checks, restart and a second limit', async () => {
+  const t = await setup()
+  await t.idle()
+  expect(t.snapshot().items.at(-1)).toMatchObject({ reason: 'usage_limit', recovery: 'pending' })
+  await t.tick()
+  vi.setSystemTime(Date.now() + 1100)
+  await t.tick()
+  expect(t.calls).toHaveBeenCalledTimes(1)
+  t.reset()
+  t.close()
+  t.sessions.dispose()
+  const sessions = new LocalSessions(t.options)
+  sessions.recovery.start(t.policy)
+  try {
+    await Promise.all([sessions.recovery.tick(), sessions.recovery.tick()])
+    await vi.waitFor(() => expect(sessions.snapshot('h', t.sessionId).working).toBe(false))
+    expect(t.calls.mock.calls[1]?.[0].text).toBe('Continue.')
+    expect(
+      sessions
+        .snapshot('h', t.sessionId)
+        .items.filter((i) => i.kind === 'turn')
+        .map((i) => i.recovery),
+    ).toEqual(['sent', 'unavailable'])
+    t.reset()
+    await sessions.recovery.tick()
+    expect(t.calls).toHaveBeenCalledTimes(2)
+  } finally {
+    sessions.dispose()
   }
-  if (mode === 'unreadable')
-    o.native = async () => {
-      throw new Error('offline')
-    }
-  if (mode === 'opt out') o.enabled = () => false
-  if (mode === 'wrong workspace') s.worktreeId = 'other'
-  if (mode === 'stale turn' || mode === 'queued') {
-    const load = o.load
-    o.load = async (t) => ({ ...(await load(t)), ...(mode === 'queued' ? { queued: 1 } : { failedItemId: 'other' }) })
-  }
-  if (mode === 'user') worker.supersede('h', 's', true)
-  due()
-  await worker.tick()
-  expect(sent).not.toHaveBeenCalled()
-})
-test('a user message arriving during checkpoint capture cancels admission', async () => {
-  const { o, worker, observe, due, sent, items } = setup()
-  observe()
-  const send = o.send
-  o.send = async (...args) => {
-    items.set('new', { id: 'new', kind: 'user', revision: 1 })
-    observe()
-    await send(...args)
-  }
-  due()
-  await worker.tick()
-  expect(sent).not.toHaveBeenCalled()
-})
-test('stale and full usage delay by five minutes each', async () => {
-  const { o, worker, observe, due, sent, usage, clock } = setup()
-  observe()
-  due()
-  const fresh = o.refresh
-  o.refresh = async () => [{ ...usage, updatedAt: clock.now - 900001 }]
-  await worker.tick()
-  o.refresh = fresh
-  clock.now += 299999
-  await worker.tick()
-  expect(fresh).not.toHaveBeenCalled()
-  usage.windows[0]!.usedPercent = 100
-  clock.now++
-  await worker.tick()
-  expect(sent).not.toHaveBeenCalled()
-  usage.windows[0]!.usedPercent = 1
-  clock.now += 300000
-  await worker.tick()
-  expect(sent).toHaveBeenCalledOnce()
-})
-test('unknown outcomes and repeated limits never trigger a second automatic attempt', async () => {
-  const { o, worker, observe, due, sent, clock, s, notify } = setup()
-  observe()
-  o.send = async () => {
-    sent()
-    throw new Error('unknown')
-  }
-  due()
-  await worker.tick()
-  expect(notify).toHaveBeenLastCalledWith('stopped', 'codex')
-  const next = new UsageRecovery(o)
-  s.usageLimitContinue = { turnItemId: 'next', resetsAt: clock.now + 120000, state: 'off' }
-  next.status(s)
-  clock.now += 180000
-  await next.tick()
-  expect(sent).toHaveBeenCalledOnce()
-})
-test('does not schedule old history, child turns or unknown resets', async () => {
-  const { o, items, worker, due, sent } = setup()
-  items.get('fact')!.resetsAt = undefined
-  expect(worker.observe('h', 's', items, false, true)[0]).toMatchObject({ recovery: 'off' })
-  items.get('cut')!.childTurn = true
-  expect(worker.observe('h', 's', items, false, true)).toEqual([])
-  due()
-  await worker.tick()
-  expect(o.refresh).not.toHaveBeenCalled()
-  expect(sent).not.toHaveBeenCalled()
 })
 
-test('an idle structured session can recover without a viewer, but never a terminal', async () => {
-  const { s, worker, reset, due, sent } = setup()
-  s.usageLimitContinue = { turnItemId: 'cut', resetsAt: reset, state: 'off' }
-  worker.status({ ...s, terminalId: 'tty', sessionId: 'tty' })
-  worker.status(s)
-  due()
-  await worker.tick()
-  expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sessionId: 's' }), 3)
-})
-test('a host taking ownership during capture prevents sending', async () => {
-  const { o, worker, observe, due, sent } = setup()
-  observe()
-  const send = o.send
-  o.send = async (...args) => {
-    o.native = async () => true
-    await send(...args)
-  }
-  due()
-  await worker.tick()
-  expect(sent).not.toHaveBeenCalled()
-})
-test('loading a historical failure does not opt it into automatic continuation', async () => {
-  const { worker, items, due, sent } = setup()
-  expect(worker.observe('h', 's', items, false, false)[0]).toMatchObject({ recovery: 'off' })
-  due()
-  await worker.tick()
-  expect(sent).not.toHaveBeenCalled()
+test('manual retry requires a matching attached viewer and a reset, even with auto resume off', async () => {
+  const t = await setup(false)
+  await t.idle()
+  const a = {
+    v: 1,
+    type: 'agent.retryLimit',
+    hostId: 'h',
+    sessionId: t.sessionId,
+    itemId: t.snapshot().items.at(-1)!.id,
+    reqId: 'retry',
+  } as const
+  await expect(t.send(a)).rejects.toThrow()
+  await t.send({ ...a, type: 'agent.attach' })
+  await expect(t.send(a)).rejects.toThrow('reset')
+  t.reset()
+  t.policy.enabled.mockReturnValue(true)
+  await t.tick()
+  expect(t.calls).toHaveBeenCalledTimes(1)
+  await t.send(a)
+  await t.idle()
+  await expect(t.send(a)).rejects.toThrow()
+  expect(t.calls).toHaveBeenCalledTimes(2)
 })
 
-test('the relay publishes one decorated turn and accepts a retry only from an attached viewer', async () => {
-  const { o, worker, items, sent } = setup(false)
-  const fake = fakeOrca()
-  const relay = new AgentRelay({
-    deps: fake.deps,
-    connection: () => ({}),
-    capabilities: () => ['agent-session.subscribe-installs-host.v1'],
-    clientId: 'test',
-    log: () => {},
+test.each(['stop', 'disable', 'revoke', 'model', 'closed', 'opt-out during check', 'policy guard'])(
+  'never resumes after %s',
+  async (reason) => {
+    const t = await setup()
+    await t.idle()
+    t.reset()
+    const target = { v: 1, hostId: 'h', sessionId: t.sessionId, reqId: 'action' } as const
+    if (reason === 'stop') t.sessions.stop({ ...target, type: 'agent.stop' })
+    if (reason === 'closed') t.sessions.close({ ...target, type: 'agent.close' })
+    if (reason === 'model')
+      await t.sessions.setOption({ ...target, type: 'agent.setOption', key: 'model', value: 'next' })
+    if (reason === 'disable') t.policy.enabled.mockReturnValue(false)
+    if (reason === 'revoke') t.options.store.setSetting('usage.autoResumeRevokedAt', Date.now())
+    if (reason === 'policy guard')
+      t.policy.check.mockImplementation(() => {
+        throw new Error('blocked')
+      })
+    if (reason === 'opt-out during check')
+      t.options.providers[0]!.available = async () => {
+        t.policy.enabled.mockReturnValue(false)
+        return true
+      }
+    await t.tick()
+    t.policy.enabled.mockReturnValue(true)
+    await t.tick()
+    expect(t.calls).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('a quota error racing with a user stop is never retried', async () => {
+  const t = await setup(true, async (turn) => {
+    await new Promise<void>((resolve) => turn.signal.addEventListener('abort', () => resolve()))
+    await limited(turn)
   })
-  relay.recovery = worker
-  o.update = (h, s) => relay.updateUsage(h, s)
-  const viewer = { send: vi.fn(), bufferedAmount: () => 0 }
-  await relay.attach(viewer, 'h', 's')
-  const sink = fake.agentStreams[0]!.sink
-  sink.onPage({ items: [items.get('prompt')!], working: true, fence: 3 })
-  sink.onBatch({ items: [items.get('cut')!, items.get('fact')!], removed: [], working: false })
-  const frame = viewer.send.mock.calls.at(-1)?.[0]
-  expect(frame.items.filter((i: AgentItem) => i.kind === 'turn')).toEqual([
-    expect.objectContaining({ id: 'cut', reason: 'usage_limit', retryLimit: true }),
-  ])
-  await expect(relay.retryLimit({ ...viewer }, 'h', 's', 'cut')).rejects.toThrow()
-  await expect(relay.retryLimit(viewer, 'h', 's', 'wrong')).rejects.toThrow()
-  expect(sent).not.toHaveBeenCalled()
-  await relay.retryLimit(viewer, 'h', 's', 'cut')
-  expect(sent).toHaveBeenCalledOnce()
-  expect(viewer.send.mock.calls.at(-1)?.[0].items[0]).toMatchObject({ recovery: 'sent' })
-  relay.detach(viewer, 'h', 's')
+  await vi.waitFor(() => expect(t.calls).toHaveBeenCalled())
+  t.sessions.stop({ v: 1, type: 'agent.stop', hostId: 'h', sessionId: t.sessionId })
+  await t.idle()
+  t.reset()
+  await t.tick()
+  expect(t.calls).toHaveBeenCalledTimes(1)
+})
+
+test('a denied approval cannot be retried as a continuation', async () => {
+  const t = await setup(true, async (turn) => {
+    await turn.approve({
+      kind: 'approval',
+      revision: 1,
+      id: 'write',
+      approval: { state: 'pending', title: 'Write', options: [{ id: 'no', label: 'Deny', intent: 'reject_once' }] },
+    })
+    await limited(turn)
+  })
+  await vi.waitFor(() => expect(t.snapshot().items.at(-1)?.approval).toBeDefined())
+  const item = t.snapshot().items.at(-1)!
+  t.sessions.approve({
+    v: 1,
+    type: 'agent.approve',
+    hostId: 'h',
+    sessionId: t.sessionId,
+    optionId: 'no',
+    itemId: item.id,
+    revision: item.revision,
+  })
+  await t.idle()
+  t.reset()
+  await t.tick()
+  expect(t.calls).toHaveBeenCalledTimes(1)
+})
+test('unconfirmed outcomes and text-only quota signals cannot trigger a request', async () => {
+  for (const t of [
+    await setup(true, async (turn) => {
+      turn.quota?.(reading(100))
+      throw new Error('usage limit')
+    }),
+    await setup(true, limited, 'antigravity'),
+  ]) {
+    await t.idle()
+    t.reset()
+    await t.tick()
+    expect(t.calls).toHaveBeenCalledTimes(1)
+  }
+})
+
+test('a user prompt takes precedence while the continuation waits for the provider', async () => {
+  const t = await setup()
+  await t.idle()
+  t.reset()
+  const pending = t.tick()
+  const explicit = t.sessions.send({
+    v: 1,
+    type: 'agent.send',
+    hostId: 'h',
+    sessionId: t.sessionId,
+    text: 'new prompt',
+  })
+  await Promise.all([pending, explicit])
+  await t.idle()
+  expect(t.calls.mock.calls.map(([turn]) => turn.text)).toEqual(['start', 'new prompt'])
+})
+
+test.each([true, false])('the local worker requires a connected device (%s)', async (connected) => {
+  const t = open(limited)
+  const notice = vi.fn()
+  const stop = startUsageWorker({
+    store: t.options.store,
+    hosts: { localProjects: () => connected },
+    agents: t.agents,
+    watcher: t.watcher,
+    enabled: () => true,
+    lang: () => 'ko',
+    notice,
+    log: vi.fn(),
+  })
+  try {
+    const id = await t.created()
+    await vi.waitFor(() => expect(t.sessions.snapshot('h', id).working).toBe(false))
+    vi.setSystemTime(Date.now() + 1100)
+    recordQuota(t.options.store, 'claude', reading(2))
+    await t.sessions.recovery.tick()
+    expect(t.calls).toHaveBeenCalledTimes(connected ? 2 : 1)
+    if (connected) expect(t.calls.mock.calls[1]?.[0].text).toBe('계속 진행하세요.')
+    expect(notice).toHaveBeenCalledTimes(1)
+  } finally {
+    stop()
+  }
 })

@@ -1,12 +1,9 @@
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { terminalServer } from './terminal-http.js'
+import { screen } from './helpers.js'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { DraftBusy, Drafts } from '../src/shared/terminal-draft.js'
-import { fakeDeps, term } from './cli-fixture.js'
-import { screen, startTestServer } from './helpers.js'
 
 const ok = async () => {}
 function setup() {
@@ -96,63 +93,22 @@ test('a human cannot write between agent text and Enter', async () => {
 test.skipIf(process.platform === 'win32')(
   'screen and CLI commands reach an isolated interactive shell on separate lines',
   async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), 'pitter-draft-'))
-    const shell = spawn('/bin/sh', ['-i'], { cwd: dataDir, env: { HOME: dataDir, PS1: '' } })
-    const exit = once(shell, 'close')
-    onTestFinished(() => {
-      shell.stdin.end()
-    })
-    let output = ''
-    shell.stdout.on('data', (chunk) => {
-      output += chunk.toString()
-    })
-    const typed = Promise.withResolvers<void>()
-    const checked = vi.fn()
-    const { server, auth } = await startTestServer(
-      {},
-      {
-        dataDir,
-        tailscale: null,
-        orca: {
-          ...fakeDeps([{ name: 'mac', terminals: [term('t')] }]),
-          createTerminalOnce: async () => ({ handle: 't' }),
-          terminalOccupant: async () => 'none',
-          sendInput: async (_c, _id, data) => {
-            shell.stdin.write(data.replaceAll('\r', '\n'))
-            typed.resolve()
-          },
-          sendToTerminal: async (_c, _id, keys) => {
-            checked()
-            if ('enter' in keys) shell.stdin.write((keys.text ?? '') + (keys.enter ? '\n' : ''))
-          },
-        },
-      },
-    )
-    onTestFinished(() => server.close())
-    const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
-    const post = (path: string, body: object, headers = { authorization: 'Bearer ' + token }) =>
-      fetch(server.url + path, { method: 'POST', headers, body: JSON.stringify(body) })
-    const { id: hostId } = await (await post('/api/v1/hosts', { name: 'mac', pairingCode: '0' }, auth)).json()
-    const path = '/cli/v1/terminals'
-    expect(
-      (
-        await post(path, {
-          requestId: '7d0e1c2a-0000-4000-8000-000000000001',
-          retry: false,
-          worktreeId: 'r1::/p/krill',
-        })
-      ).status,
-    ).toBe(200)
+    const { server, hostId, terminalId, post, one, project } = await terminalServer()
     const desk = await screen(server.url)
     onTestFinished(() => desk.ws.close())
-    const type = (data: string) => desk.send({ type: 'terminal.input', hostId, terminalId: 't', data })
-    type('echo human')
-    await typed.promise
+    const type = (data: string) => desk.send({ type: 'terminal.input', hostId, terminalId, data })
+    const human = vi.spyOn(Drafts.prototype, 'human')
+    onTestFinished(() => {
+      human.mockRestore()
+    })
+    type('echo human >> order.txt')
+    await vi.waitFor(() => expect(human).toHaveBeenCalledOnce())
+    await human.mock.results[0]!.value
     const waiting = vi.spyOn(Drafts.prototype, 'send')
     onTestFinished(() => {
       waiting.mockRestore()
     })
-    const send = () => post(path + '/t/input', { text: 'echo agent', enter: true, interrupt: false })
+    const send = () => post(one + '/input', { text: 'echo agent >> order.txt', enter: true, interrupt: false })
     waiting.mockRejectedValueOnce(new DraftBusy())
     const busy = await send()
     expect(busy.status).toBe(409)
@@ -160,14 +116,12 @@ test.skipIf(process.platform === 'win32')(
     waiting.mockClear()
     const result = send()
     await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce())
-    expect(checked).not.toHaveBeenCalled()
+    expect(human).toHaveBeenCalledOnce()
     type('\r')
     expect((await (await result).json()).waitedMs).toBeGreaterThan(0)
-    shell.stdin.end('exit\n')
-    await exit
-    expect(output).toBe('human\nagent\n')
-    expect(checked).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(readFileSync(join(project, 'order.txt'), 'utf8')).toBe('human\nagent\n'))
   },
+  60000,
 )
 
 test('a terminal closing during a wait never releases a delayed write', async () => {

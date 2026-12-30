@@ -7,7 +7,6 @@ import type { CliTicket, RemoteStatus, ServerMessage, TeamsSnapshot, TicketsSnap
 import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import { startPitterServer } from '../src/index.js'
-import { fakeOrca } from './fake-orca.js'
 import { TOKEN } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
@@ -27,7 +26,7 @@ async function rig(webRoot?: string) {
     port: 0,
     externalPort: 0,
     tailscale: null,
-    orca: fakeOrca().deps,
+    localProviders: [],
     log: (l) => logs.push(l),
     ...(webRoot ? { webRoot } : {}),
   })

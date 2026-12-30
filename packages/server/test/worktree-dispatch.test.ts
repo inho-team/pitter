@@ -1,57 +1,45 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Ticket, CliTask, ChannelSnapshot } from '@pitter/protocol'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { SessionLeases } from '../src/app/session-leases.js'
 import { TicketsService } from '../src/teams/tickets.js'
-import { startPitterServer } from '../src/index.js'
-import type { OpenAgent } from '../src/orca/client.js'
-import { screen, TOKEN } from './helpers.js'
-import { fakeOrca } from './fake-orca.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { AgentStatusWatcher } from '../src/agents/agent-status.js'
+import { startTestServer, screen, TOKEN } from './helpers.js'
+import { localProfile, register, providers, ports, reply } from './local-workflow-fixture.js'
 
-async function fixture(failed = false, uncertain = false) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-dispatch-'))
+async function fixture(failed = false) {
+  const dataDir = localProfile()
+  const { hostId, roots } = await register(dataDir, [join(dataDir, 'repo'), join(dataDir, 'other')])
   const token = TOKEN
-  const open: OpenAgent[] = []
-  const launches: string[] = []
-  let tick = 0
-  let server: Awaited<ReturnType<typeof startPitterServer>>
-  let fake: ReturnType<typeof fakeOrca>
+  const jobs: { sessionId: string; cwd: string; finish: () => void; signal: AbortSignal }[] = []
+  const localProviders = providers(async (t) => {
+    const gate = Promise.withResolvers<void>()
+    jobs.push({ sessionId: t.sessionId, cwd: t.cwd, finish: gate.resolve, signal: t.signal })
+    await Promise.race([
+      gate.promise,
+      new Promise<void>((_, reject) =>
+        t.signal.addEventListener('abort', () => reject(t.signal.reason), { once: true }),
+      ),
+    ])
+    reply(t, failed ? 'pitter: 못 끝냄' : 'pitter: 끝냄')
+  })
+  let server: Awaited<ReturnType<typeof startTestServer>>['server']
   const now = Date.now
   let offset = 0
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + offset)
+  const watch = vi.spyOn(AgentStatusWatcher.prototype, 'sync')
+  const list = vi.spyOn(LocalSessions.prototype, 'list')
+  const wait = vi.spyOn(LocalSessions.prototype, 'waitAutomation')
   onTestFinished(async () => {
-    clock.mockRestore()
+    for (const spy of [clock, watch, list, wait]) spy.mockRestore()
     await server?.close()
-    rmSync(dataDir, { recursive: true, force: true })
   })
   async function boot() {
-    fake = fakeOrca({
-      waitForAgent: async () =>
-        uncertain
-          ? { status: 'unproven', reason: 'receipt_unavailable' }
-          : { status: 'done', outcome: 'success', shared: false },
-      readAgent: async () => ({
-        kind: 'chat',
-        limited: false,
-        entries: [
-          {
-            kind: 'message',
-            role: 'assistant',
-            shortened: false,
-            text: 'pitter: ' + (failed ? '\ubabb ' : '') + '\ub05d\ub0c4',
-          },
-        ],
-      }),
-      listOpenAgents: async () => ({ agents: open, truncated: false }),
-      createAgentSession: async (_, q) => {
-        launches.push(q.worktreeId)
-        return { sessionId: 'session-' + launches.length, fence: 1 }
-      },
-    })
-    server = await startPitterServer({ dataDir, sessionToken: token, port: 0, orca: fake.deps, log: () => {} })
+    const t = await startTestServer({ ...ports, dataDir, sessionToken: token, localProviders })
+    server = t.server
     expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:/)
   }
   async function request<T>(path: string, body?: unknown, method = body ? 'POST' : 'GET', cli = false): Promise<T> {
@@ -66,8 +54,7 @@ async function fixture(failed = false, uncertain = false) {
     return (await res.json()) as T
   }
   await boot()
-  const { id: hostId } = await request<{ id: string }>('hosts', { name: 'local', pairingCode: 'orca://pair?test' })
-  const workspace = { hostId, worktreeId: 'wt-1' }
+  const workspace = { hostId, worktreeId: roots[0]!.worktree }
   const member = (await request<{ members: { id: string }[] }>('members', { name: 'Test', engine: 'claude' }))
     .members[0]!
   const team = (
@@ -81,20 +68,6 @@ async function fixture(failed = false, uncertain = false) {
       defaultSpace: workspace,
     })
   ).teams[0]!
-  const sink = () => fake.statusSubs.at(-1)!.sink
-  const status = (state: OpenAgent['status'], sessionId = 'session-1') => ({
-    ...workspace,
-    sessionId,
-    agent: 'claude',
-    status: state,
-    title: 'Local',
-    updatedAt: ++tick,
-  })
-  const expose = (sessionId?: string) => {
-    const agent = status('working', sessionId)
-    open[0] = { ...agent, kind: 'chat', repo: 'repo', workspace: 'local', lastMessage: null }
-    return agent
-  }
   const ticket = async (id: string) =>
     (await request<{ tickets: Ticket[] }>('tickets')).tickets.find((t) => t.id === id)!
   const make = async (tag = 'manual') =>
@@ -106,43 +79,60 @@ async function fixture(failed = false, uncertain = false) {
     await server.close()
     await boot()
   }
-  function reconnect(empty: boolean) {
-    const agent = expose()
-    const c = fake.conns.at(-1)!,
-      state = c.state,
-      old = sink()
-    fake.disconnect('test connection loss')
-    old.onStatus(status('idle'))
-    offset += 45000
-    c.state = state
-    c.emit('state', state)
-    expect(sink()).not.toBe(old)
-    sink().onSnapshot(empty ? [] : [agent])
+
+  const registered = watch.mock.calls.at(-1)![0]
+  const source = watch.mock.contexts.at(-1)
+  if (!(source instanceof AgentStatusWatcher)) throw new Error('No local agent watcher.')
+  const watcher = source
+  function reconnect(empty = false, elapsed = 45000) {
+    watcher.sync([])
+    offset += elapsed
+    if (empty) list.mockReturnValueOnce([])
+    watcher.sync(registered)
+  }
+  const task = (requestId: string, ticket?: string) =>
+    request<{ started: { task: CliTask } }>(
+      'tasks',
+      {
+        requestId,
+        title: 'worker',
+        body: 'local check',
+        ticket,
+        worktreeId: workspace.worktreeId,
+        agent: 'claude',
+        from: { here: { cwd: roots[0]!.path, real: roots[0]!.path } },
+      },
+      'POST',
+      true,
+    )
+  const job = async (n: number) => {
+    await vi.waitFor(() => expect(jobs).toHaveLength(n), { timeout: 6000 })
+    const j = jobs[n - 1]!
+    expect(j.cwd).toBe(roots[0]!.path)
+    return j
   }
   return {
-    advance: (ms: number) => {
-      offset += ms
-    },
+    request,
     phone: () => screen(server.url),
-    enableLaunch: () =>
-      Object.assign(fake.conns[0]!.state, { capabilities: ['agent.launch.v2', 'agent.launch.surface.v1'] }),
     workspace,
     member,
     team,
-    request,
-    sink,
-    status,
-    expose,
-    ticket,
     make,
+    ticket,
     start,
     restart,
     reconnect,
-    launches,
-    open,
+    jobs,
+    job,
+    task,
+    wait,
+    other: roots[1]!.worktree,
+    watcher,
+    advance: (ms: number) => {
+      offset += ms
+    },
   }
 }
-
 type Fixture = Awaited<ReturnType<typeof fixture>>
 async function workflow({ request, team }: Fixture) {
   const wf = (await request<{ workflows: { id: string }[] }>('workflows/ensure', { scope: 'team', ownerId: team.id }))
@@ -175,233 +165,161 @@ test.each([
   'restart-queued',
 ])('ticket worktree handoff: %s', async (mode) => {
   const f = await fixture()
-  const { sink, status, ticket, make, start, restart, launches, request } = f
   const flow = mode.startsWith('flow')
   if (flow) await workflow(f)
-  const first = await make(flow ? 'flow' : 'Auto')
-  const one = await ticket(first)
+  const first = await f.make(flow ? 'flow' : 'Auto')
+  const owner = await f.job(1)
+  const one = await f.ticket(first)
   if (flow) expect(one.runId).toBeTruthy()
-  else expect(one.status).toBe('progress')
-  expect(launches).toEqual(['wt-1'])
-  sink().onSnapshot([status('working')])
-  const next = await make()
-  if (mode === 'restart-queued') {
-    await start(next)
-    expect((await ticket(next)).dispatch).toBe('waiting')
-    await restart()
-    expect((await ticket(next)).dispatch).toBe('failed')
-    sink().onSnapshot([status('working')])
-    expect(launches).toHaveLength(1)
+  else expect(one).toMatchObject({ status: 'progress', session: { sessionId: owner.sessionId } })
+  const next = await f.make()
+  if (mode.startsWith('flow-cancel')) await f.request('runs/' + one.runId + '/cancel', {})
+  await f.start(next)
+  expect((await f.ticket(next)).dispatch).toBe('waiting')
+  if (mode.endsWith('restart') || mode === 'restart-queued') {
+    // Local providers are interrupted on shutdown. The waiting ticket must require an explicit restart.
+    await f.restart()
+    expect(owner.signal.aborted).toBe(true)
+    expect((await f.ticket(next)).dispatch).toBe('failed')
+    expect(f.jobs).toHaveLength(1)
+    await f.start(next)
+  } else {
+    if (mode.endsWith('reconnect') || mode === 'empty-snapshot') {
+      f.reconnect(mode === 'empty-snapshot')
+      expect((await f.ticket(next)).dispatch).toBe('waiting')
+      f.reconnect(false, 0)
+      expect((await f.ticket(next)).dispatch).toBe('waiting')
+    }
+    if (mode === 'queued-change')
+      await f.request('tickets/' + next, { workspace: { ...f.workspace, worktreeId: f.other } }, 'PATCH')
+    expect(f.jobs).toHaveLength(1)
+    owner.finish()
   }
-  if (mode.startsWith('flow-cancel')) await request('runs/' + one.runId + '/cancel', {})
-  if (mode.endsWith('restart')) {
-    await restart()
-    sink().onSnapshot([status('working')])
-  }
-  await start(next)
-  expect((await ticket(next)).dispatch).toBe('waiting')
-  if (mode.endsWith('reconnect') || mode === 'empty-snapshot') {
-    f.reconnect(mode === 'empty-snapshot')
-    expect((await ticket(next)).dispatch).toBe('waiting')
-    sink().onSnapshot([status('attention')])
-    expect((await ticket(next)).dispatch).toBe('waiting')
-  }
-  if (mode === 'queued-change')
-    await request('tickets/' + next, { workspace: { ...f.workspace, worktreeId: 'different' } }, 'PATCH')
-  expect(launches).toHaveLength(1)
-  sink().onStatus(status('idle'))
   let target = next
   if (mode === 'queued-change') {
-    expect((await ticket(next)).dispatch).toBe('failed')
-    expect(launches).toHaveLength(1)
-    target = await make()
-    await start(target)
+    await expect.poll(async () => (await f.ticket(next)).dispatch).toBe('failed')
+    expect(f.jobs).toHaveLength(1)
+    target = await f.make()
+    await f.start(target)
   }
-  expect(await ticket(target)).toMatchObject({ session: { sessionId: 'session-2' }, status: 'progress' })
-  expect(launches).toEqual(['wt-1', 'wt-1'])
+  const second = await f.job(2)
+  expect(second.sessionId).not.toBe(owner.sessionId)
+  await expect
+    .poll(() => f.ticket(target))
+    .toMatchObject({ session: { sessionId: second.sessionId }, status: 'progress' })
 })
-
 test.each(['cli-drop', 'cli-drop-restart', 'cli-done', 'cli-failed', 'cli-done-restart'])(
   'CLI to ticket handoff: %s',
   async (mode) => {
-    const { request, make, start, ticket, sink, restart, expose, status, open, launches } = await fixture(
-      mode === 'cli-failed',
-    )
-    await make()
-    const requestId = randomUUID()
-    const agent = expose('krill-' + requestId)
-    const { started } = await request<{ started: { task: CliTask } }>(
-      'tasks',
-      {
-        requestId,
-        title: 'local',
-        body: 'local check',
-        ticket: 'PIT-1',
-        worktreeId: 'wt-1',
-        agent: 'claude',
-        from: { here: { cwd: '/p/krill', real: '/p/krill' } },
-      },
-      'POST',
-      true,
-    )
+    const f = await fixture(mode === 'cli-failed')
+    await f.make()
+    const { started } = await f.task(randomUUID(), 'PIT-1')
     expect(started.task).toMatchObject({ state: 'working', ticket: 'PIT-1' })
     const path = 'tasks/' + started.task.id
-    sink().onSnapshot([agent])
-    if (mode.includes('drop')) await request(path + '/drop', {}, 'POST', true)
-    if (mode.endsWith('restart')) {
-      await restart()
-      sink().onSnapshot([agent])
-    }
-    const next = await make()
-    await start(next)
-    expect((await ticket(next)).dispatch).toBe('waiting')
-    expect(launches).toHaveLength(0)
-    const idle = status('idle', agent.sessionId)
-    Object.assign(open[0]!, idle)
-    sink().onStatus(idle)
-    expect((await ticket(next)).session?.sessionId).toBe('session-1')
-    expect(launches).toEqual(['wt-1'])
-    const { task } = await request<{ task: CliTask }>(path, undefined, 'GET', true)
-    expect(task.state).toBe(mode.includes('drop') ? 'dropped' : mode === 'cli-failed' ? 'not_done' : 'done')
+    const owner = await f.job(1)
+    expect(owner.sessionId).toBe(started.task.sessionId)
+    const current = async () => (await f.request<{ task: CliTask }>(path, undefined, 'GET', true)).task
+    if (mode.includes('drop')) await f.request(path + '/drop', {}, 'POST', true)
+    const next = await f.make()
+    await f.start(next)
+    expect((await f.ticket(next)).dispatch).toBe('waiting')
+    expect(f.jobs).toHaveLength(1)
+    if (mode === 'cli-drop-restart') {
+      await f.restart()
+      expect((await f.ticket(next)).dispatch).toBe('failed')
+      await f.start(next)
+    } else owner.finish()
+    const second = await f.job(2)
+    await expect.poll(async () => (await f.ticket(next)).session?.sessionId).toBe(second.sessionId)
+    if (mode === 'cli-done-restart') await f.restart()
+    expect((await current()).state).toBe(
+      mode.includes('drop') ? 'dropped' : mode === 'cli-failed' ? 'not_done' : 'done',
+    )
+    expect(f.jobs).toHaveLength(2)
   },
 )
+test.each(['idle', 'restart', 'gone'])(
+  'a missing channel receipt keeps the common queue locked: %s',
+  async (mode) => {
+    const f = await fixture()
+    const { member, workspace, request } = f
+    const channels = (body?: unknown) => request<ChannelSnapshot>('channels', body)
+    const room = { name: 'Work', leadId: member.id, participants: [{ memberId: member.id, ref: workspace }] }
+    const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
+    f.wait.mockRejectedValueOnce(new Error('Receipt unavailable'))
+    await channels({ kind: 'post', id: randomUUID(), roomId, text: 'Edit files' })
+    const channel = await f.job(1)
+    await expect
+      .poll(async () => (await channels()).runs[0])
+      .toMatchObject({ state: 'unknown', sessionId: channel.sessionId })
+    if (mode === 'restart') {
+      await f.restart()
+      expect(channel.signal.aborted).toBe(true)
+      expect((await channels()).runs[0]).toMatchObject({ state: 'unknown', sessionId: channel.sessionId })
+    }
+    await workflow(f)
+    const flow = await f.ticket(await f.make('flow'))
+    expect(flow.runId).toBeTruthy()
+    if (mode !== 'restart') expect(f.jobs).toHaveLength(1)
+    const { started } = await f.task(randomUUID())
+    expect(started.task.state).toBe('waiting')
+    const next = await f.make()
+    await f.start(next)
+    expect((await f.ticket(next)).dispatch).toBe('waiting')
+    if (mode === 'gone') {
+      f.reconnect(true, 0)
+      f.advance(29000)
+      f.watcher.emit('agents', workspace.hostId, [], [])
+      expect(f.jobs).toHaveLength(1)
+      f.advance(1001)
+      f.watcher.emit('agents', workspace.hostId, [], [])
+    } else if (mode === 'idle') channel.finish()
+    const flowJob = await f.job(2)
+    await request('runs/' + flow.runId + '/cancel', {})
+    const task = async () => (await request<{ task: CliTask }>('tasks/' + started.task.id, undefined, 'GET', true)).task
+    expect((await task()).state).toBe('waiting')
+    flowJob.finish()
+    const worker = await f.job(3)
+    expect(worker.sessionId).toBe(started.task.sessionId)
+    expect((await f.ticket(next)).dispatch).toBe('waiting')
+    worker.finish()
+    const last = await f.job(4)
+    await expect.poll(async () => (await f.ticket(next)).session?.sessionId).toBe(last.sessionId)
+  },
+  20000,
+)
 
-test.each(['idle', 'restart', 'gone'])('a missing channel receipt keeps the common queue locked: %s', async (mode) => {
-  const f = await fixture(false, true)
-  const { member, workspace, request, sink, status } = f
-  const channels = (body?: unknown) => request<ChannelSnapshot>('channels', body)
-  const room = { name: 'Work', leadId: member.id, participants: [{ memberId: member.id, ref: workspace }] }
-  const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
-  await channels({ kind: 'post', id: randomUUID(), roomId, text: 'Edit files' })
-  const channel = (await channels()).runs[0]!
-  expect(channel.state).toBe('unknown')
-  expect(channel.sessionId).toBeTruthy()
-  if (mode === 'restart') await f.restart()
-  sink().onSnapshot([status('working', channel.sessionId)])
-  await runQueuedChain(f, channel.sessionId!, mode, 0)
-})
-
-test('a direct chat releases its waiting workflow, worker and ticket in order', async () => {
+test('a direct chat waits for a ticket in its folder and holds the next ticket until it finishes', async () => {
   const f = await fixture()
+  await f.make('Auto')
+  const first = await f.job(1)
   const ui = await f.phone()
   try {
-    ui.send({ type: 'agent.create', ...f.workspace, agent: 'claude', reqId: 'one', text: 'Review' })
-    await expect.poll(() => ui.ofType('agent.created')).toHaveLength(1)
-    f.sink().onSnapshot([f.status('working')])
-    await runQueuedChain(f, 'session-1', 'idle', 1)
+    const chat = { type: 'agent.create', ...f.workspace, agent: 'codex', text: 'Review' } as const
+    ui.send({ ...chat, reqId: 'behind' })
+    ui.send({ ...chat, reqId: 'independent', worktreeId: f.other })
+    await expect.poll(() => ui.ofType('agent.created').map((m) => m.reqId)).toEqual(['independent'])
+    await expect.poll(() => f.jobs, { timeout: 6000 }).toHaveLength(2)
+    expect(f.jobs[1]!.sessionId).toBe(ui.ofType('agent.created')[0]!.sessionId)
+    first.finish()
+    const direct = await f.job(3)
+    await expect.poll(() => ui.ofType('agent.created').at(-1)?.sessionId).toBe(direct.sessionId)
+    const next = await f.make()
+    await f.start(next)
+    expect((await f.ticket(next)).dispatch).toBe('waiting')
+    direct.finish()
+    const last = await f.job(4)
+    await expect.poll(async () => (await f.ticket(next)).session?.sessionId).toBe(last.sessionId)
+    expect(ui.ofType('error')).toEqual([])
   } finally {
     ui.ws.close()
   }
-})
-
-async function runQueuedChain(f: Awaited<ReturnType<typeof fixture>>, previous: string, mode: string, offset: number) {
-  const { workspace, request, sink, status, make, ticket, start, launches } = f
-  await workflow(f)
-  const flow = await ticket(await make('flow'))
-  expect(flow.runId).toBeTruthy()
-  expect(launches).toHaveLength(offset)
-  const requestId = randomUUID()
-  const worker = f.expose('krill-' + requestId)
-  const { started } = await request<{ started: { task: CliTask } }>(
-    'tasks',
-    {
-      requestId,
-      title: 'worker',
-      body: 'edit',
-      worktreeId: workspace.worktreeId,
-      agent: 'claude',
-      from: { here: { cwd: '/p/krill', real: '/p/krill' } },
-    },
-    'POST',
-    true,
-  )
-  expect(started.task.state).toBe('waiting')
-  const next = await make()
-  await start(next)
-  expect((await ticket(next)).dispatch).toBe('waiting')
-  if (mode === 'gone') {
-    sink().onSnapshot([])
-    f.advance(29000)
-    sink().onSnapshot([])
-    expect(launches).toHaveLength(offset)
-    f.advance(1001)
-    sink().onSnapshot([])
-  } else sink().onStatus(status('idle', previous))
-  await vi.waitFor(() => expect(launches).toHaveLength(offset + 1))
-  sink().onStatus(status('working', 'session-' + (offset + 1)))
-  await request('runs/' + flow.runId + '/cancel', {})
-  const task = async () => (await request<{ task: CliTask }>('tasks/' + started.task.id, undefined, 'GET', true)).task
-  expect((await task()).state).toBe('waiting')
-  sink().onStatus(status('idle', 'session-' + (offset + 1)))
-  await vi.waitFor(async () => expect((await task()).state).toBe('working'))
-  sink().onStatus(worker)
-  expect((await ticket(next)).dispatch).toBe('waiting')
-  const idle = status('idle', worker.sessionId)
-  Object.assign(f.open[0]!, idle)
-  sink().onStatus(idle)
-  await vi.waitFor(async () => expect((await ticket(next)).session?.sessionId).toBe('session-' + (offset + 2)))
-  expect(launches).toEqual(Array(offset + 2).fill('wt-1'))
-}
-
-test('a direct chat holds its worktree through attention and a server restart', async () => {
-  const f = await fixture()
-  const ui = await f.phone()
-  ui.send({ type: 'agent.create', ...f.workspace, agent: 'claude', reqId: 'one', text: 'Review' })
-  await expect.poll(() => ui.ofType('agent.created')).toHaveLength(1)
-  f.sink().onSnapshot([f.status('working')])
-  ui.ws.close()
-  await f.restart()
-  f.sink().onSnapshot([f.status('attention')])
-  const id = await f.make()
-  await f.start(id)
-  expect((await f.ticket(id)).dispatch).toBe('waiting')
-  expect(f.launches).toHaveLength(1)
-  f.sink().onStatus(f.status('idle'))
-  await vi.waitFor(async () => expect((await f.ticket(id)).session?.sessionId).toBe('session-2'))
-})
-
-test.each(['agent.create', 'agent.launchTerminal', 'agent.startTerminal'] as const)(
-  'a direct %s waits for a ticket but never blocks unrelated folders',
-  async (type) => {
-    const f = await fixture()
-    await f.make('Auto')
-    f.sink().onSnapshot([f.status('working')])
-    const ui = await f.phone()
-    try {
-      await expect.poll(() => ui.ofType('agents.changed').some((m) => m.available.includes('codex'))).toBe(true)
-      f.enableLaunch()
-      const req = { ...f.workspace, agent: 'codex' as const, reqId: 'behind' }
-      if (type === 'agent.startTerminal') ui.send({ ...req, type })
-      else ui.send({ ...req, type, text: 'Review' })
-      ui.send({ ...req, type: 'agent.create', reqId: 'other', worktreeId: 'wt-2', text: 'Independent' })
-      await expect.poll(() => ui.ofType('agent.created').some((m) => m.reqId === 'other')).toBe(true)
-      const results = () =>
-        [
-          ...ui.ofType('agent.created'),
-          ...ui.ofType('agent.terminalLaunched'),
-          ...ui.ofType('agent.terminalOpened'),
-          ...ui.ofType('error'),
-        ].filter((m) => m.reqId === 'behind')
-      expect(results()).toHaveLength(0)
-      f.sink().onStatus(f.status('idle'))
-      await expect.poll(results).toHaveLength(1)
-      expect(results()[0]?.type).toBe(
-        type === 'agent.create'
-          ? 'agent.created'
-          : type === 'agent.launchTerminal'
-            ? 'agent.terminalLaunched'
-            : 'agent.terminalOpened',
-      )
-    } finally {
-      ui.ws.close()
-    }
-  },
-)
+}, 20000)
 
 test.each(['cancel', 'new run', 'session', 'new state'])('queued ticket release: %s', async (mode) => {
   const f = await fixture()
   await f.make('Auto')
-  f.sink().onSnapshot([f.status('working')])
+  await f.job(1)
   const id = await f.make()
   const acquire = vi.spyOn(SessionLeases.prototype, 'acquire')
   const dispatch = vi.spyOn(TicketsService.prototype, 'dispatchState')
@@ -428,5 +346,5 @@ test.each(['cancel', 'new run', 'session', 'new state'])('queued ticket release:
     await f.start(id)
     expect((await f.ticket(id)).dispatch).toBe('waiting')
   } else expect(await f.ticket(id)).toEqual(before)
-  expect(f.launches).toEqual(['wt-1'])
+  expect(f.jobs).toHaveLength(1)
 })

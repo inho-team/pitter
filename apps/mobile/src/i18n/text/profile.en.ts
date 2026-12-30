@@ -51,7 +51,7 @@ export const profile = {
   'usage.incomplete': 'partial',
   'usage.countTokens': 'Tokens',
   'usage.costHint':
-    'Orca history in USD. Today and recent sessions use token shares of period or model costs. A dash means no price or data.',
+    'Pitter history in USD. Today and recent sessions use token shares of period or model costs. A dash means no price or data.',
   'usage.updatedAt': 'Updated {time}',
   'usage.stale': 'Stale or update time unknown',
   'usage.readError': 'Read failed',

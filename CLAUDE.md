@@ -47,19 +47,17 @@ Use the [repository layout](docs/development.md#repository-layout) to locate pac
 
 - TypeScript `strict`. Lint with oxlint, format with prettier, test with vitest.
 - [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
-- The web UI does not know orca formats. Keep code that handles orca responses in `packages/orca-client` only.
-- Do not silently ignore an unknown orca response. Raise an error that names the method and describes the received value, with any secrets removed.
+- Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
 
 ## Commits
 
 - Commit format: `type(scope): summary`, in English.
 
-## orca
+## Independent operation
 
-- orca code is MIT. Keep the pinned commit and license notice for imported code in `packages/orca-client/NOTICE.md`.
-- Do not start an `orca serve` just for Pitter. Attach to the running orca app by pairing.
-- Tests must not touch orca sessions in real use. Conformance tests create only test repositories, worktrees, and terminals, and delete them when they finish.
+- Keep source references and MIT notices in `packages/core-runtime/PORTS.md` and the relevant package notices.
+- Test with isolated Pitter profiles. Never touch live Pitter or Orca sessions. Create disposable repositories, worktrees and terminals for conformance tests and clean them up afterward.
 - Cleanup scripts print their targets before deleting. Delete only when the id ends with the test path and it is not the main worktree.
 
 ## Processes

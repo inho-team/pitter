@@ -3,10 +3,23 @@ import { expect, test } from 'vitest'
 import { App } from '../src/App.js'
 import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
-import { fakeClient } from './fake-client.js'
+import { executionApi } from '../src/api/client/execution.js'
+import { connectedHost, fakeClient } from './fake-client.js'
 
 test('첫 화면에서 폰 접속을 열고 유일한 담당자와 워크트리 없이 채널을 만든다', async () => {
-  const { client } = fakeClient()
+  const { client } = fakeClient({ hosts: [connectedHost()] })
+  const request = async <T,>() => ({ projects: [], grants: [] }) as T
+  client.remote.execution = executionApi({ call: request, admin: request })
+  const status = async () => ({ peers: [], conflicts: [] })
+  client.remote.peers = {
+    status,
+    join: status,
+    group: status,
+    remove: status,
+    invite: async () => {
+      throw Error()
+    },
+  }
   await client.teams.createMember({ name: 'Pitter', engine: 'codex' })
   const store = createPitterStore(client)
   render(
@@ -16,6 +29,12 @@ test('첫 화면에서 폰 접속을 열고 유일한 담당자와 워크트리 
   )
   const heading = await screen.findByText('무엇부터 할까요?')
   const start = within(heading.parentElement!)
+  expect(start.queryByRole('button', { name: '이 컴퓨터 연결' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '기기 추가' }))
+  const connections = within(await screen.findByRole('dialog', { name: '기기 추가' }))
+  expect(await connections.findByText('원격 실행')).toBeTruthy()
+  expect(connections.getByText('컴퓨터 동기화')).toBeTruthy()
+  fireEvent.click(connections.getByRole('button', { name: '닫기' }))
   fireEvent.click(start.getByRole('button', { name: '폰 접속' }))
   const phone = await screen.findByRole('dialog', { name: '폰 접속' })
   fireEvent.click(within(phone).getByRole('button', { name: '닫기' }))

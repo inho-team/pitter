@@ -5,9 +5,9 @@ import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import WebSocket from 'ws'
+import { WebSocket } from '../../../packages/server/test/mobile-fixtures.js'
 import type { Cdp } from '../../../packages/browser/src/index.js'
-import type { BrowserHost, BrowserHostEvents } from '../../../packages/server/src/browser/browser.js'
+import type { BrowserHost, BrowserHostEvents } from '../../../packages/server/src/browser/browser-host.js'
 
 const AGENT = { width: 1280, height: 800 }
 
@@ -161,6 +161,15 @@ export async function realBrowser(): Promise<FakeBrowser | undefined> {
     }
   }
   return {
+    canSleepAgent: async () => false,
+    throttleAgent: () => {},
+    identify: () => {},
+    icon: async () => undefined,
+    clearData: async () => {},
+    addCookies: async () => 0,
+    addPasswords: async () => undefined,
+    dropProfile: async () => {},
+    download: () => {},
     memoryCritical: () => false,
     bind: (e) => void (events = e),
     open,
@@ -202,7 +211,8 @@ export async function realBrowser(): Promise<FakeBrowser | undefined> {
       console.log('browser control', who)
       if (who !== 'remote') for (const p of inSpace(spaceId)) void size(p, AGENT)
     },
-    resize: (spaceId, s) => {
+    resize: (spaceId, requested) => {
+      const s = requested ?? AGENT
       console.log('browser size', `${s.width}x${s.height}`)
       const one = pages.get(spaceId)
       for (const p of one ? [one] : inSpace(spaceId)) void size(p, s)

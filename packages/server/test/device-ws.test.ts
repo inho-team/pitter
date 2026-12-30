@@ -2,15 +2,18 @@ import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OrcaRpcError } from '../src/orca/client.js'
+import { Duplex, PassThrough } from 'node:stream'
+import { defaultScrcpyJarPath } from '../src/devices/scrcpy-asset.js'
 import type { DeviceListResponse, DeviceStatus, RemoteStatus } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import { DeviceService } from '../src/devices/devices.js'
 import { startPitterServer } from '../src/index.js'
-import { deviceFakes, until } from './device-fakes.js'
-import { fakeOrca } from './fake-orca.js'
+import { until } from './device-fakes.js'
 import { TOKEN } from './helpers.js'
+
+const tools = vi.hoisted(() => ({ run: vi.fn(), launch: vi.fn(), dial: vi.fn(), boot: vi.fn() }))
+vi.mock('../src/devices/local-tools.js', () => tools)
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -19,16 +22,35 @@ afterEach(async () => {
 })
 
 async function start() {
-  const f = deviceFakes()
-  f.state.devices = [{ backend: 'android', id: 'Pixel_9', name: 'Pixel 9', state: 'shutdown' }]
-  f.state.adbDevices = [{ serial: 'emulator-5554', state: 'device' }]
-  f.state.avdNames = { 'emulator-5554': 'Pixel_9' }
+  vi.resetAllMocks()
+  const video = new PassThrough()
+  const sent: Buffer[] = []
+  const input = new Duplex({
+    read() {},
+    write(data, _, done) {
+      sent.push(data)
+      done()
+    },
+  })
+  video.write(Buffer.from('0068323634000001e000000320', 'hex'))
+  tools.launch.mockReturnValue(new PassThrough())
+  tools.dial.mockResolvedValueOnce(video).mockResolvedValueOnce(input)
+  tools.run.mockImplementation(async (tool: string, args: string[]) => {
+    if (tool === 'xcrun') return JSON.stringify({ devices: {} })
+    if (args.includes('devices')) return 'emulator-5554 device model:Pixel_9\n'
+    if (args.includes('name')) return 'Pixel_9\nOK\n'
+    if (args.includes('getprop')) return '1'
+    if (args.includes('tcp:0')) return '45678'
+    return ''
+  })
+  const size = async (n: number) => vi.waitFor(() => expect(tools.launch.mock.calls[0]?.[1]).toContain('max_size=' + n))
   const server = await startPitterServer({
     dataDir: mkdtempSync(join(tmpdir(), 'krill-devws-')),
     sessionToken: TOKEN,
     port: 0,
     externalPort: 0,
-    orca: fakeOrca(f.deps).deps,
+    localProviders: [],
+    scrcpyJarPath: defaultScrcpyJarPath(),
     log: () => {},
     tailscale: async (args) => (args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''),
   })
@@ -38,10 +60,8 @@ async function start() {
       ...init,
       headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', ...init.headers },
     })
-  const host = (await (
-    await local('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mini', pairingCode: 'orca://x' }) })
-  ).json()) as { id: string }
-  return { f, server, local, hostId: host.id }
+  const hosts = (await (await local('/api/v1/hosts')).json()) as { id: string; isLocal: boolean }[]
+  return { size, video, sent, server, local, hostId: hosts.find((h) => h.isLocal)!.id }
 }
 
 type Conn = { ws: WebSocket; status: 'open'; got: (DeviceStatus | Buffer)[] } | { status: number }
@@ -70,13 +90,10 @@ test('rest lists, opens and shuts down devices', async () => {
   })
   expect(r.status).toBe(200)
   expect(((await r.json()) as { session: string }).session).toMatch(/./)
-  await until(() => t.f.scrcpys[0], 'scrcpy')
-  expect(t.f.scrcpys[0]!.opts.maxSize).toBe(1024)
-  const off = await t.local(`/api/v1/hosts/${t.hostId}/devices/${enc('ios:U1')}/shutdown`, { method: 'POST' })
+  await t.size(1024)
+  const off = await t.local(`/api/v1/hosts/${t.hostId}/devices/${enc('android:Pixel_9')}/shutdown`, { method: 'POST' })
   expect(off.status).toBe(204)
-  expect(t.f.callsOf('shutdown')).toEqual([['U1']])
-  // When no running emulator is found (orca refuses too), says so instead of pretending it was turned off.
-  t.f.state.shutdownError = new OrcaRpcError('emulator.shutdown', 'emulator_device_not_found', 'not running')
+  expect(tools.run.mock.calls.some(([, args]) => args.join(' ') === '-s emulator-5554 emu kill')).toBe(true)
   const missing = await t.local(`/api/v1/hosts/${t.hostId}/devices/${enc('android:Gone_AVD')}/shutdown`, {
     method: 'POST',
   })
@@ -116,7 +133,7 @@ test('invalid input is ignored with error status', async () => {
   if (c.status !== 'open') throw new Error('did not open')
   await until(() => c.got.some((m) => !Buffer.isBuffer(m) && m.state === 'live'), 'live')
   // A session opened by the desktop is 1600.
-  expect(t.f.scrcpys[0]!.opts.maxSize).toBe(1600)
+  await t.size(1600)
   c.ws.send('{"type":"nope"}')
   c.ws.send('not json')
   const bad = await until(() => {
@@ -125,7 +142,7 @@ test('invalid input is ignored with error status', async () => {
   }, 'bad_input twice')
   expect(bad[0]).toMatchObject({ type: 'status', state: 'live', code: 'bad_input' })
   // The text for a failed input does not carry adb's own words (the serial).
-  t.f.state.shellError = new Error('adb: device emulator-5554 offline')
+  tools.run.mockRejectedValueOnce(new Error('adb: device emulator-5554 offline'))
   c.ws.send(JSON.stringify({ type: 'rotate' }))
   const failed = await until(
     () => c.got.find((m): m is DeviceStatus => !Buffer.isBuffer(m) && m.code === 'input_failed'),
@@ -134,9 +151,9 @@ test('invalid input is ignored with error status', async () => {
   expect(failed.state).toBe('live')
   expect(JSON.stringify(c.got.filter((m) => !Buffer.isBuffer(m)))).not.toContain('emulator-5554')
   c.ws.send(JSON.stringify({ type: 'button', name: 'back' }))
-  await until(() => t.f.scrcpys[0]!.keys.length > 0, 'key input')
-  expect(t.f.scrcpys[0]!.keys).toEqual([4])
-  t.f.scrcpys[0]!.packet({ kind: 'config', ptsMs: 0, data: new Uint8Array([1, 2]) })
+  await until(() => t.sent.length > 0, 'key input')
+  expect(t.sent[0]!.readUInt32BE(2)).toBe(4)
+  t.video.write(Buffer.from('8000000000000000000000020102', 'hex'))
   await until(() => c.got.some((m) => Buffer.isBuffer(m)), 'binary frame')
   expect((c.got.find((m) => Buffer.isBuffer(m)) as Buffer)[0]).toBe(2)
   c.ws.close()
@@ -162,8 +179,7 @@ test('revoked phone device-ws closes', async () => {
     body: '{}',
   })
   const { session } = (await r.json()) as { session: string }
-  await until(() => t.f.scrcpys[0], 'scrcpy')
-  expect(t.f.scrcpys[0]!.opts.maxSize).toBe(1024)
+  await t.size(1024)
   const c = await connect(await ticketUrl(`ws://127.0.0.1:${port}/api/v1/device-ws?session=${session}`, { cookie }), {
     origin: ext,
     cookie,

@@ -123,7 +123,7 @@ export function createRuntime(
   )
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('goneGit')) {
     files.git.status = async () => {
-      throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+      throw new ApiFailure({ code: 'device_error', message: 'git.status: selector_not_found' })
     }
   }
   if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('externalFile')) {

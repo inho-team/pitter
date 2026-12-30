@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { GitBlame } from '@pitter/protocol'
-import { discard, discardable, DiscardChanged } from '../src/projects/discard.js'
+import { DiscardChanged } from '../src/projects/discard.js'
 import { localGit } from '../src/projects/local-git.js'
 import type { ProjectPorts } from '../src/projects/project-ports.js'
 
@@ -63,25 +63,25 @@ it('reads the index, working files, history, ignored files and line ownership', 
   write('one.txt', 'edited\nline\n')
   write('ignored', 'hidden')
   write('new file', 'new')
-  expect((await git.status(null, 'w')).changes).toEqual([
+  expect((await git.status('w')).changes).toEqual([
     { area: 'staged', status: 'M', path: 'one.txt', added: 1, removed: 1 },
     { area: 'unstaged', status: 'M', path: 'one.txt', added: 1, removed: 1 },
     { area: 'untracked', status: 'U', path: 'new file' },
   ])
-  expect(await git.ignored(null, 'w', ['ignored', 'one.txt'])).toEqual(['ignored'])
-  expect(await git.diff(null, 'w', 'one.txt', false)).toEqual({
+  expect(await git.ignored('w', ['ignored', 'one.txt'])).toEqual(['ignored'])
+  expect(await git.diff('w', 'one.txt', false)).toEqual({
     kind: 'text',
     original: 'index\nline\n',
     modified: 'edited\nline\n',
   })
-  expect(await git.diff(null, 'w', 'one.txt', true)).toMatchObject({
+  expect(await git.diff('w', 'one.txt', true)).toMatchObject({
     original: 'old\nline\n',
     modified: 'index\nline\n',
   })
-  const blame = GitBlame.parse(await git.blame(null, 'w', 'one.txt'))
+  const blame = GitBlame.parse(await git.blame('w', 'one.txt'))
   expect(blame).toMatchObject({ kind: 'ready', headText: 'old\nline\n', ranges: [1, 2, 0] })
-  expect(await git.blame(null, 'w', 'one.txt', run('rev-parse', 'HEAD'))).toEqual({ kind: 'unchanged' })
-  expect(await git.history(null, 'w', { all: false, limit: 1 })).toMatchObject({
+  expect(await git.blame('w', 'one.txt', run('rev-parse', 'HEAD'))).toEqual({ kind: 'unchanged' })
+  expect(await git.history('w', { all: false, limit: 1 })).toMatchObject({
     hasMore: false,
     commits: [{ subject: 'Initial', refs: [{ name: 'main', kind: 'head' }] }],
   })
@@ -90,11 +90,11 @@ it('reads the index, working files, history, ignored files and line ownership', 
 it('switches safely and compares a rename between immutable commits', async () => {
   const { git, run, write } = fixture()
   const head = run('rev-parse', 'HEAD')
-  await git.act(null, 'w', { op: 'createBranch', name: 'topic', startPoint: head })
+  await git.act('w', { op: 'createBranch', name: 'topic', startPoint: head })
   run('mv', 'one.txt', 'new name')
-  expect(await git.diff(null, 'w', 'new name', true)).toMatchObject({ original: 'old\nline\n' })
-  await git.act(null, 'w', { op: 'commit', message: 'Move file' })
-  const result = await git.compare(null, 'w', 'main')
+  expect(await git.diff('w', 'new name', true)).toMatchObject({ original: 'old\nline\n' })
+  await git.act('w', { op: 'commit', message: 'Move file' })
+  const result = await git.compare('w', 'main')
   expect(result).toMatchObject({
     state: 'ready',
     mergeBase: head,
@@ -102,12 +102,12 @@ it('switches safely and compares a rename between immutable commits', async () =
   })
   if (result.state !== 'ready') throw new Error('Missing comparison')
   write('new name', 'dirty')
-  expect(await git.compareDiff(null, 'w', { ...result, path: 'new name', oldPath: 'one.txt' })).toMatchObject({
+  expect(await git.compareDiff('w', { ...result, path: 'new name', oldPath: 'one.txt' })).toMatchObject({
     modified: 'old\nline\n',
   })
-  expect(await git.branches(null, 'w')).toContainEqual({ kind: 'local', name: 'topic', current: true })
-  expect((await git.history(null, 'w', { limit: 1, all: true })).hasMore).toBe(true)
-  await expect(git.act(null, 'w', { op: 'switch', kind: 'local', name: 'main' })).rejects.toThrow()
+  expect(await git.branches('w')).toContainEqual({ kind: 'local', name: 'topic', current: true })
+  expect((await git.history('w', { limit: 1, all: true })).hasMore).toBe(true)
+  await expect(git.act('w', { op: 'switch', kind: 'local', name: 'main' })).rejects.toThrow()
   expect(run('branch', '--show-current')).toBe('topic')
 }, 30000)
 
@@ -116,17 +116,17 @@ it('rejects escapes, parent repositories, option injection and expanding pathspe
   writeFileSync(join(root, 'outside'), 'secret')
   symlinkSync(root, file('link'), 'junction')
   mkdirSync(file('plain'))
-  await expect(localGit(async () => file('plain')).status(null, 'w')).rejects.toThrow()
-  await expect(git.status(null, 'unknown')).rejects.toThrow()
+  await expect(localGit(async () => file('plain')).status('w')).rejects.toThrow()
+  await expect(git.status('unknown')).rejects.toThrow()
   for (const name of ['../outside', 'link/outside', 'link', '.git/config', ':(glob)*', 'C:\\outside']) {
-    await expect(git.diff(null, 'w', name, false)).rejects.toThrow()
+    await expect(git.diff('w', name, false)).rejects.toThrow()
   }
-  await expect(git.act(null, 'w', { op: 'switch', name: '--discard-changes', kind: 'new' })).rejects.toThrow()
+  await expect(git.act('w', { op: 'switch', name: '--discard-changes', kind: 'new' })).rejects.toThrow()
   write('a[1]', 'exact')
   write('a1', 'other')
-  await git.act(null, 'w', { op: 'stage', paths: ['a[1]'] })
+  await git.act('w', { op: 'stage', paths: ['a[1]'] })
   expect(run('diff', '--cached', '--name-only')).toBe('a[1]')
-  await git.act(null, 'w', { op: 'unstage', paths: ['a[1]'] })
+  await git.act('w', { op: 'unstage', paths: ['a[1]'] })
   expect(run('diff', '--cached', '--name-only')).toBe('')
 }, 30000)
 
@@ -136,15 +136,20 @@ it('rechecks bytes before discarding and preserves unstaged work', async () => {
   run('add', 'one.txt')
   write('one.txt', 'edited')
   write('binary', Buffer.from([0, 1]))
-  const files = await discardable(git, null, 'w')
+  const files = await git.discardPreview('w')
   write('binary', Buffer.from([0, 2]))
-  await expect(discard(git, null, { worktree: 'w', files })).rejects.toBeInstanceOf(DiscardChanged)
+  await expect(git.discardChecked('w', files)).rejects.toBeInstanceOf(DiscardChanged)
   expect(run('diff', '--cached', '--name-only')).toBe('one.txt')
-  expect(await discard(git, null, { worktree: 'w', files: files.filter((f) => f.area === 'staged') })).toEqual({
+  expect(
+    await git.discardChecked(
+      'w',
+      files.filter((f) => f.area === 'staged'),
+    ),
+  ).toEqual({
     kept: ['one.txt'],
   })
   expect(readFileSync(file('one.txt'), 'utf8')).toBe('edited')
-  await discard(git, null, { worktree: 'w', files: await discardable(git, null, 'w') })
+  await git.discardChecked('w', await git.discardPreview('w'))
   expect(existsSync(file('binary'))).toBe(false)
   expect(readFileSync(file('one.txt'), 'utf8')).toBe('old\nline\n')
 }, 30000)
@@ -158,15 +163,15 @@ it('refuses stale aborts and continues a reviewed merge', async () => {
   write('one.txt', 'main')
   run('commit', '-am', 'Main')
   expect(() => run('merge', 'topic')).toThrow()
-  const { head, run: token, operation } = await git.status(null, 'w')
+  const { head, run: token, operation } = await git.status('w')
   expect(operation).toBe('merge')
-  expect(await git.act(null, 'w', { op: 'abort', operation: 'merge', run: 'stale' })).toEqual({
+  expect(await git.act('w', { op: 'abort', operation: 'merge', run: 'stale' })).toEqual({
     ok: true,
     note: 'stale',
   })
   write('one.txt', 'fixed')
-  await git.resolve(null, 'w', 'one.txt', 'resolved')
-  await git.act(null, 'w', { op: 'continue', head, operation: 'merge', run: token })
+  await git.resolve('w', 'one.txt', 'resolved')
+  await git.act('w', { op: 'continue', head, operation: 'merge', run: token })
   expect(run('show', 'HEAD:one.txt')).toBe('fixed')
   expect(run('rev-list', '--parents', '-1', 'HEAD').split(' ')).toHaveLength(3)
 }, 30000)
@@ -176,21 +181,21 @@ it('preserves recreated ignored files when undoing a staged deletion', async () 
   run('rm', 'one.txt')
   write('.gitignore', 'ignored\none.txt\n')
   write('one.txt', 'private')
-  const files = (await discardable(git, null, 'w')).filter((c) => c.area === 'staged')
-  expect(await discard(git, null, { worktree: 'w', files })).toEqual({ kept: ['one.txt'] })
+  const files = (await git.discardPreview('w')).filter((c) => c.area === 'staged')
+  expect(await git.discardChecked('w', files)).toEqual({ kept: ['one.txt'] })
   expect(readFileSync(file('one.txt'), 'utf8')).toBe('private')
 }, 30000)
 
 it('blocks implicit transfers and lets a project hook veto a commit', async () => {
   const { git, root, run, write } = fixture()
   run('remote', 'add', 'origin', join(root, 'private'))
-  await expect(git.act(null, 'w', { op: 'fetch' })).rejects.toThrow()
+  await expect(git.act('w', { op: 'fetch' })).rejects.toThrow()
   if (process.platform === 'win32') return
   mkdirSync(join(root, 'hooks'))
   writeFileSync(join(root, 'hooks', 'pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
   write('one.txt', 'proposed')
-  await git.act(null, 'w', { op: 'stage', paths: ['one.txt'] })
-  await expect(git.act(null, 'w', { op: 'commit', message: 'Blocked' })).rejects.toThrow()
+  await git.act('w', { op: 'stage', paths: ['one.txt'] })
+  await expect(git.act('w', { op: 'commit', message: 'Blocked' })).rejects.toThrow()
   expect(run('show', 'HEAD:one.txt')).toBe('old\nline')
 }, 30000)
 
@@ -202,12 +207,12 @@ it('refuses linked file contents in the working tree, index, history and discard
   linkSync(outside, file('one.txt'))
   const head = run('rev-parse', 'HEAD')
   const path = 'one.txt'
-  await expect(git.diff(null, 'w', path, false)).rejects.toThrow()
-  await expect(git.diff(null, 'w', path, true)).rejects.toThrow()
-  await expect(git.blame(null, 'w', path)).rejects.toThrow()
-  await expect(git.compareDiff(null, 'w', { mergeBase: head, head, path })).rejects.toThrow()
-  await expect(git.act(null, 'w', { op: 'stage', paths: [path] })).rejects.toThrow()
-  expect(await discardable(git, null, 'w')).toEqual([])
+  await expect(git.diff('w', path, false)).rejects.toThrow()
+  await expect(git.diff('w', path, true)).rejects.toThrow()
+  await expect(git.blame('w', path)).rejects.toThrow()
+  await expect(git.compareDiff('w', { mergeBase: head, head, path })).rejects.toThrow()
+  await expect(git.act('w', { op: 'stage', paths: [path] })).rejects.toThrow()
+  expect(await git.discardPreview('w')).toEqual([])
   expect(run('show', ':one.txt')).toBe('old\nline')
   expect(readFileSync(outside, 'utf8')).toBe('outside the project')
 }, 30000)
@@ -222,7 +227,7 @@ it('refuses metadata aliases and reserved names even for absent files', async ()
     '.pitter-save-example',
     '.g\u200cit/config',
   ]) {
-    await expect(git.diff(null, 'w', path, false)).rejects.toThrow()
+    await expect(git.diff('w', path, false)).rejects.toThrow()
   }
 }, 30000)
 
@@ -270,7 +275,7 @@ it('reports a saved commit when no push destination is configured', async () => 
   write('one.txt', 'new content\n')
   run('add', 'one.txt')
   run('config', 'branch.main.remote', 'unconfigured')
-  await expect(git.act(null, 'w', { op: 'commit', message: 'Saved', push: true })).rejects.toThrow('Committed locally')
+  await expect(git.act('w', { op: 'commit', message: 'Saved', push: true })).rejects.toThrow('Committed locally')
   expect(run('log', '-1', '--format=%s')).toBe('Saved')
   expect(run('rev-list', '--count', 'HEAD')).toBe('2')
 })
@@ -278,7 +283,7 @@ it('reports a saved commit when no push destination is configured', async () => 
 it('reports a duplicate branch without exposing its name', async () => {
   const { git, run } = fixture()
   run('branch', 'private-branch-name')
-  await expect(git.act(null, 'w', { op: 'switch', kind: 'new', name: 'private-branch-name' })).rejects.toThrow(
+  await expect(git.act('w', { op: 'switch', kind: 'new', name: 'private-branch-name' })).rejects.toThrow(
     /^That branch already exists\. Choose another name\.$/,
   )
 })

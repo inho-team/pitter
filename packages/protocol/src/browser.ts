@@ -192,7 +192,7 @@ export const BROWSER_ZOOMS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 17
 /** A browser that keeps cookies and logins separate. owner marks one created automatically for a project or worktree. */
 export type BrowserProfile = { id: string; name: string; owner?: string }
 export const BrowserProfileName = z.object({ name: z.string().trim().min(1).max(50) }).strict()
-/** The unit that decides the profile of a new tab: the same for all, per project, or per worktree. Same as browserProfileScope in orca. */
+/** The unit that decides the profile of a new tab: the same for all, per project, or per worktree. Same as browserProfileScope in Pitter. */
 export const BROWSER_PROFILE_SCOPES = ['shared', 'project', 'worktree'] as const
 export type BrowserProfileScope = (typeof BROWSER_PROFILE_SCOPES)[number]
 export const BrowserProfilePick = z.object({ profile: z.string().min(1).max(100) }).strict()

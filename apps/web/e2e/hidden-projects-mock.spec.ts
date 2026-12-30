@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { expect, test } from '@playwright/test'
 
 test('hide only in Pitter and restore from General after a reload', async ({ page }) => {
@@ -5,7 +6,7 @@ test('hide only in Pitter and restore from General after a reload', async ({ pag
   const tree = page.locator('.workspace-tree')
   const project = tree.locator('[data-kind=repo] > .row').getByText('pitter', { exact: true })
   const session = tree.locator('[data-session="a1"]')
-  const terminal = tree.locator('[data-terminal-id="t1"]')
+  const terminal = tree.locator(`[data-terminal-id="${mockTerminalId(1)}"]`)
   await expect(session).toBeVisible()
   await expect(terminal).toBeVisible()
   await terminal.click()

@@ -31,7 +31,11 @@ async function setup() {
     return child as unknown as EngineChild
   }
   vi.stubEnv('PATH', [dataDir, process.env.PATH].join(delimiter))
-  const t = await start('ok', undefined, { dataDir, videoEngine: engine, videoSpawn }).finally(() => vi.unstubAllEnvs())
+  const run = vi.fn(async () => {})
+  const localProviders = [{ id: 'codex', available: async () => true, run }]
+  const t = await start('ok', undefined, { dataDir, localProviders, videoEngine: engine, videoSpawn }).finally(() =>
+    vi.unstubAllEnvs(),
+  )
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
   const phone = (path: string, body?: object) =>
@@ -86,7 +90,7 @@ async function setup() {
     children,
     episode,
     json,
-    fake: t.fake,
+    run,
     events: () => client.ofType('video.changed'),
   }
 }
@@ -128,7 +132,7 @@ test('a reconnected phone approves only its paper trade, then renders and downlo
   const link = await t.json<{ url: string }>('video/jobs/' + job.id + '/link', { name: 'out.mp4' })
   expect(link.url).toMatch(/^\/video-file\//)
   expect(JSON.stringify(await t.channels())).not.toContain(link.url)
-  expect(t.fake.agentCalls).toEqual([])
+  expect(t.run).not.toHaveBeenCalled()
 })
 
 test('canceling the linked render stops its engine and leaves no success reply', async () => {
@@ -170,7 +174,7 @@ test('stale projects and expired trades cannot run, malformed orders never reach
     expect((await t.channels()).runs.map((r) => r.state)).toEqual(['failed', 'failed', 'failed']),
   )
   expect(t.children).toHaveLength(0)
-  expect(t.fake.agentCalls).toEqual([])
+  expect(t.run).not.toHaveBeenCalled()
   expect((await t.channels()).messages).toHaveLength(3)
 })
 

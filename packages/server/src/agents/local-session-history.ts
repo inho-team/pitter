@@ -1,15 +1,23 @@
-import { storedVisual } from './local-visuals.js'
+import { HandoffHistory } from './handoff-history.js'
+import type { HandoffRequest, AgentServerMessage } from '@pitter/protocol'
 import { saveUsage, trackingUsage } from '../hosts/local-usage.js'
 import type { AgentUsage } from '../hosts/agent-usage.js'
 import { randomUUID } from 'node:crypto'
 import { cleanChatTitle, type ClientMessage } from '@pitter/protocol'
 import type { prepareFiles } from './local-session-files.js'
-import type { AgentImage, AgentItem, AgentSummary } from '@pitter/protocol'
+import type { AgentImage, AgentItem, AgentSummary, UsageWindow } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
-import type { LocalQueue } from './local-queue.js'
+import { publicQueue, type LocalQueue } from './local-queue.js'
 
+export type Limit = {
+  item: AgentItem
+  resetsAt: number
+  kinds: UsageWindow['kind'][]
+}
 export type Session = {
   profile?: import('../hosts/local-profile-files.js').ProfileRef
+  continuation?: boolean
+  limit?: Limit
   automation?: string
   queue?: LocalQueue
   summary: AgentSummary
@@ -35,9 +43,16 @@ export type Receipt = {
 const index = 'local-chat.sessions'
 const key = (id: string) => 'local-chat.session.' + id
 
+export function control(s: Session) {
+  const { hostId, sessionId } = s.summary
+  const working = s.phase === 'opening' || s.phase === 'sending' || s.phase === 'running'
+  return { hostId, sessionId, working, ...(working ? { startedAt: s.startedAt, turnId: s.turnId ?? s.userId } : {}) }
+}
+
 // Settings outside the channel key are local. Stream revisions update only the
 // item and its checkpoint, never rewrite old history or attachment contents.
 export class LocalHistory {
+  readonly handoffs: HandoffHistory
   readonly sessions = new Map<string, Session>()
 
   list(hostId: string): AgentSummary[] {
@@ -53,6 +68,7 @@ export class LocalHistory {
   }
 
   constructor(private readonly store: Store) {
+    this.handoffs = new HandoffHistory(store)
     for (const id of store.getSetting<string[]>(index, [])) {
       const row = store.getSetting<Session | null>(key(id), null)
       if (row) {
@@ -99,17 +115,22 @@ export class LocalHistory {
     })
   }
 
-  private readable(host: string, id: string) {
-    const session = this.sessions.get(id)
-    return session && session.phase !== 'closed' && session.summary.hostId === host
+  snapshot(s: Session): Extract<AgentServerMessage, { type: 'agent.snapshot' }> {
+    const { hostId, sessionId } = s.summary
+    return {
+      v: 1,
+      type: 'agent.snapshot',
+      ...control(s),
+      queue: publicQueue(s.queue),
+      historyEpoch: sessionId,
+      items: [...this.handoffs.markers(hostId, sessionId), ...this.items(s)],
+    }
   }
 
-  visual(host: string, id: string, file: string) {
-    return this.readable(host, id) ? storedVisual(this.store, id, file) : ({ ok: false, reason: 'missing' } as const)
-  }
-
-  image(host: string, id: string, itemId: string, n: number): AgentImage {
-    if (!this.readable(host, id) || !Number.isSafeInteger(n) || n < 0) return { ok: false }
+  image(hostId: string, id: string, itemId: string, n: number) {
+    const s = this.sessions.get(id)
+    if (!s || s.phase === 'closed' || s.summary.hostId !== hostId || !Number.isSafeInteger(n) || n < 0)
+      return { ok: false } as const
     return this.store.getSetting<AgentImage>(key(id) + '.image.' + itemId + '.' + n, { ok: false })
   }
 
@@ -160,11 +181,51 @@ export class LocalHistory {
     }
   }
 
-  save(s: Session, items: AgentItem[], receipt?: Receipt, images?: AgentImage[]) {
+  private link(s: Session, handoff: HandoffRequest) {
+    const source = this.sessions.get(handoff.sessionId)
+    if (
+      !source ||
+      source.phase !== 'idle' ||
+      source.queue?.messages.length ||
+      source.summary.hostId !== s.summary.hostId ||
+      source.summary.worktreeId !== s.summary.worktreeId ||
+      source.cwd !== s.cwd
+    )
+      throw new Error('The source conversation changed. Open it again to hand off.')
+    this.handoffs.writable(s.summary.hostId, handoff.sessionId)
+    this.handoffs.record(source.summary, s.summary, handoff)
+    const { hostId } = s.summary
+    const { sessionId } = handoff
+    return {
+      v: 1 as const,
+      type: 'agent.items' as const,
+      hostId,
+      sessionId,
+      items: this.handoffs.markers(hostId, sessionId),
+      removed: [],
+    }
+  }
+
+  private updates(next: Session, items: AgentItem[]) {
+    const updates = items.map((item) => ({ ...item, sequence: item.sequence ?? ++next.count }))
+    const oldLimit = this.sessions.get(next.summary.sessionId)?.limit?.item
+    if (next.limit) next.limit = { ...next.limit, item: updates.at(-1)! }
+    else if (oldLimit?.sequence)
+      updates.unshift({
+        ...oldLimit,
+        sequence: oldLimit.sequence,
+        revision: oldLimit.revision + 1,
+        recovery: next.continuation ? 'sent' : 'stopped',
+        retryLimit: undefined,
+      })
+    return updates
+  }
+
+  save(s: Session, items: AgentItem[], receipt?: Receipt, images?: AgentImage[], handoff?: HandoffRequest) {
     const id = s.summary.sessionId
     const prefix = key(id)
     const next = { ...s, lastEvent: s.lastEvent + 1, summary: { ...s.summary, updatedAt: Date.now() } }
-    const updates = items.map((item) => ({ ...item, sequence: item.sequence ?? ++next.count }))
+    const updates = this.updates(next, items)
     const { queue, ...checkpoint } = next
     const previous = this.sessions.get(id)?.queue
     const queueChanged = previous !== queue
@@ -176,6 +237,7 @@ export class LocalHistory {
           receipts.push(this.complete(automation, id, { status: 'canceled' }))
       }
     }
+    let link: Extract<AgentServerMessage, { type: 'agent.items' }> | undefined
     this.store.transaction(() => {
       if (items.length) this.account?.(s, items)
       if (!this.sessions.has(id)) this.store.setSetting(index, [...this.sessions.keys(), id])
@@ -191,23 +253,20 @@ export class LocalHistory {
         })
       for (const item of updates) this.store.setSetting(prefix + '.item.' + item.sequence, item)
       images?.forEach((image, n) => this.store.setSetting(prefix + '.image.' + s.userId + '.' + n, image))
+      if (handoff) link = this.link(s, handoff)
     })
     this.sessions.set(id, next)
     for (const entry of receipts) if (entry.outcome) for (const finish of this.waits.get(entry.key) ?? []) finish()
-    return { next, updates, queueChanged }
+    return { next, updates, queueChanged, link }
   }
-}
-
-export function control(s: Session) {
-  const { hostId, sessionId } = s.summary
-  const working = s.phase === 'opening' || s.phase === 'sending' || s.phase === 'running'
-  return { hostId, sessionId, working, ...(working ? { startedAt: s.startedAt, turnId: s.turnId ?? s.userId } : {}) }
 }
 
 export function terminalItems(s: Session, items: AgentItem[], label: string, reason?: string) {
   const updates: AgentItem[] = []
   for (const item of items) {
     const revision = item.revision + 1
+    if (item.ask?.state === 'pending')
+      updates.push({ ...item, revision, historical: true, ask: { ...item.ask, state: 'cancelled' } })
     if (item.approval?.state === 'pending')
       updates.push({ ...item, revision, historical: true, approval: { ...item.approval, state: 'resolved' } })
     if (item.tool?.state === 'running')
@@ -244,6 +303,7 @@ export function opening(
     summary,
     cwd,
     phase: 'opening',
+    continuation: !!old?.limit && m.reqId === 'recovery:' + old.userId,
     queue: old?.queue,
     providerId: old?.providerId,
     tempId: files.tempId,

@@ -74,7 +74,7 @@ export const files = {
   'file.unsaved': '저장하지 않은 글이 있어요',
   'file.cannotEdit': '읽는 사이 고칠 수 없는 파일이 됐어요.',
   'file.locked.encoding': 'UTF-8이 아닌 파일이라 여기서 고칠 수 없어요.',
-  'file.locked.update': '이 기기의 orca를 업데이트하면 고칠 수 있어요.',
+  'file.locked.update': '이 기기의 Pitter를 업데이트하면 고칠 수 있어요.',
   'file.saveUnknown': '저장됐는지 확인하지 못했어요. 다시 저장해도 안전해요.',
   'file.saveFailed': '저장하지 못했어요. {message}',
   'file.changed': '편집하는 동안 다른 곳에서 이 파일을 고쳤어요. 아직 저장하지 않았어요.',

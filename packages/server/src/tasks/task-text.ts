@@ -1,5 +1,5 @@
+import type { CliEntry as ReadEntry } from '@pitter/protocol'
 import { createHash } from 'node:crypto'
-import type { ReadEntry } from '../orca/client.js'
 import { flat, type CliTaskState } from '@pitter/protocol'
 
 // Texts for handing out work and reporting on it, and the rules for reading the last answer of the agent that took it.

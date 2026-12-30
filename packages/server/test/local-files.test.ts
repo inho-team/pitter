@@ -19,7 +19,7 @@ const files = localFiles(async (id) => {
   if (id !== 'approved') throw new Error('Unregistered')
   return root
 })
-const args = [undefined, 'approved'] as const
+const args = ['approved'] as const
 const search = { query: 'hat', regex: false, caseSensitive: false, wholeWord: true }
 
 beforeEach(() => {
@@ -88,7 +88,7 @@ test('restricts previews to the entry, its containing subfolder and explicit gra
 })
 
 test('rejects unregistered projects, traversal, aliases, nested Git metadata and destructive parent operations', async () => {
-  await expect(files.list(undefined, 'other', '')).rejects.toThrow()
+  await expect(files.list('other', '')).rejects.toThrow()
   for (const path of [
     '../oops',
     '/tmp/oops',

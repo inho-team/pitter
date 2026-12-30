@@ -1,4 +1,4 @@
-// Context menu for pages in my tabs. The layout follows browser-page-context-menu-items.tsx in orca (MIT).
+// Pitter page menu. The earlier Orca reference (MIT) is documented in packages/core-runtime/PORTS.md.
 import type { BrowserSearch, ExtensionMenu, ExtensionMenuItem } from '@pitter/protocol'
 import type { ContextMenuParams, MenuItemConstructorOptions } from 'electron'
 

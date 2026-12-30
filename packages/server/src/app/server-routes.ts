@@ -29,7 +29,6 @@ import { createTailscale, systemTailscaleExec } from '../remote/tailscale.js'
 import { watchAssistant } from './assistant-approvals.js'
 import { mountApprovals, mountPracticeApproval } from '../shared/approvals.js'
 import { createWsHandler } from './ws.js'
-import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions } from './server-options.js'
 import type { ServerServices } from './server-services.js'
 import type { ServerWorkflows } from './server-workflows.js'
@@ -57,7 +56,6 @@ export function createServerRoutes(
   assistantRuntime: () => ReturnType<typeof assistants>,
 ) {
   const {
-    deps,
     logs,
     log,
     store,
@@ -77,13 +75,12 @@ export function createServerRoutes(
     relay,
     watcher,
     agents,
-    suggestions,
     asks,
     work,
     chatImage,
     peers,
   } = services
-  const { receipts, approvals, runner, push, alerter, prWatch } = flows
+  const { approvals, runner, push, alerter, prWatch } = flows
   const {
     phoneFit,
     devices,
@@ -113,7 +110,7 @@ export function createServerRoutes(
     workflows,
     runner,
     chatImage,
-    suggestions,
+    suggestions: (enabled: boolean) => agents.local.setSuggestions(enabled),
     video,
     unityStudio: opts.game?.remote,
     scenes,
@@ -128,12 +125,10 @@ export function createServerRoutes(
   remote.on('revoked', (id: string) => void lentTabs.giveBackAll(id))
   lock.onReset = () => void lentTabs.giveBackAll()
   const wsDeps = {
+    ...(tools.homes ? { homes: tools.homes } : {}),
     remote,
     leases: flows.leases,
     approvals,
-    pickWrites: new Map<string, Promise<void>>(),
-    receipts,
-    rememberCodex: () => readSettings(store).rememberCodexChatPicks,
     hosts,
     files,
     relay,
@@ -171,11 +166,10 @@ export function createServerRoutes(
     ...(knowledge ? { knowledge } : {}),
     screens,
     daemons,
-    deps,
     log,
   }
   const tailscaleExec = opts.tailscale === undefined ? systemTailscaleExec() : opts.tailscale
-  const review = { hosts, notes, agents, deps, prWatch, watcher }
+  const review = { hosts, notes, agents, prWatch, watcher }
   const stopApprovals = watchAssistant(wsDeps, approvals, (s, item) => alerter.onQuestion(s, item))
   mountApprovals(app, approvals, () => 'local')
   const execution = executionRoutes(services, tools.executionTunnels)
@@ -206,7 +200,7 @@ export function createServerRoutes(
     workflows,
     runner,
     chatImage,
-    suggestions,
+    suggestions: (enabled: boolean) => agents.local.setSuggestions(enabled),
     devices,
     push,
     browser: { service: browser, agents: browserAgents, lent: lentTabs, picker, send: sendPicked },

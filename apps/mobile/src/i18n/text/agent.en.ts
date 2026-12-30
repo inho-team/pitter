@@ -12,7 +12,7 @@ export const agent = {
   'limit.unknown': 'Unknown',
   'limit.off': 'Automatic continuation is off for this turn.',
   'limit.pending': 'Automatic continuation is on. Pitter will check usage after the reset.',
-  'limit.orca': 'Orca manages automatic continuation.',
+  'limit.orca': 'Pitter manages automatic continuation.',
   'limit.stopped': 'Automatic continuation stopped. Check the latest messages before sending again.',
   'limit.sent': 'Continuation sent.',
   'limit.unavailable': 'Automatic continuation is unavailable. Review the chat before continuing manually.',
@@ -122,7 +122,7 @@ export const agent = {
   'ask.goneHelp': 'You do not need to answer it. See the chat for what happened next.',
   'ask.newer': 'See the new question',
   'ask.newerHelp': 'Another question in this chat is waiting for your answer.',
-  'ask.unsupported': 'Update orca on this computer to answer.',
+  'ask.unsupported': 'Update Pitter on this computer to answer.',
   'ask.failed': 'Your answer was not sent. Try again.',
   'ask.tooLong': 'Your answer is too long. Shorten it and send again.',
   'ask.offline': 'You can answer once connected.',
@@ -226,7 +226,8 @@ export const agent = {
   'perm.auto.body': 'An AI reviews approval requests for you',
   'perm.full-access': 'Full access',
   'perm.full-access.body': 'Edits files and runs commands without asking',
-  'perm.none': 'Permissions cannot be chosen in this chat. The agent does not ask, or orca on the computer is too old.',
+  'perm.none':
+    'Permissions cannot be chosen in this chat. The agent does not ask, or Pitter on the computer is too old.',
   'perm.confirm': 'Switch to full access?',
   'perm.confirmBody':
     'The agent in this chat will edit or delete files on the computer and run commands without asking.',

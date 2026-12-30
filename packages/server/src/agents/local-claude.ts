@@ -1,3 +1,4 @@
+import { providerPrompt } from './local-visual-guide.js'
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -5,7 +6,7 @@ import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { providerPrompt, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { ownProcess, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { ClaudeStream } from './local-claude-stream.js'
 
 // --help does not describe the stdio permission handshake. Qualify each version
@@ -60,7 +61,7 @@ const baseOptions = [
   '--settings',
   JSON.stringify({ permissions: { ask: ['Write', 'Edit'] } }),
   '--tools',
-  tools.join(','),
+  [...tools, 'AskUserQuestion'].join(','),
 ]
 
 function options(turn: ProviderTurn, id: string) {
@@ -97,6 +98,7 @@ async function run(command: string, turn: ProviderTurn) {
     windowsHide: true,
   })
   const closed = new Promise<number | null>((resolve) => child.once('close', resolve))
+  ownProcess(turn, child)
   const lines = createInterface({ input: child.stdout })
   const stop = () => {
     if (child.exitCode === null && child.signalCode === null && !child.killed) child.kill('SIGTERM')
@@ -152,11 +154,7 @@ export function claudeProvider(command = 'claude'): LocalProvider {
   return {
     id: 'claude',
     async available(profile) {
-      const opts = () => ({
-        timeout: 5000,
-        windowsHide: true,
-        ...(profile ? { env: providerEnvironment(undefined, profile) } : {}),
-      })
+      const opts = () => ({ env: providerEnvironment(undefined, profile), timeout: 5000, windowsHide: true })
       try {
         const result = await execute(command, ['--version'], opts())
         if (result.stdout.trim() !== version + ' (Claude Code)') return false
@@ -171,7 +169,7 @@ export function claudeProvider(command = 'claude'): LocalProvider {
         if (!(await this.available(profile))) return []
         const result = execute(command, [...baseOptions, '--no-session-persistence'], {
           cwd: homedir(),
-          ...(profile ? { env: providerEnvironment(undefined, profile) } : {}),
+          env: providerEnvironment(undefined, profile),
           windowsHide: true,
           timeout: 15000,
         })

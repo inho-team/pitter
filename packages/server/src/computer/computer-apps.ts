@@ -15,7 +15,6 @@ const MAC: Rule[] = [
   { why: SELF, ids: ['dev.pitter.*', 'dev.krill.*', 'com.stablyai.orca.*'] },
   {
     why: PASSWORDS,
-    // The first eight groups match the list orca blocks.
     ids: MAC_PASSWORDS,
   },
   {

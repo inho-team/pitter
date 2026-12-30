@@ -150,7 +150,7 @@ function Listings({
               {[
                 e.name && e.id,
                 e.version,
-                e.minimumOrca && 'Orca ≥ ' + e.minimumOrca,
+                e.minimumPitter && 'Pitter ≥ ' + e.minimumPitter,
                 e.execution,
                 ...new Set([...e.categories, ...e.types]),
                 ...e.fileTypes.map((ext) => '.' + ext),

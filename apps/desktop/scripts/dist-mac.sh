@@ -34,6 +34,7 @@ pnpm exec electron-builder --mac dir "--$arch" --publish never \
 bash scripts/sign-outer.sh "$app" "$identity" --timestamp
 codesign --verify --strict --deep "$app"
 bash scripts/check-signed.sh "$app"
+node ../../scripts/check-independent-artifacts.mjs "$app/Contents/Resources"
 info=$(codesign -dv --verbose=4 "$app" 2>&1)
 grep -Fx "TeamIdentifier=$team" <<<"$info"
 grep -F 'Authority=Developer ID Application:' <<<"$info"

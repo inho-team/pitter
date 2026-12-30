@@ -4,13 +4,14 @@ import {
   composeFirstMessage,
   type ServerMessage,
   type TeamsSnapshot,
+  type TicketsSnapshot,
   type WorkflowRun,
   type WorkflowsSnapshot,
 } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { WorkflowsService } from '../src/workflows/workflows.js'
-import { startTestServer } from './helpers.js'
+import { workflowServer } from './local-workflow-fixture.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -19,7 +20,7 @@ afterEach(async () => {
 })
 
 async function rig() {
-  const t = await startTestServer()
+  const t = await workflowServer(true)
   close = t.server.close
   const req = async (method: string, path: string, body?: unknown) => {
     const r = await fetch(`${t.server.url}${path}`, {
@@ -27,7 +28,10 @@ async function rig() {
       headers: { ...t.auth, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    return { status: r.status, body: (await r.json()) as WorkflowsSnapshot & TeamsSnapshot & { message?: string } }
+    return {
+      status: r.status,
+      body: (await r.json()) as WorkflowsSnapshot & TicketsSnapshot & TeamsSnapshot & { message?: string },
+    }
   }
   return { ...t, req }
 }
@@ -145,13 +149,6 @@ test('a screen that attaches gets the workflow snapshot', async () => {
 
 test('a workflow that is on: moving a ticket to In progress creates a member session, and finishing the work moves the ticket to Review', async () => {
   const t = await rig()
-  const host = (await (
-    await fetch(`${t.server.url}/api/v1/hosts`, {
-      method: 'POST',
-      headers: { ...t.auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
   const m = (
     await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude', instructions: 'You are Seoha.' })
   ).body.members[0]!
@@ -161,7 +158,7 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
       color: 'purple',
       memberIds: [m.id],
       autoStartTickets: true,
-      defaultSpace: { hostId: host.id, worktreeId: 'wt-1' },
+      defaultSpace: { hostId: t.hostId, worktreeId: t.worktreeId },
     })
   ).body.teams[0]!
   const wf = (await t.req('POST', '/api/v1/workflows/ensure', { scope: 'team', ownerId: team.id })).body.workflows[0]!
@@ -179,34 +176,17 @@ test('a workflow that is on: moving a ticket to In progress creates a member ses
     ],
   })
   await t.req('POST', `/api/v1/workflows/${wf.id}/on`, { on: true })
-  const tk = (await t.req('POST', '/api/v1/tickets', { title: 'Fix login', assigneeId: m.id, tag: 'rel' }))
-    .body as unknown as {
-    tickets: { id: string; status: string }[]
-  }
+  const tk = (await t.req('POST', '/api/v1/tickets', { title: 'Fix login', assigneeId: m.id, tag: 'rel' })).body
   expect(tk.tickets[0]?.status).toBe('progress')
-  for (let i = 0; i < 100 && !t.fake.agentCalls.some((c) => c.method === 'create'); i++)
-    await new Promise((r) => setTimeout(r, 10))
-  expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(1)
-  expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
-    { worktreeId: 'wt-1', agent: 'claude', permissionMode: 'ask', text: composeFirstMessage(m, 'PIT-1 · Fix login') },
-  ])
-  for (let i = 0; i < 100 && t.fake.statusSubs.length === 0; i++) await new Promise((r) => setTimeout(r, 10))
-  const sink = t.fake.statusSubs[0]!.sink
-  const sum = (status: 'working' | 'idle') => ({
-    hostId: host.id,
-    sessionId: 'sess-new',
-    worktreeId: 'wt-1',
+  await expect.poll(() => t.turns.length).toBe(1)
+  expect(t.ensure.mock.calls[0]?.[0]).toMatchObject({
     agent: 'claude',
-    status,
-    title: 'x',
-    updatedAt: Date.now(),
+    permissionMode: 'ask',
+    worktreeId: t.worktreeId,
   })
-  sink.onStatus(sum('working'))
-  sink.onStatus(sum('idle'))
-  const after = async () => (await t.req('GET', '/api/v1/tickets')).body as unknown as { tickets: { status: string }[] }
-  for (let i = 0; i < 100 && (await after()).tickets[0]!.status !== 'review'; i++)
-    await new Promise((r) => setTimeout(r, 10))
-  expect((await after()).tickets[0]!.status).toBe('review')
+  expect(t.turns[0]).toMatchObject({ cwd: t.roots[0]!.path, text: composeFirstMessage(m, 'PIT-1 · Fix login') })
+  t.finish()
+  await expect.poll(async () => (await t.req('GET', '/api/v1/tickets')).body.tickets[0]?.status).toBe('review')
   const runs = (await t.req('GET', '/api/v1/workflows')).body.runs
   expect(runs.map((r) => [r.status, r.trigger])).toEqual([['done', 'PIT-1 · status']])
 })

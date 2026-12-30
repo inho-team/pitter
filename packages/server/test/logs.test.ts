@@ -1,7 +1,7 @@
 import { phoneFetch } from './socket-ticket.js'
 import { Hono } from 'hono'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { OrcaLogEntry } from '../src/orca/client.js'
+import type { LogcatEntry } from '../src/devices/logs.js'
 import type { LogSource } from '@pitter/protocol'
 import { mountLogRoutes } from '../src/devices/log-routes.js'
 import { LogBuffer, LogService, newTail, parseIosLine, type StreamIosLog } from '../src/devices/logs.js'
@@ -17,7 +17,7 @@ const ios = (eventMessage: string, messageType = 'Default') =>
     processImagePath: '/x/Containers/Bundle/Application/1/App.app/App',
   })
 
-function rig(opts: { logcat?: () => Promise<OrcaLogEntry[]>; mac?: boolean } = {}) {
+function rig(opts: { logcat?: () => Promise<LogcatEntry[]>; mac?: boolean } = {}) {
   const streams: { args: [string, boolean]; on: Parameters<StreamIosLog>[2]; stopped: boolean }[] = []
   const logs = new LogService({
     logcat: opts.logcat ?? (async () => []),

@@ -1,4 +1,6 @@
-import { workspaceSizes } from '../orca/client.js'
+import { randomUUID } from 'node:crypto'
+import { diskUsage } from './local-cleanup.js'
+import { HostNotFound } from '../shared/errors.js'
 import { CacheRequest, type ApiError } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import * as z from 'zod'
@@ -7,7 +9,28 @@ import type { HostsService } from './hosts-service.js'
 import { toApiError } from '../shared/http.js'
 
 /** Attaches and detaches the Pitter daemon on a device. An admin feature like adding a device, so phones must open the lock. */
-export function mountDaemonRoutes(app: Hono, hosts: HostsService, links: DaemonLinks): void {
+export function mountDaemonRoutes(
+  app: Hono,
+  hosts: Pick<HostsService, 'localProjects' | 'requireHost'>,
+  links: DaemonLinks,
+): void {
+  app.post('/api/v1/hosts/daemon', async (c) => {
+    const input = z
+      .strictObject({ name: z.string().trim().min(1).max(64), code: z.string().min(1).max(4096) })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success)
+      return c.json({ code: 'bad_request', message: 'Enter a device name and registration code.' }, 400)
+    const id = randomUUID()
+    try {
+      await links.link(id, input.data.code, input.data.name)
+      const daemon = links.get(id)
+      if (!daemon) throw new HostNotFound(id)
+      return c.json({ id, name: input.data.name, state: daemon.state, isLocal: false })
+    } catch (e) {
+      if (e instanceof LinkRefused) return c.json({ code: 'daemon_' + e.code, message: e.message }, 400)
+      return c.json({ code: 'device_error', message: 'Could not link this device. Get a new code and try again.' }, 502)
+    }
+  })
   app.post('/api/v1/hosts/:id/daemon/cache', async (c) => {
     const q = CacheRequest.safeParse(await c.req.json().catch(() => null))
     if (!q.success) return c.json({ code: 'bad_request', message: 'Invalid cache request.' }, 400)
@@ -19,7 +42,17 @@ export function mountDaemonRoutes(app: Hono, hosts: HostsService, links: DaemonL
   })
   app.post('/api/v1/hosts/:id/workspace-sizes', async (c) => {
     try {
-      return c.json(await workspaceSizes(hosts.connection(c.req.param('id'))))
+      const id = c.req.param('id')
+      const projects = hosts.localProjects(id)
+      if (!projects) throw new HostNotFound(id)
+      const { worktrees } = await projects.list()
+      const sizes: { name: string; bytes: number }[] = []
+      for (const tree of worktrees) {
+        c.req.raw.signal.throwIfAborted()
+        const bytes = await diskUsage(tree.path)
+        if (bytes !== undefined) sizes.push({ name: tree.displayName, bytes })
+      }
+      return c.json(sizes)
     } catch (e) {
       const { status, body } = toApiError(e)
       return c.json(body, status)

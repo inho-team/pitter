@@ -48,7 +48,7 @@ function altered(k: Pressed): PageKey | undefined {
   return k.code === 'ArrowRight' ? 'forward' : undefined
 }
 
-/** A shortcut pressed while viewing a page (orca defaults). Those in the menu (⌘R, ⌘W and so on) are received by the menu. */
+/** A shortcut pressed while viewing a page. Those in the menu (⌘R, ⌘W and so on) are received by the menu. */
 export function pageKey(k: Pressed, mac: boolean): PageKey | undefined {
   if (!mac && k.alt && !k.control && !k.meta) return altered(k)
   const [main, other] = mac ? [k.meta, k.control] : [k.control, k.meta]

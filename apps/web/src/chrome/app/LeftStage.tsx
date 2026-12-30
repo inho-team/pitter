@@ -98,7 +98,7 @@ export function LeftStage({ model }: { model: AppModel }) {
     setEditing,
     roomMenu,
     roomProps,
-    connectLocal,
+    who,
   } = model
   return (
     <RowMenus.Provider value={setCtx}>
@@ -133,7 +133,7 @@ export function LeftStage({ model }: { model: AppModel }) {
               talking={!!activeRoom}
               openRoom={openRoom}
               roomMenu={roomMenu}
-              addHost={() => setAdding(true)}
+              addHost={who?.kind === 'device' ? undefined : () => setAdding(true)}
               browserSpaces={<BrowserSpaces spaces={browserSpaces} onOpen={opening(store.openSpace)} />}
               {...navigation}
             >
@@ -144,7 +144,7 @@ export function LeftStage({ model }: { model: AppModel }) {
               >
                 <SpacesTree
                   memory={treeMemory}
-                  empty={<NoHosts onConnectLocal={() => void connectLocal()} onAdd={() => setAdding(true)} />}
+                  empty={<NoHosts />}
                   hosts={hosts}
                   trees={trees}
                   agents={workAgents}

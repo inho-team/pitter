@@ -5,26 +5,20 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startPitterServer } from '../src/index.js'
-import { fakeOrca } from './fake-orca.js'
 
 export const TOKEN = 'test-session-token'
 
-export async function startTestServer(
-  over: Parameters<typeof fakeOrca>[0] = {},
-  opts: Partial<Parameters<typeof startPitterServer>[0]> = {},
-) {
-  const fake = fakeOrca(over)
+export async function startTestServer(opts: Partial<Parameters<typeof startPitterServer>[0]> = {}) {
   const logs: string[] = []
   const server = await startPitterServer({
     dataDir: mkdtempSync(join(tmpdir(), 'krill-srv-')),
     sessionToken: TOKEN,
     port: 0,
-    orca: fake.deps,
     localProviders: [],
     log: (line) => logs.push(line),
     ...opts,
   })
-  return { server, fake, logs, auth: { authorization: `Bearer ${TOKEN}` } }
+  return { server, logs, auth: { authorization: `Bearer ${TOKEN}` } }
 }
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>

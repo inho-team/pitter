@@ -10,7 +10,6 @@ import { meterAgents } from '../src/app/meter-agents.js'
 import { mountAgentUsage } from '../src/app/cli-usage.js'
 import { openStore } from '../src/storage/store.js'
 import { tempStore } from './temp-store.js'
-import { fakeOrca } from './fake-orca.js'
 
 const bot = { id: 'member', name: 'Writer' },
   project = { id: 'repo', name: 'Guide' }
@@ -96,37 +95,19 @@ test('local changes need approval, including disabling a limit', async () => {
   expect(ledger.policy()).toEqual(budget)
   expect((await send({ op: 'report' })).status).toBe(200)
 })
-test('the adapter attributes first messages and observations without recording text, file data or double counting', async () => {
-  const store = tempStore()
-  const ledger = new AgentUsage(store, vi.fn())
-  const { deps } = fakeOrca()
-  const conn = {} as Parameters<typeof deps.sendToAgent>[0]
-  deps.createAgentSession = async () => ({ sessionId: 's', fence: 1 })
-  deps.sendToAgent = async () => ({ sessionId: 's', delivery: 'queued' })
-  deps.waitForAgent = async () => ({ status: 'done', outcome: 'failure', shared: false })
+test('local attribution uses the active bot first and the bound channel for later turns', async () => {
   type Args = Parameters<typeof meterAgents>
-  meterAgents(
-    ledger,
-    deps,
-    { usageHost: () => 'h', usageProject: () => project } as unknown as Args[2],
-    { snapshot: () => ({ members: [bot] }), assistant: { owns: () => false } } as unknown as Args[3],
-    {} as Args[4],
+  const describe = meterAgents(
+    { usageProject: () => project } as unknown as Args[0],
+    { snapshot: () => ({ members: [bot] }), assistant: { owns: () => false } } as unknown as Args[1],
+    {} as Args[2],
     {
       snapshot: () => ({ sessions: [{ hostId: 'h', sessionId: 's', memberId: bot.id, worktreeId: 'tree' }] }),
-    } as unknown as Args[5],
+    } as unknown as Args[3],
   )
-  await startingAs(bot, 'tree', () =>
-    deps.createAgentSession(conn, { worktreeId: 'tree', agent: 'codex', text: 'private content' }),
-  )
-  for (let i = 0; i < 2; i++) {
-    await deps.sendToAgent(conn, { requestId: 'req', id: 's', text: 'private data' })
-    await deps.waitForAgent(conn, { requestId: 'req', timeoutMs: 10 })
-  }
-  expect(ledger.report().groups).toMatchObject([
-    { bot: bot.name, project: project.name, attempts: 2, failures: 1, unknown: 1 },
-  ])
-  expect(ledger.report().groups[0]?.inputBytes).toBe(Buffer.byteLength('private contentprivate data'))
-  expect(JSON.stringify(ledger.report())).not.toContain('private')
+  const first = { id: 'first', name: 'First' }
+  expect(await startingAs(first, 'tree', async () => describe('h', 's'))).toEqual({ bot: first, project })
+  expect(describe('h', 's')).toEqual({ bot, project })
 })
 
 test.each(['day', 'month'])('the %s budget approval translates both thresholds and the estimate', async (period) => {

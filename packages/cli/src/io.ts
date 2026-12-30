@@ -13,7 +13,7 @@ export type Io = {
   env: NodeJS.ProcessEnv
   home: string
   platform: NodeJS.Platform
-  /** The program that runs the command (Electron started as Node). */
+  /** The program that runs the command. */
   runtime: string
   /** The folder the command was called from. */
   cwd: string
@@ -27,7 +27,6 @@ export type Io = {
   exec?: Exec
 }
 
-/** Older chat launchers only supplied the legacy variable. */
 export function agentSessionId(env: NodeJS.ProcessEnv): string | undefined {
-  return env.PITTER_AGENT_SESSION_ID || env.ORCA_AGENT_SESSION_ID || undefined
+  return env.PITTER_AGENT_SESSION_ID || undefined
 }

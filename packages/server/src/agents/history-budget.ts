@@ -28,7 +28,7 @@ export function historyBudget<T extends Frame>(frame: T, epoch?: string): T {
   const compact = { ...frame, items: frame.items.map(deferOutput) }
   if (fits(compact)) return compact
 
-  // Handoff links determine whether a conversation is read-only and have no Orca sequence.
+  // Handoff links determine whether a conversation is read-only and have no message sequence.
   const links = compact.items.filter((i) => i.kind === 'handoff')
   const items = compact.items.filter((i) => i.kind !== 'handoff')
   // Reserve space for the cursor, including JSON escaping of an opaque epoch.

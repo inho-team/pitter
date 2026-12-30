@@ -26,7 +26,7 @@ const Output = z.object({ output: CliTerminalRead })
 const Ok = z.object({ ok: z.literal(true), waitedMs: z.int().nonnegative().optional() })
 const Closed = z.object({ closed: CliTerminalClosed })
 
-// Set longer than the time the server takes to find the target (7 seconds), check the agent (15 seconds) and wait for orca's answer (30 seconds).
+// Set longer than the time the server takes to find the target (7 seconds), check the agent (15 seconds) and wait for the device's answer (30 seconds).
 // If it were shorter, input could arrive after the command gave up.
 const CHANGE_MS = 60_000
 const READ_MS = 30_000
@@ -69,9 +69,15 @@ async function list(argv: string[], io: Io): Promise<0> {
 }
 
 async function create(argv: string[], io: Io): Promise<0> {
-  const { values } = args(argv, { worktree: text, title: text, command: text, host: text, retry: text, json }, 0)
+  const { values } = args(
+    argv,
+    { worktree: text, title: text, agent: text, command: text, host: text, retry: text, json },
+    0,
+  )
   const title = oneLine('title', filled('title', values.title))
   const command = oneLine('command', filled('command', values.command))
+  const agent = oneLine('agent', filled('agent', values.agent))
+  if (agent && command) throw new UsageError('Use --agent without --command.')
   const retry = values.retry !== undefined
   // Decided before sending, so that the same request can be repeated even if the response is lost.
   const input: CliTerminalCreate = {
@@ -79,6 +85,7 @@ async function create(argv: string[], io: Io): Promise<0> {
     requestId: values.retry === undefined ? io.uuid() : requestId(values.retry),
     retry,
     ...(title === undefined ? {} : { title }),
+    ...(agent ? { agent } : {}),
     ...(command === undefined ? {} : { command }),
     ...hostOf(values.host),
   }
@@ -88,8 +95,8 @@ async function create(argv: string[], io: Io): Promise<0> {
   } catch (e) {
     const again = `Check first with pitter terminal list. If it is not there, run the same command again with --retry ${input.requestId}.`
     if (e instanceof OutcomeUnknown) throw new CliError(`${e.message} It is unknown whether it was created. ${again}`)
-    // An orca error may also have come after the terminal was started.
-    if (e instanceof CliError && (retry || e.code === 'orca_error'))
+    // A device error may also have come after the terminal was started.
+    if (e instanceof CliError && (retry || e.code === 'device_error'))
       throw new CliError(`${e.message} The terminal may have been created. ${again}`)
     throw e
   }

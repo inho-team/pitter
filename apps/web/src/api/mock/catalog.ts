@@ -96,7 +96,7 @@ export function createCatalog() {
           catalogs: [
             {
               id: 'official',
-              name: 'Orca',
+              name: 'Pitter',
               url: 'https://github.com/example/catalog.git',
               ref: 'main',
               official: true,

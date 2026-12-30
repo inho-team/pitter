@@ -9,7 +9,6 @@ import WebSocket from 'ws'
 import type { Cloudflared, CloudflaredState } from '../src/remote/cloudflared.js'
 import { startPitterServer } from '../src/index.js'
 import { accessJwt, accessKey } from './access-fixture.js'
-import { fakeOrca } from './fake-orca.js'
 import { TOKEN } from './helpers.js'
 
 const TEAM = 'myteam'
@@ -56,7 +55,7 @@ async function start(dataDir = mkdtempSync(join(tmpdir(), 'krill-cf-')), cloudfl
     port: 0,
     externalPort: 0,
     cloudflarePort,
-    orca: fakeOrca().deps,
+    localProviders: [],
     log: () => {},
     tailscale: null,
     cloudflared: fake.cf,

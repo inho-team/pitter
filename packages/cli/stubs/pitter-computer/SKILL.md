@@ -1,6 +1,6 @@
 ---
 name: pitter-computer
-description: 'Read and operate app windows through Pitter, in the background, on any connected Mac or Windows device: read a window''s elements, click, type, use menus and dialogs, and take a window screenshot. The user approves each app in Pitter. Use when a task needs an app window that a shell, file, HTTP request or existing command cannot reach. Prefer it over `orca computer`. Not for web pages (use pitter-browser), for terminals (use pitter-terminals), or for anything a command can do.'
+description: 'Read and operate app windows through Pitter, in the background, on any connected Mac or Windows device: read a window''s elements, click, type, use menus and dialogs, and take a window screenshot. The user approves each app in Pitter. Use when a task needs an app window that a shell, file, HTTP request or existing command cannot reach. Not for web pages (use pitter-browser), for terminals (use pitter-terminals), or for anything a command can do.'
 ---
 
 # Pitter computer

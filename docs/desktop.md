@@ -18,7 +18,7 @@ Switching servers leaves each database in place. Pitter listens on `127.0.0.1:47
 
 ## Connect a phone or another desktop
 
-For Tailscale access, install and sign in to Tailscale on both devices. On Windows, install the Orca CLI and Tailscale in their default locations or add their executable folders to `PATH`. You can also configure Cloudflare Tunnel for remote access.
+For Tailscale access, install and sign in to Tailscale on both devices. On Windows, install Tailscale in its default location or add its executable folder to `PATH`. You can also configure Cloudflare Tunnel for remote access.
 
 Register a trusted phone with the server's one-time QR code. A paired phone can run terminal commands and change or delete files without another PIN or passkey prompt. Revoke a lost device immediately on each server. See [phone registration and failover](peer-sync.md#phone-access) and [notification keys](phone-notifications.md).
 

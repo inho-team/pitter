@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Teams, members and workflows are written only to the test server's temporary store,
+// A Pitter server with a temporary local project. Teams, members and workflows are written only to the test server's temporary store,
 // and member sessions are created only in the test worktree (the team's default space) and closed at the end (PITTER_E2E_AGENT=1).
 test.skip(!process.env.PITTER_E2E_HOST || process.env.PITTER_E2E_AGENT !== '1', 'Skipped without PITTER_E2E_AGENT=1')
 test.describe.configure({ mode: 'serial' })

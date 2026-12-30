@@ -43,7 +43,7 @@ export function RemoteDialog({ onClose, ...panel }: Props) {
         role="dialog"
         data-touch={touch || undefined}
         aria-modal="true"
-        aria-label={t('remote.title')}
+        aria-label={t(panel.computersFirst ? 'add.title' : 'remote.title')}
         style={{
           width: 'min(520px, 100%)',
           maxHeight: '100%',
@@ -57,7 +57,9 @@ export function RemoteDialog({ onClose, ...panel }: Props) {
         <div
           style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--line)' }}
         >
-          <span style={{ fontSize: 16, fontWeight: 600 }}>{t('remote.title')}</span>
+          <span style={{ fontSize: 16, fontWeight: 600 }}>
+            {t(panel.computersFirst ? 'add.title' : 'remote.title')}
+          </span>
           <button
             ref={close}
             aria-label={t('add.close')}

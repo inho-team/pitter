@@ -1,3 +1,8 @@
+import { localProfile, workflowServer } from './local-workflow-fixture.js'
+import { projectPorts } from '../src/projects/project-ports.js'
+import { execFileSync } from 'node:child_process'
+import { writeFileSync, realpathSync } from 'node:fs'
+import { join } from 'node:path'
 import { DEFAULT_PERSONALITY, type DagRun, type DagTaskInput, type Member } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 import { tempStore } from './temp-store.js'
@@ -131,22 +136,35 @@ test('timeout aborts work and does not unlock dependent tasks', async () => {
 
 test('server checks only reported paths present in Git status', async () => {
   const { dagEvidence } = await import('../src/workflows/dag-evidence.js')
-  const diff = vi.fn(async () => ({ kind: 'text', original: 'same\nold', modified: 'same\nnew' }))
-  const git = {
-    status: async () => ({
-      changes: [
-        { path: 'other', area: 'unstaged' },
-        { path: 'task.ts', area: 'staged' },
+  const cwd = realpathSync(localProfile())
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'core.hooksPath=/dev/null',
+        '-c',
+        'commit.gpgSign=false',
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.invalid',
+        ...args,
       ],
-    }),
-    diff,
-  }
-  const evidence = dagEvidence(() => ({
-    conn: undefined,
-    git: git as unknown as ReturnType<Parameters<typeof dagEvidence>[0]>['git'],
-  }))
+      { cwd },
+    )
+  git('init', '-q', '-b', 'main')
+  writeFileSync(join(cwd, 'task.ts'), 'same\nold')
+  git('add', 'task.ts')
+  git('commit', '-qm', 'base')
+  writeFileSync(join(cwd, 'task.ts'), 'same\nnew')
+  git('add', 'task.ts')
+  writeFileSync(join(cwd, 'other'), 'secret')
+  const ports = projectPorts({ root: async () => cwd })
+  const diff = vi.spyOn(ports.git, 'diff')
+  const evidence = dagEvidence(() => ports)
   const out = await evidence({ hostId: 'h', worktreeId: 'tree' }, 'OK\nDAG_FILES: ["task.ts","../other"]')
-  expect(diff).toHaveBeenCalledExactlyOnceWith(undefined, 'tree', 'task.ts', true)
+  expect(diff).toHaveBeenCalledExactlyOnceWith('tree', 'task.ts', true)
   expect(out).toContain('-old\n+new')
   expect(out).not.toContain('same')
 })
@@ -171,28 +189,12 @@ test('an override uses its own host gate and does not block other worktrees', as
   r.engine.cancel(r.id)
 })
 
-test('cancel route stops every isolated channel session using conversationStop', async () => {
-  const { startTestServer } = await import('./helpers.js')
+test('cancel route aborts every isolated local provider turn', async () => {
   const tasks = [spec('a'), spec('b'), spec('c'), spec('d')]
   const mock = vi
     .spyOn(await import('../src/channels/channel-chat.js'), 'chat')
     .mockResolvedValue(JSON.stringify(tasks))
-  const opened: string[] = [],
-    stopped: string[] = []
-  const hold = Promise.withResolvers<void>()
-  const { server, auth } = await startTestServer({
-    createEmptyAgentSession: async (_c, a) => {
-      opened.push(a.sessionId)
-    },
-    sendToAgent: async (_c, a) => ({ sessionId: a.id, delivery: 'submitted' }),
-    waitForAgent: async () => {
-      await hold.promise
-      return { status: 'done', outcome: 'success', shared: false }
-    },
-    stopAgent: async (_c, id, _fence, how) => {
-      if (how?.conversationStop) stopped.push(id)
-    },
-  })
+  const { server, auth, hostId, roots, turns, finish } = await workflowServer(true, 5)
   try {
     const call = async <T>(path: string, body?: unknown): Promise<T> => {
       const response = await fetch(server.url + '/api/v1/' + path, {
@@ -202,7 +204,6 @@ test('cancel route stops every isolated channel session using conversationStop',
       expect(response.status).toBe(200)
       return (await response.json()) as T
     }
-    const { id: hostId } = await call<{ id: string }>('hosts', { name: 'test', pairingCode: 'orca://pair?x' })
     const { members } = await call<{ members: Member[] }>('members', { name: 'Test', engine: 'codex' })
     const { workflows } = await call<{ workflows: { id: string }[] }>('workflows/ensure', {
       scope: 'member',
@@ -220,17 +221,24 @@ test('cancel route stops every isolated channel session using conversationStop',
     await call(path + '/dag', {
       action: 'start',
       tasks,
-      space: { hostId, worktreeId: 'test-tree' },
-      overrides: tasks.map((t) => ({ taskId: t.id, space: { hostId, worktreeId: 'test-' + t.id } })),
+      space: { hostId, worktreeId: roots[0]!.worktree },
+      overrides: tasks.map((t, i) => ({ taskId: t.id, space: { hostId, worktreeId: roots[i + 1]!.worktree } })),
     })
-    await vi.waitFor(() => expect(opened).toHaveLength(4))
+    await vi.waitFor(() => expect(turns).toHaveLength(4), { timeout: 5000 })
+    expect(new Set(turns.map((t) => t.sessionId)).size).toBe(4)
+    expect(turns.map((t) => t.cwd).sort()).toEqual(
+      roots
+        .slice(1)
+        .map((r) => r.path)
+        .sort(),
+    )
     const result = await call<{ runs: DagRun[] }>(path + '/cancel', {})
     expect(result.runs[0]?.status).toBe('canceled')
     const after = await call<{ tickets: { status: string; comments: { body: string }[] }[] }>('tickets')
     expect(after.tickets[0]).toMatchObject({ status: 'progress', comments: [{ body: 'Work was canceled.' }] })
-    expect(stopped.sort()).toEqual(opened.sort())
+    await vi.waitFor(() => expect(turns.every((t) => t.signal.aborted)).toBe(true))
   } finally {
-    hold.resolve()
+    finish()
     mock.mockRestore()
     await server.close()
   }

@@ -17,7 +17,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { ChangeFileResult, FileContent, WriteFileResult } from '@pitter/protocol'
-import type { ProjectPorts } from './project-ports.js'
+import type { FormatFileRequest, SearchTextRequest, DeleteFileRequest, RenameFileRequest } from '@pitter/protocol'
 import { allowedName, denied, readBytes, target, textLimit, validPath, type Range } from './local-files-path.js'
 import { findFiles, searchFiles } from './local-files-search.js'
 
@@ -115,13 +115,14 @@ function remove(root: string, path: string, folder: boolean) {
   rmSync(file, { recursive: true })
 }
 
+export const FILE_CHUNK_BYTES = 512 * 1024
 function chunk(root: string, a: Range) {
   if (
     !Number.isSafeInteger(a.offset) ||
     a.offset < 0 ||
     !Number.isSafeInteger(a.length) ||
     a.length < 1 ||
-    a.length > 512 * 1024
+    a.length > FILE_CHUNK_BYTES
   )
     denied()
   return readBytes(root, a)
@@ -162,7 +163,7 @@ export function localFiles(
     }
   }
   return {
-    list: (_: unknown, id, path) =>
+    list: (id: string, path: string) =>
       run(id, (dir) => {
         const folder = path === '' ? dir : target(dir, path).file
         return readdirSync(folder, { withFileTypes: true })
@@ -170,9 +171,10 @@ export function localFiles(
           .map((e) => ({ name: e.name, dir: e.isDirectory(), link: e.isSymbolicLink() }))
           .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
       }),
-    read: (_: unknown, id, path) => run(id, (dir) => read(dir, path)),
-    format: (_: unknown, id, a) => run(id, async (dir) => formatText(dir, a, await formatter?.(id))),
-    chunk: (_: unknown, id, a, signal?: AbortSignal) =>
+    read: (id: string, path: string) => run(id, (dir) => read(dir, path)),
+    format: (id: string, a: Omit<FormatFileRequest, 'worktree'>) =>
+      run(id, async (dir) => formatText(dir, a, await formatter?.(id))),
+    chunk: (id: string, a: Range, signal?: AbortSignal) =>
       run(
         id,
         (dir) => {
@@ -181,13 +183,14 @@ export function localFiles(
         },
         signal,
       ),
-    docChunk: (_: unknown, id, a, signal?: AbortSignal) => run(id, (dir) => document(dir, a), signal),
-    write: (_: unknown, id, a) => run(id, (dir) => save(dir, a)),
-    create: (_: unknown, id, path) => run(id, (dir) => create(dir, path, false)),
-    createDir: (_: unknown, id, path) => run(id, (dir) => create(dir, path, true)),
-    rename: (_: unknown, id, a) => run(id, (dir) => rename(dir, a.from, a.to)),
-    remove: (_: unknown, id, a) => run(id, (dir) => remove(dir, a.path, a.folder)),
-    find: (_: unknown, id, query, signal?: AbortSignal) => run(id, (dir) => findFiles(dir, query, signal), signal),
-    search: (_: unknown, id, a, signal?: AbortSignal) => run(id, (dir) => searchFiles(dir, a, signal), signal),
-  } satisfies ProjectPorts['files']
+    docChunk: (id: string, a: DocumentRange, signal?: AbortSignal) => run(id, (dir) => document(dir, a), signal),
+    write: (id: string, a: Write) => run(id, (dir) => save(dir, a)),
+    create: (id: string, path: string) => run(id, (dir) => create(dir, path, false)),
+    createDir: (id: string, path: string) => run(id, (dir) => create(dir, path, true)),
+    rename: (id: string, a: Omit<RenameFileRequest, 'worktree'>) => run(id, (dir) => rename(dir, a.from, a.to)),
+    remove: (id: string, a: Omit<DeleteFileRequest, 'worktree'>) => run(id, (dir) => remove(dir, a.path, a.folder)),
+    find: (id: string, query: string, signal?: AbortSignal) => run(id, (dir) => findFiles(dir, query, signal), signal),
+    search: (id: string, a: Omit<SearchTextRequest, 'worktree'>, signal?: AbortSignal) =>
+      run(id, (dir) => searchFiles(dir, a, signal), signal),
+  }
 }

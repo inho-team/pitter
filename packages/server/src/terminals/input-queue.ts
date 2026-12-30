@@ -1,6 +1,5 @@
 /**
  * Sends input in order for each terminal. Input that arrives while sending is gathered and sent together next.
- * A one-shot orca request opens a socket each time, so sending key by key mixes up the order and is slow.
  * Input after one that ends with Enter (\r) is not merged, though. If a shell gets "command1\rcommand2\r" at once, it does not run the second command.
  */
 export class InputQueue {

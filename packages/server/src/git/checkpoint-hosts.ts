@@ -1,14 +1,21 @@
 import { realpathSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { prepareTurn, type OrcaConnection } from '../orca/client.js'
 import { CheckpointRequest } from '@pitter/protocol'
 import type { Hono } from 'hono'
-import { HostsService } from '../hosts/hosts-service.js'
-import type { DaemonLinks } from '../hosts/daemon-links.js'
-import type { Store } from '../storage/store.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { Checkpoints, empty } from './checkpoints.js'
 
+type HostsService = {
+  summaries(): { id: string; isLocal?: boolean }[]
+  worktrees(id: string): Promise<{
+    repos: { id: string; hidden?: boolean; folderOnly?: boolean; remote?: unknown }[]
+    worktrees: { id: string; repoId: string; remote?: unknown; path: string }[]
+    truncated: boolean
+  }>
+  openAgents(id: string): Promise<{
+    agents: { sessionId?: string | null; worktreeId?: string; status: string; updatedAt: number }[]
+    truncated: boolean
+  }>
+}
 const journals = new WeakMap<HostsService, Checkpoints>()
 
 export async function locate(hosts: HostsService, hostId: string, worktree: string) {
@@ -23,59 +30,29 @@ export async function locate(hosts: HostsService, hostId: string, worktree: stri
   return { hostId, worktree, root: realpathSync(tree.path) }
 }
 
-export function checkpointHosts(
-  store: Store,
-  deps: OrcaDeps,
-  log: (line: string) => void,
-  daemons: DaemonLinks | undefined,
-  dir: string,
-) {
+export function checkpointHosts(hosts: HostsService, log: (line: string) => void, dir: string) {
   const checkpoints = new Checkpoints(dir)
-  const hosts = new HostsService(store, deps, log, undefined, daemons)
   journals.set(hosts, checkpoints)
-  const { createAgentSession, sendAgentMessage, sendToAgent } = deps
-  const local = (conn: OrcaConnection) => hosts.summaries().find((h) => h.isLocal && hosts.connection(h.id) === conn)
-  async function capture(conn: OrcaConnection, turn: { sessionId: string; turnId: string }, tree?: string) {
+  return async function checkpoint<T>(
+    turn: { hostId: string; worktreeId: string; sessionId: string; turnId: string },
+    text: string,
+    dispatch: (text: string) => Promise<T>,
+  ) {
+    const { hostId, worktreeId: worktree, sessionId, turnId } = turn
     try {
-      const host = local(conn)
-      if (!host) return
-      const worktree =
-        tree ?? (await hosts.openAgents(host.id)).agents.find((a) => a.sessionId === turn.sessionId)?.worktreeId
-      if (!worktree) return
-      const place = await locate(hosts, host.id, worktree)
-      if (!place) return
-      const result = await checkpoints.run(place, { action: 'create', worktree }, async () => false, {
-        sessionId: turn.sessionId,
-        turnId: turn.turnId,
-      })
-      if (result.error) log('Checkpoint skipped: ' + result.error)
+      const place = await locate(hosts, hostId, worktree)
+      if (place) {
+        const result = await checkpoints.run(place, { action: 'create', worktree }, async () => false, {
+          sessionId,
+          turnId,
+        })
+        if (result.error) log('Checkpoint skipped: ' + result.error)
+      }
     } catch {
       log('Checkpoint unavailable before agent dispatch.')
     }
+    return checkpoints.send(hostId, sessionId, text, dispatch)
   }
-  deps.createAgentSession = async (conn, args) => {
-    if (!local(conn)) return createAgentSession(conn, args)
-    const turn = prepareTurn()
-    await capture(conn, turn, args.worktreeId)
-    return createAgentSession(conn, args, turn)
-  }
-  deps.sendAgentMessage = async (...args) => {
-    const [conn, sessionId, fence, text, images, how] = args
-    const host = local(conn)
-    if (!host) return sendAgentMessage(...args)
-    const turn = prepareTurn(sessionId)
-    await capture(conn, turn)
-    return checkpoints.send(host.id, sessionId, text, (message) =>
-      sendAgentMessage(conn, sessionId, fence, message, images, how, turn),
-    )
-  }
-  deps.sendToAgent = async (conn, args) => {
-    const host = local(conn)
-    if (!host) return sendToAgent(conn, args)
-    await capture(conn, { sessionId: args.id, turnId: args.requestId })
-    return checkpoints.send(host.id, args.id, args.text, (text) => sendToAgent(conn, { ...args, text }))
-  }
-  return hosts
 }
 
 export function mountCheckpoints(app: Hono, hosts: HostsService) {

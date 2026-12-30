@@ -15,9 +15,9 @@ let turn: ProviderTurn
 // Drive the real stdio boundary with a child that has no provider credentials or network calls.
 const fixture = String.raw`
 const send=msg=>console.log(JSON.stringify({jsonrpc:'2.0',...msg}))
-const mode=process.env.FIXTURE
+const mode=require('node:fs').readFileSync(require('node:path').join(__dirname,'mode'),'utf8')
 const agentInfo=mode!=='wrong-agent'?{name:'Antigravity ACP Server',version:mode==='unknown-version'?'1.0.0':'1.6.4'}:{name:'other'}
-const sessionId=process.env.SESSION
+const sessionId=${JSON.stringify(sessionId)}
 const modes={currentModeId:mode==='unsafe'?'auto_edit':'default'}
 const update=update=>send({method:'session/update',params:{sessionId,update}})
 const chunk=text=>update({sessionUpdate:'agent_message_chunk',content:{type:'text',text}})
@@ -82,7 +82,7 @@ beforeEach(() => {
   cwd = mkdtempSync(join(tmpdir(), 'agy-'))
   writeFileSync(join(cwd, 'agy'), '#!' + process.execPath + '\n' + fixture, { mode: 0o700 })
   vi.stubEnv('PATH', cwd)
-  vi.stubEnv('SESSION', sessionId)
+  writeFileSync(join(cwd, 'mode'), '')
   abort = new AbortController()
   turn = {
     cwd,
@@ -160,7 +160,7 @@ localTest('loads only the requested conversation, ignores history and approves a
   ])
 })
 localTest('never retries a prompt after a crash', async () => {
-  vi.stubEnv('FIXTURE', 'crash')
+  writeFileSync(join(cwd, 'mode'), 'crash')
   await expect(provider.run(turn)).rejects.toThrow()
   expect(received().filter((m) => m.method === 'session/prompt')).toHaveLength(1)
 })
@@ -184,7 +184,7 @@ test('never treats latest or a numeric index as a conversation ID', async () => 
 })
 
 localTest('does not send a prompt or echo the CLI error when sign-in is missing', async () => {
-  vi.stubEnv('FIXTURE', 'unauthenticated')
+  writeFileSync(join(cwd, 'mode'), 'unauthenticated')
   await expect(provider.run(turn)).rejects.toThrow(/^Could not continue/)
   expect(turn.connected).not.toHaveBeenCalled()
   expect(received().map((m) => m.method)).toEqual(['initialize', 'session/new'])
@@ -203,7 +203,7 @@ localTest.each([
   'mismatch',
   'stale',
 ])('blocks unsafe Antigravity handshake %s before the prompt', async (mode) => {
-  vi.stubEnv('FIXTURE', mode)
+  writeFileSync(join(cwd, 'mode'), mode)
   if (['missing-id', 'mismatch', 'stale'].includes(mode)) turn.providerId = sessionId
   await expect(provider.run(turn)).rejects.toThrow(/^Could not continue/)
   expect(turn.started).not.toHaveBeenCalled()
@@ -212,7 +212,7 @@ localTest.each([
 localTest('refuses unsupported Antigravity effort and mismatched permission options', async () => {
   await expect(provider.run({ ...turn, effort: 'medium' })).rejects.toThrow()
   expect(turn.connected).not.toHaveBeenCalled()
-  vi.stubEnv('FIXTURE', 'wrong-options')
+  writeFileSync(join(cwd, 'mode'), 'wrong-options')
   await provider.run(turn)
   expect(turn.approve).not.toHaveBeenCalled()
   expect(received().at(-1).result.outcome).toEqual({ outcome: 'cancelled' })
@@ -228,7 +228,7 @@ localTest('cancels a pending Antigravity permission without approving it', async
 })
 
 localTest('requires confirmation before treating an interrupted prompt as cancelled', async () => {
-  vi.stubEnv('FIXTURE', 'unconfirmed')
+  writeFileSync(join(cwd, 'mode'), 'unconfirmed')
   turn.approve = async () => {
     abort.abort()
     return 'deny'
@@ -237,7 +237,7 @@ localTest('requires confirmation before treating an interrupted prompt as cancel
 })
 
 localTest('rejects a split quota notice even when the provider sends end_turn', async () => {
-  vi.stubEnv('FIXTURE', 'limit')
+  writeFileSync(join(cwd, 'mode'), 'limit')
   turn.quota = vi.fn()
   const start = Date.now()
   await expect(provider.run(turn)).rejects.toThrow(/limit/)

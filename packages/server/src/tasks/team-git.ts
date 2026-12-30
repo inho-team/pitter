@@ -20,7 +20,6 @@ import { LookupError } from '../shared/errors.js'
 const hook = String.raw`#!/bin/sh
 # Pitter agent team
 session="$PITTER_AGENT_SESSION_ID"
-test -n "$session" || session="$ORCA_AGENT_SESSION_ID"
 test -n "$session" || exit 0
 dir=$(dirname "$0") || exit 1
 deny() { echo 'Pitter team run: merge and base branch push are disabled.' >&2; exit 1; }

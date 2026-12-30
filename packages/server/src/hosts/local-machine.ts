@@ -4,10 +4,8 @@ import { totalmem, freemem, cpus } from 'node:os'
 import { basename } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
-import type { MachinePort, MachineResources } from '@pitter/protocol'
+import type { MachinePort, MachineResources, MachinePorts, StopPortRequest, StopPortResult } from '@pitter/protocol'
 import type { Session } from '@pitter/daemon/protocol'
-import type { BoundPort } from '../projects/project-ports.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { createHash } from 'node:crypto'
 
 type Terminal = Pick<Session, 'alive' | 'pid' | 'worktreeId' | 'cwd' | 'agent'>
@@ -88,7 +86,7 @@ async function resources(terminals: Terminal[]): Promise<MachineResources> {
     used = total - freemem()
   const rows = parseProcesses(await processes().catch(() => ''))
   const groups = new Map<string, MachineResources['worktrees'][number]>()
-  const orca = { cpu: 0, memory: 0 }
+  const pitter = { cpu: 0, memory: 0 }
   for (const t of terminals) {
     if (!t.alive || !t.worktreeId) continue
     const group = groups.get(t.worktreeId) ?? {
@@ -112,15 +110,15 @@ async function resources(terminals: Terminal[]): Promise<MachineResources> {
       group.memory += row.memory
     }
     if (t || pid === process.pid) {
-      orca.cpu += row.cpu
-      orca.memory += row.memory
+      pitter.cpu += row.cpu
+      pitter.memory += row.memory
     }
   }
-  if (!rows.has(process.pid)) orca.memory += process.memoryUsage().rss
+  if (!rows.has(process.pid)) pitter.memory += process.memoryUsage().rss
   return {
     memory: { total, used, percent: (100 * used) / total },
     cores: cpus().length,
-    orca,
+    pitter,
     worktrees: [...groups.values()],
   }
 }
@@ -128,8 +126,7 @@ export function localMachine(
   terminals: () => Promise<Terminal[]>,
   read: typeof inspect = inspect,
   signal: (pid: number, signal: 'SIGTERM') => void = process.kill,
-): BoundPort<OrcaDeps['machine']> {
-  const cli = localCliUpdates()
+) {
   let proofs = new Map<string, string>()
   const scan = async () => {
     const current = await terminals()
@@ -141,7 +138,7 @@ export function localMachine(
   } as const
   return {
     resources: async () => resources(await terminals()),
-    ports: async () => {
+    ports: async (): Promise<MachinePorts> => {
       try {
         const list = await scan()
         proofs = list.proofs
@@ -151,7 +148,7 @@ export function localMachine(
         return { ports: [], unavailable: 'Could not read the open ports. Check access on this device.' }
       }
     },
-    stopPort: async (_, { pid, port }) => {
+    stopPort: async ({ pid, port }: StopPortRequest): Promise<StopPortResult> => {
       const id = pid + ':' + port
       const proof = proofs.get(id)
       if (!proof) return refused
@@ -170,7 +167,6 @@ export function localMachine(
       }
       return refused
     },
-    updates: cli.updates,
-    runUpdate: (_conn, agent) => cli.runUpdate(agent),
+    ...localCliUpdates(),
   }
 }

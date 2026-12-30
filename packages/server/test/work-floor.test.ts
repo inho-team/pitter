@@ -2,9 +2,8 @@ import { AgentStatusWatcher } from '../src/agents/agent-status.js'
 import type { AgentItem, AgentSummary, WorkCard } from '@pitter/protocol'
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { AgentRelay } from '../src/agents/agent-relay.js'
+import { agentViews } from './agent-view-fixture.js'
 import { WORK_FOLLOWED, WORK_KEPT_MS, WorkFloor } from '../src/agents/work-floor.js'
-import { fakeOrca } from './fake-orca.js'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
@@ -28,14 +27,7 @@ const edit = (id: string, path: string, turnId = 't'): AgentItem => ({
 })
 
 function setup() {
-  const fake = fakeOrca()
-  const relay = new AgentRelay({
-    deps: fake.deps,
-    connection: () => ({}),
-    capabilities: () => ['agent-session.subscribe-installs-host.v1'],
-    clientId: 'x',
-    log: () => {},
-  })
+  const relay = agentViews()
   let list: AgentSummary[] = []
   let ready = true
   const watcher = Object.assign(new EventEmitter(), {
@@ -44,7 +36,7 @@ function setup() {
     ready: () => ready,
   })
   const floor = new WorkFloor({
-    watcher: watcher as never,
+    watcher,
     relay,
     task: (_h, id) => (id === 'a' ? 'About page' : undefined),
     log: () => {},
@@ -56,17 +48,16 @@ function setup() {
     watcher.emit('agents', 'h', next, [])
   }
   const tick = (ms = 500) => vi.advanceTimersByTimeAsync(ms)
-  const open = () => fake.agentStreams.filter((s) => !s.closed).map((s) => s.sessionId)
-  const page = (id: string, items: AgentItem[]) =>
-    fake.agentStreams.findLast((s) => s.sessionId === id)!.sink.onPage({ items, fence: 1, working: true })
-  return { fake, floor, got, set, tick, open, page, watch: () => floor.watch((c) => got.push(c)) }
+  const open = () => relay.streams.filter((s) => !s.closed).map((s) => s.sessionId)
+  const page = (id: string, items: AgentItem[]) => relay.streams.findLast((s) => s.sessionId === id)!.snapshot(items)
+  return { relay, floor, got, set, tick, open, page, watch: () => floor.watch((c) => got.push(c)) }
 }
 
 test('subscribes only while a screen is watching, and only once per session even when two watch', async () => {
   const t = setup()
   t.set([session('a')])
   await t.tick()
-  expect(t.fake.agentStreams).toHaveLength(0)
+  expect(t.relay.streams).toHaveLength(0)
   const stop = t.watch()
   const stop2 = t.watch()
   await t.tick()
@@ -99,7 +90,7 @@ test('a new turn clears the files of the previous turn, and changes are sent onl
   t.page('a', [edit('1', 'x.ts')])
   await t.tick()
   const n = t.got.length
-  const { sink } = t.fake.agentStreams[0]!
+  const sink = t.relay.streams[0]!
   const tool: AgentItem = {
     id: '3',
     revision: 1,
@@ -107,8 +98,8 @@ test('a new turn clears the files of the previous turn, and changes are sent onl
     turnId: 'next',
     tool: { name: 'Bash', input: `pnpm test\n${'x'.repeat(300)}`, state: 'running' },
   }
-  sink.onBatch({ items: [{ id: '2', revision: 1, kind: 'user', turnId: 'next', text: 'next' }], removed: [] })
-  sink.onBatch({ items: [tool], removed: [] })
+  sink.update([{ id: '2', revision: 1, kind: 'user', turnId: 'next', text: 'next' }])
+  sink.update([tool])
   await t.tick()
   expect(t.got).toHaveLength(n + 1)
   expect(t.got.at(-1)).toMatchObject([{ files: [], fileCount: 0, tool: { name: 'Bash', target: 'pnpm' } }])
@@ -127,7 +118,7 @@ test('reads in detail only up to a set number, and does not switch away from cha
   expect(t.got.at(-1)).toHaveLength(WORK_FOLLOWED + 2)
   t.set(all.map((s) => (s.sessionId === last ? { ...s, updatedAt: 500 } : s)))
   await t.tick()
-  expect(t.fake.agentStreams).toHaveLength(WORK_FOLLOWED)
+  expect(t.relay.streams).toHaveLength(WORK_FOLLOWED)
   // Starts reading when a slot opens.
   t.set(all.map((s) => (s.sessionId === 's0' ? { ...s, status: 'idle' } : s)))
   await t.tick()
@@ -187,39 +178,23 @@ test('marks what could not be read and attaches again', async () => {
   t.set([session('a')])
   t.watch()
   await t.tick()
-  t.fake.agentStreams[0]!.sink.onEnd({ error: 'closed' })
+  t.relay.streams[0]!.end()
   await t.tick()
   expect(t.got.at(-1)).toMatchObject([{ state: 'working', failed: true }])
   await t.tick(3000)
-  expect(t.fake.agentStreams).toHaveLength(2)
+  expect(t.relay.streams).toHaveLength(2)
   t.page('a', [edit('1', 'x.ts')])
   await t.tick()
   expect(t.got.at(-1)![0]).not.toHaveProperty('failed')
 })
 
 test('separates terminals of the same worktree without a conversation ID, and reflects done and ended separately', async () => {
-  const fake = fakeOrca()
-  const pane = (paneKey: string, status: 'idle' | 'attention' = 'attention') => ({
-    kind: 'terminal' as const,
-    paneKey,
-    sessionId: null,
-    worktreeId: 'w',
-    agent: 'codex',
-    status,
-    title: null,
-    workspace: 'videos',
-    repo: null,
-    lastMessage: 'Waiting',
-    updatedAt: 1,
+  const pane = (id: string, status: AgentSummary['status'] = 'attention') => session(id, { terminalId: id, status })
+  let agents = [pane('term_a'), pane('term_b')]
+  const watcher = new AgentStatusWatcher({
+    local: { list: () => [], subscribe: () => () => {}, available: async () => [] },
+    terminals: () => agents,
   })
-  let agents = [pane('tab:a'), pane('tab:b')]
-  fake.deps.listOpenAgents = async () => ({ agents, truncated: false })
-  fake.deps.listTerminals = async () => [
-    { handle: 'term_a', worktreeId: 'w', paneKey: 'tab:a', title: 'Shell', live: true },
-    { handle: 'term_b', worktreeId: 'w', paneKey: 'tab:b', title: 'Shell', live: true },
-    { handle: 'term_c', worktreeId: 'other', paneKey: 'tab:b', title: 'Shell', live: true },
-  ]
-  const watcher = new AgentStatusWatcher({ deps: fake.deps, connection: () => ({}), log: () => {} })
   const attach = vi.fn(async () => {})
   const floor = new WorkFloor({ watcher, relay: { attach, detach: vi.fn() }, task: () => undefined, log: () => {} })
   let cards: WorkCard[] = []
@@ -228,21 +203,22 @@ test('separates terminals of the same worktree without a conversation ID, and re
   })
   watcher.sync([{ id: 'h', name: 'h', state: 'connected', isLocal: false }])
   await vi.advanceTimersByTimeAsync(0)
-  fake.statusSubs[0]!.sink.onSnapshot([])
+
   await vi.advanceTimersByTimeAsync(600)
   expect(watcher.list('h').map((s) => s.terminalId)).toEqual(['term_a', 'term_b'])
   expect(watcher.find('h', 'term_a')).toBeUndefined()
   expect(cards.map((c) => c.state)).toEqual(['attention', 'attention'])
-  agents = [pane('tab:a', 'idle')]
+  agents = [pane('term_a', 'idle')]
+  watcher.refresh('h')
   await vi.advanceTimersByTimeAsync(3000)
   expect(cards).toMatchObject([{ sessionId: 'term_a', state: 'done' }])
   expect(watcher.list('h').some((s) => s.status === 'attention')).toBe(false)
-  agents = [pane('tab:b')]
+  agents = [pane('term_b')]
+  watcher.refresh('h')
   await vi.advanceTimersByTimeAsync(3000)
   expect(cards).toMatchObject([{ sessionId: 'term_b', state: 'attention' }])
-  fake.deps.listOpenAgents = async () => {
-    throw new Error('offline')
-  }
+  agents = [pane('term_b', 'unknown')]
+  watcher.refresh('h')
   await vi.advanceTimersByTimeAsync(3000)
   expect(cards).toMatchObject([{ sessionId: 'term_b', state: 'unknown' }])
   expect(attach).not.toHaveBeenCalled()

@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { Approvals } from '../src/shared/approvals.js'
 import { startPitterServer } from '../src/index.js'
 import { fakeBrowser } from './fake-browser.js'
-import { fakeOrca } from './fake-orca.js'
+
 import { TOKEN } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
@@ -23,7 +23,7 @@ async function rig(withHost = true) {
     port: 0,
     externalPort: 0,
     tailscale: null,
-    orca: fakeOrca().deps,
+    localProviders: [],
     log: () => {},
     ...(withHost ? { browser: fake.host } : {}),
   })

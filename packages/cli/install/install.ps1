@@ -7,11 +7,14 @@ param([string]$Code)
   $ProgressPreference = 'SilentlyContinue'
   $url = '__PITTER_URL__'
   if (-not $Code) { Write-Error 'A code from the Pitter settings is required.' }
-  $runtime = Join-Path $env:LOCALAPPDATA 'Programs\orca\Orca.exe'
-  if (-not (Test-Path -LiteralPath $runtime)) {
-    $runtime = (Get-Process Orca -ErrorAction SilentlyContinue | Where-Object Path | Select-Object -First 1).Path
+  $runtime = Join-Path $env:LOCALAPPDATA 'Programs\Pitter\resources\node\node.exe'
+  if (-not (Test-Path -LiteralPath $runtime -PathType Leaf)) {
+    $app = (Get-Process Pitter -ErrorAction SilentlyContinue | Where-Object Path | Select-Object -First 1).Path
+    if ($app) { $runtime = Join-Path (Split-Path -Parent $app) 'resources\node\node.exe' }
   }
-  if (-not $runtime) { Write-Error 'The Orca app is missing. Install the Orca app and run this again.' }
+  if (-not (Test-Path -LiteralPath $runtime -PathType Leaf)) {
+    Write-Error 'Install and open the Pitter desktop app, then run this command again.'
+  }
   # The policy does not stop this install, but it does stop the installed pitter.ps1. A policy relaxed only for this window (Process) does not count.
   $policies = @(Get-ExecutionPolicy -List)
   $set = $policies | Where-Object { "$($_.Scope)" -ne 'Process' -and "$($_.ExecutionPolicy)" -ne 'Undefined' } | Select-Object -First 1
@@ -21,23 +24,21 @@ param([string]$Code)
   }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('pitter-' + [guid]::NewGuid())
   $encoding = [Console]::OutputEncoding
-  $asNode = $env:ELECTRON_RUN_AS_NODE
-  $nodeOptions = $env:NODE_OPTIONS
+  $names = 'NODE_OPTIONS', 'NODE_REPL_EXTERNAL_MODULE', 'NODE_USE_ENV_PROXY'
+  $saved = @{}
+  foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
   New-Item -ItemType Directory -Path $tmp | Out-Null
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -UseBasicParsing -Uri "$url/pitter.mjs" -OutFile (Join-Path $tmp 'pitter.mjs')
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-    $env:ELECTRON_RUN_AS_NODE = '1'
-    $env:NODE_OPTIONS = $null
-    # Orca is a windowed program, so its output and errors have to be piped for the shell to wait until it ends and to show them.
+    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $null) }
     $ErrorActionPreference = 'Continue'
     & $runtime (Join-Path $tmp 'pitter.mjs') install --url $url --code $Code 2>&1 | ForEach-Object {
       if ($_ -is [System.Management.Automation.ErrorRecord]) { [Console]::Error.WriteLine($_.Exception.Message) } else { $_ }
     }
   } finally {
-    $env:ELECTRON_RUN_AS_NODE = $asNode
-    $env:NODE_OPTIONS = $nodeOptions
+    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     [Console]::OutputEncoding = $encoding
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }

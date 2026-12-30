@@ -51,7 +51,7 @@ export const profile = {
   'usage.incomplete': '일부만 집계',
   'usage.countTokens': '토큰',
   'usage.costHint':
-    'Orca 이력을 USD로 표시해요. 오늘과 최근 세션의 비용은 기간별 또는 모델별 비용을 토큰 비율로 나눈 추정치예요. 가격이나 데이터가 없으면 —로 표시해요.',
+    'Pitter 이력을 USD로 표시해요. 오늘과 최근 세션의 비용은 기간별 또는 모델별 비용을 토큰 비율로 나눈 추정치예요. 가격이나 데이터가 없으면 —로 표시해요.',
   'usage.updatedAt': '{time}에 갱신했어요',
   'usage.stale': '값이 오래되었거나 갱신 시각을 알 수 없어요.',
   'usage.readError': '조회에 실패했어요.',

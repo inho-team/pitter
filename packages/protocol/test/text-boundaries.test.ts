@@ -25,8 +25,10 @@ describe('cli-input.ts', () => {
 // Exercise the internal lookup and validation functions through the public translators.
 describe('i18n/lookup.ts koreanLookup', () => {
   it('keeps arguments opaque and refuses multiline names', () => {
-    expect(koreanText('The connection changed.')).toBe('연결이 바뀌었습니다.')
-    expect(koreanText('No such device: The connection changed.')).toBe('기기가 없다: The connection changed.')
+    expect(koreanText('Choose the project folder again.')).toBe('프로젝트 폴더를 다시 선택하세요.')
+    expect(koreanText('No such device: Choose the project folder again.')).toBe(
+      '기기가 없다: Choose the project folder again.',
+    )
     const multiline = 'No such device: name\nother'
     expect(koreanText(multiline)).toBe(multiline)
   })
@@ -36,7 +38,9 @@ describe('i18n/lookup.ts koreanLookup', () => {
     expect(koreanVideoText('error: '.repeat(5) + inner)).toBe('오류: '.repeat(5) + inner)
   })
   it('keeps the prefix and requires a known cause in strict mode', () => {
-    expect(koreanText('git.fetch: failed: The connection changed.')).toBe('git.fetch: failed: 연결이 바뀌었습니다.')
+    expect(koreanText('git.fetch: failed: Choose the project folder again.')).toBe(
+      'git.fetch: failed: 프로젝트 폴더를 다시 선택하세요.',
+    )
     expect(koreanText('error: custom output')).toBe('error: custom output')
     expect(koreanVideoText('error: custom output')).toBe('오류: custom output')
     expect(koreanText('not verified')).toBe('not verified')

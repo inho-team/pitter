@@ -60,10 +60,8 @@ export function fakeClient(
       treeCalls.push(hostId)
       return state.trees[hostId] ?? []
     },
-    addHost: async (name) => ({ id: 'new', name, isLocal: false, state: 'connecting' }),
-    addLocalHost: async (name) => ({ id: 'local', name, isLocal: true, state: 'connecting' }),
-    removeHost: async () => undefined,
     daemon: {
+      register: async (name) => connectedHost({ id: 'pc', name, isLocal: false, daemon: { state: 'connected' } }),
       link: async () => undefined,
       unlink: async () => undefined,
       update: async () => undefined,
@@ -100,7 +98,7 @@ export function fakeClient(
       resources: async () => ({
         memory: { used: 1, total: 2, percent: 50 },
         cores: 1,
-        orca: { memory: 1, cpu: 1 },
+        pitter: { memory: 1, cpu: 1 },
         worktrees: [],
       }),
       updates: async () => ({ supported: true, updates: [] }),

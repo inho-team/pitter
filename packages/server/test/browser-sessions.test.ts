@@ -1,10 +1,7 @@
-import { OrcaRpcError } from '../src/orca/client.js'
 import { expect, test } from 'vitest'
 import { BrowserSessions } from '../src/browser/browser-sessions.js'
 
-const unknown = () => new OrcaRpcError('agent.show', 'agent_unknown', 'no such agent')
-
-function rig(root: (me: string) => Promise<string> = async (me) => `root-${me}`) {
+function rig(root: (me: string) => Promise<string | null> = async (me) => `root-${me}`) {
   const sent: { to: string; text: string }[] = []
   const logs: string[] = []
   const chats = new Set(['mac/root-s1', 'mini/dev'])
@@ -67,7 +64,7 @@ test('tells the chat that made it only the space name and id', async () => {
 
 test('when the session is unknown, tells the chat assigned to the ticket, and sends nothing if there is none', async () => {
   const { sent, tell } = rig(async () => {
-    throw unknown()
+    return null
   })
   await tell({ ticket: 'PIT-1' })
   await tell({ me: 'x', ticket: 'PIT-1' })

@@ -14,14 +14,14 @@ main() {
     return 1
   fi
   runtime=
-  for app in /Applications/Orca.app "$HOME/Applications/Orca.app"; do
-    if [ -x "$app/Contents/MacOS/Orca" ]; then
-      runtime=$app/Contents/MacOS/Orca
+  for app in /Applications/Pitter.app "$HOME/Applications/Pitter.app"; do
+    if [ -x "$app/Contents/Resources/node/node" ]; then
+      runtime=$app/Contents/Resources/node/node
       break
     fi
   done
   if [ -z "$runtime" ]; then
-    echo 'The Orca app is missing. Install the Orca app and run this again.' >&2
+    echo 'Install the Pitter desktop app and run this command again.' >&2
     return 1
   fi
   tmp=$(mktemp -d)
@@ -29,7 +29,7 @@ main() {
   curl -fsS "$url/pitter.mjs" -o "$tmp/pitter.mjs"
   unset NODE_OPTIONS NODE_REPL_EXTERNAL_MODULE NODE_USE_ENV_PROXY
   # This script arrives through standard input. Keeps the child from reading the rest of it.
-  ELECTRON_RUN_AS_NODE=1 "$runtime" "$tmp/pitter.mjs" install --url "$url" --code "$code" </dev/null
+  "$runtime" "$tmp/pitter.mjs" install --url "$url" --code "$code" </dev/null
 }
 
 main "$@"

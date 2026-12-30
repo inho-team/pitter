@@ -76,7 +76,7 @@ test('uses the file name when there is no title', async () => {
 test.each([
   ['missing', '그림 파일이 없어요.'],
   ['unreadable', '그림을 열 수 없어요(너무 크거나 HTML이 아님).'],
-  ['unsupported', '이 기기의 orca를 업데이트해야 볼 수 있어요.'],
+  ['unsupported', '이 기기의 Pitter를 업데이트해야 볼 수 있어요.'],
 ] as const)('%s', async (reason, text) => {
   await show(async () => ({ ok: false, reason }))
   expect(screen.getByText(text)).toBeTruthy()
@@ -102,7 +102,7 @@ test('shows the reason and file name instead of reading when there are too many'
 
 test('listens for the height only on the channel that belongs to the frame', async () => {
   await show(async () => page())
-  const size = (height: number, channel = channelOf(frame())) => ({ type: 'orca-visual-size', channel, height })
+  const size = (height: number, channel = channelOf(frame())) => ({ type: 'pitter-visual-size', channel, height })
   await post(size(300))
   expect(frame().style.height).toBe('300px')
   await post(size(500), window)
@@ -116,7 +116,7 @@ test('listens for the height only on the channel that belongs to the frame', asy
 
 test('opens a link only right after a person presses that visual', async () => {
   await show(async () => page())
-  const link = { type: 'orca-visual-open-link', channel: channelOf(frame()), url: 'https://a.test/' }
+  const link = { type: 'pitter-visual-open-link', channel: channelOf(frame()), url: 'https://a.test/' }
   activation(true)
   await post(link)
   expect(open).not.toHaveBeenCalled()
@@ -137,7 +137,7 @@ test('a visual with images opens only links that were there originally', async (
   expect(frame().getAttribute('srcdoc')).not.toContain('https://cdn.jsdelivr.net')
   activation(true)
   frame().focus()
-  const link = (url: string) => ({ type: 'orca-visual-open-link', channel: channelOf(frame()), url })
+  const link = (url: string) => ({ type: 'pitter-visual-open-link', channel: channelOf(frame()), url })
   await post(link('https://b.test/'))
   expect(open).not.toHaveBeenCalled()
   await post(link('https://a.test/'))
@@ -218,7 +218,7 @@ test('unloads the frame and keeps its height when far off screen, and does not r
   expect(options).toMatchObject({ rootMargin: '800px 0px' })
   expect(read).not.toHaveBeenCalled()
   await act(async () => tell(true))
-  await post({ type: 'orca-visual-size', channel: channelOf(frame()), height: 300 })
+  await post({ type: 'pitter-visual-size', channel: channelOf(frame()), height: 300 })
   await act(async () => tell(false, 0))
   expect(frame()).toBeTruthy()
   await act(async () => tell(false))

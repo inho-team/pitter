@@ -1,161 +1,193 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
-  deletePastSession,
-  historyPanes,
-  listPastSessions,
-  type HistoryRow,
-  type OrcaConnection,
-} from '../orca/client.js'
-import { PastSessionRequest, resumeArgv, type PastSession, type PastSessionResult } from '@pitter/protocol'
+  cleanChatTitle,
+  PastSessionRequest,
+  resumeArgv,
+  type PastSession,
+  type PastSessionResult,
+} from '@pitter/protocol'
 import type { Hono } from 'hono'
-import type { WsOptions } from './ws-options.js'
+import { LocalHistory } from '../agents/local-session-history.js'
+import type { HostsService } from '../hosts/hosts-service.js'
+import { TERMINAL_PREFIX } from '../shared/terminal-id.js'
+import { listImportedChats } from '../storage/import-chats.js'
+import type { Store } from '../storage/store.js'
+import type { Terminals } from '../terminals/terminals.js'
+import { deleteTranscript, transcripts, unchanged, type Transcript } from './provider-transcripts.js'
 
 type Services = {
-  hosts: Pick<WsOptions['hosts'], 'worktrees' | 'connection' | 'capabilities' | 'openAgents' | 'router'>
-  watcher: Pick<WsOptions['watcher'], 'find' | 'ready' | 'reconcile'>
-  deps: Pick<WsOptions['deps'], 'listTerminals' | 'createTerminal'>
-  terminals: { resume: Pick<WsOptions['terminals']['resume'], 'remember'> }
+  hosts: Pick<HostsService, 'localProjects' | 'localSessions' | 'router'>
+  store: Store
+  terminals: Pick<Terminals, 'launch' | 'sessions'>
 }
-type Live = Extract<PastSessionResult, { action: 'chat' | 'terminal' }> | 'unknown' | undefined
-const rpc = { listPastSessions, deletePastSession, historyPanes }
-const changing = new Set<string>()
-const pairings = new WeakMap<OrcaConnection, string>()
-
-// Bind actions to the pairing and exact transcript the user saw. Never accept a path or provider ID from the UI.
-function identity(conn: OrcaConnection, request: PastSessionRequest, row: HistoryRow) {
-  const salt = pairings.get(conn) ?? randomUUID()
-  pairings.set(conn, salt)
-  const { hostId, worktreeId } = request
-  return createHash('sha256')
-    .update(
-      JSON.stringify([
-        salt,
-        hostId,
-        worktreeId,
-        row.agent,
-        row.sessionId,
-        row.filePath,
-        row.structuredSession?.sessionId,
-      ]),
-    )
-    .digest('hex')
+type Target = Extract<PastSessionResult, { action: 'chat' | 'terminal' }>
+type Row = {
+  agent: string
+  title: string
+  updatedAt: number
+  providerId?: string | undefined
+  chat?: string
+  transcript?: Transcript
+  live?: Target
+  uncertain?: boolean
+  archived?: boolean
+  messages: boolean
 }
+const key = (agent: string, id: string) => JSON.stringify([agent, id])
 
-async function visiblePath({ hosts }: Services, { hostId, worktreeId }: PastSessionRequest) {
-  const { repos, worktrees } = await hosts.worktrees(hostId)
-  const w = worktrees.find((w) => w.id === worktreeId)
-  if (!w || w.remote || !repos.some((r) => r.id === w.repoId && !r.hidden && !r.remote)) return
-  if (worktrees.some((other) => other !== w && other.path === w.path)) return
-  return w.path
-}
-
-async function liveSessions(opts: Services, request: PastSessionRequest, conn: OrcaConnection, api: typeof rpc) {
-  const { hostId, worktreeId } = request
-  const { agents, truncated } = await opts.hosts.openAgents(hostId)
-  if (
-    agents.some(
-      (a) => a.kind === 'chat' && a.worktreeId === worktreeId && a.sessionId && !opts.watcher.find(hostId, a.sessionId),
-    )
+function records(
+  opts: Services,
+  q: PastSessionRequest,
+  cwd: string,
+  files: Transcript[],
+  sessions: Awaited<ReturnType<Terminals['sessions']>>,
+) {
+  const rows = new Map<string, Row>()
+  const archived = new Set(
+    listImportedChats(opts.store).flatMap((c) => (c.agent && c.providerId ? [key(c.agent, c.providerId)] : [])),
   )
-    await opts.watcher.reconcile(hostId)
-  const terminals = agents.filter((a) => a.kind === 'terminal' && a.worktreeId === worktreeId)
-  const panes = terminals.length ? await api.historyPanes(conn, worktreeId) : []
-  const handles = terminals.length ? await opts.deps.listTerminals(conn) : []
-  const uncertain = truncated || !opts.watcher.ready(hostId) || terminals.some((t) => !t.agent)
-  return (row: HistoryRow): Live => {
-    const sessionId = row.structuredSession?.sessionId
-    if (sessionId) {
-      const chat = opts.watcher.find(hostId, sessionId)
-      if (chat && chat.agent === row.agent && chat.worktreeId === worktreeId && chat.status !== 'unknown')
-        return { action: 'chat', sessionId }
-      if (chat || agents.some((a) => a.sessionId === sessionId)) return 'unknown'
+  for (const transcript of files) {
+    const id = key(transcript.agent, transcript.providerId)
+    rows.set(id, { ...transcript, transcript, archived: archived.has(id) })
+  }
+  addChats(rows, opts, q, cwd)
+  addTerminals(rows, sessions, q.worktreeId, cwd)
+  for (const s of sessions) {
+    if (!s.alive || !s.agent || s.resume || s.cwd !== cwd) continue
+    const app = s.agent.app === 'claude-code' ? 'claude' : s.agent.app
+    for (const r of rows.values()) if (!r.live && (!app || r.agent === app)) r.uncertain = true
+  }
+  return rows
+}
+
+function addChats(rows: Map<string, Row>, opts: Services, q: PastSessionRequest, cwd: string) {
+  const current = new Map(opts.hosts.localSessions?.list(q.hostId).map((c) => [c.sessionId, c]))
+  for (const s of new LocalHistory(opts.store).sessions.values()) {
+    const { hostId, sessionId, worktreeId, agent, title, updatedAt } = s.summary
+    const id = s.providerId ? key(agent, s.providerId) : JSON.stringify(['chat', agent, sessionId])
+    const old = rows.get(id)
+    if (hostId !== q.hostId || worktreeId !== q.worktreeId || s.cwd !== cwd) {
+      if (old) old.uncertain = true
+      continue
     }
-    const matches = panes.filter((p) => p.id === row.sessionId && p.agent === row.agent)
-    const pane = matches[0]
-    if (pane) {
-      const found = handles.filter((t) => t.live && t.worktreeId === worktreeId && t.paneKey === pane.key)
-      return matches.length === 1 && found.length === 1
-        ? { action: 'terminal', terminalId: found[0]!.handle }
-        : 'unknown'
-    }
-    if (uncertain || terminals.some((t) => t.agent === row.agent && !panes.some((p) => p.key === t.paneKey)))
-      return 'unknown'
+    const chat = current.get(sessionId)
+    const live: Target | undefined =
+      chat && chat.status !== 'unknown' && chat.agent === agent && chat.worktreeId === worktreeId
+        ? { action: 'chat', sessionId }
+        : undefined
+    rows.set(id, {
+      ...old,
+      agent,
+      title,
+      updatedAt,
+      providerId: s.providerId,
+      chat: sessionId,
+      messages: s.count > 0,
+      ...(live ? { live } : {}),
+      uncertain: !!old?.uncertain || !!old?.chat || (!live && s.phase !== 'closed') || s.phase === 'uncertain',
+    })
   }
 }
 
-function supportedResume(row: HistoryRow) {
-  if (!row.resumeCommand || row.messageCount <= 0 || row.accountHome || row.codexHome || row.accountWslDistro) return
-  const argv = resumeArgv(row.agent, row.sessionId)
-  if (!argv) return
-  // Accept Orca's optional working-directory prefix and quoted ID, never an override or a different target.
-  const command = row.resumeCommand.split(' && ').at(-1)?.trim()
-  const [agent, flag, id] = argv
-  if ([id, "'" + id + "'", '"' + id + '"'].some((arg) => command === [agent, flag, arg].join(' '))) return argv
+function addTerminals(
+  rows: Map<string, Row>,
+  sessions: Awaited<ReturnType<Terminals['sessions']>>,
+  worktreeId: string,
+  cwd: string,
+) {
+  for (const s of sessions) {
+    if (!s.resume) continue
+    const [agent, , providerId] = s.resume
+    const id = key(agent, providerId)
+    const old = rows.get(id)
+    if (s.cwd !== cwd || s.worktreeId !== worktreeId) {
+      if (old && s.alive) old.uncertain = true
+      continue
+    }
+    const entry: Row = old ?? { agent, providerId, title: s.title, updatedAt: Date.parse(s.createdAt), messages: true }
+    if (s.alive) {
+      if (entry.live) entry.uncertain = true
+      entry.live = { action: 'terminal', terminalId: TERMINAL_PREFIX + s.id }
+    }
+    rows.set(id, entry)
+  }
 }
 
-function describe(row: HistoryRow, id: string, live: Live, canDelete: boolean) {
-  // Only a fixed, validated tuple can reach the shell. The host's command may include cd, env or arbitrary text.
-  const argv = supportedResume(row)
-  const summary: PastSession = {
+function describe(row: Row, id: string): PastSession {
+  const argv = row.messages && row.providerId && resumeArgv(row.agent, row.providerId)
+  return {
     id,
     agent: row.agent,
-    title: row.title.slice(0, 160) || row.agent,
-    updatedAt: row.updatedAt || row.modifiedAt,
-    action: live === 'unknown' ? 'unknown' : live ? 'attach' : argv ? 'resume' : 'unavailable',
-    deletable: canDelete && !live && !row.structuredSession && (row.agent === 'claude' || row.agent === 'codex'),
+    title: cleanChatTitle(row.title) ?? row.agent,
+    updatedAt: new Date(row.updatedAt).toISOString(),
+    action: row.uncertain ? 'unknown' : row.live ? 'attach' : argv ? 'resume' : 'unavailable',
+    deletable: !!row.transcript && !row.archived && !row.chat && !row.live && !row.uncertain,
   }
-  return { row, summary, live, argv }
 }
 
 async function history(
   opts: Services,
-  request: PastSessionRequest,
-  api: typeof rpc,
+  q: PastSessionRequest,
+  salt: string,
+  home?: string,
 ): Promise<PastSessionResult | undefined> {
-  const { hostId, worktreeId, action } = request
-  const { hosts } = opts
-  const allowed = () => hosts.capabilities(hostId).includes('aiVault.v1')
-  if (!allowed()) return
-  const conn = hosts.connection(hostId)
-  const current = () => allowed() && hosts.connection(hostId) === conn
-  const path = await visiblePath(opts, request)
-  if (!path || !current()) return
-  const rows = await api.listPastSessions(conn, path, action !== 'list')
-  if (!current()) return
-  const find = await liveSessions(opts, request, conn, api)
-  if (path !== (await visiblePath(opts, request)) || !current()) return
-  const canDelete = hosts.capabilities(hostId).includes('aiVault.delete-session.v1')
-  const items = rows
-    .filter((r) => r.cwd === path && (!r.structuredSession || r.structuredSession.workspaceId === worktreeId))
-    .map((row) => describe(row, identity(conn, request, row), find(row), canDelete))
-  if (action === 'list') return { action, sessions: items.map((i) => i.summary) }
-  const matches = items.filter((i) => i.summary.id === request.id)
-  const item = matches[0]
-  if (!item || matches.length !== 1) return
-  const { row, summary, live, argv } = item
+  const { hostId, worktreeId, action } = q
+  const projects = opts.hosts.localProjects(hostId)
+  if (!projects) return
+  const cwd = await projects.root(worktreeId)
+  const files = await transcripts(cwd, home)
+  const sessions = await opts.terminals.sessions(hostId)
+  if ((await projects.root(worktreeId)) !== cwd || projects !== opts.hosts.localProjects(hostId)) return
+  const items = Array.from(records(opts, q, cwd, files, sessions), ([key, row]) => {
+    const id = createHash('sha256')
+      .update(
+        JSON.stringify([
+          salt,
+          hostId,
+          worktreeId,
+          cwd,
+          key,
+          row.chat,
+          row.live,
+          row.transcript?.path,
+          row.transcript?.version,
+        ]),
+      )
+      .digest('hex')
+    return { row, summary: describe(row, id) }
+  })
+  if (action === 'list')
+    return { action, sessions: items.map((i) => i.summary).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) }
+  const item = items.find((i) => i.summary.id === q.id)
+  if (!item) return
+  const { row, summary } = item
   if (action === 'delete') {
-    if (summary.deletable && (await api.deletePastSession(conn, row))) return { action: 'deleted' }
+    if (summary.deletable && row.transcript && deleteTranscript(row.transcript)) return { action: 'deleted' }
     return
   }
-  if (action === 'attach') return live === 'unknown' ? undefined : live
-  if (!argv || live) return
-  hosts.router?.check(hostId, row.structuredSession?.sessionId ?? row.sessionId, row.agent)
-  const { handle } = await opts.deps.createTerminal(conn, worktreeId, row.agent, argv.join(' '))
-  opts.terminals.resume.remember(hostId, handle, worktreeId, row.agent, row.sessionId)
-  return { action: 'terminal', terminalId: handle }
+  if (action === 'attach') return summary.action === 'attach' ? row.live : undefined
+  if (summary.action !== 'resume' || !row.providerId) return
+  const argv = resumeArgv(row.agent, row.providerId)
+  if (!argv || (row.transcript && !unchanged(row.transcript))) return
+  opts.hosts.router?.check(hostId, row.chat ?? row.providerId, row.agent)
+  return { action: 'terminal', terminalId: await opts.terminals.launch(hostId, worktreeId, argv) }
 }
 
-export function mountPastSessions(app: Hono, opts: Services, api = rpc) {
+// Both the desktop and the phone can act on the same record.
+const locks = new WeakMap<Store, { salt: string; changing: Set<string> }>()
+export function mountPastSessions(app: Hono, opts: Services, home?: string) {
+  const guard = locks.get(opts.store) ?? { salt: randomUUID(), changing: new Set<string>() }
+  locks.set(opts.store, guard)
+  const { salt, changing } = guard
   app.post('/api/v1/past-sessions', async (c) => {
     c.header('Cache-Control', 'no-store')
     const request = PastSessionRequest.safeParse(await c.req.json().catch(() => null))
     if (!request.success) return c.json({ code: 'bad_request', message: 'Invalid history request.' }, 400)
-    // RPC errors can contain private paths and previews.
     const action = request.data
     const key = action.action === 'delete' || action.action === 'resume' ? action.id : undefined
     if (key && changing.has(key)) return c.json({ code: 'conflict', message: 'Session is busy.' }, 409)
     if (key) changing.add(key)
-    const result = await history(opts, action, api)
+    const result = await history(opts, action, salt, home)
       .catch(() => undefined)
       .finally(() => {
         if (key) changing.delete(key)

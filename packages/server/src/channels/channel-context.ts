@@ -2,7 +2,6 @@ import type { WorkflowEngine } from '../workflows/workflow-engine.js'
 import type { WorkflowsService } from '../workflows/workflows.js'
 import type { Team, SessionBinding } from '@pitter/protocol'
 import { type ChannelRun, type Member } from '@pitter/protocol'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { SettingsStore } from '../hosts/settings-routes.js'
 import type { SavedTask } from '../storage/records.js'
@@ -17,13 +16,12 @@ export type Options = {
   workflows: WorkflowsService
   store: SettingsStore & Partial<Pick<import('../storage/types.js').Store, 'saveChannels' | 'channelContext'>>
   members: () => Member[]
-  hosts: Pick<HostsService, 'connection' | 'router'> & Partial<Pick<HostsService, 'localSessions' | 'localProjects'>>
-  deps: Pick<OrcaDeps, 'createEmptyAgentSession' | 'sendToAgent' | 'waitForAgent' | 'readAgent' | 'stopAgent'>
+  hosts: Pick<HostsService, 'router' | 'localSessions' | 'localProjects'>
   allowed: (hostId: string, engine: Member['engine']) => boolean
   /** Tool guide for the bot of a worktree session. */
   toolGuide?: (memberId: string) => string
   /** Bot folders and the tasks bots started. Without them, bots work directly in the linked worktree. */
-  homes?: Pick<BotHomes, 'open' | 'reach'>
+  homes?: Pick<BotHomes, 'open'>
   turnContext?: (owner: string, session?: string) => string
   tasks?: () => SavedTask[]
   /** Whether the worker is waiting for a person. */
@@ -31,5 +29,5 @@ export type Options = {
 }
 /** The instructions around the user's text are in English, so say which language to answer in. */
 export const ANSWER_LANGUAGE = "Write your answer in the language of the user's request."
-export { VISUAL_GUIDE } from '../agents/local-provider.js'
 export const active = (r: ChannelRun) => r.state === 'running' || r.state === 'waiting'
+export { VISUAL_GUIDE } from '../agents/local-visual-guide.js'

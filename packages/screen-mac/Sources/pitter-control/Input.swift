@@ -1,5 +1,7 @@
 import AppKit
+#if SWIFT_PACKAGE
 import KrillScreenCore
+#endif
 
 struct Input: Decodable {
   let action: Action

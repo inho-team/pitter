@@ -79,7 +79,7 @@ export const workflow = {
   'hook.run-by-default': 'Run by default',
   'hook.skip-by-default': 'Skip by default',
   'hook.auto': 'Automatic',
-  'hook.shared-only': 'Shared only (orca.yaml)',
+  'hook.shared-only': 'Shared commands only',
   'hook.local-only': 'Local only',
   'hook.run-both': 'Shared first, then local',
   'engine.claude': 'Claude Code',

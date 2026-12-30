@@ -17,7 +17,6 @@ import type { NotesService } from '../git/notes.js'
 import type { TicketsService } from '../teams/tickets.js'
 import type { WorkflowsService } from '../workflows/workflows.js'
 import { type PhoneFit } from '../terminals/phone-fit.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { TerminalRelay } from '../terminals/terminal-relay.js'
 import { type DaemonLinks } from '../hosts/daemon-links.js'
 import type { Transfers } from '../connections/transfers.js'
@@ -30,9 +29,7 @@ export type WsOptions = {
   approvals?: import('../shared/approvals.js').Approvals
   onBell?: (hostId: string, terminalId: string) => void
   leases: import('./session-leases.js').SessionLeases
-  receipts: import('../agents/send-receipts.js').SendReceipts
-  pickWrites: Map<string, Promise<void>>
-  rememberCodex(): boolean
+  homes?: Pick<import('../channels/bot-home.js').BotHomes, 'open'>
   hosts: HostsService
   relay: TerminalRelay
   terminals: Terminals
@@ -70,7 +67,6 @@ export type WsOptions = {
   screens?: BrowserScreens
   /** krill daemons on devices. /api/v1/screen-ws attaches to their screens. */
   daemons: DaemonLinks
-  deps: OrcaDeps
   files: HeldFiles
   /** Who sent the upgrade request. undefined means 401. */
   authorize: (req: IncomingMessage, url: URL) => WsIdentity | undefined

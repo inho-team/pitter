@@ -15,7 +15,7 @@ export type CliCaller = {
   everywhere: boolean
 }
 
-/** Commands that run something or view terminals work only on the caller's own device unless it was allowed more. Checked before calling orca. */
+/** Commands that run something or view terminals work only on the caller's own device unless it was allowed more. */
 export function allow(caller: CliCaller, at: At): void {
   if (caller.local || caller.everywhere || at.hostId === caller.hostId) return
   throw new LookupError(

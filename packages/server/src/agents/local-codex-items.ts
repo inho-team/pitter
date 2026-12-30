@@ -1,3 +1,4 @@
+import { codexInput } from './local-questions.js'
 import { z } from 'zod'
 import type { AgentItem } from '@pitter/protocol'
 import type { ProviderTurn } from './local-provider.js'
@@ -123,6 +124,22 @@ export class CodexItems {
     if (!file) return command.safeParse(params).data
     const tool = this.entries.get(itemId)?.tool
     return tool?.name === 'Edit' ? { command: tool.input, cwd: undefined } : undefined
+  }
+
+  async question(params: Params) {
+    const { threadId, turnId, itemId } = params
+    if (
+      this.turn.signal.aborted ||
+      threadId !== this.threadId ||
+      turnId !== this.turnId ||
+      typeof itemId !== 'string' ||
+      !itemId ||
+      this.completed.has(itemId)
+    )
+      throw new Error('Invalid question.')
+    const result = await codexInput(this.turn, itemId, params)
+    if (this.completed.has(itemId)) throw new Error('This request has already ended or changed.')
+    return result
   }
 
   async approve(method: string, id: string | number, params: Params) {

@@ -1,6 +1,6 @@
 import { openAsBlob } from 'node:fs'
 import { resolve } from 'node:path'
-import { args, UsageError } from './args.js'
+import { agentId, args, UsageError } from './args.js'
 import { archiveRequest, CliError } from './client.js'
 import type { Io } from './io.js'
 import * as z from 'zod'
@@ -30,7 +30,11 @@ export async function archive(command: string | undefined, argv: string[], io: I
     const {
       positionals: [hostId, sessionId, worktreeId, agent, text],
     } = args(argv, {}, n, n)
-    const body = { hostId, sessionId, ...(command === 'link' ? { worktreeId, agent, text, requestId: io.uuid() } : {}) }
+    const body = {
+      hostId,
+      sessionId,
+      ...(command === 'link' ? { worktreeId, agent: agentId(agent!), text, requestId: io.uuid() } : {}),
+    }
     io.out(JSON.stringify(await archiveRequest(io, command, JSON.stringify(body))) + '\n')
     return 0
   }

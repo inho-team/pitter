@@ -10,6 +10,7 @@ export type RemotePanelProps = {
   client: Pick<PitterClient, 'remote' | 'adminLock'> & Partial<Pick<PitterClient, 'onMessage' | 'onReconnect'>>
   /** 맥 창. PIN을 정하는 칸은 여기에만 있다. */
   local: boolean
+  computersFirst?: boolean
   settingsPage?: boolean
   cloudflarePollMs?: number
 }

@@ -1,27 +1,17 @@
-import type { OrcaConnection } from '../orca/client.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import { localFiles } from './local-files.js'
+import { localGit } from './local-git.js'
+import type { LocalProjects } from './local-projects.js'
+import { localReviews } from './local-reviews.js'
 
-export type BoundPort<T, C = OrcaConnection | undefined> = {
-  [K in keyof T]: T[K] extends (connection: OrcaConnection, ...args: infer A) => infer R
-    ? (connection: C, ...args: A) => R
-    : never
-}
-export type ProjectPorts = {
-  conn: OrcaConnection | undefined
-  git: BoundPort<OrcaDeps['git']>
-  files: BoundPort<OrcaDeps['files']>
-}
-
-export function bindRemote<T extends object>(conn: OrcaConnection, source: T) {
-  return Object.fromEntries(
-    Object.entries(source).map(([key, method]) => [
-      key,
-      (_: unknown, ...args: unknown[]) => method.call(source, conn, ...args),
-    ]),
-  ) as BoundPort<T>
+export function projectPorts(
+  projects: Pick<LocalProjects, 'root'> & Partial<Pick<LocalProjects, 'formatter' | 'account'>>,
+) {
+  const repository = (id: string) => projects.root(id, true)
+  return {
+    files: localFiles((id) => projects.root(id), projects.formatter?.bind(projects)),
+    git: localGit(repository),
+    reviews: localReviews(repository, undefined, projects.account?.bind(projects)),
+  }
 }
 
-// Bind the saved connection here. Local ports have no transport and ignore the first argument.
-export function remotePorts(conn: OrcaConnection, deps: Pick<OrcaDeps, 'git' | 'files'>): ProjectPorts {
-  return { conn, git: bindRemote(conn, deps.git), files: bindRemote(conn, deps.files) }
-}
+export type ProjectPorts = ReturnType<typeof projectPorts>

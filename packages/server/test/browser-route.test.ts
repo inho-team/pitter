@@ -1,4 +1,3 @@
-import { TunnelOpenError } from '../src/orca/client.js'
 import { createServer, request, type IncomingMessage, type Server } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -55,7 +54,7 @@ beforeEach(async () => {
             const s = connect(p, '127.0.0.1')
             sockets.add(s)
             s.once('connect', () => resolve(s))
-            s.once('error', () => reject(new TunnelOpenError('destination_error', 'none')))
+            s.once('error', () => reject(Object.assign(new Error('none'), { code: 'destination_error' })))
           }),
       }
     },

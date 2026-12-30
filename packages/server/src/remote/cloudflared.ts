@@ -1,4 +1,4 @@
-import { windowsExecutable } from '../orca/windows-executable.js'
+import { windowsExecutable } from './windows-executable.js'
 // Runs Cloudflare Tunnel. Starts a remotely managed tunnel (token method) with `cloudflared tunnel run`.
 // The token is passed only in the TUNNEL_TOKEN environment variable so it does not show in the process list (Cloudflare docs).
 // The connection state comes from /ready on the --metrics server (200 only while there is an active connection).

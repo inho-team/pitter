@@ -31,8 +31,8 @@ const items: AgentItem[] = [
   { id: 'x1', revision: 1, kind: 'unknown', label: 'orca-card' },
 ]
 
-async function setup(working = false, initialItems = items, agent = 'claude') {
-  const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+async function setup(working = false, initialItems = items, agent = 'claude', localChat?: true) {
+  const fake = fakeClient({ hosts: [connectedHost({ localChat })], trees: { h1: sampleTree } })
   const store = createPitterStore(fake.client)
   store.start()
   fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary({ agent })], available: ['claude'] })
@@ -311,8 +311,8 @@ test('chat handoff previews only messages, supports undo and keeps the original 
   expect(store.get().tabs[0]).toMatchObject({ sessionId: 's1' })
 })
 
-test('stop failures stay beside the composer and a force action requires explicit confirmation', async () => {
-  const { fake } = await setup(true, items.slice(0, 2))
+test.each([undefined, true] as const)('stop failure and explicit force confirmation (local %s)', async (localChat) => {
+  const { fake } = await setup(true, items.slice(0, 2), 'claude', localChat)
   const button = () => screen.getByRole('button', { name: 'Stop Claude Code' })
   fireEvent.click(button())
   const req = fake.sent.at(-1)
@@ -355,6 +355,7 @@ test('stop failures stay beside the composer and a force action requires explici
   const box = screen.getByRole('textbox')
   fireEvent.change(box, { target: { value: 'resume' } })
   fireEvent.keyDown(box, { key: 'Enter' })
+  await flush()
   expect(fake.sent.slice(-2).map((m) => m.type)).toEqual(['agent.attach', 'agent.send'])
 })
 

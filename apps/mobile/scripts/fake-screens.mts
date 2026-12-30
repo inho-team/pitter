@@ -1,29 +1,44 @@
 import { spawn } from 'node:child_process'
 import { encodeDeviceFrame } from '@pitter/protocol'
-import type { OrcaDeps } from '../../../packages/server/src/orca/orca-deps.js'
-import { deviceFakes, fakeServeSim } from '../../../packages/server/test/device-fakes.js'
+import type { DeviceListResponse } from '@pitter/protocol'
+import { onJpeg } from '../../../packages/server/src/devices/device-frames.js'
+import { setState, type Session } from '../../../packages/server/src/devices/device-session.js'
 import { fakeDaemon } from '../../../packages/server/test/fake-daemon.js'
 
-// Imitates a simulator. The screen is an ffmpeg test pattern (JPEG), and received input is only logged.
-export async function attachSimulator(deps: OrcaDeps) {
-  const devs = deviceFakes()
-  const sim = await fakeServeSim()
-  devs.state.devices = [
-    { backend: 'ios', id: 'FAKE-0001', name: 'iPhone Test', state: 'Booted' },
-    { backend: 'ios', id: 'FAKE-0002', name: 'iPad Test', state: 'Shutdown' },
-  ]
-  devs.state.openPort = sim.openPort
-  devs.state.attach = async (p) => sim.attach(p.device)
-  Object.assign(deps, devs.deps)
-  // On rotation, only the direction is reported, like the real serve-sim. The image still arrives in portrait.
-  const { emulator } = deps
-  deps.emulator = {
-    ...emulator,
-    rotate: async (conn, device, orientation) => {
-      await emulator.rotate(conn, device, orientation)
-      sim.turn((sim.ctl.orientation = orientation))
-    },
+const devices = new Map([
+  ['FAKE-0001', 'iPhone Test'],
+  ['FAKE-0002', 'iPad Test'],
+])
+const booted = new Set(['FAKE-0001'])
+export async function listLocal(hostId: string): Promise<DeviceListResponse> {
+  return {
+    devices: [...devices].map(([id, name]) => ({
+      hostId,
+      id: 'ios:' + id,
+      name,
+      platform: 'ios',
+      state: booted.has(id) ? 'booted' : 'shutdown',
+    })),
+    ios: { available: true },
+    android: { available: false },
   }
+}
+export async function shutdownLocal(platform: string, id: string) {
+  if (platform === 'ios') booted.delete(id)
+}
+export async function startLocal(s: Session, lost: () => void) {
+  if (s.platform !== 'ios' || !devices.has(s.targetId)) throw Error('Unknown test simulator')
+  booted.add(s.targetId)
+  const gen = s.gen
+  s.localInput = async (m) => {
+    console.log('device input', m)
+    if (m.type === 'rotate') {
+      s.rotation = (s.rotation + 90) % 360
+      const turn = ([undefined, 90, 180, -90] as const)[s.rotation / 90]
+      setState(s, { state: 'live', ...(turn ? { turn } : {}), ...s.size })
+    }
+  }
+  setState(s, { state: 'live', width: 390, height: 844 })
   const ffmpeg = spawn(
     'ffmpeg',
     [
@@ -42,26 +57,26 @@ export async function attachSimulator(deps: OrcaDeps) {
       '6',
       '-',
     ],
-    { stdio: ['ignore', 'pipe', 'inherit'] },
+    { stdio: ['ignore', 'pipe', 'ignore'] },
   )
   let rest = Buffer.alloc(0)
-  let seen = { inputs: 0, calls: 0 }
+
   ffmpeg.stdout.on('data', (chunk: Buffer) => {
     rest = Buffer.concat([rest, chunk])
     // A JPEG ends with FFD9. An FF inside image data is followed by 00, so there is no clash.
     for (let end = rest.indexOf(Buffer.from([0xff, 0xd9])); end >= 0; end = rest.indexOf(Buffer.from([0xff, 0xd9]))) {
-      void sim.push(rest.subarray(0, end + 2))
+      onJpeg(s, gen, rest.subarray(0, end + 2))
       rest = rest.subarray(end + 2)
     }
-    for (const b of sim.inputs.slice(seen.inputs)) console.log('device input', b.toString('hex').slice(0, 60))
-    for (const c of devs.calls.slice(seen.calls))
-      if (['type', 'button', 'rotate'].includes(c.method))
-        console.log('device input', c.method, JSON.stringify(c.args.slice(1)))
-    seen = { inputs: sim.inputs.length, calls: devs.calls.length }
   })
-  process.on('exit', () => ffmpeg.kill())
+  ffmpeg.on('error', lost)
+  ffmpeg.on('exit', () => {
+    if (!s.closed && s.gen === gen) lost()
+  })
+  s.closers.push(() => {
+    ffmpeg.kill()
+  })
 }
-
 /** When on, screens are view only (no permission to control). */
 let viewOnly = false
 export function toggleViewOnly() {
@@ -100,8 +115,9 @@ export function startScreenDaemon() {
           // One frame must be one NAL so that frames can be sent separately.
           ['-tune', 'zerolatency', '-x264-params', 'keyint=30:sliced-threads=0', '-f', 'h264', '-'],
         ].flat(),
-        { stdio: ['ignore', 'pipe', 'inherit'] },
+        { stdio: ['ignore', 'pipe', 'ignore'] },
       )
+      ffmpeg.once('error', () => socket.close(1011, 'Could not start ffmpeg'))
       let rest: Buffer = Buffer.alloc(0)
       let config: Buffer[] = []
       let frames = 0

@@ -27,6 +27,13 @@ if (args[0] === '--version') {
     } else if (value.type==='user') {
       const text = value.message.content.at(-1).text
       emit({type:'system',subtype:'init',permissionMode:'default',session_id:text==='stale'?'another':session_id})
+      if (text==='question')return emit({type:'control_request',request_id:'pick',request:{subtype:'can_use_tool',
+        tool_name:'AskUserQuestion',input:{questions:[{header:'Plan',question:'Which?',options:[{label:'First'},{label:'Next'}],multiSelect:false}]}}})
+      if (text==='limited') {
+        emit({type:'rate_limit_event',session_id,rate_limit_info:{rateLimitType:'five_hour',utilization:1,resetsAt:2000000000}})
+        emit({type:'assistant',error:'rate_limit',session_id,message:{id:'msg',content:[]}})
+        return emit({type:'result',session_id,subtype:'success',is_error:true})
+      }
       if (text==='crash') process.exit(1)
       emit({type:'control_request',request_id:'ask',request:{subtype:'can_use_tool',input:{file_path:'demo'},tool_name:text==='other'?'Bash':'Write'}})
     } else {
@@ -76,6 +83,25 @@ function setup(text = 'hello') {
 }
 
 describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
+  it('returns answers to AskUserQuestion without approving a file operation', async () => {
+    const { turn, provider, received } = setup('question')
+    const question = vi.fn(async () => [{ questionId: '0', optionIds: ['1'] }])
+    await provider.run({ ...turn, question })
+    expect(question).toHaveBeenCalledWith('pick', [expect.objectContaining({ text: 'Which?' })])
+    expect(received().at(-1)).toMatchObject({
+      type: 'control_response',
+      response: {
+        request_id: 'pick',
+        response: { behavior: 'allow', updatedInput: { answers: { 'Which?': 'Next' } } },
+      },
+    })
+    expect(turn.approve).not.toHaveBeenCalled()
+  })
+  it('reports a structured limit error with the provider reset window', async () => {
+    const { provider, turn } = setup('limited')
+    await expect(provider.run(turn)).rejects.toThrow('usage limit')
+    expect(turn.quota).toHaveBeenCalledWith([{ kind: 'session', usedPercent: 100, resetsAt: 2000000000000 }])
+  })
   it('requires credentials and a qualified executable', async () => {
     expect(await setup().provider.available()).toBe(false)
     expect(await claudeProvider(process.execPath).available()).toBe(false)
