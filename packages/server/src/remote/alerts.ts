@@ -376,7 +376,7 @@ export class Alerter extends EventEmitter {
     return { ...a, notificationId }
   }
 
-  private fire(a: OutgoingAlert, ref = a.session, workspace?: { hostId: string; worktreeId: string }): void {
+  private fire(a: Alert, ref = a.session, workspace?: { hostId: string; worktreeId: string }): void {
     const now = this.o.now()
     const settings = this.o.settings()
     if (!alertAllowed(settings, a.kind, new Date(now))) return
@@ -389,13 +389,13 @@ export class Alerter extends EventEmitter {
       a.kind === 'bell' ? BELL_MS : REPEAT_MS,
     )
     if (!accept) return
-    a = this.trackNotification(a)
     this.activity.alert(a, ref, workspace)
     this.sent.set(key, cooldown)
     if (this.sent.size > 1000) this.sent.delete(this.sent.keys().next().value!)
     const level = settings.notify.level
     if (level !== 'summary') a = { ...a, level }
-    this.o.push.send(a, { accept }).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
+    const pushAlert = this.trackNotification(a)
+    this.o.push.send(pushAlert, { accept }).catch((e: unknown) => this.o.log?.(`could not send push: ${String(e)}`))
     if (a.context || level === 'minimal') a = cleanAlert(a, level)
     if (accept(undefined))
       this.o.desktop?.({

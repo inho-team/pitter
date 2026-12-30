@@ -72,7 +72,7 @@ test('repeated views dismiss each notification once and leave the replacement un
 function capture() {
   const sent: (Alert & { notificationId?: string })[] = []
   const dismissed: string[] = []
-  const emitted: (string | undefined)[] = []
+  const emitted: Alert[] = []
   const a = new Alerter({
     settings: () => DEFAULT_SETTINGS,
     push: {
@@ -87,7 +87,7 @@ function capture() {
     now: () => new Date(2026, 11, 19, 12).getTime(),
     sessionName: (s) => s.title,
   })
-  a.on('alert', (alert) => emitted.push(alert.notificationId))
+  a.on('alert', (alert: Alert) => emitted.push(alert))
   return { a, sent, dismissed, emitted }
 }
 
@@ -105,7 +105,8 @@ test('unseen replacement dismisses only the previous ID and keeps host and sessi
     expect(ids).toHaveLength(4)
     expect(ids.every(Boolean)).toBe(true)
     expect(new Set(ids).size).toBe(4)
-    expect(emitted).toEqual(ids)
+    expect(emitted.map((alert) => alert.tag)).toEqual(sent.map((alert) => alert.tag))
+    for (const alert of emitted) expect(alert).not.toHaveProperty('notificationId')
     expect(dismissed).toEqual([ids[0]])
     a.seen('h2', 's1')
     a.seen('h1', 's2')

@@ -71,8 +71,6 @@ test('Alerter replacement and seen dismiss each original ID once through PushSer
     now: () => new Date(2026, 11, 19, 12).getTime(),
     sessionName: (s) => s.title,
   })
-  const ids: string[] = []
-  a.on('alert', (event) => ids.push(event.notificationId!))
   try {
     const work = ses('s1', 'working')
     a.onAgents('h1', [work])
@@ -82,6 +80,7 @@ test('Alerter replacement and seen dismiss each original ID once through PushSer
     a.seen(work.hostId, work.sessionId)
     a.seen(work.hostId, work.sessionId)
     await Promise.resolve()
+    const ids = calls.filter(([, kind]) => kind !== 'dismiss').map(([, , id]) => id)
     expect(ids).toEqual([expect.any(String), expect.any(String)])
     expect(ids[0]).not.toBe(ids[1])
     expect(calls.filter(([, kind]) => kind === 'dismiss')).toEqual(ids.map((id) => [ios.token, 'dismiss', id]))
