@@ -2,6 +2,12 @@ name: Desktop release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Recover an unpublished stable tag matching the current version on main
+        required: true
+        type: string
   workflow_call:
     secrets:
       MAC_CERTIFICATE_BASE64:
@@ -26,11 +32,12 @@ env:
 
 jobs:
   version:
-    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.PITTER_NIGHTLY_ENABLED == 'true')
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.PITTER_NIGHTLY_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,9 +46,20 @@ jobs:
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
+          RECOVERY_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+          # Recover a failed build without moving its tag or building a different revision.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$RECOVERY_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            node scripts/release-version.mjs check "$RECOVERY_TAG"
+            commit=$(git rev-parse --verify "refs/tags/$RECOVERY_TAG^{commit}")
+            git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+            GITHUB_SHA="$commit" node scripts/release-ci.mjs
+            git checkout --detach "$commit"
+            tag="$RECOVERY_TAG"
+            node scripts/release-version.mjs check "$tag"
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             node scripts/release-version.mjs check
             # One deterministic tag per main commit, ahead of the last shipped patch.
             base=$(node -p "require('./apps/desktop/package.json').version.split('.').map((n,i)=>Number(n)+(i===2?1:0)).join('.')")
@@ -50,6 +68,7 @@ jobs:
             tag="$GITHUB_REF_NAME"
             node scripts/release-version.mjs check "$tag"
           fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # Only a missing release permits a new build. Fail on API or authorization errors.
           status=$(curl --silent --show-error --max-time 30 -o /dev/null -w '%{http_code}' \
             -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$PUBLIC_REPOSITORY/releases/tags/$tag")
@@ -59,7 +78,7 @@ jobs:
             *) echo "Release lookup failed (HTTP $status)" >&2; exit 1 ;;
           esac
       - name: Verify main CI for this release commit
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.tag != '' && github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-ci.mjs
@@ -90,6 +109,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.version.outputs.commit }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
