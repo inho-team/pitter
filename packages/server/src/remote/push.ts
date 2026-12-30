@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto'
 import {
   type NotificationLevel,
   alertTarget,
@@ -12,6 +13,7 @@ import { pushJson, pushKeys } from './push-content.js'
 import type { Context, Hono } from 'hono'
 import { NativePush, type AppSub, type Post, type Sent } from './native-push.js'
 import type { Store } from '../storage/store.js'
+import type { SecretBox } from '../shared/secret-box.js'
 import { encryptPayload, generateVapidKeys, vapidAuth, type VapidKeys } from './web-push.js'
 
 type WebSub = PushSubscribeInput & { deviceId: string; createdAt: number }
@@ -20,6 +22,7 @@ const isApp = (s: Sub): s is AppSub => 'platform' in s
 
 export type PushOptions = {
   store: Pick<Store, 'getSetting' | 'setSetting' | 'pushSubscriptions'>
+  box?: SecretBox
   fetch?: typeof globalThis.fetch
   /** Folder of the keys used to send to the phone app. The user puts the keys there. */
   keyDir: string
@@ -29,6 +32,25 @@ export type PushOptions = {
 }
 
 const SUBJECT = 'https://krill.invalid'
+const setting = 'push.vapid'
+type StoredKeys = VapidKeys | { publicKey: string; sealed: string }
+// Keep an unsaved identity stable for services sharing the same in-memory store.
+const temporary = new WeakMap<PushOptions['store'], VapidKeys>()
+
+function checkedKeys(publicKey: string, privateKey: string): VapidKeys {
+  const bytes = Buffer.from(privateKey, 'base64url')
+  if (bytes.length !== 32 || bytes.toString('base64url') !== privateKey) throw Error('Invalid push private key')
+  const curve = createECDH('prime256v1')
+  curve.setPrivateKey(bytes)
+  if (curve.getPublicKey().toString('base64url') !== publicKey) throw Error('Invalid push key pair')
+  return { publicKey, privateKey }
+}
+
+function decode(sealed: string): Buffer {
+  const bytes = Buffer.from(sealed, 'base64')
+  if (!bytes.length || bytes.toString('base64') !== sealed) throw Error('Invalid sealed push key')
+  return bytes
+}
 
 /** The push body read by the phone's service worker. Trimmed to fit one encrypted record (long decision and alert text). */
 export function pushPayload(a: Alert, lang: 'en' | 'ko', level: NotificationLevel = a.level ?? 'summary'): string {
@@ -53,7 +75,9 @@ export function pushPayload(a: Alert, lang: 'en' | 'ko', level: NotificationLeve
 
 /** Keeps one registration per phone (device) and sends alerts in the device's language: encrypted web push for the web, APNs and FCM for the app. */
 export class PushService {
-  private readonly keys: VapidKeys
+  readonly ready: Promise<void>
+  private readonly publicPart: string
+  private keys?: VapidKeys
   private subs = new Map<string, Sub>()
   private readonly fetch: typeof globalThis.fetch
   private readonly now: () => number
@@ -68,21 +92,56 @@ export class PushService {
       ...(o.apns ? { apns: o.apns } : {}),
       ...(o.fetch ? { fetch: o.fetch } : {}),
     })
-    let keys = o.store.getSetting<VapidKeys | null>('push.vapid', null)
-    if (!keys) {
-      keys = generateVapidKeys()
-      o.store.setSetting('push.vapid', keys)
-    }
-    this.keys = keys
+    const saved = o.store.getSetting<StoredKeys | undefined>(setting, undefined)
+    const source = saved === undefined ? (temporary.get(o.store) ?? generateVapidKeys()) : saved
+    this.publicPart = typeof source?.publicKey === 'string' ? source.publicKey : ''
+    this.ready = this.prepare(source, saved).catch(() => {
+      o.log('Could not initialize secure storage for web push')
+    })
     for (const s of o.store.pushSubscriptions.list() as Sub[]) this.subs.set(s.deviceId, s)
   }
 
+  private async prepare(source: StoredKeys, saved: StoredKeys | undefined) {
+    const { box, store } = this.o
+    const { publicKey } = source
+    if ('sealed' in source) {
+      if (box) this.keys = checkedKeys(publicKey, await box.open(decode(source.sealed)))
+      return
+    }
+    this.keys = checkedKeys(publicKey, source.privateKey)
+    if (saved === undefined) temporary.set(store, this.keys)
+    if (!box) return
+    const data = await box.seal(this.keys.privateKey)
+    if (!data.length || (await box.open(data)) !== this.keys.privateKey) throw Error('Push key verification failed')
+    this.replace(saved, data)
+    temporary.delete(store)
+  }
+
+  private replace(before: StoredKeys | undefined, data: Buffer) {
+    const { store } = this.o
+    // A different service may have updated this setting while the keychain was busy.
+    if (JSON.stringify(store.getSetting(setting, undefined)) !== JSON.stringify(before)) return false
+    store.setSetting(setting, { publicKey: this.publicPart, sealed: data.toString('base64') })
+    return true
+  }
+
+  async reseal(change: (data: Buffer) => Promise<Buffer | undefined>): Promise<void> {
+    await this.ready
+    const before = this.o.store.getSetting<StoredKeys | undefined>(setting, undefined)
+    if (!before || !('sealed' in before) || before.publicKey !== this.publicPart) return
+    const next = await change(decode(before.sealed))
+    if (!next) return
+    if (!this.o.box || !next.length) throw Error('Cannot verify resealed push key')
+    const keys = checkedKeys(before.publicKey, await this.o.box.open(next))
+    if (this.replace(before, next)) this.keys = keys
+  }
+
   publicKey(): string {
-    return this.keys.publicKey
+    return this.publicPart
   }
 
   status(deviceId: string): PushStatus {
-    return { publicKey: this.keys.publicKey, subscribed: this.subs.has(deviceId) }
+    return { publicKey: this.publicPart, subscribed: this.subs.has(deviceId) }
   }
 
   appStatus(deviceId: string): AppPushStatus {
@@ -149,6 +208,9 @@ export class PushService {
   }
 
   private async one(s: WebSub, alert: Alert, timeoutMs: number): Promise<Sent> {
+    const failed: Sent = { kind: 'failed', why: 'Could not send the test notification. Try again later.' }
+    await this.ready
+    if (!this.keys) return failed
     const host = new URL(s.endpoint).host
     try {
       const body = encryptPayload(Buffer.from(pushPayload(alert, s.lang)), s.keys)
@@ -186,7 +248,7 @@ export class PushService {
     } catch (e) {
       this.o.log(`could not send push (${host}): ${e instanceof Error ? e.message : String(e)}`)
     }
-    return { kind: 'failed', why: 'Could not send the test notification. Try again later.' }
+    return failed
   }
 }
 
