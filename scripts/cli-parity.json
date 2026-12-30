@@ -1,6 +1,16 @@
 {
   "todo": 204,
   "calls": {
+    "GET /api/v1/assistant-connections": { "user": "Only the user connects assistants and opens the address they use" },
+    "PATCH /api/v1/assistant-connections": {
+      "user": "Only the user connects assistants and opens the address they use"
+    },
+    "POST /api/v1/assistant-connections": {
+      "user": "Only the user connects assistants and opens the address they use"
+    },
+    "DELETE /api/v1/assistant-connections/:id": {
+      "user": "Only the user connects assistants and opens the address they use"
+    },
     "GET /api/v1/trends": { "command": "trends list" },
     "GET /api/v1/trends/items": { "command": "trends show" },
     "POST /api/v1/trends": { "command": "trends on" },

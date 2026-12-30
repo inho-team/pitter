@@ -7,6 +7,7 @@ import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
+import { assistantAccess } from './external-assistants/access.js'
 import { installProcessErrorLogging } from './shared/process-errors.js'
 import { knowledgeCliRoutes } from './knowledge/knowledge-cli-routes.js'
 import { randomBytes } from 'node:crypto'
@@ -84,7 +85,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     services,
     flows,
     () => port,
-    () => [external.listeningPort ?? 0, cloudflare.listeningPort ?? 0, cliRemote.listeningPort ?? 0],
+    () => [external.listeningPort ?? 0, cloudflare.listeningPort ?? 0, cliRemote.listeningPort ?? 0, access.port ?? 0],
   )
   const routes = createServerRoutes(opts, services, flows, tools, () => assistantRuntime)
   const {
@@ -134,6 +135,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const workOptions = { hosts, lookup, deps, log, teams, watcher, saved, channels, store }
   const { messaging, tasks, taskWatch, botOf, kibitzer } = createCliWork(workOptions)
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
+  const access = assistantAccess(opts, { store, tasks, tickets, hosts, exec: tailscaleExec, log })
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
   const cli = {
     drive: routes.drive,
@@ -190,6 +192,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
     mountCloudflareRoutes(a, cloudflare)
+    access.mount(a)
   }
   mountLocalSetup(app, wsDeps)
   mountAdmin(app)
@@ -215,6 +218,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   peers.start()
   await cloudflare.resume()
   await cliRemote.sync()
+  await access.start()
   log(`server started: http://127.0.0.1:${port}`)
   return {
     url: `http://127.0.0.1:${port}`,
@@ -237,6 +241,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       live.close()
       kibitzer.stop()
       await assistantRuntime?.close()
+      await access.close()
       peers.close()
       stopApprovals()
       channels.close()

@@ -11,7 +11,7 @@ export function deviceRoutes(hosts: HostsService, deps: OrcaDeps, ports: () => n
     remote: (id: string) => hosts.summaries().some((h) => h.id === id && h.isLocal === false),
     open: (id: string) => deps.openTunnel(hosts.connection(id)),
   }
-  const forwards = new Forwards({ ...routing, blocked: (p) => ports().includes(p) || (p >= 47800 && p <= 47803) })
+  const forwards = new Forwards({ ...routing, blocked: (p) => ports().includes(p) || (p >= 47800 && p <= 47804) })
   hosts.on('hosts', () => forwards.revoke())
   return { browserRoutes: new BrowserRoutes(routing), forwards }
 }

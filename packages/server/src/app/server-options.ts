@@ -41,6 +41,10 @@ export type PitterServerOptions = {
   cliPort?: number
   /** How often to retry when that door could not be opened (default 30 seconds). */
   cliRetryMs?: number
+  /** Local port where connected assistants come in (default 47804, 0 for a free port). */
+  assistantPort?: number
+  /** How often to retry when that door could not be opened (default 30 seconds). */
+  assistantRetryMs?: number
   /** Folder of the command bundle to install on other devices. Without it, installing is not possible. */
   cliBundle?: string
   game?: Pick<import('../game/service.js').GameService, 'run'> & {
