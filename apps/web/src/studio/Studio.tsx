@@ -12,6 +12,8 @@ import { Timeline, clock } from './Timeline.js'
 import './studio.css'
 
 type Props = { store: PitterStore; active: boolean; pick?: { id: string } | undefined }
+const demo = import.meta.env.VITE_PITTER_DEMO === '1'
+const openFailed = demo ? 'studio.sample.openFailed' : 'studio.openFailed'
 const folder = (path: string) => path.split(/[\\/]/).at(-2) || path
 const expandLabel = (wide: boolean, t: Translate) => (wide ? t('studio.editor.restore') : t('studio.editor.expand'))
 export function Studio({ store, active, pick }: Props) {
@@ -65,7 +67,7 @@ export function Studio({ store, active, pick }: Props) {
           }
         },
         () => {
-          if (live) setError(t('studio.openFailed'))
+          if (live) setError(t(openFailed))
         },
       )
       .finally(() => {
@@ -90,7 +92,7 @@ export function Studio({ store, active, pick }: Props) {
         setProject(p)
       }
     } catch {
-      setError(t(q.action === 'open' ? 'studio.openFailed' : 'studio.editFailed'))
+      setError(t(q.action === 'open' ? openFailed : 'studio.editFailed'))
     } finally {
       setBusy(false)
     }
@@ -137,7 +139,7 @@ export function Studio({ store, active, pick }: Props) {
     <section data-path-open={pathOpen} data-wide={wide && active} className="studio" aria-label={t('studio.title')}>
       <header className="st-toolbar">
         <strong>
-          <LayersIcon size={17} /> Studio
+          <LayersIcon size={17} /> {demo ? t('studio.title') : 'Studio'}
         </strong>
         {(Object.keys(modes) as (keyof typeof modes)[]).map((m) => (
           <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
@@ -222,6 +224,7 @@ function useRecent(store: PitterStore, active: boolean, jobs: VideoJob[]) {
       live = false
     }
   }, [active, store])
+  if (demo) return recent
   return [...new Set([...recent, ...jobs.map((j) => j.episode)])].slice(0, 20)
 }
 function EpisodeForm({
@@ -288,8 +291,12 @@ function Launch({
         ))}
       </div>
       <h2>{t('studio.editor.openAVideoProject')}</h2>
-      <p>{t('studio.editor.enterTheFullPathToEpisode')}</p>
-      {form}
+      {!demo && (
+        <>
+          <p>{t('studio.editor.enterTheFullPathToEpisode')}</p>
+          {form}
+        </>
+      )}
       {!!paths.length && <h3>{t('studio.editor.recentProjects')}</h3>}
       {paths.map((x) => (
         <button
@@ -304,6 +311,12 @@ function Launch({
           <small>{x}</small>
         </button>
       ))}
+      {demo && (
+        <details>
+          <summary>{t('studio.editor.enterPath')}</summary>
+          {form}
+        </details>
+      )}
     </div>
   )
 }
