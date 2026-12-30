@@ -60,3 +60,12 @@ test('installed CLI skills describe only supported providers and tools', () => {
     assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /\b(?:orca|gemini)\b/i, file)
   }
 })
+
+test('server fixtures cannot silently pass providers through the retired connector options', () => {
+  const root = 'packages/server/test'
+  for (const file of readdirSync(root, { recursive: true })) {
+    if (!/\.[mc]?[jt]sx?$/.test(file)) continue
+    const source = readFileSync(join(root, file), 'utf8')
+    assert.doesNotMatch(source, /\b(?:orcaEnabled|fakeOrca)\b/, file)
+  }
+})

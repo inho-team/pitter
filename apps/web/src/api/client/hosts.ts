@@ -7,15 +7,7 @@ export function hosts(
   ctx: Transport,
 ): Pick<
   PitterClient,
-  | 'listHosts'
-  | 'tree'
-  | 'recheckAgents'
-  | 'daemon'
-  | 'adminLock'
-  | 'unlock'
-  | 'cliDevices'
-  | 'computer'
-  | 'worktrees'
+  'listHosts' | 'tree' | 'recheckAgents' | 'daemon' | 'adminLock' | 'unlock' | 'cliDevices' | 'computer' | 'worktrees'
 > {
   return {
     listHosts: () => ctx.call('/api/v1/hosts'),

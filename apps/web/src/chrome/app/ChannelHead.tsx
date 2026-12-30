@@ -39,9 +39,7 @@ export function ChannelHead({ model }: { model: AppModel }) {
           {...roomProps}
           {...headEnds}
           firstUse={
-            who?.kind !== 'device' &&
-            rooms.loaded &&
-            (!members.length || !rooms.data.messages.length)
+            who?.kind !== 'device' && rooms.loaded && (!members.length || !rooms.data.messages.length)
               ? {
                   hasTicket: tickets.length > 0,
                   connect: firstFolder ? () => void openFolder().catch(store.notify) : undefined,

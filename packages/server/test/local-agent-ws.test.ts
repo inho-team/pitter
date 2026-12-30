@@ -11,13 +11,9 @@ import { screen, startTestServer } from './helpers.js'
 
 test('only the local screen can rescan installed agents without reconnecting', async () => {
   let installed = false
-  const { server, auth } = await startTestServer(
-    {},
-    {
-      orcaEnabled: false,
-      localProviders: [{ id: 'codex', available: async () => installed, run: vi.fn() }],
-    },
-  )
+  const { server, auth } = await startTestServer({
+    localProviders: [{ id: 'codex', available: async () => installed, run: vi.fn() }],
+  })
   try {
     const desk = await screen(server.url)
     await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toEqual([]))

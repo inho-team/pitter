@@ -12,7 +12,7 @@ import { desktopNetwork } from './network.js'
 import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
-import { prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
+import { configureControlHelper, prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
 import {
   app,
   dialog,
@@ -386,11 +386,6 @@ void app
   .then(startDesktop)
   .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
 
-function configureControlHelper() {
-  if (!app.isPackaged && process.platform === 'darwin')
-    process.env.PITTER_CONTROL_HELPER = join(here, 'native/pitter-control')
-}
-
 async function startDesktop() {
   installMainPermissions(session.defaultSession, () => win?.webContents, origin)
   const modeItems = startupModeItems(remote, remoteFile, ko)
@@ -403,7 +398,7 @@ async function startDesktop() {
   })
   const unity = desktopUnity(ko(), () => win)
   const projects = projectDialogs(() => win, ko)
-  configureControlHelper()
+  configureControlHelper(here, app.isPackaged)
   const painted = firstWindowPaint()
   server = await startPitterServer({
     firstPaint: painted.promise,
