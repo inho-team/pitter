@@ -115,7 +115,7 @@ export class WorkflowEngine extends WorkflowSteps {
       .list()
       .some((w) => w.on && w.nodes.some((n) => n.kind === 'trigger.ticket' && this.matches(w, n, ev)))
   }
-  /** Each run stores ticketId. Return the last successful ID, null for failed matches, undefined for no match. */
+  /** Return the last successful ID, null if all matches were busy or failed, undefined for no match. */
   onTicket(ev: TicketEvent): string | null | undefined {
     let started: string | null | undefined
     const by = ev.by ? this.workflowOfRun(ev.by) : undefined
@@ -129,10 +129,11 @@ export class WorkflowEngine extends WorkflowSteps {
       if (!wf.on || wf.id === by) continue
       const trig = wf.nodes.find((n) => n.kind === 'trigger.ticket' && this.matches(wf, n, ev))
       if (!trig) continue
+      started ??= null
+      if (this.running(wf.id)) continue
       try {
         started = this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
       } catch {
-        started ??= null
         this.o.log(`Could not start workflow ${wf.id} for ${ticketKey(ev.ticket)}`)
       }
     }

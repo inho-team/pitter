@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { n, rig } from './workflow-engine-rig.js'
+import { e, n, rig } from './workflow-engine-rig.js'
 
 function setup() {
   const r = rig()
@@ -16,6 +16,28 @@ test('all matching runs retain the ticket and the last successful run is the sho
   expect(r.runs()).toHaveLength(2)
   expect(r.runs().every((run) => run.ticketId === r.event.ticket.id)).toBe(true)
   expect(r.runs().find((run) => run.id === id)?.workflowId).toBe(r.workflows.list().at(-1)!.id)
+})
+
+test.each(['same', 'different'])('a running workflow skips another event for the %s ticket', (which) => {
+  const r = rig()
+  const start = n('start', 'trigger.ticket', { event: 'created', autoTransition: false })
+  const nodes = [start, n('check', 'human.check', { prompt: 'Continue?' })]
+  const edges = [e('start', 'check')]
+  r.add(nodes, edges)
+  r.add(nodes, edges, 'member', 'm1')
+  const ticket = r.ticket()
+  r.fire({ kind: 'created', ticket })
+  const initial = r.runs()
+  expect(initial).toHaveLength(2)
+  const next = { kind: 'created' as const, ticket: which === 'same' ? ticket : r.ticket({ id: 'k2', number: 8 }) }
+  expect(r.fire(next)).toBeNull()
+  expect(r.runs()).toEqual(initial)
+
+  const first = r.workflows.list()[0]!.id
+  r.engine.cancel(initial.find((run) => run.workflowId === first)!.id)
+  const id = r.fire(next)
+  expect(r.runs()).toHaveLength(3)
+  expect(r.runs().find((run) => run.id === id)).toMatchObject({ workflowId: first, ticketId: next.ticket.id })
 })
 
 test.each([0, 1])('failure starting workflow %i leaves the other match linked', (failed) => {
