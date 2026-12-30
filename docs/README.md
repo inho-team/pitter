@@ -11,7 +11,7 @@ A workflow can start on a schedule or when a ticket changes status. Use a review
 - [Choose which agents appear in the start menu](start-agent-menu.md).
 - [Look up sources for an answer](knowledge-lookup.md) or [connect Google Calendar](google-calendar.md).
 - [Review video edits in Studio](studio-agents.md) or [render prepared scenes and narration](../packages/video-engine/README.md).
-- [Connect an external assistant](external-assistants.md) or [test experimental team runs](team-runs.md).
+- [Connect Pickle, Muse, Dots or another assistant](external-assistants.md) or [test experimental team runs](team-runs.md).
 - [Export a private copy of your chats](chat-export.md) or [check app permissions](app-permissions.md).
 - [Resume a goal](goals.md) or [inspect file checkpoints](checkpoints.md).
 - [Review a pasted MCP server](mcp-server-review.md) and check [human approval rules](superpowers/specs/2026-12-27-human-approvals.md).

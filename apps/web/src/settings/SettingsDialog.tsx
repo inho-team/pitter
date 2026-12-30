@@ -2,6 +2,7 @@ import { TrendsPanel } from './TrendsPanel.js'
 import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { UsageHistory } from './UsageHistory.js'
+import { Assistants } from './Assistants.js'
 import { AutomationIntro } from './AutomationPanel.js'
 import { ChatPermissionsPanel } from './ChatPermissionsPanel.js'
 import { EmulatorPanel } from './EmulatorPanel.js'
@@ -193,6 +194,7 @@ function SettingsPages({
         {section === 'advanced' && <Advanced />}
         {section === 'guide' && props.local && <FirstChat {...props} />}
         {section === 'mobileAccess' && props.local && <MobileAccess client={props.client} />}
+        {section === 'integrations' && props.local && <Assistants client={props.client} hosts={hosts} />}
         {section === 'general' && props.store && <MaintenanceCards store={props.store} settings onClose={onClose} />}
         {section === 'general' && <General {...props} />}
         {section === 'terminal' && <TerminalSettings />}

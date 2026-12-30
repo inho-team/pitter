@@ -2,6 +2,38 @@
 
 [Documentation](README.md) · [Work with a bot](README.md#work-with-a-bot)
 
+Ask an assistant you already use to hand work to a Pitter bot. Connect Pickle, Muse or Dots in Settings. For another service, or your own automation, [use a relay](#enable-a-relay).
+
+## Connect Pickle, Muse or Dots
+
+You need [Tailscale](https://tailscale.com/kb/1223/funnel) on the computer that runs Pitter, signed in and with Funnel allowed for that computer.
+
+1. Open **Settings** > **Integrations** > **AI assistants**. On a phone, open **Phone access** and unlock it.
+2. Turn on **Let connected assistants reach this computer**. The address opens when you connect the first assistant.
+3. Choose the assistant and a project, then select **Connect assistant**.
+4. Follow the steps on the screen. Pickle and Muse need the key, which is shown once. ChatGPT signs in on a page that asks for a code from Pitter.
+
+Then ask the assistant to start a task, check on it or pass on your answer. Pitter does not notify it, so ask when you want news.
+
+- Tasks run with Codex in the project you chose, in read-only mode. Approvals stay in Pitter. An assistant can answer a bot's question but cannot approve anything.
+- Each connection sees only the tasks it started.
+- One task works in a project folder at a time. Later ones show as `queued` until it finishes. Assistants can have four unfinished tasks on a computer, and a fifth one fails to start.
+- **Disconnect** ends access at once. Work that already started stays in Pitter.
+
+The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. If anything else uses Tailscale port 10000, Pitter leaves it alone and says so.
+
+| Request | Body | Result |
+| --- | --- | --- |
+| `POST /v1/tasks` | `request`, optional `title` and `request_id` | Starts a task. Repeating a `request_id` returns the same task. |
+| `GET /v1/tasks` | | Lists the 20 latest tasks. |
+| `GET /v1/tasks/<task_id>` | | Shows one task, with its `question` when it has one. |
+| `POST /v1/tasks/<task_id>/answer` | `answer` | Answers the question that was last read. |
+| `POST /mcp` | MCP JSON-RPC | Offers `start_task`, `list_tasks`, `get_task` and `answer_question`. |
+
+Send `Authorization: Bearer <key>` with each request. We have not yet confirmed with real accounts that a Dot can use a custom MCP server, or that each service accepts port 10000.
+
+## Use a relay
+
 Use a relay to pass requests from an external assistant to Pitter. Adapters are off by default. See the [approval rules](superpowers/specs/2026-12-27-human-approvals.md) for decisions that require the app. Use a trusted relay that holds the paired device credential. Never give this credential to a model or an untrusted mini-app. A paired device has access to other Pitter APIs. Keep the HMAC key separate from the device credential.
 
 ## Enable a relay

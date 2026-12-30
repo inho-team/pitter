@@ -27,6 +27,8 @@ export type Props = {
     | 'devices'
     | 'daemon'
     | 'cliDevices'
+    | 'assistants'
+    | 'tree'
     | 'unlock'
     | 'computer'
     | 'speech'
