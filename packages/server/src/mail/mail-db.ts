@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { MailRow } from '@pitter/protocol/mail'
 
 const FORMAT = 1
+const accountIndex = 'CREATE INDEX IF NOT EXISTS messages_account_at ON messages(account, at DESC, uid DESC)'
 
 export type CachedRow = Omit<MailRow, 'id' | 'accountId'> & { uid: number }
 export type Position = { at: number; accountId: string; uid: number }
@@ -82,13 +83,15 @@ export class MailDb {
   /** Newest first. Continues after `before`, so new mail neither repeats nor skips a row. */
   page(limit: number, accountId?: string, before?: Position): ListedRow[] {
     const { at, accountId: account, uid } = before ?? { at: Number.MAX_SAFE_INTEGER, accountId: '', uid: 0 }
+    const filter = accountId === undefined ? '' : 'm.account = ? AND '
+    const params = accountId === undefined ? [] : [accountId]
     return this.db
       .prepare(
         `SELECT m.*, b.validity FROM messages m JOIN boxes b ON b.account = m.account
-         WHERE (?1 IS NULL OR m.account = ?1) AND (m.at, m.account, m.uid) < (?2, ?3, ?4)
-         ORDER BY m.at DESC, m.account DESC, m.uid DESC LIMIT ?5`,
+         WHERE ${filter}(m.at, m.account, m.uid) < (?, ?, ?)
+         ORDER BY m.at DESC, m.account DESC, m.uid DESC LIMIT ?`,
       )
-      .all(accountId ?? null, at, account, uid, limit)
+      .all(...params, at, account, uid, limit)
       .map((r) => ({
         accountId: r.account as string,
         validity: r.validity as string,
@@ -138,9 +141,18 @@ export class MailDb {
         chmodSync(this.file, 0o600)
         db = this.connect()
         const { user_version: format } = db.prepare('PRAGMA user_version').get()!
-        if (format === FORMAT && db.prepare('PRAGMA quick_check').get()!.quick_check === 'ok') return db
-      } catch {
-        // Broken. It is made again below.
+        if (format === FORMAT && db.prepare('PRAGMA quick_check').get()!.quick_check === 'ok') {
+          // Upgrade existing caches without changing their row format.
+          db.exec(accountIndex)
+          return db
+        }
+      } catch (error) {
+        // Only rebuild for SQLITE_CORRUPT or SQLITE_NOTADB. A busy or full disk must not erase mail.
+        const code = (error as { errcode?: number }).errcode
+        if (code === undefined || ![11, 26].includes(code & 0xff)) {
+          db?.close()
+          throw error
+        }
       }
       db?.close()
     }
@@ -154,6 +166,7 @@ export class MailDb {
         subject TEXT NOT NULL, unread INTEGER NOT NULL, attachments INTEGER NOT NULL, PRIMARY KEY (account, uid)
       ) WITHOUT ROWID;
       CREATE INDEX messages_at ON messages(at DESC, account DESC, uid DESC);
+      ${accountIndex};
       PRAGMA user_version = ${FORMAT};
     `)
     return db

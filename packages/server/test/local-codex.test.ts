@@ -1,3 +1,4 @@
+import { CodexItems } from '../src/agents/local-codex-items.js'
 import { EventEmitter } from 'node:events'
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -227,4 +228,45 @@ test('does not retry a lost submission', async () => {
   await expect(f.run(() => f.stdout.end())).rejects.toThrow()
   expect(f.messages.filter((m) => m.method === 'turn/start')).toHaveLength(1)
   expect(launch).toHaveBeenCalledTimes(1)
+})
+
+test('large patch and shell snapshots distinguish equal-length changes from repeated deliveries', () => {
+  const { turn } = fixture()
+  const items = new CodexItems(turn, 'thread', 'turn')
+  const prefix = 'x'.repeat(256 * 1024)
+  const patch = (end: string) =>
+    items.receive('item/fileChange/patchUpdated', { itemId: 'edit', changes: [{ path: 'file', diff: prefix + end }] })
+  const shell = (method: string, end: string, status: string) =>
+    items.receive(method, {
+      item: { type: 'commandExecution', id: 'cmd', command: 'example', aggregatedOutput: prefix + end, status },
+    })
+  const stringify = vi.spyOn(JSON, 'stringify')
+  try {
+    patch('a')
+    patch('a')
+    patch('b')
+    patch('b')
+    shell('item/started', 'a', 'inProgress')
+    shell('item/completed', 'b', 'inProgress')
+    shell('item/completed', 'b', 'completed')
+    items.receive('item/started', { item: { type: 'commandExecution', id: 'state', status: 'inProgress' } })
+    items.receive('item/completed', { item: { type: 'commandExecution', id: 'state', status: 'completed' } })
+    expect(stringify.mock.calls.some(([value]) => value?.name === 'Edit' || value?.name === 'Shell')).toBe(false)
+  } finally {
+    stringify.mockRestore()
+  }
+  expect(
+    turn.item.mock.calls.map(([item]) => [
+      item.revision,
+      item.tool?.name,
+      (item.tool?.output ?? item.tool?.input)?.slice(-1),
+    ]),
+  ).toEqual([
+    [1, 'Edit', 'a'],
+    [2, 'Edit', 'b'],
+    [1, 'Shell', 'a'],
+    [2, 'Shell', 'b'],
+    [1, 'Shell', ''],
+    [2, 'Shell', ''],
+  ])
 })
