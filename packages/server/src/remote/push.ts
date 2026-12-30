@@ -11,7 +11,7 @@ import {
 } from '@pitter/protocol'
 import { pushJson, pushKeys } from './push-content.js'
 import type { Context, Hono } from 'hono'
-import { NativePush, type AppSub, type Post, type Sent } from './native-push.js'
+import { NativePush, type AppSub, type NativeAlert, type NativeDismiss, type Post, type Sent } from './native-push.js'
 import type { Store } from '../storage/store.js'
 import type { SecretBox } from '../shared/secret-box.js'
 import { encryptPayload, generateVapidKeys, vapidAuth, type VapidKeys } from './web-push.js'
@@ -23,6 +23,7 @@ const isApp = (s: Sub): s is AppSub => 'platform' in s
 export type PushOptions = {
   store: Pick<Store, 'getSetting' | 'setSetting' | 'pushSubscriptions'>
   box?: SecretBox
+  approvalPending?: (id: string) => boolean
   fetch?: typeof globalThis.fetch
   /** Folder of the keys used to send to the phone app. The user puts the keys there. */
   keyDir: string
@@ -82,15 +83,17 @@ export class PushService {
   private readonly fetch: typeof globalThis.fetch
   private readonly now: () => number
   private readonly native: NativePush
+  private readonly notifications = new Map<string, Set<AppSub>>()
 
   constructor(private readonly o: PushOptions) {
     this.fetch = o.fetch ?? globalThis.fetch
     this.now = o.now ?? Date.now
     this.native = new NativePush({
       keyDir: o.keyDir,
+      approvalPending: o.approvalPending,
       now: this.now,
-      ...(o.apns ? { apns: o.apns } : {}),
-      ...(o.fetch ? { fetch: o.fetch } : {}),
+      apns: o.apns,
+      fetch: this.fetch,
     })
     const saved = o.store.getSetting<StoredKeys | undefined>(setting, undefined)
     const source = saved === undefined ? (temporary.get(o.store) ?? generateVapidKeys()) : saved
@@ -136,6 +139,14 @@ export class PushService {
     if (this.replace(before, next)) this.keys = keys
   }
 
+  private forgetSubscription(deviceId: string): void {
+    const sub = this.subs.get(deviceId)
+    if (!sub || !isApp(sub)) return
+    for (const [id, recipients] of this.notifications) {
+      if (recipients.delete(sub) && !recipients.size) this.notifications.delete(id)
+    }
+  }
+
   publicKey(): string {
     return this.publicPart
   }
@@ -159,12 +170,14 @@ export class PushService {
   subscribe(deviceId: string, input: PushSubscribeInput | AppPushInput): void {
     const s: Sub = { ...input, deviceId, createdAt: this.now() }
     this.o.store.pushSubscriptions.save(deviceId, s, s.createdAt)
+    this.forgetSubscription(deviceId)
     this.subs.set(deviceId, s)
   }
 
   unsubscribe(deviceId: string): void {
     if (!this.subs.has(deviceId)) return
     this.o.store.pushSubscriptions.delete(deviceId)
+    this.forgetSubscription(deviceId)
     this.subs.delete(deviceId)
   }
 
@@ -175,14 +188,32 @@ export class PushService {
 
   /** Sends to every subscription (or only the `only` device). A slow device does not hold up the others. */
   async send(
-    alert: Alert,
+    alert: NativeAlert,
     opts: { only?: string; timeoutMs?: number; accept?: (device: string) => boolean } = {},
   ): Promise<void> {
     const targets = [...this.subs.values()].filter(
       (s) => (!opts.only || s.deviceId === opts.only) && (!opts.accept || opts.accept(s.deviceId)),
     )
     const timeoutMs = opts.timeoutMs ?? 10_000
-    await Promise.all(targets.map((s) => (isApp(s) ? this.app(s, alert, timeoutMs) : this.one(s, alert, timeoutMs))))
+    const id = alert.notificationId
+    const recipients = id ? new Set(targets.filter(isApp)) : undefined
+    if (id && recipients?.size) {
+      // Snapshot before any asynchronous send. Bound IDs that never receive a view.
+      this.notifications.set(id, recipients)
+      if (this.notifications.size > 1000) this.notifications.delete(this.notifications.keys().next().value!)
+    }
+    await Promise.all(
+      targets.map((s) => (isApp(s) ? this.app(s, alert, timeoutMs, recipients) : this.one(s, alert, timeoutMs))),
+    )
+  }
+
+  async dismiss(notificationId: string): Promise<void> {
+    const recipients = this.notifications.get(notificationId)
+    if (!recipients) return
+    this.notifications.delete(notificationId)
+    const targets = [...recipients]
+    recipients.clear()
+    await Promise.all(targets.map((s) => this.app(s, { kind: 'dismiss', notificationId }, 10_000)))
   }
 
   /** Sends a test notification to the app and returns the result. */
@@ -197,12 +228,25 @@ export class PushService {
     return this.one(s, { kind: 'test', tag: 'krill-test' }, 10_000)
   }
 
-  private async app(s: AppSub, alert: Alert, timeoutMs: number): Promise<Sent> {
-    const r = await this.native.send(s, alert, timeoutMs)
+  private async app(
+    s: AppSub,
+    alert: NativeAlert | NativeDismiss,
+    timeoutMs: number,
+    recipients?: Set<AppSub>,
+  ): Promise<Sent> {
+    const r = await this.native.send(
+      s,
+      alert,
+      timeoutMs,
+      () => this.subs.get(s.deviceId) === s && (!recipients || recipients.has(s)),
+    )
     if (r.kind === 'gone') {
-      this.o.log(`app notification registration expired, deleting it (${s.platform})`)
       const now = this.subs.get(s.deviceId)
-      if (now && isApp(now) && now.token === s.token) this.unsubscribe(s.deviceId)
+      if (now === s) {
+        if (r.invalidatedAt !== undefined && now.createdAt > r.invalidatedAt) return r
+        this.o.log(`app notification registration expired, deleting it (${s.platform})`)
+        this.unsubscribe(s.deviceId)
+      }
     } else if (r.kind === 'failed') this.o.log(`could not send app notification (${s.platform}): ${r.why}`)
     return r
   }

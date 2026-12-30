@@ -40,6 +40,10 @@ export class Approvals {
     receive(this.pending())
     return () => this.listeners.delete(receive)
   }
+  isPending(id: string): boolean {
+    const entry = this.entries.get(id)
+    return !!entry && Date.now() < entry.request.expiresAt
+  }
   private pending() {
     return Array.from(this.entries.values(), (e) => e.request)
   }
