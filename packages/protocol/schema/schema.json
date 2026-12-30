@@ -8859,6 +8859,45 @@
       {
         "type": "object",
         "properties": {
+          "action": { "type": "string", "const": "readAsset" },
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^Assets\\/[^\\\\]+\\.(cs|json|asmdef|txt)$"
+          }
+        },
+        "required": ["action", "path", "asset"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "patchAsset" },
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^Assets\\/[^\\\\]+\\.(cs|json|asmdef|txt)$"
+          },
+          "patch": {
+            "type": "object",
+            "properties": {
+              "before": { "type": "string", "maxLength": 262144 },
+              "after": { "type": "string", "maxLength": 262144 }
+            },
+            "required": ["before", "after"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["action", "path", "asset", "patch"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
           "action": { "type": "string", "enum": ["detect", "status", "compile", "console", "shot", "hierarchy"] },
           "path": { "type": "string", "minLength": 1, "maxLength": 1024 }
         },

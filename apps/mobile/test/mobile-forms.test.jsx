@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React from 'react'
+import React, { act } from 'react'
 import { expect, test, vi } from 'vitest'
 import { advance, Box, button, click, content, Empty, input, render, route, router, type } from './native'
 import { connection } from './chat-native'
@@ -106,22 +106,40 @@ test('admin lock removes device details and returns to the PIN form', async () =
   const { unlock } = await import('../src/state/admin')
   const admin = {
     status: async () => ({ pinSet: true, pinLocked: false, triesLeft: 5 }),
-    devices: async () => [{ id: 'phone', name: 'Test phone' }],
+    devices: vi.fn(async () => [{ id: 'phone', name: 'Test phone' }]),
     remote: async () => ({ enabled: true, tailscale: 'on' }),
     lock: vi.fn(async () => {}),
   }
   vi.spyOn(api, 'admin').mockReturnValue(admin)
   vi.doMock('../src/ui/app-lock', () => ({ LockedDoor: Box }))
   const { default: Admin } = await import('../app/admin')
+  const previous = connection.live
+  const followers = new Set()
+  connection.live = {
+    ...previous,
+    join(follower) {
+      followers.add(follower)
+      return () => followers.delete(follower)
+    },
+  }
   unlock.put({ token: 'unit', expiresAt: Date.now() + 60000 })
   try {
     await render(<Admin />)
     expect(content()).toContain('Test phone')
+    admin.devices.mockResolvedValueOnce([{ id: 'tablet', name: 'Test tablet' }])
+    await act(async () => {
+      for (const follower of followers) follower.receive({ v: 1, type: 'devices.changed', devices: [] })
+    })
+    expect(content()).toContain('Test tablet')
+    expect(content()).not.toContain('Test phone')
     await click('admin.lock')
     expect(admin.lock).toHaveBeenCalledOnce()
-    expect(content()).not.toContain('Test phone')
+    expect(content()).not.toContain('Test tablet')
     expect(input('admin.pin').value).toBe('')
+    await render(null)
+    expect(followers.size).toBe(0)
   } finally {
+    connection.live = previous
     unlock.clear()
   }
 })

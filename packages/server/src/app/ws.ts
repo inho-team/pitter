@@ -1,4 +1,5 @@
 import { TerminalChat } from './terminal-chat.js'
+import { watchDevices } from '../remote/remote.js'
 import { screenAttention } from './attention-ws.js'
 import type { WsOptions, WsIdentity } from './ws-options.js'
 import type { IncomingMessage } from 'node:http'
@@ -45,6 +46,19 @@ function checkTerminalAccess(opts: WsOptions, who: WsIdentity, m: ClientMessage,
     control.observer({ hostId: m.hostId, terminalId: m.terminalId }) &&
     !observerAllowed.has(m.type)
   )
+}
+
+function subscribeConnections(opts: WsOptions, device: boolean, send: (m: ServerMessage) => void) {
+  const stopDevices = opts.remote && watchDevices(opts.remote, device, send)
+  const onConnections = () => send({ v: 1, type: 'connections.changed' })
+  opts.connections?.on('changed', onConnections)
+  const onTransfers = () => send({ v: 1, type: 'transfers.changed' })
+  opts.transfers?.on('changed', onTransfers)
+  return () => {
+    stopDevices?.()
+    opts.connections?.off('changed', onConnections)
+    opts.transfers?.off('changed', onTransfers)
+  }
 }
 
 function subscribeTeams(teams: WsOptions['teams'], send: (m: ServerMessage) => void) {
@@ -184,10 +198,7 @@ export function createWsHandler(opts: WsOptions) {
     scenes?.on('scenes', onScenes)
     const onKnowledge = (m: KnowledgeServerMessage) => send(m)
     knowledge?.on('knowledge', onKnowledge)
-    const onConnections = () => send({ v: 1, type: 'connections.changed' })
-    opts.connections?.on('changed', onConnections)
-    const onTransfers = () => send({ v: 1, type: 'transfers.changed' })
-    opts.transfers?.on('changed', onTransfers)
+    const stopConnections = subscribeConnections(opts, device, send)
     const mail = device ? undefined : opts.mail
     const onMail = () => send({ v: 1, type: 'mail.changed' })
     mail?.on('changed', onMail)
@@ -268,8 +279,7 @@ export function createWsHandler(opts: WsOptions) {
       video?.off('video', onVideo)
       scenes?.off('scenes', onScenes)
       knowledge?.off('knowledge', onKnowledge)
-      opts.connections?.off('changed', onConnections)
-      opts.transfers?.off('changed', onTransfers)
+      stopConnections()
       mail?.off('changed', onMail)
       computer?.off('computer', onComputer)
       opts.hosts.off('hosts', onHosts)

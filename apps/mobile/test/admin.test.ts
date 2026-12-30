@@ -1,5 +1,6 @@
+import { Live } from '../src/state/live'
 import { expect, test } from 'vitest'
-import { isPin, lockView, Unlock } from '../src/state/admin'
+import { isPin, lockView, Unlock, watchRegistrations } from '../src/state/admin'
 
 test('a PIN is only 6–12 digits', () => {
   expect(['123456', '123456789012'].map(isPin)).toEqual([true, true])
@@ -27,4 +28,20 @@ test('drops an unlock without using it from just before it ends', () => {
   u.put({ token: 'n', expiresAt: 61_000 })
   u.clear()
   expect(u.token()).toBeUndefined()
+})
+
+test('device changes refresh only while unlocked and subscribed', () => {
+  const lock = new Unlock(() => 0)
+  const live = new Live()
+  let reads = 0
+  const leave = watchRegistrations(live, lock, () => reads++)
+  const notify = () => live.receive({ v: 1, type: 'devices.changed', devices: [] })
+  notify()
+  expect(reads).toBe(0)
+  lock.put({ token: 't', expiresAt: 60000 })
+  notify()
+  expect(reads).toBe(1)
+  leave()
+  notify()
+  expect(reads).toBe(1)
 })

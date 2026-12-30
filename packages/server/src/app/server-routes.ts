@@ -126,6 +126,7 @@ export function createServerRoutes(
   lock.onReset = () => void lentTabs.giveBackAll()
   const wsDeps = {
     ...(tools.homes ? { homes: tools.homes } : {}),
+    remote,
     leases: flows.leases,
     approvals,
     hosts,
