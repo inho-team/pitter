@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { looksSecret, TaskAnswer, TaskRequest, type CliTask, type TaskEvent, type TaskStatus } from '@pitter/protocol'
+import { LookupError } from '../shared/errors.js'
 import type { CliTasks } from '../tasks/cli-tasks.js'
 import type { TicketsService } from '../teams/tickets.js'
 import type { ExternalAssistantAdapter } from './adapter.js'
@@ -140,18 +141,28 @@ export class AssistantService {
       return { accepted: false, event }
     const row = this.store.row(a.taskId)!
     this.busy.add(a.taskId)
+    let delivered = false
     try {
       const task = await this.tasks.send(
         'tk_' + row.internal,
         { from, requestId: a.questionId, body: this.block({ clarification: a.answer }) },
         { ...this.caller, questionVersion: row.version! },
       )
+      delivered = true
       return { accepted: true, event: this.record(row, task) }
-    } catch {
-      return {
-        accepted: false,
-        event: this.store.append(a.taskId, { status: 'needs_input', summary: 'Check delivery in Pitter.' }),
+    } catch (error) {
+      // Match CliTasks.send's definite refusal rule. Keep the original question ID for deduplication.
+      if (!delivered && error instanceof LookupError && error.status !== 504) {
+        this.store.release(a.taskId, a.questionId)
+        return { accepted: false, event, message: 'Answer not sent. Check the current question and try again.' }
       }
+      return delivered
+        ? { accepted: true, event: undefined }
+        : {
+            accepted: false,
+            event: undefined,
+            message: 'Delivery is uncertain. Check the chat in Pitter before trying again.',
+          }
     } finally {
       this.busy.delete(a.taskId)
     }

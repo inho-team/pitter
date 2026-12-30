@@ -64,6 +64,7 @@ export function createServerWorkflows(
     log,
   })
   const push = new PushService({
+    approvalPending: (id) => approvals.isPending(id),
     store,
     box: opts.secrets,
     keyDir: join(opts.dataDir, 'push-keys'),
