@@ -1,6 +1,10 @@
 import type { DeviceHandlers, DeviceConnection, ScreenHandlers, ScreenConnection } from '@pitter/app-core/streams'
 import type {
   AdminLockStatus,
+  AssistantAccess,
+  AssistantApprovalCode,
+  AssistantConnectionAdded,
+  AssistantConnectionInput,
   CliDevice,
   CliInstall,
   CliUpdates,
@@ -92,6 +96,15 @@ export interface HostsClient {
     /** Lets it start agents and use terminals beyond its own device. */
     setEverywhere(hostId: string, on: boolean): Promise<void>
     revoke(hostId: string): Promise<void>
+  }
+  /** Assistants such as Pickle that hand work to bots from outside. */
+  assistants: {
+    status(opts?: { quiet?: boolean }): Promise<AssistantAccess>
+    enable(on: boolean): Promise<AssistantAccess>
+    connect(input: AssistantConnectionInput): Promise<AssistantConnectionAdded>
+    /** The code to type on the approval page of an assistant that signs in without a key. */
+    code(id: string): Promise<AssistantApprovalCode>
+    disconnect(id: string): Promise<void>
   }
   /** App control: answers cards and stops. The changed list arrives as computer.changed. The admin lock applies to per-device settings. */
   computer: {

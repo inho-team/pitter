@@ -17,6 +17,7 @@ export function hosts(
   | 'adminLock'
   | 'unlock'
   | 'cliDevices'
+  | 'assistants'
   | 'computer'
   | 'worktrees'
 > {
@@ -88,6 +89,16 @@ export function hosts(
       },
       revoke: async (id) => {
         await ctx.admin(`${ctx.host(id)}/cli`, { method: 'DELETE' })
+      },
+    },
+    assistants: {
+      status: (o) => ctx.admin('/api/v1/assistant-connections', {}, o),
+      enable: (enabled) =>
+        ctx.admin('/api/v1/assistant-connections', { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+      connect: (input) => ctx.admin('/api/v1/assistant-connections', { method: 'POST', body: JSON.stringify(input) }),
+      code: (id) => ctx.admin(`/api/v1/assistant-connections/${encodeURIComponent(id)}/code`, { method: 'POST' }),
+      disconnect: async (id) => {
+        await ctx.admin(`/api/v1/assistant-connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
       },
     },
     computer: {

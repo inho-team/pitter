@@ -34,7 +34,7 @@ const ALLOWED = {
   kibitzer: ['teams', 'tasks', 'channels'],
   workflows: ['teams', 'projects'],
   tasks: ['hosts', 'callers', 'agents', 'teams'],
-  'external-assistants': ['tasks', 'teams'],
+  'external-assistants': ['tasks', 'teams', 'remote'],
   channels: ['hosts', 'callers', 'tasks', 'workflows', 'teams', 'agents', 'projects'],
   schedule: ['hosts'],
   remote: [],

@@ -84,7 +84,13 @@ export function createServerTools(
     if (!isPitterTerminal(terminalId) && cols && rows) relay.size(hostId, terminalId, cols, rows)
   })
   const pitterPorts = () =>
-    [port(), opts.externalPort ?? 47801, opts.cloudflarePort ?? 47802, opts.cliPort ?? 47803].filter((p) => p > 0)
+    [
+      port(),
+      opts.externalPort ?? 47801,
+      opts.cloudflarePort ?? 47802,
+      opts.cliPort ?? 47803,
+      opts.assistantPort ?? 47804,
+    ].filter((p) => p > 0)
   const { browserRoutes, forwards } = deviceRoutes(hosts, deps, () => [...pitterPorts(), ...listeningPorts()])
   const browser = new BrowserService({
     memoryPolicy: () => readSettings(store),
