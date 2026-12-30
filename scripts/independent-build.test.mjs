@@ -79,6 +79,13 @@ test('rejects imports, archive downloads and renamed helpers', () => {
   checkContent('NOTICE.md', 'Orca historical attribution (MIT)')
 })
 
+test('experiments cannot rebuild or package the retired terminal host', () => {
+  const exclude = ['**/node_modules/**', '**/out/**', '**/target/**', '**/dist/**']
+  for (const file of globSync('spikes/**/*.{mjs,cjs,js,ts,rs,sh,ps1,cmd}', { exclude })) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /orca-terminal-host|KRILL_ORCA_CLONE/i, file)
+  }
+})
+
 test('installed CLI skills describe only supported providers and tools', () => {
   const root = 'packages/cli/src/skills'
   for (const file of readdirSync(root, { recursive: true })) {

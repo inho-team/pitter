@@ -2,12 +2,12 @@
 
 - Date: 2026-12-19
 - Design: [Windows terminal daemon design](../superpowers/specs/2026-12-19-krill-daemon-design.md), plan: [D0 plan](../superpowers/plans/2026-12-19-krill-daemon-d0.md)
-- Trial code: `spikes/d0-daemon/`, raw results: `spikes/d0-daemon/observed/windows-gates.jsonl`
+- Archived trial: [attribution](../../spikes/d0-daemon/NOTICE.md) and [raw results](../../spikes/d0-daemon/observed/windows-gates.jsonl). The current [Pitter daemon](../../packages/daemon/) uses node-pty.
 - Environment: Windows 11 build 26300.10251 (x64, 16GB memory), Windows PowerShell 5.1, no administrator rights, Smart App Control on
 
-## Verdict
+## Original verdict
 
-**We go with option A (TypeScript daemon + orca Rust host).** All 6 gates in design section 8 passed with the signed host from orca 1.4.314. There are two conditions.
+**The trial selected option A (TypeScript daemon + Orca Rust host).** All 6 gates in design section 8 passed with the signed host from orca 1.4.314. There are two conditions.
 
 1. **A signed host is required.** Smart App Control blocked a host we built ourselves.
 2. **The daemon must not be started inside an orca terminal.** Closing that terminal ended the daemon, the host and the shell together.
