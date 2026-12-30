@@ -10,9 +10,9 @@ To restore an installation, go to [Recover a previous version](#recover-a-previo
 2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, Expo version and Android version code. Run `node scripts/release-version.mjs check` to check them against the source file.
 3. Fetch the release tags and run `node scripts/release-version.mjs check vX.Y.Z` with the proposed tag. Both the version and the Android version code must increase. Run `pnpm check` and the platform tests, then commit the changes together for review.
 4. After approval, wait for CI on the reviewed main commit to succeed, then create and push the new tag at that commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
-5. Check the release notes and the four assets on GitHub Releases. Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
+5. Check the release notes and the four assets on GitHub Releases in both repositories (see [Public release repository](#public-release-repository)). Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
 
-The README points to [the latest stable release](https://github.com/inho-team/pitter/releases/latest). Preparing a version leaves that link unchanged. After publication, open it signed out, confirm the tag and compare the available files with the list above. Check the [website downloads](https://pitter.iknow.run/#get) against the same assets. Drafts and nightly prereleases must leave the stable download page unchanged.
+The README points to [the latest stable release](https://github.com/inho-team/pitter-releases/releases/latest). Preparing a version leaves that link unchanged. After publication, open it signed out, confirm the tag and compare the available files with the list above. Check the [website downloads](https://pitter.iknow.run/#get) against the same assets. Drafts and nightly prereleases must leave the stable download page unchanged.
 
 ### Verify publication
 
@@ -21,6 +21,14 @@ The stable and nightly jobs compare all four uploaded asset names and SHA-256 di
 The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Both tracks check the latest main push run of `ci.yml` for the exact release SHA before building. The run and all six jobs (`check`, `secrets`, `smoke`, `cargo-audit`, `video-engine` and `windows`) must succeed. Missing, skipped, pending and failed checks or an API error stop the build. Resolve the failure and rerun the release workflow against the same commit. A PR run alone cannot qualify a tag.
 
 As of 2026-12-28 the main ruleset requires only `smoke`. The proposed ruleset change in #613 adds `check` and `secrets` from GitHub Actions. Repository administrators must apply that change separately. See [CI measurements and operations](ci.md).
+
+## Public release repository
+
+The app, the README and the bug report form use [pitter-releases](https://github.com/inho-team/pitter-releases), which stays public when the source repository becomes private. The publish job uploads the same signed files to the source repository first and to `pitter-releases` second. Clients up to v0.6.2 only read the source repository, so they need one release published there before it becomes private. After that they cannot find updates and need a manual download.
+
+The job needs `PITTER_RELEASES_TOKEN` in the `desktop-update-signing` environment. Use a fine-grained token limited to `pitter-releases` with Contents read and write, and record its expiry date. The job stops before publishing anything if the token is missing. If the second upload fails, rerun only the failed job. It keeps the existing release and compares its files again.
+
+Public notes contain the signature and a changelog link. Generated notes stay in the source repository because they list internal pull requests. Update `CHANGELOG.md` in `pitter-releases` before pushing the tag.
 
 ## Verify the Windows hosting transition
 
@@ -38,6 +46,8 @@ Scheduled Nightly releases are off by default. After signing, notarization and p
 
 Nightly builds use the next patch version and the main commit timestamp as the prerelease suffix. Only the temporary desktop package changes. The release workflow grants write access to the publishing job. When updating an external Action, check the upstream release tag and update both the pinned 40-character commit SHA and the version comment.
 
+Each job in the release and Intel FFmpeg workflows has a time limit. The Intel Mac limits are 180 minutes because successful runs have taken up to 122. `nightly.yml` calls the release workflow and inherits its limits.
+
 ## Windows distribution
 
 GitHub Releases still distributes the unsigned NSIS installer. ZIP and NSIS retain self-update and the recovery steps below. The [Store validation build](windows-store/README.md) is an unsigned, remote-only AppX with placeholder identity. CI and stable releases keep it as a separate workflow artifact. Store installations will use Microsoft Store for updates and recovery. Never run an NSIS rollback over a Store installation.
@@ -54,7 +64,7 @@ If the app cannot open, follow these steps.
 
 1. Find the Pitter data directory at `~/Library/Application Support/Pitter` on macOS or `%APPDATA%\Pitter` on Windows. The pending target is in `pending-update.txt` until the first window loads and Pitter checks the running version. Find an earlier compatible version in the JSON history in `verified-release.txt`.
 2. Check the saved file with `shasum -a 256 "installer-path"` on macOS or `Get-FileHash -Algorithm SHA256 -LiteralPath 'installer-path'` in PowerShell. Compare the result with the value after `sha256:` in the entry's `digest`. Never run a file whose hash differs.
-3. If the installer is missing or the file or receipt is untrusted, get a known good installer and checksum from [official releases](https://github.com/inho-team/pitter/releases). Follow the platform instructions above.
+3. If the installer is missing or the file or receipt is untrusted, get a known good installer and checksum from [official releases](https://github.com/inho-team/pitter-releases/releases). Follow the platform instructions above.
 
 Turn off automatic downloads or return to Stable until a fix is available. Release managers should withdraw the affected release and publish a higher version. Pitter never downgrades automatically.
 

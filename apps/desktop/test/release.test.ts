@@ -19,7 +19,7 @@ test('keeps all feed pages on the fixed update endpoint even if the next link po
     fetch.mockResolvedValueOnce(Response.json([], { headers: { link: '<https://example.org/>; rel="next"' } }))
     fetch.mockResolvedValueOnce(Response.json([]))
     await releaseHistory()('0.9.9', 'stable', true)
-    const first = 'https://api.github.com/repos/inho-team/pitter/releases?per_page=100'
+    const first = 'https://api.github.com/repos/inho-team/pitter-releases/releases?per_page=100'
     expect(fetch.mock.calls.map(([url, options]) => [url, options?.redirect])).toEqual([
       [first, 'error'],
       [first + '&page=2', 'error'],
@@ -30,9 +30,9 @@ test('keeps all feed pages on the fixed update endpoint even if the next link po
 })
 
 test('only accepts installers for the exact public repository and tag', () => {
-  const url = 'https://github.com/inho-team/pitter/releases/download/v0.10.0/pitter-mac-arm64.dmg'
+  const url = 'https://github.com/inho-team/pitter-releases/releases/download/v0.10.0/pitter-mac-arm64.dmg'
   expect(mac()?.url).toBe(url)
-  for (const other of [url.replace('/pitter/', '/other/'), url.replace('v0.10.0', 'v0.11.0')])
+  for (const other of [url.replace('/pitter-releases/', '/pitter/'), url.replace('v0.10.0', 'v0.11.0')])
     expect(() => mac({ assets: [{ ...assets[0]!, browser_download_url: other }] })).toThrow('Invalid asset')
 })
 
@@ -107,7 +107,10 @@ test('the release matrix and both packagers agree with update assets', async () 
   expect(nightly).toContain('uses: ./.github/workflows/release.yml')
   expect(workflow).toContain('--prerelease')
   expect(workflow).toContain('--generate-notes')
-  expect(workflow.indexOf('gh release view "$TAG"')).toBeGreaterThan(workflow.indexOf('gh release create "$TAG"'))
+  // Compare the uploads after creating the release. An earlier lookup only keeps an existing release on a rerun.
+  const create = workflow.indexOf('gh release create "$TAG"')
+  expect(create).toBeGreaterThanOrEqual(0)
+  expect(workflow.indexOf('--json assets,isDraft')).toBeGreaterThan(create)
   expect(workflow).toContain('(.assets | length) == 4')
   expect(workflow).toContain('if [[ "$expected" != "$published" ]]')
   const builder = await read('../electron-builder.yml')

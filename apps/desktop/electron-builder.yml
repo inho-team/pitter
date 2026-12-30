@@ -15,6 +15,8 @@ files:
   - '!out/node/**'
   - '!out/knowledge/NOTICE.md'
   - '!out/mail/NOTICE.md'
+  # Source maps contain the original code. They stay in out/ for reading crash reports.
+  - '!out/**/*.map'
   - package.json
 extraResources:
   - from: ../../packages/game-unity/unity/Pitter.EditorBridge
@@ -32,6 +34,7 @@ extraResources:
     to: scrcpy/LICENSE.scrcpy
   - from: out/cli
     to: cli
+    filter: ['**/*', '!**/*.map']
   - from: out/daemon/daemon.mjs
     to: daemon/daemon.mjs
   - from: out/daemon/bin

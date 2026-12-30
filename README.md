@@ -17,14 +17,14 @@
   <a href="#english">English</a> · <a href="#다운로드와-설치">설치</a> · <a href="#첫-대화">첫 대화</a> · <a href="docs/README.md">문서</a> ·
   <a href="https://inho-team.github.io/pitter/?demo=1&amp;lang=ko">설치 없이 30초 체험하기</a> ·
   <a href="https://pitter.iknow.run">홈페이지</a> ·
-  <a href="https://github.com/inho-team/pitter/releases/latest">최신 릴리스</a> ·
+  <a href="https://github.com/inho-team/pitter-releases/releases/latest">최신 릴리스</a> ·
   <a href="docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md">모바일 앱 설계</a> ·
-  <a href="https://github.com/inho-team/pitter/issues">이슈</a>
+  <a href="https://github.com/inho-team/pitter-releases/issues">이슈</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/inho-team/pitter/actions/workflows/ci.yml"><img src="https://github.com/inho-team/pitter/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI 상태"></a>
-  <a href="https://github.com/inho-team/pitter/releases/latest"><img src="https://img.shields.io/github/v/release/inho-team/pitter?label=release" alt="최신 릴리스"></a>
+  <a href="https://github.com/inho-team/pitter-releases/releases/latest"><img src="https://img.shields.io/github/v/release/inho-team/pitter-releases?label=release" alt="최신 릴리스"></a>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ Pitter(피터)는 서버가 실행되는 컴퓨터에 대화와 설정을 저장
 
 ## 다운로드와 설치
 
-1. [최신 안정 버전](https://github.com/inho-team/pitter/releases/latest)의 **Assets**에서 아래 표에 맞는 파일과 `SHA256SUMS`를 받으세요. 목록에 없는 설치 파일은 해당 버전에서 제공하지 않습니다.
+1. [최신 안정 버전](https://github.com/inho-team/pitter-releases/releases/latest)의 **Assets**에서 아래 표에 맞는 파일과 `SHA256SUMS`를 받으세요. 목록에 없는 설치 파일은 해당 버전에서 제공하지 않습니다.
 2. 설치 파일의 SHA-256 값이 `SHA256SUMS`의 값과 일치하는지 확인하세요. 값이 다르면 설치하지 마세요.
 3. Mac에서는 DMG를 열고 Pitter를 응용 프로그램 폴더로 옮기세요. Windows에서는 EXE를 실행하세요. 서명되지 않은 설치 파일에는 Windows가 경고를 표시할 수 있습니다.
 
@@ -89,8 +89,8 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 ## 기여와 이슈
 
-- [버그 제보 양식](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml)에 버전, 운영체제, 화면, 재현 순서와 예상한 결과, 실제 결과를 적어 주세요. 본문과 첨부 파일에서 개인정보와 인증 정보를 지워 주세요.
-- [기능 제안](https://github.com/inho-team/pitter/issues/new)에는 하려는 일과 필요한 동작을 적어 주세요. 외부 기여자는 먼저 이슈로 변경을 제안하세요. 관리자가 해당 이슈에서 동의한 뒤에만 PR을 열어 주세요. [권리 유보 안내](RIGHTS.md)와 [기여 안내](docs/contributing.md)를 참고하세요.
+- [버그 제보 양식](https://github.com/inho-team/pitter-releases/issues/new?template=bug_report.yml)에 버전, 운영체제, 화면, 재현 순서와 예상한 결과, 실제 결과를 적어 주세요. 본문과 첨부 파일에서 개인정보와 인증 정보를 지워 주세요.
+- [기능 제안](https://github.com/inho-team/pitter-releases/issues/new)에는 하려는 일과 필요한 동작을 적어 주세요. 외부 기여자는 먼저 이슈로 변경을 제안하세요. 관리자가 해당 이슈에서 동의한 뒤에만 PR을 열어 주세요. [권리 유보 안내](RIGHTS.md)와 [기여 안내](docs/contributing.md)를 참고하세요.
 - [구현 계획](docs/superpowers/plans/)의 체크박스는 작성 당시의 기록입니다. [보안](docs/security-review/NOTICE.md), [릴리스](docs/release-compliance/NOTICE.md), [아키텍처](docs/architecture/NOTICE.md) 자료는 검토할 때 쓰는 참고 목록입니다. 감사 결과나 법률 의견을 제공하지 않습니다.
 
 ## 라이선스
@@ -118,7 +118,7 @@ Pitter lets you work with AI bots in chat. A bot is an agent with a name and a r
 
 ### Install the desktop app
 
-1. Find your [desktop installer](#다운로드와-설치) and `SHA256SUMS` under **Assets** in the [latest stable release](https://github.com/inho-team/pitter/releases/latest). Each release provides only the files listed there.
+1. Find your [desktop installer](#다운로드와-설치) and `SHA256SUMS` under **Assets** in the [latest stable release](https://github.com/inho-team/pitter-releases/releases/latest). Each release provides only the files listed there.
 2. Compare the installer's SHA-256 digest with its entry in `SHA256SUMS`. Stop if they differ.
 3. On macOS, open the DMG and drag Pitter to Applications. On Windows, run the EXE. Windows may warn you about an unsigned installer.
 
@@ -146,7 +146,7 @@ The [video engine](packages/video-engine/README.md) renders prepared scenes and 
 
 ### Reports and proposals
 
-Use the [bug form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
+Use the [bug form](https://github.com/inho-team/pitter-releases/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter-releases/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
 
 [Plans](docs/superpowers/plans/) record past work. The [review guides](docs/knowledge-lookup.md#review-guides) are checklists. They provide no audit results or legal opinions.
 
