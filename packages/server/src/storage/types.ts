@@ -25,6 +25,5 @@ export type Store = ReturnType<typeof repositories> &
     deleteDevice(id: string): void
     getSetting<T>(key: string, fallback: T): T
     setSetting(key: string, value: unknown): void
-    pruneSendReceipts(cutoff: number, active: string[], startupTime?: number): void
     close(): void
   }

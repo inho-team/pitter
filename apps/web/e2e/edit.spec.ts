@@ -1,33 +1,21 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { scratchCheckout } from './local-project.js'
 import { expect, test } from '@playwright/test'
-import { loadDevHost, prepareDevHome } from './orca/dev-hosts.js'
-import { raw } from './orca/raw.js'
-import { listWorktrees, orcaFiles, type OrcaConnection } from './orca/index.js'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
-// Checks M4 (editing) with a real server and orca. Changes only files in the test worktree.
+// Checks M4 (editing) with a real server. Changes only files in the test worktree.
 const hostName = process.env.PITTER_E2E_HOST
 test.skip(!hostName, 'Skipped without PITTER_E2E_HOST')
 test.setTimeout(120_000)
 test.use({ actionTimeout: 30_000 })
 
-let conn: OrcaConnection
-let wt: string
+let folder: string
 test.beforeAll(async () => {
-  prepareDevHome()
-  conn = loadDevHost(hostName!)
-  const found = (await listWorktrees(conn)).worktrees.find(
-    (w) => !w.isMain && w.path.replace(/\\/g, '/').split('/').at(-1)!.startsWith(E2E_SCRATCH),
-  )
-  if (!found) throw new Error('No test worktree')
-  wt = found.id
+  folder = (await scratchCheckout()).path
 })
-const at = (relativePath: string) => ({ worktree: `id:${wt}`, expectedExecutionHostId: 'local', relativePath })
-/** Writes from outside, as if an agent had edited the file. */
-const put = async (path: string, text: string) => {
-  await raw(conn, 'files.delete', at(path))
-  await raw(conn, 'files.writeBase64', { ...at(path), contentBase64: Buffer.from(text).toString('base64') })
-}
-const disk = async (path: string) => (await orcaFiles.read(conn, wt, path)).content
+const put = (file: string, text: string) => writeFile(join(folder, file), text)
+const disk = (file: string) => readFile(join(folder, file), 'utf8')
 
 test('saves without overwriting a file an agent edited at the same time', async ({ page }) => {
   await put('note.txt', 'first\r\n')
@@ -58,7 +46,6 @@ test('saves without overwriting a file an agent edited at the same time', async 
 })
 
 test('finds a created file by content, goes to that line, then moves and deletes it', async ({ page }) => {
-  await raw(conn, 'files.delete', { ...at('made'), recursive: true })
   await page.goto(E2E_URL)
   await page.locator('[data-kind="worktree"]', { hasText: E2E_SCRATCH }).first().click({ timeout: 20_000 })
   await page.getByRole('tab', { name: 'Files' }).click()

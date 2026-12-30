@@ -1,12 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OrcaRpcError } from '../src/orca/client.js'
-import type { RemoteStatus } from '@pitter/protocol'
+import { createCliRoutes, type CliServices } from '../src/cli/cli-access.js'
 import { expect, test } from 'vitest'
-import { startPitterServer } from '../src/index.js'
-import { agent, at, cleanup, down, failure, fakeDeps, from, repo, rig, wt } from './cli-fixture.js'
-import { TOKEN } from './helpers.js'
+import { agent, at, down, failure, from, repo, rig, wt } from './cli-fixture.js'
 
 test('the device list holds neither addresses nor the raw reason for a disconnect', async () => {
   const t = await rig([
@@ -14,7 +11,7 @@ test('the device list holds neither addresses nor the raw reason for a disconnec
     { name: 'mini', state: down },
   ])
   expect(t.lookup.hosts(t.lookup.local())).toEqual([
-    { id: t.ids[0], name: 'mac', isLocal: true, state: 'connected', appVersion: '1.4.310' },
+    { id: t.ids[0], name: 'mac', isLocal: true, state: 'connected' },
     { id: t.ids[1], name: 'mini', isLocal: false, state: 'disconnected' },
   ])
 })
@@ -29,7 +26,7 @@ test('merges the sessions of all devices, those that need a person first', async
         agent({ sessionId: 'new', updatedAt: 3 }),
       ],
     },
-    { name: 'mini', agents: [agent({ sessionId: null, status: 'attention', kind: 'terminal', updatedAt: 2 })] },
+    { name: 'mini', agents: [agent({ sessionId: 'waiting', status: 'attention', updatedAt: 2 })] },
   ])
   const r = await t.lookup.sessions({})
   expect(r.hosts).toEqual([
@@ -37,7 +34,7 @@ test('merges the sessions of all devices, those that need a person first', async
     { id: t.ids[1], name: 'mini' },
   ])
   expect(r.sessions.map((s) => [s.host, s.id])).toEqual([
-    ['mini', null],
+    ['mini', 'waiting'],
     ['mac', 'new'],
     ['mac', 'old'],
     ['mac', 'idle'],
@@ -64,14 +61,18 @@ test('tells which devices could not be read and why, and gives the rest', async 
     [
       { name: 'mac', agents: [agent()], truncated: true },
       { name: 'down', state: down },
-      { name: 'joining', state: { kind: 'connecting' } },
-      { name: 'silent', agents: () => new Promise<never>(() => undefined) },
-      { name: 'old', agents: () => Promise.reject(new OrcaRpcError('agent.list', 'method_not_found', 'x')) },
-      { name: 'bad', agents: () => Promise.reject(new OrcaRpcError('agent.list', 'busy', 'busy now')) },
-      { name: 'odd', agents: () => Promise.reject(new Error('connect ws://secret-address/6')) },
+      { name: 'joining', state: 'connecting' },
+      { name: 'silent' },
+      { name: 'odd' },
     ],
     50,
   )
+  const read = t.hosts.openAgents.bind(t.hosts)
+  t.hosts.openAgents = async (id) => {
+    if (id === t.ids[3]) return new Promise<never>(() => undefined)
+    if (id === t.ids[4]) throw new Error('connect ws://secret-address/6')
+    return read(id)
+  }
   const r = await t.lookup.sessions({})
   expect(r.sessions).toHaveLength(1)
   expect(r.hosts.map((h) => [h.name, h.error ?? h.truncated])).toEqual([
@@ -79,8 +80,6 @@ test('tells which devices could not be read and why, and gives the rest', async 
     ['down', 'Disconnected.'],
     ['joining', 'Still connecting.'],
     ['silent', 'Did not answer within 0.05 seconds.'],
-    ['old', 'orca does not know this lookup. Update orca on that device.'],
-    ['bad', 'agent.list: busy: busy now'],
     ['odd', 'Could not be read.'],
   ])
   expect(JSON.stringify(r) + t.logs.filter((l) => l.startsWith('lookup failed')).join()).not.toContain('secret-address')
@@ -92,7 +91,7 @@ test('fails when no device, or the given device, could be read', async () => {
   expect(await failure(t.lookup.worktrees({ host: t.ids[1]! }))).toMatchObject({ status: 502 })
   const all = await rig([
     { name: 'a', state: down },
-    { name: 'b', state: { kind: 'connecting' } },
+    { name: 'b', state: 'connecting' },
   ])
   expect(await failure(all.lookup.sessions({}))).toEqual({
     status: 502,
@@ -123,16 +122,15 @@ test('a device is chosen by ID or name, and the ID is required when names are th
   expect((await failure(t.lookup.sessions({ host: 'nope' }))).status).toBe(404)
 })
 
-test('the worktree list leaves out hidden repositories and filters by repository', async () => {
+test('the worktree list filters by repository', async () => {
   const t = await rig([
     {
       name: 'mac',
-      repos: [repo(), repo({ id: 'r2', name: 'docs' }), repo({ id: 'r3', name: 'old', hidden: true })],
+      repos: [repo(), repo({ id: 'r2', name: 'docs' })],
       worktrees: [
-        wt('/w/feat', { branch: 'feat/x' }),
+        wt('/w/feat', { branch: 'feat/x', displayName: 'feat/x' }),
         wt('/p/krill', { isMain: true, displayName: 'Main' }),
         wt('/p/docs', { id: 'r2::/p/docs', repoId: 'r2' }),
-        wt('/p/old', { id: 'r3::/p/old', repoId: 'r3' }),
       ],
     },
   ])
@@ -159,7 +157,7 @@ test('finds the deepest worktree that contains the current folder', async () => 
     {
       name: 'mac',
       local: true,
-      repos: [repo(), repo({ id: 'r3', hidden: true, name: 'old' })],
+      repos: [repo(), repo({ id: 'r3', name: 'old' })],
       worktrees: [
         wt('/p/krill'),
         wt('/p/krill/nested'),
@@ -179,7 +177,7 @@ test('finds the deepest worktree that contains the current folder', async () => 
   for (const p of ['/p/krill-old', '/p', '/'])
     expect(await failure(t.lookup.current(at(p), t.lookup.local()))).toEqual({
       status: 404,
-      message: 'The current folder is not a worktree managed by orca.',
+      message: 'Open the current folder in Pitter and try again.',
     })
   expect(await failure(t.lookup.current(at('/p/same'), t.lookup.local()))).toEqual({
     status: 400,
@@ -213,7 +211,7 @@ test('does not answer the outer worktree for a linked worktree that is not in th
   const t = await rig([{ name: 'mac', local: true, worktrees: [wt(root)] }])
   expect(await failure(t.lookup.current(at(join(scratch, 'src'), { linked: scratch }), t.lookup.local()))).toEqual({
     status: 404,
-    message: `The worktree of the current folder is not in orca's list (it may be hidden): ${scratch}`,
+    message: `Open this folder in Pitter and try again: ${scratch}`,
   })
   // A submodule or another repository kept inside belongs to the outer worktree.
   expect((await t.lookup.current(at(join(sub, 'src')), t.lookup.local())).path).toBe(root)
@@ -235,7 +233,7 @@ test('does not claim that the folder is unmanaged when the list was cut', async 
 
 test('finds my session by its first ID from before /clear, and says unknown when it does not know', async () => {
   const agents = [agent({ sessionId: 'first' }), agent({ sessionId: 'other' })]
-  const unknown = () => Promise.reject(new OrcaRpcError('agent.show', 'unknown', 'x'))
+  const unknown = () => Promise.reject(new Error('unknown'))
   const cleared = await rig([{ name: 'mac', local: true, agents, root: async (id) => (id === 'now' ? 'first' : id) }])
   expect((await cleared.lookup.sessions({ me: 'now' }, cleared.lookup.local())).self).toBe('first')
   expect((await cleared.lookup.session('other', undefined, 'now', cleared.lookup.local())).self).toBe('first')
@@ -273,7 +271,7 @@ test('a call from another device sees only that device as this computer', async 
   expect((await t.lookup.sessions({ me: 'now' }, mini)).self).toBe('first')
   // A hidden worktree is recognized from a listed path that goes through a link too.
   const hidden = { real: '/private/p/krill/.x/t/src', linked: '/private/p/krill/.x/t' }
-  expect((await failure(t.lookup.current(at('/p/krill/.x/t/src', hidden), mini))).message).toContain('it may be hidden')
+  expect((await failure(t.lookup.current(at('/p/krill/.x/t/src', hidden), mini))).message).toContain('Open this folder')
   expect(await failure(t.lookup.current(at('/p/krill'), from(t.ids[2]!)))).toMatchObject({ status: 502 })
   expect(await failure(t.lookup.current(at('/p/krill'), from('gone')))).toMatchObject({ status: 404 })
 })
@@ -282,7 +280,7 @@ test('the current place is unknown when this computer is not connected', async (
   const none = await rig([{ name: 'mini' }])
   expect(await failure(none.lookup.current(at('/p/krill'), none.lookup.local()))).toEqual({
     status: 404,
-    message: 'orca on this computer is not connected to Pitter.',
+    message: 'Open Pitter on this computer and try again.',
   })
   const off = await rig([{ name: 'mac', local: true, state: down }])
   expect(await failure(off.lookup.current(at('/p/krill'), off.lookup.local()))).toEqual({
@@ -293,7 +291,7 @@ test('the current place is unknown when this computer is not connected', async (
 
 test('a single session includes the last answer', async () => {
   const t = await rig([
-    { name: 'mac', agents: [agent(), agent({ worktreeId: 'r1::/w/2' }), agent({ sessionId: null })] },
+    { name: 'mac', agents: [agent(), agent({ worktreeId: 'r1::/w/2' })] },
     { name: 'mini', state: down },
   ])
   const r = await t.lookup.session('s1')
@@ -309,30 +307,13 @@ test('a single session includes the last answer', async () => {
 })
 
 test('looks up through the command route and checks the token and the input', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'krill-lookup-srv-'))
-  const server = await startPitterServer({
-    dataDir,
-    sessionToken: TOKEN,
-    port: 0,
-    externalPort: 0,
-    tailscale: null,
-    orca: fakeDeps([{ name: 'mac', agents: [agent({ sessionId: 's/1' })] }]),
-    log: () => undefined,
-  })
-  cleanup.push(() => server.close())
-  const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }
-  const send = (base: string, path: string, auth: string | undefined, init: RequestInit = {}) =>
-    fetch(`${base}${path}`, {
-      ...init,
-      headers: { 'content-type': 'application/json', ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
-    })
-  const added = await send(server.url, '/api/v1/hosts', TOKEN, {
-    method: 'POST',
-    body: JSON.stringify({ name: 'mac', pairingCode: '0' }),
-  })
-  const { id } = (await added.json()) as { id: string }
-  const get = async (path: string, auth: string | undefined = token) => {
-    const r = await send(server.url, `/cli/v1${path}`, auth)
+  const { lookup, ids } = await rig([{ name: 'mac', agents: [agent({ sessionId: 's/1' })] }])
+  const id = ids[0]!
+  const app = createCliRoutes({ lookup, sessions: { marks: () => [] } } as unknown as CliServices, (token) =>
+    token === 'allowed' ? lookup.local() : undefined,
+  )
+  const get = async (path: string, auth = 'allowed') => {
+    const r = await app.request(path, { headers: { authorization: 'Bearer ' + auth } })
     return { status: r.status, body: (await r.json()) as Record<string, unknown> }
   }
   const hosts = [{ id, name: 'mac' }]
@@ -351,7 +332,7 @@ test('looks up through the command route and checks the token and the input', as
   // The registered device is not this computer.
   expect(await get('/worktrees/current?cwd=%2Fp%2Fkrill&real=%2Fp%2Fkrill')).toMatchObject({
     status: 404,
-    body: { code: 'not_found', message: 'orca on this computer is not connected to Pitter.' },
+    body: { code: 'not_found', message: 'Open Pitter on this computer and try again.' },
   })
   for (const bad of [
     '/sessions?status=done',
@@ -361,11 +342,5 @@ test('looks up through the command route and checks the token and the input', as
   ])
     expect(await get(bad), bad).toMatchObject({ status: 400, body: { code: 'bad_request' } })
   for (const path of ['/hosts', '/worktrees', '/worktrees/current?cwd=%2Fp&real=%2Fp', '/sessions', '/sessions/x'])
-    expect((await get(path, TOKEN)).status, path).toBe(401)
-
-  const remote = (await (
-    await send(server.url, '/api/v1/remote', TOKEN, { method: 'PATCH', body: JSON.stringify({ enabled: true }) })
-  ).json()) as RemoteStatus
-  for (const path of ['/cli/v1/hosts', '/cli/v1/sessions'])
-    expect((await send(`http://127.0.0.1:${remote.port}`, path, token)).status).toBe(404)
+    expect((await get(path, 'wrong')).status, path).toBe(401)
 })

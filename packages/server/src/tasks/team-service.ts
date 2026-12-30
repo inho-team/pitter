@@ -1,4 +1,4 @@
-import { localWork } from '../agents/local-work.js'
+import { requireLocalWork } from '../agents/local-work.js'
 import { remoteBases, teamHooks } from './team-git.js'
 import { TeamTurns } from './team-turns.js'
 import type { TeamAction } from '@pitter/protocol'
@@ -6,7 +6,6 @@ import type { CliCaller } from '../callers/cli-caller.js'
 import type { CliLookup } from '../callers/cli-lookup.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { LookupError } from '../shared/errors.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Store } from '../storage/store.js'
 import type { CliTasks } from './cli-tasks.js'
 import type { TaskStore } from './task-store.js'
@@ -19,7 +18,6 @@ export function teamService(
   tasks: CliTasks,
   lookup: CliLookup,
   hosts: HostsService,
-  deps: Pick<OrcaDeps, 'agentLoad' | 'stopAgent' | 'defaultBaseRef'>,
   relay: ConstructorParameters<typeof TeamTurns>[0],
 ) {
   const turns = new TeamTurns(relay)
@@ -34,12 +32,9 @@ export function teamService(
       if (result.queued || result.outcome === 'unconfirmed')
         throw new LookupError(400, 'A member still has pending work.')
       // A halted record returns idle on retry even if the original queue is still suspended.
-      const local = localWork(hosts, hostId)
-      const load = await (local?.agentLoad(session) ?? deps.agentLoad(hosts.connection(hostId), session))
-      if (result.outcome === 'idle' && load.working === true) {
-        const conversationStop = hosts.capabilities(hostId).includes('agent-session.conversation-stop.v1')
-        await (local?.stopAgent(session) ?? deps.stopAgent(hosts.connection(hostId), session, 0, { conversationStop }))
-      }
+      const local = requireLocalWork(hosts, hostId)
+      const load = await local.agentLoad(session)
+      if (result.outcome === 'idle' && load.working) await local.stopAgent(session)
       if (load.working !== false || load.queued !== 0 || load.asks !== 0 || load.background !== 0)
         throw new LookupError(400, 'Cannot confirm that the member chat is idle.')
     },
@@ -59,11 +54,8 @@ export function teamService(
       dirs.add(await teamHooks(tree.path))
       if (repos.has(tree.repoId)) continue
       repos.add(tree.repoId)
-      const local = localWork(hosts, host)
-      if (local) for (const branch of await remoteBases(tree.path)) bases.add(branch)
-      const base = local
-        ? await hosts.defaultBase(host, tree.id)
-        : await deps.defaultBaseRef(hosts.connection(host), tree.repoId)
+      for (const branch of await remoteBases(tree.path)) bases.add(branch)
+      const base = await hosts.defaultBase(host, tree.id)
       if (!base) throw new LookupError(403, 'Cannot determine the repository base branch.')
       bases.add(base)
     }

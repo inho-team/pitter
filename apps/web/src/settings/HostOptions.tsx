@@ -57,7 +57,7 @@ export function DevicePicker({
 
 const choices = {
   externalTrees: ['hide', 'show'],
-  googleSignIn: ['auto', 'agy', 'orca'],
+  googleSignIn: ['auto', 'agy'],
   minimaxRegion: ['overseas', 'cn'],
   zcodeSite: ['zai', 'bigmodel'],
   agentSurface: ['chat', 'terminal'],

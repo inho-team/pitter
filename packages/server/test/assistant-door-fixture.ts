@@ -2,8 +2,13 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AssistantAccess, AssistantConnectionAdded } from '@pitter/protocol'
-import { startPitterServer, type TailscaleExec } from '../src/index.js'
-import { cleanup, fakeDeps, wt } from './cli-fixture.js'
+import { startPitterServer } from '../src/index.js'
+import type { TailscaleExec } from '../src/remote/tailscale.js'
+import { localIdentity } from '../src/hosts/local-identity.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import { openStore } from '../src/storage/store.js'
+import { fixture } from './project-fixture.js'
+import { cleanup } from './cli-fixture.js'
 import { TOKEN } from './helpers.js'
 
 export const ADDRESS = 'https://mac.tail1.ts.net:10000'
@@ -39,6 +44,12 @@ export function fakeTailscale() {
 export async function start(o: { tailscale?: ReturnType<typeof fakeTailscale>; dataDir?: string; port?: number } = {}) {
   const ts = o.tailscale ?? fakeTailscale()
   const dataDir = o.dataDir ?? mkdtempSync(join(tmpdir(), 'pitter-door-'))
+  const project = await fixture()
+  const store = openStore(dataDir)
+  const { id: hostId } = localIdentity(store)
+  const { worktree: worktreeId } = await new LocalProjects(store, () => {})
+    .register(project.path)
+    .finally(() => store.close())
   const logs: string[] = []
   const server = await startPitterServer({
     dataDir,
@@ -48,7 +59,6 @@ export async function start(o: { tailscale?: ReturnType<typeof fakeTailscale>; d
     cliPort: 0,
     assistantPort: o.port ?? 0,
     assistantRetryMs: 20,
-    orca: fakeDeps([{ name: 'mac', local: true, worktrees: [wt('/p/krill', { isMain: true })] }]),
     log: (l) => logs.push(l),
     tailscale: ts.exec,
   })
@@ -65,10 +75,8 @@ export async function start(o: { tailscale?: ReturnType<typeof fakeTailscale>; d
   }
   const access = async () => (await ui<AssistantAccess>('GET', API)).body
   const enable = (enabled = true) => ui<AssistantAccess>('PATCH', API, { enabled })
-  let host: string | undefined
   const add = async (service = 'pickle') => {
-    host ??= (await ui<{ id: string }>('POST', '/api/v1/hosts', { name: 'mac', pairingCode: '0' })).body.id
-    const input = { service, name: service, hostId: host, worktreeId: 'r1::/p/krill' }
+    const input = { service, name: service, hostId, worktreeId }
     return (await ui<AssistantConnectionAdded>('POST', API, input)).body
   }
   /** What the internet would reach. */

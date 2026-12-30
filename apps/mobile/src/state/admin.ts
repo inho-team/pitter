@@ -27,3 +27,12 @@ export class Unlock {
   }
 }
 export const unlock = new Unlock()
+
+export function watchRegistrations(live: Pick<import('./live').Live, 'join'>, lock: Unlock, read: () => void) {
+  return live.join({
+    receive(message) {
+      if (message.type === 'devices.changed' && lock.token()) read()
+    },
+    closed: () => undefined,
+  })
+}

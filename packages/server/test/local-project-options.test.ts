@@ -16,7 +16,7 @@ import { test, expect, onTestFinished, vi } from 'vitest'
 import { localProjectSettings } from '../src/hosts/local-project-settings.js'
 import { accountList, type ProjectServices, type GitHubApi } from '../src/hosts/local-project-github.js'
 import { LocalProjects } from '../src/projects/local-projects.js'
-import { localFiles } from '../src/projects/local-files.js'
+import { projectPorts } from '../src/projects/project-ports.js'
 import { openStore } from '../src/storage/store.js'
 
 const account = { host: 'github.com', user: 'me' }
@@ -188,15 +188,12 @@ test.skipIf(process.platform === 'win32')(
     const tool = join(dir, 'prettier')
     writeFileSync(tool, '#!/bin/sh\ncat\n', { mode: 0o700 })
     vi.stubEnv('PATH', dir + delimiter + process.env.PATH)
-    const files = localFiles(
-      (w) => projects.root(w),
-      (w) => projects.formatter(w),
-    )
+    const { files } = projectPorts(projects)
     const set = (command: string) =>
       settings.change({ id, updates: { editorFormatter: { command, include: ['**/*.ts'] } } })
     await expect(set('prettier --plugin untrusted')).rejects.toThrow()
     await set('prettier --stdin-filepath "${file}"')
-    const run = (path: string) => files.format(undefined, worktree, { path, content: 'text' })
+    const run = (path: string) => files.format(worktree, { path, content: 'text' })
     expect(await run('note.txt')).toEqual({ kind: 'skipped' })
     expect(await run('note.ts')).toEqual({ kind: 'formatted', text: 'text' })
     writeFileSync(tool, '#!/bin/sh\nexit 1\n')
@@ -231,3 +228,68 @@ test('limits model overrides to the live catalog and rejects stale changes', asy
   })
   await expect(settings.changeAction(edit)).rejects.toThrow()
 }, 15000)
+
+test.skipIf(process.platform === 'win32')(
+  'review requests use the bound login and fail closed if its identity changes',
+  async () => {
+    const { settings, id, dir, worktree, projects } = await fixture()
+    const tool = join(dir, 'gh')
+    writeFileSync(
+      tool,
+      `#!/bin/sh
+case "$*" in
+  "auth status --json hosts") echo '{"hosts":{"github.com":[{"host":"github.com","state":"success","tokenSource":"keyring","login":"me","active":false}]}}';;
+  "auth token --hostname github.com --user me") test -z "$GH_TOKEN" || exit 1; echo selected;;
+  "api --hostname github.com user") test "$GH_TOKEN" = selected || exit 1; printf '{"login":"%s"}' "$FIXTURE_USER";;
+  "api --hostname github.com repos/me/demo") test "$GH_TOKEN" = selected || exit 1; echo '{"default_branch":"main"}';;
+  "api --hostname github.com repos/me/demo/pulls?"*) test "$GH_TOKEN" = selected || exit 1; echo '[]';;
+  *) exit 1;;
+esac
+`,
+      { mode: 0o700 },
+    )
+    vi.stubEnv('PATH', dir + delimiter + process.env.PATH)
+    vi.stubEnv('GH_TOKEN', 'other')
+    vi.stubEnv('FIXTURE_USER', 'me')
+    await settings.changeBinding({ id, key: 'ghAccount', confirmed: true, previous: null, value: account })
+    const ports = projectPorts(projects)
+    const status = () =>
+      ports.reviews.status(worktree, {
+        branch: 'main',
+        head: 'a'.repeat(40),
+        hasUpstream: false,
+        ahead: 0,
+        behind: 0,
+        changes: [],
+        operation: 'none',
+      })
+    expect(await status()).toMatchObject({ lookup: 'not_found', base: 'main' })
+    vi.stubEnv('FIXTURE_USER', 'other')
+    expect(await status()).toMatchObject({ lookup: 'unavailable', block: 'auth_required' })
+    expect(process.env.GH_TOKEN).toBe('other')
+  },
+)
+
+test('validates group and parent links, persists visibility and notifies only on changes', async () => {
+  const { dir, store, id, worktree, settings } = await fixture()
+  const hidden = vi.fn()
+  const projects = new LocalProjects(store, () => {}, hidden)
+  const folder = join(dir, 'second')
+  mkdirSync(folder)
+  const second = await projects.register(folder)
+  projects.setGroups([{ id: 'g', name: 'Work' }])
+  projects.setGroup(id, 'g')
+  projects.setParent(second.worktree, worktree)
+  expect(() => projects.setParent(worktree, second.worktree)).toThrow()
+  expect(() => projects.setGroups([{ id: 'g', name: 'Work', parentId: 'g' }])).toThrow()
+  expect((await settings.list()).find((r) => r.id === id)).toMatchObject({ groupId: 'g', groupName: 'Work' })
+  projects.setHidden(id, true)
+  projects.setHidden(id, true)
+  expect(hidden).toHaveBeenCalledTimes(1)
+  const again = new LocalProjects(store, () => {})
+  expect(again.isHidden(worktree)).toBe(true)
+  expect((await again.tree())[0]?.worktrees[0]).not.toHaveProperty('parentId')
+  expect((await settings.list()).map((r) => r.id)).toEqual([second.id])
+  again.setHidden(id, false)
+  expect((await again.tree())[1]?.worktrees[0]).toMatchObject({ parentId: worktree })
+})

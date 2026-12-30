@@ -14,7 +14,7 @@ const base = '/api/v1/execution'
 const box = { seal: async (s: string) => Buffer.from(s), open: async (b: Buffer) => b.toString() }
 
 async function fixture() {
-  const owner = await start('ok', undefined, { orcaEnabled: false, cliPort: 0, cloudflarePort: 0, secrets: box })
+  const owner = await start('ok', undefined, { cliPort: 0, cloudflarePort: 0, secrets: box })
   const { port } = await owner.enable()
   const origin = 'http://127.0.0.1:' + port
   await owner.server.openLocalProject!(mkdtempSync(join(tmpdir(), 'tunnel-project-')))

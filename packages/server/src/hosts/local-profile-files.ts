@@ -92,3 +92,22 @@ export function profileHome(dataDir: string | undefined, engine: string, ref?: P
     return { engine, path }
   }
 }
+
+export function profileEnvironment(profile?: ReturnType<ProfileHome>) {
+  const env: NodeJS.ProcessEnv = {}
+  for (const [name, value] of Object.entries(process.env)) {
+    if (
+      /^(?:PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_ALL|LC_CTYPE|TMP|TEMP|TMPDIR|SystemRoot|USERPROFILE|APPDATA|LOCALAPPDATA|ProgramFiles|XDG_(?:DATA|CACHE|CONFIG|STATE)_HOME|HTTPS?_PROXY|NO_PROXY|SSL_CERT_FILE|NODE_EXTRA_CA_CERTS|CLAUDE_CONFIG_DIR|CODEX_HOME)$/i.test(
+        name,
+      )
+    )
+      env[name] = value
+  }
+  if (profile) {
+    const { engine, path } = profile
+    const key = engine === 'codex' ? 'CODEX_HOME' : 'CLAUDE_CONFIG_DIR'
+    for (const k of Object.keys(env)) if (k.toUpperCase() === key) delete env[k]
+    env[key] = path
+  }
+  return env
+}

@@ -1,4 +1,4 @@
-// Decides whether to unload my tabs not viewed for long from memory. The criteria follow Memory Saver in orca (MIT) (source: packages/orca-client/NOTICE.md).
+// Pitter tab retention. The earlier Orca reference (MIT) is documented in packages/core-runtime/PORTS.md.
 
 /** When memory is very low, unload after being hidden for only this long (minutes). */
 export const URGENT_MINUTES = 10

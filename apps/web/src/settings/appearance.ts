@@ -1,3 +1,4 @@
+import { terminalPalette, xtermTheme } from '../terminal/xterm-theme.js'
 import { SKIN_COLORS, type HostSummary, type HostUsage, type PitterSettings } from '@pitter/protocol'
 
 /** 스킨과 테마를 화면 뿌리(html)에 건다. 스킨의 색은 theme/skins.css가 data-skin으로 고른다. */
@@ -13,6 +14,15 @@ export function applyAppearance(root: HTMLElement, s: PitterSettings, prefersLig
     ?.setAttribute('content', SKIN_COLORS[s.skin][light ? 'light' : 'dark'].canvas)
   if (s.appFontFamily === 'default') root.style.removeProperty('--app-family')
   else root.style.setProperty('--app-family', s.appFontFamily + ', system-ui, sans-serif')
+  if (s.leftSidebarAppearanceMode === 'tinted') {
+    root.style.setProperty(
+      '--rail-background',
+      `color-mix(in srgb, ${s.leftSidebarTintColor} ${s.leftSidebarTintOpacity * 100}%, var(--panel))`,
+    )
+  } else if (s.leftSidebarAppearanceMode === 'match-terminal') {
+    const { colors } = terminalPalette(s, light && s.terminalUseSeparateLightTheme)
+    root.style.setProperty('--rail-background', colors.background ?? xtermTheme(light).background!)
+  } else root.style.removeProperty('--rail-background')
   root.style.setProperty('--app-size', s.appFontSize + 'px')
   root.style.setProperty('--code-smoothing', s.codeFontSmoothing === 'native' ? 'auto' : 'antialiased')
   const delta = s.nativeChatContrast - 100

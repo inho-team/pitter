@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Creates agent sessions only in the test worktree and closes them at the end.
+// A Pitter server with a temporary local project. Creates agent sessions only in the test worktree and closes them at the end.
 // Runs only on a device with signed-in agents (PITTER_E2E_AGENT=1).
 test.skip(!process.env.PITTER_E2E_HOST || process.env.PITTER_E2E_AGENT !== '1', 'Skipped without PITTER_E2E_AGENT=1')
 test.describe.configure({ mode: 'serial' })

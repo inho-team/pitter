@@ -66,43 +66,49 @@ export async function seedConnections(call: Call, shell: NonNullable<FakeSshdOpt
   ]
   for (const c of list) await call('POST', '/connections', c)
   return {
-    /** Starts uploading 1GB from the computer to the production server. For viewing the transfer screen. */
-    sshsend: async () => {
-      const prod = (await call<{ connections: Connection[] }>('GET', '/connections')).connections.find(
-        (c) => c.production,
-      )!
-      const opened = await call<ConnectionResult>('POST', `/connections/${prod.id}/files/open`)
-      if (opened.state === 'host_key') {
-        await call('POST', `/connections/${prod.id}/host-key`, { accept: true, seen: opened.question.seen })
-        await call('POST', `/connections/${prod.id}/files/open`)
-      }
-      const big = join(fs.mkdtempSync(join(tmpdir(), 'pitter-fake-send-')), 'large file.bin')
-      fs.closeSync(fs.openSync(big, 'w'))
-      fs.truncateSync(big, 1024 ** 3)
-      const x = await call<Transfer>('POST', '/transfers', {
-        connectionId: prod.id,
-        direction: 'up',
-        from: [big],
-        to: join(home, 'www'),
-        onConflict: 'rename',
-      })
-      return x.id
+    dispose: () => {
+      const locked = join(home, 'locked folder')
+      if (fs.lstatSync(locked, { throwIfNoEntry: false })?.isDirectory()) fs.chmodSync(locked, 0o700)
     },
-    /** Pauses all transfers made from the computer. */
-    sshpause: async () => {
-      for (const x of await call<Transfer[]>('GET', '/transfers'))
-        if (x.state === 'running' || x.state === 'waiting')
-          await call('POST', `/transfers/${x.id}`, { action: 'pause' })
-    },
-    /** Someone else edits the server's config file. */
-    sshedit: () => fs.appendFileSync(join(home, 'nginx.conf'), '# edited by someone else\n'),
-    /** The server drops all connections. */
-    sshdrop: () => sshd.drop(),
-    /** The server at the same address presents a different host key. */
-    sshrekey: async () => {
-      const { port } = sshd
-      await sshd.stop()
-      sshd = await startFakeSshd({ ...main, port, hostKey: newKey() })
+    actions: {
+      /** Starts uploading 1GB from the computer to the production server. For viewing the transfer screen. */
+      sshsend: async () => {
+        const prod = (await call<{ connections: Connection[] }>('GET', '/connections')).connections.find(
+          (c) => c.production,
+        )!
+        const opened = await call<ConnectionResult>('POST', `/connections/${prod.id}/files/open`)
+        if (opened.state === 'host_key') {
+          await call('POST', `/connections/${prod.id}/host-key`, { accept: true, seen: opened.question.seen })
+          await call('POST', `/connections/${prod.id}/files/open`)
+        }
+        const big = join(fs.mkdtempSync(join(tmpdir(), 'pitter-fake-send-')), 'large file.bin')
+        fs.closeSync(fs.openSync(big, 'w'))
+        fs.truncateSync(big, 1024 ** 3)
+        const x = await call<Transfer>('POST', '/transfers', {
+          connectionId: prod.id,
+          direction: 'up',
+          from: [big],
+          to: join(home, 'www'),
+          onConflict: 'rename',
+        })
+        return x.id
+      },
+      /** Pauses all transfers made from the computer. */
+      sshpause: async () => {
+        for (const x of await call<Transfer[]>('GET', '/transfers'))
+          if (x.state === 'running' || x.state === 'waiting')
+            await call('POST', `/transfers/${x.id}`, { action: 'pause' })
+      },
+      /** Someone else edits the server's config file. */
+      sshedit: () => fs.appendFileSync(join(home, 'nginx.conf'), '# edited by someone else\n'),
+      /** The server drops all connections. */
+      sshdrop: () => sshd.drop(),
+      /** The server at the same address presents a different host key. */
+      sshrekey: async () => {
+        const { port } = sshd
+        await sshd.stop()
+        sshd = await startFakeSshd({ ...main, port, hostKey: newKey() })
+      },
     },
   }
 }

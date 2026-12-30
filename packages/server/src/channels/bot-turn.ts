@@ -1,5 +1,4 @@
 import { visualParts } from '../agents/local-visuals.js'
-import { answerParts, type ReadEntry } from '../orca/client.js'
 import type { ChannelMessage, ChannelRef, ChannelRun, ChannelSession, ChannelWorker, Member } from '@pitter/protocol'
 import type { SavedTask } from '../storage/records.js'
 import { isRunning } from '../tasks/task-store.js'
@@ -26,20 +25,6 @@ export function homeGuide(m: Member, ref: ChannelRef | null): string {
     `When a report arrives, do not trust the word "done" alone. Check the changes and the test results. Read files in the worktree by full path. For git, run git -C <full worktree path> followed by exactly one of these, one command at a time: ${LOOKS.join(', ')}. If you cd, chain commands, or add other options, you will wait for the user's approval. If the worktree is not on this computer, send a read-only review worker to it. If the result falls short, hand it back to the same worker with pitter task send. If it passes, report it with the evidence you checked.`,
     "Answer a worker's question first with what the user already decided. Ask the user only when you cannot answer it.",
   ].join('\n')
-}
-
-/** The answer to the last request that contains the marker, without answers to later requests. */
-export function answerTo(entries: ReadEntry[], marker: string): { answer: string; shortened: boolean } | undefined {
-  const asks = (e: ReadEntry | undefined) => e?.kind === 'message' && e.role === 'user'
-  let at = entries.findLastIndex((e) => e.kind === 'message' && e.role === 'user' && e.text.includes(marker))
-  if (at < 0) return undefined
-  // orca can merge queued messages into one turn. Adjacent user messages belong to the same turn.
-  while (asks(entries[at + 1])) at++
-  const next = entries.findIndex((e, i) => i > at && asks(e))
-  const said = entries
-    .slice(at + 1, next < 0 ? undefined : next)
-    .findLast((e) => e.kind === 'message' && e.role === 'assistant')
-  return said?.kind === 'message' && said.text.trim() ? { answer: said.text, shortened: said.shortened } : undefined
 }
 
 /** A report that reached the bot's chat but is not in the thread yet. */
@@ -75,6 +60,6 @@ export const written = (
   text: string,
   sessionId: string | undefined,
 ): Pick<ChannelMessage, 'text' | 'sessionId' | 'parts'> => {
-  const parts = sessionId ? (visualParts(text) ?? answerParts(text)) : undefined
+  const parts = sessionId && visualParts(text)
   return { text, ...(sessionId ? { sessionId } : {}), ...(parts ? { parts } : {}) }
 }

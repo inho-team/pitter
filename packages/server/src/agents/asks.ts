@@ -19,7 +19,10 @@ export class AskWatcher {
 
   constructor(
     private readonly opts: {
-      watcher: Pick<AgentStatusWatcher, 'on' | 'off' | 'hosts' | 'list'>
+      watcher: Pick<AgentStatusWatcher, 'hosts' | 'list'> & {
+        on(event: 'agents', listener: () => void): void
+        off(event: 'agents', listener: () => void): void
+      }
       relay: Pick<AgentRelay, 'attach' | 'detach'>
       include?: (s: AgentSummary) => boolean
       log: (line: string) => void

@@ -1,11 +1,12 @@
-import { codexWindows } from '../hosts/local-quota.js'
+import { providerPrompt } from './local-visual-guide.js'
+import { codexWindows, QuotaReached } from '../hosts/local-quota.js'
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { realpath } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import type { AgentModel } from '@pitter/protocol'
-import { providerPrompt, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { ownProcess, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { CodexItems } from './local-codex-items.js'
 
 const manual = { approvalPolicy: 'on-request', approvalsReviewer: 'user' }
@@ -86,6 +87,7 @@ class AppServer {
   private pending: Message[] = []
   constructor(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
     this.child = launch(turn, profile)
+    ownProcess(turn, this.child)
     this.reader = createInterface({ input: this.child.stdout })
     this.lines = this.reader[Symbol.asyncIterator]()
     this.child.on('error', this.close)
@@ -150,6 +152,10 @@ class AppServer {
     if (!account) throw new Error('Codex sign-in required')
   }
 
+  async readQuota() {
+    const result = await this.request('account/rateLimits/read', {})
+    return codexWindows(z.object({ rateLimits: z.unknown() }).parse(result).rateLimits)
+  }
   async models() {
     const models = new Map<string, AgentModel>()
     const cursors = new Set<string>()
@@ -208,7 +214,12 @@ class AppServer {
   private handleRequest(msg: Message, items: CodexItems) {
     const { id, method, params } = msg
     if (id === undefined) return
-    if (method === 'item/permissions/requestApproval') {
+    if (method === 'item/tool/requestUserInput') {
+      void items.question(params ?? {}).then(
+        (result) => this.write({ id, result }),
+        () => this.refuse(id),
+      )
+    } else if (method === 'item/permissions/requestApproval') {
       this.write({ id, result: { permissions: {}, scope: 'turn' } })
     } else if (method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval') {
       void items.approve(method, id, params ?? {}).then(
@@ -231,9 +242,10 @@ class AppServer {
     const {
       turn: { id: turnId },
     } = parse(turnResult, result)
+    let requested = false
     const items = new CodexItems(turn, threadId, turnId)
     const interrupt = () => {
-      this.deadline(10000)
+      this.deadline(30000)
       this.write({ id: ++this.id, method: 'turn/interrupt', params: { threadId, turnId } })
     }
     try {
@@ -243,7 +255,10 @@ class AppServer {
       for (;;) {
         const msg = this.pending.shift() ?? (await this.read())
         if (msg.id !== undefined) {
-          if (msg.method) this.handleRequest(msg, items)
+          if (msg.method) {
+            requested = true
+            this.handleRequest(msg, items)
+          }
           continue
         }
         const { method, params } = msg
@@ -253,6 +268,14 @@ class AppServer {
           const { turn: done } = parse(turnResult, params)
           if (done.id !== turnId) continue
           if (done.status === 'interrupted' && turn.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+          if (
+            !requested &&
+            done.status === 'failed' &&
+            z
+              .object({ turn: z.object({ error: z.object({ codexErrorInfo: z.literal('usageLimitExceeded') }) }) })
+              .safeParse(params).success
+          )
+            throw new QuotaReached()
           if (done.status !== 'completed') throw new Error('Codex turn failed')
           return
         }
@@ -288,6 +311,15 @@ export function codexProvider(): LocalProvider {
         () => true,
         () => false,
       ),
+    async readQuota(profile) {
+      const server = new AppServer(undefined, profile)
+      try {
+        await server.initialize()
+        return await server.readQuota()
+      } finally {
+        server.close()
+      }
+    },
     async models(profile) {
       const server = new AppServer(undefined, profile)
       try {

@@ -37,36 +37,10 @@ export function EmptyState({
   )
 }
 
-/** Empty state with 0 devices (not in the mockup; uses the mockup's tokens). */
-export function NoHosts({ onConnectLocal, onAdd }: { onConnectLocal(): void; onAdd(): void }) {
+export function NoHosts() {
   const { t } = useI18n()
   return (
-    <EmptyState
-      layout="stack"
-      title={t('empty.noHosts')}
-      actions={
-        <>
-          <button
-            onClick={onConnectLocal}
-            style={{
-              height: 30,
-              borderRadius: 8,
-              background: 'var(--accent-fill)',
-              color: 'var(--accent-on)',
-              fontWeight: 600,
-            }}
-          >
-            {t('empty.connectThisMac')}
-          </button>
-          <button
-            onClick={onAdd}
-            style={{ height: 30, borderRadius: 8, border: '1px dashed var(--line2)', color: 'var(--text)' }}
-          >
-            + {t('empty.addDevice')}
-          </button>
-        </>
-      }
-    >
+    <EmptyState layout="stack" title={t('empty.noHosts')}>
       {t('empty.noHostsBody')}
     </EmptyState>
   )

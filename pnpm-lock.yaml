@@ -505,34 +505,6 @@ importers:
         specifier: 0.7.3
         version: 0.7.3
 
-  packages/orca-client:
-    dependencies:
-      '@pitter/core-runtime':
-        specifier: workspace:*
-        version: link:../core-runtime
-      '@pitter/protocol':
-        specifier: workspace:*
-        version: link:../protocol
-      smol-toml:
-        specifier: 1.9.1
-        version: 1.9.1
-      tweetnacl:
-        specifier: ^1.0.3
-        version: 1.0.3
-      ws:
-        specifier: ^8.23.2
-        version: 8.23.4
-      zod:
-        specifier: ~4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/ws':
-        specifier: ^8.5.0
-        version: 8.18.2
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
-
   packages/protocol:
     dependencies:
       zod:
@@ -593,9 +565,6 @@ importers:
       '@pitter/mail':
         specifier: workspace:*
         version: link:../mail
-      '@pitter/orca-client':
-        specifier: workspace:*
-        version: link:../orca-client
       '@pitter/protocol':
         specifier: workspace:*
         version: link:../protocol

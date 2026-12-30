@@ -6,7 +6,6 @@ import { start } from './external-fixture.js'
 
 test('two independent servers negotiate a grant, reconnect and enforce revocation', async () => {
   const options = {
-    orcaEnabled: false,
     cliPort: 0,
     cloudflarePort: 0,
     secrets: { seal: async (s: string) => Buffer.from(s), open: async (b: Buffer) => b.toString() },

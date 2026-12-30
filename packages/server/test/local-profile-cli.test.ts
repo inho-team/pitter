@@ -30,6 +30,7 @@ test.skipIf(process.platform === 'win32')(
  if(method==='initialize')reply({})
  else if(method==='initialized')return
  else if(method==='account/read')reply({account:{}})
+ else if(method==='account/rateLimits/read')reply({rateLimits:{primary:{usedPercent:21,windowDurationMins:300,resetsAt:1800000000}}})
  else if(method==='model/list')reply({data:[{model:'fixture',displayName:'Fixture',isDefault:true,hidden:false,defaultReasoningEffort:'low',supportedReasoningEfforts:[{reasoningEffort:'low'}]}],nextCursor:null})
  else process.exit(3)
  })
@@ -52,6 +53,7 @@ test.skipIf(process.platform === 'win32')(
       const provider = engine === 'codex' ? codexProvider() : claudeProvider()
       const profile = () => ({ engine, path: bin })
       expect(await provider.available(profile)).toBe(true)
+      if (engine === 'codex') expect(await provider.readQuota?.(profile)).toMatchObject([{ usedPercent: 21 }])
       expect(await provider.models?.(profile)).toMatchObject([{ id: 'fixture' }])
     }
     expect(process.env.CODEX_HOME).toBe('default-codex')

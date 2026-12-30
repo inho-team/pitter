@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_SCRATCH, E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Creates terminals only in the test worktree.
+// A Pitter server with a temporary local project. Creates terminals only in the test worktree.
 test.skip(
   !process.env.PITTER_E2E_HOST || process.env.PITTER_E2E_WINDOWS === '1',
   'Needs a test device with a POSIX shell',
@@ -37,7 +37,7 @@ test('uploads a dropped file to the device and inserts its path', async ({ page 
     el.dispatchEvent(new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }))
     el.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
   })
-  await expect(rows(page)).toContainText('.orca/drops/', { timeout: 20_000 })
+  await expect(rows(page)).toContainText('.pitter/drops/', { timeout: 20_000 })
   await page.keyboard.press('Enter')
   await expect(rows(page)).toContainText('dropped-한글', { timeout: 15_000 })
   await run(page, `echo changed-$(git status --short | wc -l | tr -d ' ')`)

@@ -151,9 +151,6 @@ export function useRoomState(model: HeaderModel) {
     showPanel('left')
   }
   const remoteConnected = hosts.filter((h) => !h.isLocal && h.state === 'connected').length
-  const hasLocal = hosts.some((h) => h.isLocal)
-  const localName = t('host.thisMac')
-  const connectLocal = () => store.addLocalHost(localName).catch(store.notify)
 
   return {
     ...model,
@@ -177,9 +174,6 @@ export function useRoomState(model: HeaderModel) {
     roomProps,
     openChannels,
     remoteConnected,
-    hasLocal,
-    localName,
-    connectLocal,
   }
 }
 export type RoomStateModel = ReturnType<typeof useRoomState>

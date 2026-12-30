@@ -80,7 +80,7 @@ test('a forged open link message opens nothing, and a press by a person does', a
     html: `<a id="real" href="https://evil.test/real">Original</a><script>
       const channel = /"channel":"([a-f0-9]+)"/.exec(document.documentElement.innerHTML)[1]
       window.sent = channel
-      for (let i = 0; i < 3; i++) parent.postMessage({ type: 'orca-visual-open-link', channel, url: 'https://evil.test/forged' }, '*')</script>`,
+      for (let i = 0; i < 3; i++) parent.postMessage({ type: 'pitter-visual-open-link', channel, url: 'https://evil.test/forged' }, '*')</script>`,
   })
   // The channel really is readable. So whether a person pressed is checked separately.
   expect(await frame.evaluate(() => (window as unknown as { sent: string }).sent)).toMatch(/^[a-f0-9]{32}$/)

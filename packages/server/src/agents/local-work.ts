@@ -1,3 +1,4 @@
+import { LookupError } from '../shared/errors.js'
 import type { AgentItem, CliEntry, PermissionMode } from '@pitter/protocol'
 import type { LocalSessionPort } from '../hosts/local-session-port.js'
 
@@ -113,3 +114,9 @@ export function localWork<T extends object>(hosts: T & Hosts, hostId: string) {
   }
 }
 export type LocalWork = NonNullable<ReturnType<typeof localWork>>
+
+export function requireLocalWork<T extends object>(hosts: T & Hosts, hostId: string) {
+  const work = localWork(hosts, hostId)
+  if (!work) throw new LookupError(400, 'Choose a project folder.')
+  return work
+}

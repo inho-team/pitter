@@ -3,7 +3,7 @@ import type { HostSummary } from '@pitter/protocol'
 import { useState } from 'react'
 import { AdminGate } from '../admin/AdminGate.js'
 import type { PitterStore } from '../api/store.js'
-import { AddHostDialog } from '../chrome/AddHostDialog.js'
+import { RemoteDialog } from '../chrome/RemoteDialog.js'
 import { RemotePanel } from '../chrome/RemotePanel.js'
 import { useI18n } from '../i18n/index.js'
 import { DaemonsPanel } from '../settings/DaemonsPanel.js'
@@ -60,14 +60,7 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
           </AdminGate>
         )}
       </div>
-      {adding && (
-        <AddHostDialog
-          hasLocal={hosts.some((h) => h.isLocal)}
-          onClose={() => setAdding(false)}
-          onAdd={(name, code) => store.addHost(name, code)}
-          onConnectLocal={() => store.addLocalHost(t('host.thisMac'))}
-        />
-      )}
+      {adding && local && <RemoteDialog computersFirst local client={client} onClose={() => setAdding(false)} />}
     </div>
   )
 }

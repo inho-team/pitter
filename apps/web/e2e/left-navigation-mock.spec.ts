@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { pickValue, select } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -56,7 +57,7 @@ test('the short landscape drawer scrolls from chat actions to terminal rows', as
   await page.getByRole('button', { name: 'Open left panel' }).click()
   const left = page.locator('aside[data-region=left]')
   await left.getByRole('button', { name: 'Shared worktrees' }).click()
-  const row = left.locator('[data-terminal-id=t1]')
+  const row = left.locator(`[data-terminal-id="${mockTerminalId(1)}"]`)
   await row.scrollIntoViewIfNeeded()
   await expect(row).toBeInViewport()
   await left.getByRole('button', { name: 'Tickets' }).click()

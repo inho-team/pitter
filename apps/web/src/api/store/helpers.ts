@@ -118,13 +118,13 @@ export const sceneTab = (s: Scene): SceneTab => ({
 })
 export type { AnswerOutcome }
 /** What a notice shows from an error the server sent. */
-export const noticeOf = (e: Pick<ApiError, 'message' | 'orcaMethod' | 'daemonFailure'> & { code?: string }): Notice => {
+export const noticeOf = (e: Pick<ApiError, 'message' | 'daemonFailure'> & { code?: string }): Notice => {
   const daemonFailure = daemonFailureIn(e)
+  const failed = e.code === 'device_error' || e.code === 'device_unexpected_response'
   return {
     id: newId('n'),
-    message: e.code === 'orca_error' ? '' : errorMessage(e.message),
-    ...(e.code === 'orca_error' ? { orcaFailed: true } : {}),
-    ...(e.orcaMethod && e.code === 'orca_unexpected_response' ? { orcaMethod: e.orcaMethod } : {}),
+    message: failed ? '' : errorMessage(e.message),
+    ...(failed ? { requestFailed: true } : {}),
     ...(daemonFailure ? { daemonFailure } : {}),
   }
 }
@@ -257,7 +257,7 @@ export function appendNotice(current: Notice[], next: Notice) {
     last &&
     last.message === next.message &&
     last.tone === next.tone &&
-    last.orcaMethod === next.orcaMethod &&
+    last.requestFailed === next.requestFailed &&
     !last.daemonFailure &&
     !next.daemonFailure
   )

@@ -226,7 +226,6 @@ test('only the local CLI can import, list and read chats after restarting', asyn
       cloudflarePort: 0,
       cliPort: 0,
       tailscale: null,
-      orcaEnabled: false,
       log: () => {},
     })
   let instance = await boot()

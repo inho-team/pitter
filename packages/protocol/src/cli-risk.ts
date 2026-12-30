@@ -65,6 +65,8 @@ export const CLI_RISK = {
   'game delete': 'irreversible',
   'game detect': 'irreversible',
   'game hierarchy': 'irreversible',
+  'game readAsset': 'irreversible',
+  'game patchAsset': 'irreversible',
   'game inspect': 'irreversible',
   'game material': 'irreversible',
   'game play': 'irreversible',

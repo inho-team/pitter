@@ -79,7 +79,7 @@ export const workflow = {
   'hook.run-by-default': '기본으로 실행',
   'hook.skip-by-default': '기본으로 건너뛰기',
   'hook.auto': '자동 선택',
-  'hook.shared-only': '공유 명령만 사용 (orca.yaml)',
+  'hook.shared-only': '공유 명령만 사용',
   'hook.local-only': '로컬 명령만 사용',
   'hook.run-both': '공유 명령 다음에 로컬 명령 실행',
   'engine.claude': 'Claude Code',

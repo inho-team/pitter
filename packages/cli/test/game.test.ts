@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../src/run.js'
 import { rig } from './helpers.js'
@@ -11,13 +12,23 @@ it('rejects remote sessions and unknown build targets before transport', async (
 it('sends a typed local game request and surfaces a failed result', async () => {
   const r = rig({ reply: { ok: false, data: 'test failed' } })
   expect(await run(['game', 'test', '.', 'EditMode'], r.io)).toBe(1)
-  expect(r.calls[0]?.body).toEqual({ path: r.io.cwd, platform: 'EditMode', action: 'test' })
+  expect(r.calls[0]?.body).toEqual({ path: resolve(r.io.cwd), platform: 'EditMode', action: 'test' })
   expect(r.out()).toContain('test failed')
 })
 
 it.each([
   ['inspect', [], { action: 'detect' }],
   ['status', [], { action: 'status' }],
+  ['readAsset', ['Assets/a.txt'], { action: 'readAsset', asset: 'Assets/a.txt' }],
+  [
+    'patchAsset',
+    ['Assets/a.txt', 'old', 'new'],
+    {
+      action: 'patchAsset',
+      asset: 'Assets/a.txt',
+      patch: { before: 'old', after: 'new' },
+    },
+  ],
   ['hierarchy', [], { action: 'hierarchy' }],
   ['play', ['enter'], { action: 'play', mode: 'enter' }],
   ['play', ['exit'], { action: 'play', mode: 'exit' }],
@@ -27,7 +38,7 @@ it.each([
 ] as const)('sends only the typed %s operation for the chosen project', async (action, args, expected) => {
   const r = rig({ reply: { ok: true, data: '<game-data>{}</game-data>' } })
   expect(await run(['game', action, '.', ...args], r.io)).toBe(0)
-  expect(r.calls[0]?.body).toEqual({ path: r.io.cwd, ...expected })
+  expect(r.calls[0]?.body).toEqual({ path: resolve(r.io.cwd), ...expected })
 })
 
 it('sends a named transform with the expected local position and rejects incomplete coordinates', async () => {
@@ -38,7 +49,7 @@ it('sends a named transform with the expected local position and rejects incompl
   expect(r.calls.map((c) => c.body)).toEqual([
     {
       action: 'transform',
-      path: r.io.cwd,
+      path: resolve(r.io.cwd),
       actor: 'Layout',
       id: -23,
       field: 'position',

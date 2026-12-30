@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { ResumeArgv } from '@pitter/protocol'
+import { ResumeArgv, TerminalCommand } from '@pitter/protocol'
 import type { SavedSession } from './session-types.js'
 import { accessSync, constants, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
@@ -23,11 +23,18 @@ function executable(name: string) {
   throw new DaemonError('start_failed', `Could not find ${name} on PATH`)
 }
 
-export function resumeLaunch(command?: ResumeArgv, resolve = executable) {
+export function resumeLaunch(command?: TerminalCommand, resolve = executable) {
   const resumeKey = randomBytes(32).toString('hex')
   if (!command) return { fields: { resumeKey } }
-  const resume = ResumeArgv.parse(command)
-  return { fields: { resumeKey, resume }, program: { file: resolve(resume[0]), args: resume.slice(1) } }
+  const spec = TerminalCommand.parse(command)
+  const resume = ResumeArgv.safeParse(spec).data
+  const fields = resume ? { resumeKey, resume } : { resumeKey }
+  if (Array.isArray(spec)) return { fields, program: { file: resolve(spec[0]), args: spec.slice(1) } }
+  const { agent, model, effort } = spec
+  const args = model ? ['--model', model] : []
+  if (effort && agent === 'claude') args.push('--effort', effort)
+  if (effort && agent === 'codex') args.push('-c', 'model_reasoning_effort=' + JSON.stringify(effort))
+  return { fields, program: { file: resolve(agent === 'antigravity' ? 'agy' : agent), args } }
 }
 
 function signedPayload(part: string, key: string) {
@@ -66,6 +73,7 @@ export function acceptResume(saved: SavedSession, text: string, now = Date.now()
 
 export function sessionInfo(saved: SavedSession) {
   const {
+    managedProfile: _profile,
     shellPath: _path,
     recoverUntil: _until,
     hostPid: _hostPid,

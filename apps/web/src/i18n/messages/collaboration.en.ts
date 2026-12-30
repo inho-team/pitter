@@ -20,7 +20,6 @@ export const collaboration = {
   'room.startBot': 'Choose a name and role for your first bot.',
   'room.startChannel': 'Choose teams or bots to start a conversation.',
   'room.startTicket': 'Track a task and its progress.',
-  'room.startMac': 'Connect to Orca on this computer to use files and terminals.',
   'room.startPhone': 'Register a phone to access this computer remotely.',
   'room.selectLead': 'Choose teams or bots. Only the lead receives new messages without a mention.',
   'room.teams': 'Teams',

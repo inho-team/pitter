@@ -1,4 +1,3 @@
-import { mountPastSessions } from './past-sessions.js'
 import { refinePrompt } from '../channels/refine-prompt.js'
 import { mountCheckpoints } from '../git/checkpoint-hosts.js'
 import { mountChannels } from '../channels/channel-routes.js'
@@ -6,7 +5,7 @@ import type { ChannelService } from '../channels/channels.js'
 import { mountBotTools, type BotTools } from '../channels/bot-tools.js'
 import { mountCalendar, type CalendarService } from '../schedule/calendar.js'
 import { mountSchedule } from '../schedule/schedule.js'
-import { calendarTrigger, AddHostRequest, type ApiError } from '@pitter/protocol'
+import { calendarTrigger, type ApiError } from '@pitter/protocol'
 import { Hono, type Context } from 'hono'
 import { mountDeviceRoutes } from '../devices/device-routes.js'
 import type { DeviceService } from '../devices/devices.js'
@@ -84,50 +83,6 @@ export type ApiOptions = {
   phoneClient?: boolean
 }
 
-/** Manages devices and their private session history. This is an admin feature, so phones must open the lock. */
-export function mountHostAdminRoutes(
-  app: Hono,
-  opts: Pick<import('./ws-options.js').WsOptions, 'hosts' | 'watcher' | 'terminals' | 'deps'>,
-  log: (line: string) => void,
-): void {
-  const { hosts } = opts
-  mountPastSessions(app, opts)
-  app.post('/api/v1/hosts', async (c) => {
-    const body = AddHostRequest.safeParse(await c.req.json().catch(() => null))
-    if (!body.success)
-      return c.json({ code: 'bad_request', message: 'A name and a pairing code are required.' } satisfies ApiError, 400)
-    try {
-      return c.json(await hosts.addFromCode(body.data.name, body.data.pairingCode))
-    } catch (e) {
-      // Keep only the reason pairing failed. The code goes into neither the log nor the response.
-      const reason = (e instanceof Error ? e.message : String(e)).replaceAll(body.data.pairingCode, '<code>')
-      log(`pairing failed: ${reason}`)
-      return c.json({ code: 'pairing_failed', message: reason } satisfies ApiError, 400)
-    }
-  })
-  app.post('/api/v1/hosts/local', async (c) => {
-    const name = ((await c.req.json().catch(() => ({}))) as { name?: string }).name?.trim() || 'This computer'
-    try {
-      return c.json(await hosts.addLocal(name))
-    } catch (e) {
-      log(`could not connect this computer: ${(e as Error).message}`)
-      return c.json({ code: 'pairing_failed', message: (e as Error).message } satisfies ApiError, 400)
-    }
-  })
-  app.delete('/api/v1/hosts/:id', (c) => {
-    try {
-      hosts.remove(c.req.param('id'))
-      return c.json({
-        ok: true,
-        note: 'Revoke the pairing on the orca side from that device with `orca pair devices` and `orca pair revoke <id>`.',
-      })
-    } catch (e) {
-      const { status, body } = toApiError(e)
-      return c.json(body, status)
-    }
-  })
-}
-
 export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   const app = new Hono()
   opts.before?.(app)
@@ -153,7 +108,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   mountWorktreeFileRoutes(app, hosts)
   const revokePreview = mountFilePreviews(app, hosts, opts.previewDevice)
   opts.onPreviewRevoker?.(revokePreview)
-  mountTerminalFileRoutes(app, hosts)
+  mountTerminalFileRoutes(app, hosts, opts.previewDevice)
   mountVisualRoutes(app, hosts, opts.chatImage)
   mountSpeechRoutes(app, hosts)
   mountFileRoutes(app, opts.files)

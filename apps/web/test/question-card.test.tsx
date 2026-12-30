@@ -168,7 +168,7 @@ test('store sorts server answers into results; if cut off while waiting, says un
     ['request_gone', 'gone'],
     ['answer_unsupported', 'unsupported'],
     ['outcome_unknown', 'unknown'],
-    ['orca_error', 'failed'],
+    ['device_error', 'failed'],
   ] as const) {
     const r = ask()
     fake.emit({ v: 1, type: 'error', reqId: reqId(), code, message: 'x' })
@@ -196,7 +196,7 @@ test('a text-only send waits for the session acknowledgement and reports a rejec
   const result = store.sendAgent(tab, 'Hello')
   const request = fake.sent.find((m) => m.type === 'agent.send')
   expect(request?.reqId).toBeTruthy()
-  fake.emit({ v: 1, type: 'error', reqId: request!.reqId!, code: 'orca_error', message: 'Rejected' })
+  fake.emit({ v: 1, type: 'error', reqId: request!.reqId!, code: 'device_error', message: 'Rejected' })
   expect(await result).toBe(false)
   expect(store.get().notices).toHaveLength(1)
 })

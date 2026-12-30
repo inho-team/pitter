@@ -28,11 +28,11 @@ test('a local image document has a private script nonce, no remote sources and n
 
 test('messages must name the current document and provide a finite height or a web link', () => {
   const channel = newVisualChannel()
-  const packet = { channel, type: 'orca-visual-size', height: 250 }
+  const packet = { channel, type: 'pitter-visual-size', height: 250 }
   expect(readVisualMessage(packet, channel)).toEqual({ kind: 'size', height: 250 })
   expect(readVisualMessage(packet, newVisualChannel())).toBeNull()
   for (const height of [Infinity, NaN, '5', null]) expect(readVisualMessage({ ...packet, height }, channel)).toBeNull()
-  const link = { channel, type: 'orca-visual-open-link', url: 'https://example.org/' }
+  const link = { channel, type: 'pitter-visual-open-link', url: 'https://example.org/' }
   expect(readVisualMessage(link, channel)).toEqual({ kind: 'open-link', url: link.url })
   for (const url of ['javascript:alert(1)', 'file:///tmp/x', '//example.org', 'https://', 'http://bad url'])
     expect(readVisualMessage({ ...link, url }, channel)).toBeNull()
@@ -118,7 +118,7 @@ test('catalog entries cover the regional endpoints and restrict custom hosts to 
 test('preview keeps only unique supported releases and checks revocations', () => {
   const release = {
     version: '1.0.0',
-    minimumOrca: '1.0.0',
+    minimumPitter: '1.0.0',
     execution: 'data',
     commit: 'a'.repeat(40),
     contentHash: 'b'.repeat(64),

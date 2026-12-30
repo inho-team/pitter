@@ -1,13 +1,11 @@
+import { TOKEN } from './helpers.js'
 import { Hono } from 'hono'
 import { TOOL_KEEP_VERSIONS, ToolRefused, type BotToolsSnapshot, type ToolFiles } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { startPitterServer } from '../src/index.js'
-import { fakeOrca } from './fake-orca.js'
-import { TOKEN } from './helpers.js'
+import { startChannelServer } from './channel-server-fixture.js'
 import { BotTools, mountBotTools, mountToolCliRoutes, ToolActionRefused, toolHash } from '../src/channels/bot-tools.js'
 import type { CliCaller } from '../src/callers/cli-caller.js'
 import { LookupError } from '../src/shared/errors.js'
@@ -365,21 +363,13 @@ test('screen route: reads files and approves; a phone has to open the admin lock
 })
 
 test('whole server: a bot session opened by a channel uploads a tool, and gets the version to run after approval on the screen', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-tools-'))
-  const orca = fakeOrca()
-  const server = await startPitterServer({
+  const {
+    t: { server },
     dataDir,
-    sessionToken: TOKEN,
-    port: 0,
-    externalPort: 0,
-    tailscale: null,
-    orca: orca.deps,
-    log: () => {},
-  })
-  onTestFinished(async () => {
-    await server.close()
-    rmSync(dataDir, { recursive: true, force: true })
-  })
+    hostId,
+    sent,
+  } = await startChannelServer(() => 'Ready.')
+  onTestFinished(() => server.close())
   const conn = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }
   const ask = async (token: string, method: string, path: string, body?: unknown) => {
     const r = await fetch(server.url + path, {
@@ -391,7 +381,6 @@ test('whole server: a bot session opened by a channel uploads a tool, and gets t
   }
   const ui = (method: string, path: string, body?: unknown) => ask(TOKEN, method, path, body)
   const cli = (method: string, path: string, body?: unknown) => ask(conn.token, method, `/cli/v1${path}`, body)
-  const hostId = (await ui('POST', '/api/v1/hosts/local', { name: 'mac' })).body.id as string
   const added = await ui('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude' })
   const memberId = (added.body.members as { id: string }[])[0]!.id
   // A direct message with a worktree attached opens the bot's session.
@@ -400,14 +389,12 @@ test('whole server: a bot session opened by a channel uploads a tool, and gets t
     id: randomUUID(),
     roomId: `dm:${memberId}`,
     text: 'Make a tool',
-    dmRef: { hostId, worktreeId: 'r1::/p/krill' },
+    dmRef: { hostId, worktreeId: 'wt-1' },
   })
   expect(posted.status).toBe(200)
-  await vi.waitFor(() => expect(orca.agentCalls.some((c) => c.method === 'sendToAgent')).toBe(true))
-  const sent = orca.agentCalls.find((c) => c.method === 'sendToAgent')!.args[0] as { id: string; text: string }
-  expect(sent.text).toContain('pitter skills get pitter-tools')
-  const me = sent.id
-
+  await vi.waitFor(() => expect(sent.size).toBe(1))
+  const [me, text] = [...sent][0]!
+  expect(text).toContain('pitter skills get pitter-tools')
   expect((await cli('POST', '/tools', { me: 'someone-else', files: folder() })).status).toBe(403)
   expect((await cli('POST', '/tools', { me, files: folder() })).body).toMatchObject({ n: 1, same: false })
   expect((await cli('GET', `/tools/pr-summary/run?me=${me}`)).status).toBe(403)

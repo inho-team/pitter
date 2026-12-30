@@ -23,14 +23,14 @@ If a catalog read fails, the server skips the initial scene update. An empty lis
 
 ## Repeat the measurements
 
-Install dependencies with `pnpm install --frozen-lockfile`. Build the pinned adapter with `node packages/orca-client/scripts/bundle.mjs` from the repository root. For the baseline, copy the same [measurement script](../packages/server/scripts/scene-startup.ts) into a checkout of `9ba5eb4dd`. Run each command in both checkouts. Alternate which checkout runs first in successive pairs.
+Install dependencies with `pnpm install --frozen-lockfile`. For the baseline, copy the same [measurement script](../packages/server/scripts/scene-startup.ts) into a checkout of `9ba5eb4dd`. Run each command in both checkouts. Alternate which checkout runs first in successive pairs.
 
 ```sh
 node --import tsx packages/server/scripts/scene-startup.ts 0
 node --import tsx packages/server/scripts/scene-startup.ts 1000
 ```
 
-Each invocation seeds a temporary database, starts a fresh Node process with Orca and Tailscale disabled, and uses a missing scene kit. The client reads the authenticated local scene list twice and checks the count. The script closes the server and removes the profile. It does not flush the OS file cache.
+Each invocation seeds a temporary database, starts a fresh Node process with Tailscale disabled, and uses a missing scene kit. The client reads the authenticated local scene list twice and checks the count. The script closes the server and removes the profile. It does not flush the OS file cache.
 
 The table shows medians for seven alternating pairs with 1,000 scenes. Times are in milliseconds. Memory values are in MiB.
 

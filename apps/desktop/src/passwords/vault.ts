@@ -1,232 +1,260 @@
-// Keeps saved logins in one encrypted file per profile. Values are never included in logs or errors.
-// The decisions are ported from orca's browser-password-{store,origin,save-decision,import-merge}.ts.
-import type { PasswordFail, PasswordMerge, PasswordRow, PasswordState, SavedLogin } from '@pitter/protocol'
-import { isLoopbackHost } from '@pitter/protocol'
-import { siteOf } from '@pitter/server'
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { getDomain } from 'tldts'
+import {
+  isLoopbackHost,
+  type SavedLogin,
+  type PasswordRow,
+  type PasswordState,
+  type PasswordFail,
+  type PasswordMerge,
+} from '@pitter/protocol'
+import * as z from 'zod'
 import type { Cipher } from '../login-store.js'
 import type { FormKind } from './messages.js'
 
-/** Whether it is another device's localhost. The address looks like this computer's but it is a different server. Neither saved nor filled. */
+export function webOrigin(text: string) {
+  const u = URL.parse(text)
+  if (u && ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password && u.origin.length <= 2048)
+    return u.origin
+}
 export const isElsewhere = (away: boolean, origin: string) => away && isLoopbackHost(URL.parse(origin)?.hostname ?? '')
-
-type Entry = SavedLogin & { password: string; note?: string }
-type Data = { logins: Entry[]; never: string[] }
+export function related(a: string, b: string) {
+  const left = URL.parse(a),
+    right = URL.parse(b)
+  if (!left || !right || left.protocol !== right.protocol || left.port !== right.port || !webOrigin(a) || !webOrigin(b))
+    return false
+  if (left.hostname === right.hostname) return true
+  const site = (u: URL) => getDomain(u.hostname, { allowPrivateDomains: true })
+  return !isElsewhere(true, a) && !isElsewhere(true, b) && !!site(left) && site(left) === site(right)
+}
 export class VaultError extends Error {
   constructor(readonly why: PasswordFail) {
     super(why)
   }
 }
-
-/** The origin of an http(s) address. A host with a comma is several addresses joined together. */
-export function webOrigin(url: string): string | undefined {
-  const u = URL.parse(url)
-  return u && /^https?:$/.test(u.protocol) && !u.hostname.includes(',') ? u.origin : undefined
-}
-const siteKey = (origin: string) => {
-  const u = new URL(origin)
-  return `${u.protocol} ${u.port} ${siteOf(origin) ?? u.hostname}`
-}
-const recent = (a: Entry, b: Entry) => (b.usedAt ?? -1) - (a.usedAt ?? -1) || b.updatedAt - a.updatedAt
-const bare = ({ password: _p, note: _n, ...login }: Entry): SavedLogin => login
-
+type Entry = SavedLogin & { password: string; note?: string | undefined }
+type Data = { logins: Entry[]; never: string[] }
+const fresh = (): Data => ({ logins: [], never: [] })
+const origin = z.string().refine((s) => webOrigin(s) === s)
+const schema = z.object({
+  v: z.literal(1),
+  never: z.array(origin),
+  logins: z.array(
+    z.object({
+      id: z.string().min(1),
+      origin,
+      username: z.string(),
+      password: z.string().min(1),
+      note: z.string().optional(),
+      createdAt: z.number(),
+      updatedAt: z.number(),
+      usedAt: z.number().optional(),
+    }),
+  ),
+})
 export type SaveChoice =
-  { to: 'none'; used?: string } | { to: 'save'; username: string } | { to: 'update'; id: string; username: string }
-/** Whether to save or replace a login that worked. Same as Chrome. */
-export function decideSave(saved: Entry[], login: { username: string; password: string; kind: FormKind }): SaveChoice {
-  const { username, password } = login
-  if (username) {
-    const same = saved.find((e) => e.username === username)
-    if (!same) return { to: 'save', username }
-    return same.password === password ? { to: 'none', used: same.id } : { to: 'update', id: same.id, username }
-  }
-  // Forms without a username field (re-verification, password change) are matched by password.
-  const same = saved.find((e) => e.password === password)
-  if (same) return { to: 'none', used: same.id }
-  const only = saved.length === 1 ? saved[0] : undefined
-  if (login.kind === 'change' && only) return { to: 'update', id: only.id, username: only.username }
-  return { to: 'save', username: '' }
+  { to: 'none'; used?: string } | { to: 'update'; id: string; username: string } | { to: 'save'; username: string }
+export function decideSave(saved: Entry[], input: { username: string; password: string; kind: FormKind }): SaveChoice {
+  const name = input.username.trim()
+  if (!input.password) return { to: 'none' }
+  const same = saved.filter((e) => e.password === input.password && (!name || e.username === name))
+  if (same.length) return same.length === 1 ? { to: 'none', used: same[0]!.id } : { to: 'none' }
+  const match =
+    !name && input.kind === 'change' && saved.length === 1 ? saved[0] : saved.find((e) => e.username === name)
+  return match ? { to: 'update', id: match.id, username: match.username } : { to: 'save', username: name }
 }
-
+function validate(row: Entry) {
+  if (!row.password || row.password.length > 1000 || row.username.length > 1000 || (row.note?.length ?? 0) > 1000)
+    throw new VaultError('bad_password')
+  if (webOrigin(row.origin) !== row.origin) throw new VaultError('bad_site')
+}
+function get(d: Data, id: string) {
+  const row = d.logins.find((e) => e.id === id)
+  if (!row) throw new VaultError('gone')
+  return row
+}
+function ensureUnique(d: Data, row: Entry) {
+  validate(row)
+  if (d.logins.some((e) => e !== row && e.origin === row.origin && e.username === row.username))
+    throw new VaultError('duplicate')
+}
+function make(site: string, name: string, password: string, note?: string, createdAt = Date.now()): Entry {
+  return {
+    id: randomUUID(),
+    origin: site,
+    username: name.trim(),
+    password,
+    ...(note ? { note } : {}),
+    createdAt,
+    updatedAt: Date.now(),
+  }
+}
 export class Vault {
-  private data: Data = { logins: [], never: [] }
-  private now: PasswordState | 'new' | 'gone' = 'new'
-  private started: Promise<void> | undefined
-  private queue: Promise<unknown> = Promise.resolve()
-
+  private contents = fresh()
+  private status: PasswordState = 'locked'
+  private loading?: Promise<void>
+  private tail: Promise<unknown> = Promise.resolve()
   constructor(
-    private readonly file: string,
-    private readonly cipher: Cipher | undefined,
+    private file: string,
+    private cipher: Cipher | undefined,
   ) {}
-
-  get state(): PasswordState {
-    return this.now === 'new' ? 'locked' : this.now === 'gone' ? 'off' : this.now
+  get state() {
+    return this.status
   }
-
-  /** Opens the file. May not finish until the keychain answers. */
-  ready(): Promise<void> {
-    return (this.started ??= this.load())
+  ready() {
+    return (this.loading ??= this.restore())
   }
-
-  list(): { logins: SavedLogin[]; never: string[] } {
-    const byHost = (e: Entry) => `${new URL(e.origin).host}\n${e.username}`
-    const logins = this.data.logins.toSorted((a, b) => byHost(a).localeCompare(byHost(b))).map(bare)
-    return { logins, never: this.data.never.toSorted() }
-  }
-
-  /** This origin's come first, then other addresses of the same site. Recently used ones come first. */
-  match(origin: string): { exact: Entry[]; near: Entry[] } {
-    const { logins } = this.data
-    if (!webOrigin(origin)) return { exact: [], near: [] }
-    const key = siteKey(origin)
-    return {
-      exact: logins.filter((e) => e.origin === origin).sort(recent),
-      near: logins.filter((e) => e.origin !== origin && siteKey(e.origin) === key).sort(recent),
+  private async restore() {
+    if (!this.cipher) {
+      this.status = 'off'
+      return
     }
-  }
-
-  find(id: string): Entry | undefined {
-    return this.data.logins.find((e) => e.id === id)
-  }
-
-  isNever(origin: string): boolean {
-    return this.data.never.includes(origin)
-  }
-
-  add(a: { origin: string; username: string; password: string; note?: string }): Promise<void> {
-    return this.change((d) => {
-      if (!a.password) throw new VaultError('bad_password')
-      const username = a.username.trim()
-      if (d.logins.some((e) => e.origin === a.origin && e.username === username)) throw new VaultError('duplicate')
-      d.logins.push(made({ ...a, username }, Date.now()))
-    })
-  }
-
-  edit(id: string, a: { username?: string; password?: string; note?: string }): Promise<void> {
-    return this.change((d) => {
-      const e = d.logins.find((x) => x.id === id)
-      if (!e) throw new VaultError('gone')
-      if (a.password === '') throw new VaultError('bad_password')
-      const username = a.username?.trim() ?? e.username
-      if (d.logins.some((x) => x !== e && x.origin === e.origin && x.username === username))
-        throw new VaultError('duplicate')
-      Object.assign(e, { username, updatedAt: Date.now() }, a.password ? { password: a.password } : {})
-      if (a.note === '') delete e.note
-      else if (a.note !== undefined) e.note = a.note
-    })
-  }
-
-  used(id: string): Promise<void> {
-    return this.change((d) => {
-      const e = d.logins.find((x) => x.id === id)
-      if (e) e.usedAt = Date.now()
-    })
-  }
-
-  remove(id: string): Promise<void> {
-    return this.change((d) => void (d.logins = d.logins.filter((e) => e.id !== id)))
-  }
-
-  removeAll(): Promise<void> {
-    return this.change((d) => void Object.assign(d, { logins: [], never: [] }))
-  }
-
-  never(origin: string, on: boolean): Promise<void> {
-    return this.change((d) => void (d.never = [...d.never.filter((o) => o !== origin), ...(on ? [origin] : [])]))
-  }
-
-  /** Inserts only missing ones. If a different password already exists, the existing one is kept. */
-  merge(rows: PasswordRow[]): Promise<PasswordMerge> {
-    return this.change((d) => {
-      const done: PasswordMerge = { imported: 0, duplicates: 0, conflicts: 0, invalid: 0 }
-      const key = (origin: string, username: string) => JSON.stringify([origin, username])
-      const known = new Map(d.logins.map((e) => [key(e.origin, e.username), e]))
-      const now = Date.now()
-      for (const { url, ...row } of rows) {
-        const origin = webOrigin(url)
-        const username = row.username.trim()
-        const old = origin && known.get(key(origin, username))
-        if (!origin || !row.password) done.invalid++
-        else if (old) done[old.password === row.password ? 'duplicates' : 'conflicts']++
-        else {
-          const e = made({ ...row, origin, username }, now)
-          d.logins.push(e)
-          known.set(key(origin, username), e)
-          done.imported++
+    try {
+      const info = lstatSync(this.file, { throwIfNoEntry: false })
+      if (info) {
+        if (!info.isFile() || info.nlink !== 1) throw new Error()
+        const loaded = schema.parse(JSON.parse(await this.cipher.open(readFileSync(this.file))))
+        if (this.status === 'off') return
+        if (new Set(loaded.logins.map((e) => e.id)).size !== loaded.logins.length) throw new Error()
+        this.contents = {
+          never: loaded.never,
+          logins: loaded.logins.map(({ usedAt, ...e }) => (usedAt === undefined ? e : { ...e, usedAt })),
         }
       }
-      return done
-    })
-  }
-
-  /** A file that could not be opened is set aside, not deleted. */
-  startOver(): void {
-    if (this.now !== 'broken') return
-    if (existsSync(this.file)) renameSync(this.file, `${this.file}.broken-${Date.now()}`)
-    this.now = 'ready'
-  }
-
-  /** The profile was deleted. */
-  drop(): void {
-    this.now = 'gone'
-    this.data = { logins: [], never: [] }
-    rmSync(this.file, { force: true })
-  }
-
-  private async load(): Promise<void> {
-    if (!this.cipher) return void (this.now = 'off')
-    let data = this.data
-    let state: PasswordState = 'ready'
-    try {
-      if (existsSync(this.file)) data = parse(await this.cipher.open(readFileSync(this.file)))
+      this.status = 'ready'
     } catch {
-      console.error('[pitter] Could not open saved passwords')
-      state = 'broken'
+      if (this.status !== 'off') this.status = 'broken'
     }
-    if ((this.now as string) === 'gone') return
-    this.data = data
-    this.now = state
   }
-
-  /** Changes go one at a time in order. Counted as changed only after being written to the file. */
-  private change<T>(fn: (d: Data) => T): Promise<T> {
-    const work = this.queue.then(async () => {
-      if (this.now !== 'ready' || !this.cipher) throw new VaultError('unavailable')
-      const next = structuredClone(this.data)
-      const out = fn(next)
-      const temp = `${this.file}.next`
+  private commit<T>(apply: (data: Data) => T): Promise<T> {
+    const task = this.tail.then(async () => {
+      await this.ready()
+      if (this.status !== 'ready' || !this.cipher) throw new VaultError('unavailable')
+      const data = structuredClone(this.contents)
+      const value = apply(data)
+      const scratch = this.file + '.' + randomUUID()
       try {
-        const sealed = await this.cipher.seal(JSON.stringify({ v: 1, ...next }))
-        if ((this.now as string) === 'gone') throw new VaultError('unavailable')
-        writeFileSync(temp, sealed, { mode: 0o600 })
-        renameSync(temp, this.file)
+        const bytes = await this.cipher.seal(JSON.stringify({ v: 1, ...data }))
+        if (this.state !== 'ready' || !bytes.length) throw new VaultError('unavailable')
+        writeFileSync(scratch, bytes, { flag: 'wx', mode: 0o600 })
+        try {
+          renameSync(scratch, this.file)
+        } finally {
+          rmSync(scratch, { force: true })
+        }
+        this.contents = data
+        return value
       } catch {
-        console.error('[pitter] Could not save passwords')
         throw new VaultError('unavailable')
       }
-      this.data = next
-      return out
     })
-    this.queue = work.catch(() => {})
-    return work
+    this.tail = task.catch(() => {})
+    return task
   }
-}
-
-function made(
-  a: { origin: string; username: string; password: string; note?: string | undefined; createdAt?: number | undefined },
-  now: number,
-): Entry {
-  const at = a.createdAt && a.createdAt > 0 ? Math.min(a.createdAt, now) : now
-  const { origin, username, password, note } = a
-  return { id: randomUUID(), origin, username, password, ...(note ? { note } : {}), createdAt: at, updatedAt: now }
-}
-
-function parse(text: string): Data {
-  const v = JSON.parse(text) as { v?: unknown } & Partial<Data>
-  const good = (e: Partial<Entry> | null) =>
-    !!e && [e.id, e.username, e.password].every((x) => typeof x === 'string') && webOrigin(e.origin ?? '') === e.origin
-  if (v.v !== 1 || !Array.isArray(v.logins) || !Array.isArray(v.never) || !v.logins.every(good))
-    throw new Error('Unknown format')
-  return { logins: v.logins, never: v.never }
+  list() {
+    const logins: SavedLogin[] = this.contents.logins.map(({ id, origin, username, createdAt, updatedAt, usedAt }) => ({
+      id,
+      origin,
+      username,
+      createdAt,
+      updatedAt,
+      ...(usedAt === undefined ? {} : { usedAt }),
+    }))
+    return { logins, never: [...this.contents.never] }
+  }
+  find(id: string) {
+    const row = this.contents.logins.find((e) => e.id === id)
+    return row && { ...row }
+  }
+  match(site: string) {
+    const exact: Entry[] = [],
+      near: Entry[] = []
+    for (const e of this.contents.logins) {
+      if (e.origin === site) exact.push({ ...e })
+      else if (related(e.origin, site)) near.push({ ...e })
+    }
+    return { exact, near }
+  }
+  isNever(site: string) {
+    return this.contents.never.includes(site)
+  }
+  add(a: { origin: string; username: string; password: string; note?: string }) {
+    return this.commit((d) => {
+      const row = make(a.origin, a.username, a.password, a.note)
+      ensureUnique(d, row)
+      d.logins.push(row)
+    })
+  }
+  edit(id: string, a: { username?: string; password?: string; note?: string }) {
+    return this.commit((d) => {
+      const row = get(d, id)
+      if (a.username !== undefined) row.username = a.username.trim()
+      if (a.password !== undefined) row.password = a.password
+      if (a.note !== undefined) {
+        if (a.note) row.note = a.note
+        else delete row.note
+      }
+      row.updatedAt = Date.now()
+      ensureUnique(d, row)
+    })
+  }
+  used(id: string) {
+    return this.commit((d) => {
+      get(d, id).usedAt = Date.now()
+    })
+  }
+  remove(id: string) {
+    return this.commit((d) => {
+      d.logins.splice(d.logins.indexOf(get(d, id)), 1)
+    })
+  }
+  removeAll() {
+    return this.commit((d) => {
+      Object.assign(d, fresh())
+    })
+  }
+  never(site: string, on: boolean) {
+    return this.commit((d) => {
+      if (webOrigin(site) !== site) throw new VaultError('bad_site')
+      d.never = d.never.filter((s) => s !== site)
+      if (on) d.never.push(site)
+    })
+  }
+  merge(rows: PasswordRow[]): Promise<PasswordMerge> {
+    return this.commit((d) => {
+      const counts = { imported: 0, invalid: 0, duplicates: 0, conflicts: 0 }
+      const key = (e: Entry) => e.origin + '\n' + e.username
+      const known = new Map(d.logins.map((e) => [key(e), e.password]))
+      for (const input of rows) {
+        const row = make(webOrigin(input.url) ?? '', input.username, input.password, input.note, input.createdAt)
+        try {
+          validate(row)
+        } catch {
+          counts.invalid++
+          continue
+        }
+        const existing = known.get(key(row))
+        if (existing !== undefined) counts[existing === row.password ? 'duplicates' : 'conflicts']++
+        else {
+          known.set(key(row), row.password)
+          d.logins.push(row)
+          counts.imported++
+        }
+      }
+      return counts
+    })
+  }
+  startOver() {
+    if (this.status !== 'broken') throw new VaultError('unavailable')
+    renameSync(this.file, this.file + '.broken-' + randomUUID())
+    this.contents = fresh()
+    this.status = 'ready'
+  }
+  drop() {
+    this.status = 'off'
+    this.contents = fresh()
+    this.cipher = undefined
+    rmSync(this.file, { force: true })
+  }
 }

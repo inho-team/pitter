@@ -1,94 +1,66 @@
-// Reports when fingers touch and leave the trackpad. Ported from native/macos-history-swipe in orca (MIT)
-// (source: packages/orca-client/NOTICE.md).
+// App-local scroll phases for Pitter. Earlier Orca port (MIT) documented in packages/core-runtime/PORTS.md.
 #import <AppKit/AppKit.h>
 #include <node_api.h>
 
-static napi_threadsafe_function liftCallback;
+extern void addVoice(napi_env, napi_value);
+extern void exportComputerStop(napi_env, napi_value);
+
 static id monitor;
-static char phaseBegin[] = "begin";
-static char phaseLift[] = "lift";
-static char phaseCancel[] = "cancel";
+static napi_ref receiver;
 
-static void callJs(napi_env env, napi_value jsCallback, void *context, void *data) {
-  (void)context;
-  if (env == NULL || jsCallback == NULL || data == NULL) {
-    return;
-  }
-  napi_value undefined;
-  napi_value arg;
-  napi_get_undefined(env, &undefined);
-  napi_create_string_utf8(env, (const char *)data, NAPI_AUTO_LENGTH, &arg);
-  napi_call_function(env, undefined, jsCallback, 1, &arg, NULL);
+static void shutdownObserver(void *data) {
+  if (monitor) [NSEvent removeMonitor:monitor];
+  monitor = nil;
+  if (receiver) napi_delete_reference((napi_env)data, receiver);
+  receiver = NULL;
 }
 
-static void cleanup(void *arg) {
-  (void)arg;
-  if (monitor != nil) {
-    [NSEvent removeMonitor:monitor];
-    monitor = nil;
+// Deliver on the AppKit thread before Electron handles the same event.
+// Momentum has its own phase and must never start a second gesture.
+static void publish(napi_env env, const char *phase) {
+  napi_handle_scope handles;
+  if (napi_open_handle_scope(env, &handles) != napi_ok) return;
+  napi_value callback, global, value;
+  if (napi_get_reference_value(env, receiver, &callback) == napi_ok &&
+      napi_get_global(env, &global) == napi_ok &&
+      napi_create_string_utf8(env, phase, NAPI_AUTO_LENGTH, &value) == napi_ok) {
+    napi_make_callback(env, NULL, global, callback, 1, &value, NULL);
   }
-  if (liftCallback != NULL) {
-    napi_release_threadsafe_function(liftCallback, napi_tsfn_abort);
-    liftCallback = NULL;
-  }
+  napi_close_handle_scope(env, handles);
 }
 
-// Chromium does not tell Electron about this phase, and it delays or drops the finger lift until momentum ends.
-static napi_value start(napi_env env, napi_callback_info info) {
-  size_t argc = 1;
-  napi_value argv[1];
-  napi_value result;
-  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  napi_valuetype argType = napi_undefined;
-  if (monitor == nil && argc == 1 && NSThread.isMainThread &&
-      napi_typeof(env, argv[0], &argType) == napi_ok && argType == napi_function) {
-    napi_value name;
-    napi_create_string_utf8(env, "pitterTrackpad", NAPI_AUTO_LENGTH, &name);
-    if (napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, callJs,
-                                        &liftCallback) == napi_ok) {
-      napi_unref_threadsafe_function(env, liftCallback);
-      monitor = [NSEvent
-          addLocalMonitorForEventsMatchingMask:NSEventMaskScrollWheel
-                                       handler:^NSEvent *(NSEvent *event) {
-                                         if (liftCallback != NULL) {
-                                           char *phase = NULL;
-                                           if (event.phase == NSEventPhaseCancelled) {
-                                             phase = phaseCancel;
-                                           } else if (event.phase == NSEventPhaseEnded ||
-                                                      event.momentumPhase == NSEventPhaseBegan) {
-                                             phase = phaseLift;
-                                           } else if (event.phase == NSEventPhaseBegan) {
-                                             phase = phaseBegin;
-                                           }
-                                           if (phase != NULL) {
-                                             napi_call_threadsafe_function(liftCallback, phase,
-                                                                           napi_tsfn_nonblocking);
-                                           }
-                                         }
-                                         return event;
-                                       }];
-      if (monitor != nil) {
-        napi_add_env_cleanup_hook(env, cleanup, NULL);
-      } else {
-        napi_release_threadsafe_function(liftCallback, napi_tsfn_abort);
-        liftCallback = NULL;
-      }
+static bool observe(napi_env env, napi_callback_info info) {
+  if (![NSThread isMainThread] || monitor) return false;
+  size_t count = 1;
+  napi_value handler;
+  napi_valuetype type;
+  if (napi_get_cb_info(env, info, &count, &handler, NULL, NULL) != napi_ok || count != 1 ||
+      napi_typeof(env, handler, &type) != napi_ok || type != napi_function ||
+      napi_create_reference(env, handler, 1, &receiver) != napi_ok) return false;
+
+  monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskScrollWheel handler:^NSEvent *(NSEvent *e) {
+    if (e.hasPreciseScrollingDeltas && e.momentumPhase == NSEventPhaseNone) {
+      if (e.phase & NSEventPhaseCancelled) publish(env, "cancel");
+      else if (e.phase & NSEventPhaseEnded) publish(env, "lift");
+      else if (e.phase & NSEventPhaseBegan) publish(env, "begin");
     }
-  }
-  napi_get_boolean(env, monitor != nil, &result);
+    return e;
+  }];
+  if (monitor && napi_add_env_cleanup_hook(env, shutdownObserver, env) == napi_ok) return true;
+  shutdownObserver(env);
+  return false;
+}
+
+static napi_value start(napi_env env, napi_callback_info info) {
+  napi_value result;
+  napi_get_boolean(env, observe(env, info), &result);
   return result;
 }
 
-extern void addVoice(napi_env env, napi_value exports);
-void exportComputerStop(napi_env env, napi_value exports);
-
-static napi_value initialize(napi_env env, napi_value exports) {
+NAPI_MODULE_INIT() {
   exportComputerStop(env, exports);
   addVoice(env, exports);
-  napi_value function;
-  napi_create_function(env, "start", NAPI_AUTO_LENGTH, start, NULL, &function);
-  napi_set_named_property(env, exports, "start", function);
+  napi_property_descriptor entry = { .utf8name = "start", .method = start, .attributes = napi_default_jsproperty };
+  napi_define_properties(env, exports, 1, &entry);
   return exports;
 }
-
-NAPI_MODULE(NODE_GYP_MODULE_NAME, initialize)

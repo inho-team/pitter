@@ -46,6 +46,10 @@ Open **Settings → AI account switching** to change the order or pause entries.
 
 The choice stays with the chat, including queued messages, resumed sessions and chats reserved for automation. Pausing a profile does not stop those chats. Earlier chats that used the CLI default continue to use it. Keep each profile directory associated with the same account. Pitter checks directory identity and cannot detect a sign-in change inside an existing folder.
 
+Local agent terminals use the same selection for new conversations. Moving a chat to a terminal, forking it or reopening a saved terminal keeps the original profile. Managed profiles stay on this computer. Pitter does not send a profile or its directory to a remote daemon.
+
+If you enable automatic continuation after a usage reset, Pitter requires a fresh reading from the original profile. Codex can check this directly. Claude reports usage during a turn, so another turn on that profile may be needed before automatic continuation is available.
+
 If a managed chat can no longer open, restore its original directory and manifest entry. A different directory with the same name cannot resume that chat. If the original folder is gone, start a new chat.
 
 ## Return to the default

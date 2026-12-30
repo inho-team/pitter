@@ -2,14 +2,7 @@ import { screenshotReason } from './computer-policy.js'
 import { ComputerTimeline } from './computer-timeline.js'
 import { auditAction } from './action-audit.js'
 import { reviewAction, type Grant } from './computer-approval.js'
-import {
-  computerNotSent,
-  findElements,
-  OrcaRpcError,
-  type ComputerTarget,
-  type OrcaApp,
-  type OrcaComputerState,
-} from '../orca/client.js'
+import type { RunningApp, WindowState } from './local-computer.js'
 import {
   type CliComputerAct,
   type CliComputerActed,
@@ -30,6 +23,7 @@ import {
   pid,
   target,
   NotYet,
+  matches,
   sendAction,
   describe,
   refOf,
@@ -79,8 +73,8 @@ export class ComputerControl extends ComputerPermissions {
   // Commands
 
   async apps(q: { me: string; host?: string | undefined }, caller: CliCaller): Promise<CliComputerApps> {
-    const { at, conn, platform } = await this.place(q, caller)
-    const apps = await this.list(at, conn)
+    const { at, platform } = await this.place(q, caller)
+    const apps = await this.list(at)
     const seen = new Set<string>()
     return {
       ...at,
@@ -128,16 +122,14 @@ export class ComputerControl extends ComputerPermissions {
       if (!g.live) throw this.missing(w.key)
       this.execute(g)
     }
-    const r = await this.run(w, g, 'open', () =>
-      this.o.computer.launch(w.native ? { ...w.conn, ready } : w.conn, launch),
-    )
+    const r = await this.run(w, g, 'open', () => this.o.computer.launch(g.app.id, launch, ready))
     return { ...w.at, app: g.app, opened: r.launched, front: r.front }
   }
 
   async windows(q: CliComputerTarget, caller: CliCaller): Promise<CliComputerWindows> {
     const w = await this.work(q, caller)
     const g = this.granted(w.key)
-    const r = await this.run(w, g, 'windows', () => this.o.computer.windows(w.conn, pid(w)))
+    const r = await this.run(w, g, 'windows', () => this.o.computer.windows(g.app.id, pid(w)))
     return { ...w.at, app: g.app, windows: r.windows }
   }
 
@@ -150,11 +142,11 @@ export class ComputerControl extends ComputerPermissions {
         w,
         () => this.guard(w.at.hostId),
         this.masks(w.at.hostId),
-        () => this.list(w.at, w.conn),
+        () => this.list(w.at),
       )
     const before = q.shot ? await check() : undefined
     const s = await this.run(w, g, 'read', () =>
-      this.o.computer.read(w.conn, t, { element: q.element, shot: q.shot && !before }),
+      this.o.computer.read(g.app.id, t, { element: q.element, shot: q.shot && !before }),
     )
     const reason = before ?? (q.shot ? await check() : undefined)
     if (!g.live) throw this.missing(g.key)
@@ -170,22 +162,13 @@ export class ComputerControl extends ComputerPermissions {
         const w = await this.work(q, caller)
         const g = this.granted(w.key)
         const t = kind === 'title' ? undefined : target(w, q.window)
-        if (first && kind === 'enabled' && !(await this.o.computer.tellsDisabled(w.conn)))
-          throw new LookupError(
-            502,
-            `${w.at.host}: orca on this device does not report whether an element is usable. Use --text.`,
-          )
         if (t) {
-          const look = async (target: ComputerTarget, quiet: boolean) => {
-            const s = await this.run(w, g, 'read', () => this.o.computer.read(w.conn, target, { shot: false }), quiet)
-            const hits = findElements(elements(w.native, s.treeText), value, s.disabled)
-            return hits.found && (kind === 'text' || !hits.disabled) ? s : undefined
-          }
-          // Every read changes orca's element numbers. Read separately so they do not change to numbers the agent has not seen.
-          const s = (await look({ ...t, session: `${t.session}-wait` }, !first)) && (await look(t, true))
-          if (s) return { found: true, view: view(w, g, s, value) }
+          const s = await this.run(w, g, 'read', () => this.o.computer.read(g.app.id, t, { shot: false }), !first)
+          const disabled = new Set(s.disabled)
+          if (elements(s.treeText).some((e) => matches(e.label, value) && (kind === 'text' || !disabled.has(e.index))))
+            return { found: true, view: view(w, g, s, value) }
         } else {
-          const r = await this.run(w, g, 'windows', () => this.o.computer.windows(w.conn, pid(w)), !first)
+          const r = await this.run(w, g, 'windows', () => this.o.computer.windows(g.app.id, pid(w)), !first)
           const windows = r.windows.filter((x) => x.title.toLowerCase().includes(value.toLowerCase()))
           if (windows.length) return { found: true, windows }
         }
@@ -196,13 +179,6 @@ export class ComputerControl extends ComputerPermissions {
       if (left <= 0) return { found: false }
       await sleep(Math.min(this.o.pollMs ?? POLL_MS, left), signal)
     }
-  }
-
-  private async review(g: Grant, q: CliComputerAct, window: number | undefined, signal: AbortSignal) {
-    const reviewed = describe(g, q.action, window)
-    if (!this.autoExec(g)) await reviewAction(this.o.approvals, g, q, window, signal)
-    await this.checkDevice(g)
-    return reviewed
   }
 
   async act(q: CliComputerAct, caller: CliCaller, signal: AbortSignal): Promise<CliComputerActed> {
@@ -226,12 +202,11 @@ export class ComputerControl extends ComputerPermissions {
     const g = this.granted(w.key)
     this.execute(g)
     const { kind } = q.action
-    let window = w.native ? readWindow(g, q.window) : q.window
+    const window = readWindow(g, q.window)
 
     if (q.front) {
       const made = describe(g, q.action, window)
       const print = made.print
-      window = made.window
       if (g.noFronts.has(print)) throw refuse(DENIED)
       if (!this.frontOk(g, print)) {
         if (caller.external) throw refuse('Interactive approval required.')
@@ -246,7 +221,9 @@ export class ComputerControl extends ComputerPermissions {
       // A fresh read while the card was open may have renumbered the elements.
       if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
     } else if (g.mustFront.has(kind)) throw refuse(SELF_FRONT)
-    const reviewed = await this.review(g, q, window, signal)
+    const reviewed = describe(g, q.action, window)
+    if (!this.autoExec(g)) await reviewAction(this.o.approvals, g, q, window, signal)
+    await this.checkDevice(g)
     const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
     const ready = () => {
       signal.throwIfAborted()
@@ -257,25 +234,20 @@ export class ComputerControl extends ComputerPermissions {
     if (q.front) this.foreground = true
     try {
       const r = await this.run(w, g, kind, () => {
-        if (w.native) {
-          if (describe(g, q.action, window).print !== reviewed.print) throw new LookupError(400, READ_AGAIN)
-          const number = 'element' in q.action ? q.action.element : q.action.kind === 'drag' ? q.action.from : undefined
-          const end = q.action.kind === 'drag' ? q.action.to : undefined
-          const expectedEnd = end === undefined ? undefined : g.seen.get(window ?? null)?.get(end)
-          const expected = number === undefined ? undefined : g.seen.get(window ?? null)?.get(number)
-          segment()
-          return this.o.computer.act({ ...w.conn, expected, expectedEnd }, t, q.action, ready)
-        }
+        if (describe(g, q.action, window).print !== reviewed.print) throw new LookupError(400, READ_AGAIN)
+        const number = 'element' in q.action ? q.action.element : q.action.kind === 'drag' ? q.action.from : undefined
+        const end = q.action.kind === 'drag' ? q.action.to : undefined
+        const expectedEnd = end === undefined ? undefined : g.seen.get(window)?.get(end)
+        const expected = number === undefined ? undefined : g.seen.get(window)?.get(number)
         return sendAction(q, g.app.id, ready, (action) => {
           segment()
-          return this.o.computer.act(w.conn, t, action, ready)
+          return this.o.computer.act({ bundle: g.app.id, expected, expectedEnd }, t, action, ready)
         })
       })
       if (r.front && !q.front) g.mustFront.add(kind)
       return {
         state: 'sent',
         verified: r.verified,
-        ...(r.why ? { why: r.why } : {}),
         front: r.front,
         view: view(w, g, r.state),
       }
@@ -285,7 +257,7 @@ export class ComputerControl extends ComputerPermissions {
   }
 
   /** Called only while the permission is alive, and returns an answer only if it is from that app. */
-  private async run<T extends { app: OrcaApp } | { state: OrcaComputerState }>(
+  private async run<T extends { app: RunningApp } | { state: WindowState }>(
     w: Work,
     g: Grant,
     kind: string,
@@ -298,7 +270,7 @@ export class ComputerControl extends ComputerPermissions {
     try {
       const r = await call()
       const from = 'state' in r ? r.state.app : r.app
-      const mine = from.id !== null && same(from.id, g.app.id) && !blockedApp(from.id, w.platform)
+      const mine = same(from.id, g.app.id) && !blockedApp(from.id, w.platform)
       if (!quiet)
         this.record(
           w,
@@ -316,11 +288,10 @@ export class ComputerControl extends ComputerPermissions {
       return r
     } catch (e) {
       // If the action may have happened, do not trust the element numbers read earlier either.
-      if (!READS.has(kind) && !computerNotSent(e)) g.seen.clear()
+      if (!READS.has(kind)) g.seen.clear()
       if (e instanceof LookupError) throw e
-      if (!quiet)
-        this.record(w, kind, e instanceof OrcaRpcError ? e.code : e instanceof Error ? e.constructor.name : 'failed')
-      throw computerFailure(w.at, kind, e, true)
+      if (!quiet) this.record(w, kind, e instanceof Error ? e.constructor.name : 'failed')
+      throw computerFailure(w.at, e)
     } finally {
       g.busy--
       g.used = this.now()

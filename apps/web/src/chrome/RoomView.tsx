@@ -47,13 +47,10 @@ export function RoomView(props: RoomViewProps) {
                   <span>{t('room.startTicket')}</span>
                 </>
               )}
-              {!p.firstUse.hasFolder && (
+              {p.firstUse.connect && (
                 <>
-                  {' '}
-                  <button onClick={p.firstUse.connect}>
-                    {t(p.firstUse.local ? 'add.folder' : 'empty.connectThisMac')}
-                  </button>
-                  <span>{t(p.firstUse.local ? 'settings.firstFolder' : 'room.startMac')}</span>
+                  <button onClick={p.firstUse.connect}>{t('add.folder')}</button>
+                  <span>{t('settings.firstFolder')}</span>
                 </>
               )}
               <button onClick={p.firstUse.phone}>{t('remote.title')}</button>

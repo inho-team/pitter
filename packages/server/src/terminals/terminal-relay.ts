@@ -1,8 +1,7 @@
 import type { Frame } from '../shared/terminal-frame.js'
-import type { OrcaConnection, TerminalEnd, TerminalStreamHandle, TerminalStreamSink } from '../orca/client.js'
+import type { TerminalEnd, TerminalStreamHandle } from '@pitter/core-runtime/terminal-stream'
 import type { ServerMessage } from '@pitter/protocol'
-import type { OrcaDeps } from '../orca/orca-deps.js'
-import { type RelaySnapshot } from '../hosts/daemon-connection.js'
+import type { DaemonStreamSink, RelaySnapshot } from '../hosts/daemon-connection.js'
 
 /** One screen watching a terminal (one WebSocket connection). */
 export type Viewer = {
@@ -34,15 +33,11 @@ type Entry = {
 
 /** Daemon terminals also report whether output was lost, and a mark that the server side answers terminal queries. */
 export type RelayOptions = {
-  deps: Pick<OrcaDeps, 'openTerminalStream'>
-  connection: (hostId: string) => OrcaConnection
-  clientId: string
-  /** Given when different terminals are handled by different owners. Without it, all are opened through orca. */
-  openStream?: (
+  openStream: (
     hostId: string,
     terminalId: string,
     size: { cols: number; rows: number; observe?: boolean },
-    sink: TerminalStreamSink & { onSnapshot(s: RelaySnapshot): void },
+    sink: DaemonStreamSink,
   ) => Promise<TerminalStreamHandle>
   onStreamEnd?: (hostId: string, why: TerminalEnd) => void
 }
@@ -56,8 +51,8 @@ function endReason(why: TerminalEnd): string {
 }
 
 /**
- * Several screens share one orca terminal subscription. A screen that joins late gets the snapshot plus the output after it.
- * When the last screen leaves, the orca subscription is closed.
+ * Several screens share one terminal subscription. A screen that joins late gets the snapshot plus the output after it.
+ * When the last screen leaves, the subscription is closed.
  */
 export class TerminalRelay {
   private readonly entries = new Map<string, Entry>()
@@ -196,11 +191,7 @@ export class TerminalRelay {
       }
     }
     try {
-      const { deps, connection, clientId } = this.opts
-      const openStream: NonNullable<RelayOptions['openStream']> =
-        this.opts.openStream ??
-        ((h, t, size, sink) => deps.openTerminalStream(connection(h), t, { clientId, ...size }, sink))
-      const stream = await openStream(
+      const stream = await this.opts.openStream(
         hostId,
         terminalId,
         { cols, rows, ...(observe ? { observe: true } : {}) },

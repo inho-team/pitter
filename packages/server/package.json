@@ -6,7 +6,6 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "prepare:smoke": "pnpm --filter @pitter/orca-client bundle",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --dir test"
   },
@@ -20,7 +19,6 @@
     "@pitter/design": "workspace:*",
     "@pitter/game-unity": "workspace:*",
     "@pitter/mail": "workspace:*",
-    "@pitter/orca-client": "workspace:*",
     "@pitter/core-runtime": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/recovery": "workspace:*",

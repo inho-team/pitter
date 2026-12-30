@@ -1,6 +1,7 @@
+import { TerminalChat } from './terminal-chat.js'
+import { watchDevices } from '../remote/remote.js'
 import { screenAttention } from './attention-ws.js'
 import type { WsOptions, WsIdentity } from './ws-options.js'
-import { terminalImages } from '../terminals/terminal-images.js'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import {
@@ -18,8 +19,6 @@ import {
   type WorkflowsSnapshot,
 } from '@pitter/protocol'
 import { WebSocketServer, type WebSocket } from 'ws'
-import { terminalWatches } from '../terminals/terminal-live.js'
-import { dispatchTerminal } from './terminal-dispatch.js'
 import { handleAgent } from './agent-ws.js'
 export { resumeCommand } from './agent-resume.js'
 import { deviceSocket } from '../devices/device-ws.js'
@@ -28,7 +27,7 @@ import { toApiError } from '../shared/http.js'
 import { Leaders, ViewerControl } from './viewer-control.js'
 import { type FitEvent } from '../terminals/phone-fit.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
-import { isPitterTerminal, isSshTerminal } from '../shared/terminal-id.js'
+import { isSshTerminal } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
 
@@ -47,6 +46,19 @@ function checkTerminalAccess(opts: WsOptions, who: WsIdentity, m: ClientMessage,
     control.observer({ hostId: m.hostId, terminalId: m.terminalId }) &&
     !observerAllowed.has(m.type)
   )
+}
+
+function subscribeConnections(opts: WsOptions, device: boolean, send: (m: ServerMessage) => void) {
+  const stopDevices = opts.remote && watchDevices(opts.remote, device, send)
+  const onConnections = () => send({ v: 1, type: 'connections.changed' })
+  opts.connections?.on('changed', onConnections)
+  const onTransfers = () => send({ v: 1, type: 'transfers.changed' })
+  opts.transfers?.on('changed', onTransfers)
+  return () => {
+    stopDevices?.()
+    opts.connections?.off('changed', onConnections)
+    opts.transfers?.off('changed', onTransfers)
+  }
 }
 
 function subscribeTeams(teams: WsOptions['teams'], send: (m: ServerMessage) => void) {
@@ -146,28 +158,15 @@ export function createWsHandler(opts: WsOptions) {
   const leaders = new Leaders()
   const session = (ws: WebSocket, who: WsIdentity) => {
     // A registered device always attaches as a phone regardless of screen width (so it does not move the desktop viewport).
-    const device = who.kind === 'device'
-    // Attach generation per terminal. If a detach or disconnect arrives while an attach is waiting, the late attach is dropped.
-    const attachGen = new Map<string, number>()
+    const deviceId = who.kind === 'device' ? who.id : null
+    const device = deviceId !== null
     let closed = false
-    const send = (m: ServerMessage) => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m))
-    }
     const connected = () => !closed && !revoked.has(ws) && ws.readyState === ws.OPEN
-    const images = terminalImages(opts.hosts, connected)
-    const watches = terminalWatches(
-      (id) => opts.hosts.connection(id),
-      (id) => opts.hosts.capabilities(id),
-      send,
-      connected,
-      images,
-    )
-    const viewer: Viewer = { send, bufferedAmount: () => ws.bufferedAmount }
+    const viewer = socketViewer(ws, connected)
+    const { send } = viewer
 
     let stopAsks: (() => void) | undefined
     let stopWork: (() => void) | undefined
-    const onFit = (e: FitEvent) => send({ v: 1, type: 'terminal.fit', ...e })
-    opts.phoneFit.on('fit', onFit)
     const onHosts = (hosts: HostSummary[]) => send({ v: 1, type: 'hosts.changed', hosts })
     const onTree = (hostId: string) => send({ v: 1, type: 'tree.changed', hostId })
     const attention = screenAttention(opts, who, send)
@@ -199,10 +198,7 @@ export function createWsHandler(opts: WsOptions) {
     scenes?.on('scenes', onScenes)
     const onKnowledge = (m: KnowledgeServerMessage) => send(m)
     knowledge?.on('knowledge', onKnowledge)
-    const onConnections = () => send({ v: 1, type: 'connections.changed' })
-    opts.connections?.on('changed', onConnections)
-    const onTransfers = () => send({ v: 1, type: 'transfers.changed' })
-    opts.transfers?.on('changed', onTransfers)
+    const stopConnections = subscribeConnections(opts, device, send)
     const mail = device ? undefined : opts.mail
     const onMail = () => send({ v: 1, type: 'mail.changed' })
     mail?.on('changed', onMail)
@@ -231,12 +227,7 @@ export function createWsHandler(opts: WsOptions) {
       void opts.watcher.reconcile(h)
     }
 
-    const fail = (e: unknown, reqId?: string) => {
-      const { body } = toApiError(e)
-      send({ v: 1, type: 'error', ...(reqId ? { reqId } : {}), ...body })
-    }
-
-    const control = new ViewerControl(opts, viewer, leaders, fail)
+    const terminal = terminalHandler(opts, viewer, who, leaders, connected)
     heartbeatFor(ws)
     ws.on('message', (raw) => {
       if (revoked.has(ws) || ws.readyState !== ws.OPEN) return
@@ -250,108 +241,16 @@ export function createWsHandler(opts: WsOptions) {
         return
       }
       if (parsed.type === 'connection.probe') return send({ v: 1, type: 'connection.alive' })
-      void handle(parsed).catch((e) => fail(e, 'reqId' in parsed ? parsed.reqId : undefined))
+      void handle(parsed).catch((e) => terminal.fail(e, 'reqId' in parsed ? parsed.reqId : undefined))
     })
 
     const handle = async (m: ClientMessage) => {
-      if (!checkTerminalAccess(opts, who, m, control)) return
+      if (!terminal.allows(m)) return
+      if (m.type.startsWith('terminal.')) return terminal.handle(m)
       switch (m.type) {
         case 'maintenance.action':
           opts.teams.maintenance.act(m)
           return send({ v: 1, type: 'agent.done', reqId: m.reqId })
-        case 'terminal.watchChat':
-          return watches.start(m)
-        case 'terminal.unwatchChat':
-          return watches.stop(m, m.watchId)
-        case 'terminal.chat': {
-          const { hostId, terminalId, reqId, action } = m
-          // Once the screen has given up waiting for a response, do not start new input.
-          const deadline = Date.now() + (action.kind === 'send' && action.files?.length ? 295000 : 55000)
-          const key = hostId + '\u0000' + terminalId
-          const generation = attachGen.get(key)
-          const conn = isPitterTerminal(terminalId) ? undefined : opts.hosts.connection(hostId)
-          const current = () =>
-            !!conn && connected() && generation === attachGen.get(key) && opts.hosts.connection(hostId) === conn
-          const result = !conn
-            ? null
-            : await dispatchTerminal(
-                opts,
-                conn,
-                m,
-                () => Date.now() < deadline && (action.kind === 'stop' ? current() : connected()),
-              )
-          const conversation =
-            action.kind !== 'read' ? result : result && conn && current() ? images.register(m, conn, result) : null
-          send({ v: 1, type: 'terminal.conversation', reqId, hostId, terminalId, conversation })
-          return
-        }
-        case 'terminal.resume':
-          return send(await opts.terminals.resume.handle(m))
-        case 'terminal.quick':
-          return quick(opts, m, send)
-        case 'terminal.buffer': {
-          const { hostId, terminalId, reqId, action } = m
-          if (isPitterTerminal(terminalId) || !opts.relay.attached(viewer, hostId, terminalId))
-            throw new Error('This is not a connected Orca terminal.')
-          const conn = opts.hosts.connection(hostId)
-          await opts.deps.changeTerminalBuffer(conn, terminalId, action)
-          if (opts.hosts.connection(hostId) !== conn) throw new Error('The connection changed.')
-          await opts.relay.refresh(hostId, terminalId, 'buffer')
-          send({ v: 1, type: 'terminal.bufferDone', reqId, hostId, terminalId })
-          return
-        }
-        case 'terminal.setPaneTitle': {
-          const { reqId, hostId, terminalId } = m
-          if (isPitterTerminal(terminalId)) throw new Error('This terminal cannot be given a title.')
-          const conn = opts.hosts.connection(hostId)
-          const title = await opts.deps.setPaneTitle(conn, terminalId, m.title)
-          if (opts.hosts.connection(hostId) !== conn) throw new Error('The connection changed.')
-          send({ v: 1, type: 'terminal.paneTitle', reqId, hostId, terminalId, title })
-          return
-        }
-        case 'terminal.open': {
-          const terminalId = await opts.terminals.open(m.hostId, m.worktreeId, m.title, m.cwd)
-          send({ v: 1, type: 'terminal.opened', reqId: m.reqId, hostId: m.hostId, terminalId })
-          return
-        }
-        case 'terminal.attach': {
-          const k = m.hostId + '\0' + m.terminalId
-          const gen = (attachGen.get(k) ?? 0) + 1
-          attachGen.set(k, gen)
-          return control.attach(m, device, () => connected() && attachGen.get(k) === gen)
-        }
-        case 'terminal.preference':
-        case 'terminal.parent':
-          return localPreference(opts, m, !!device)
-        case 'terminal.restore':
-          return opts.phoneFit.restore(m.hostId, m.terminalId)
-        case 'terminal.input':
-          return control.input(m)
-        case 'terminal.focus':
-          return control.activate(m)
-        case 'terminal.resize':
-          return control.activate(m, m)
-        case 'terminal.detach': {
-          watches.stop(m)
-          images.clear(m)
-          const k = `${m.hostId}\u0000${m.terminalId}`
-          attachGen.set(k, (attachGen.get(k) ?? 0) + 1)
-          control.detach(m)
-          return
-        }
-        case 'terminal.bell':
-          opts.onBell?.(m.hostId, m.terminalId)
-          return
-        case 'terminal.close': {
-          const k = m.hostId + '\u0000' + m.terminalId
-          attachGen.set(k, (attachGen.get(k) ?? 0) + 1)
-          watches.stop(m)
-          images.clear(m)
-          control.detach(m)
-          await opts.terminals.close(m.hostId, m.terminalId)
-          if (m.reqId !== undefined) send({ v: 1, type: 'terminal.closed', reqId: m.reqId })
-          return
-        }
         case 'asks.watch':
           stopAsks?.()
           stopAsks = m.on && !closed ? opts.asks.watch((asks) => send({ v: 1, type: 'asks.changed', asks })) : undefined
@@ -362,14 +261,12 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await attention.handle(m, () => handleAgent(opts, viewer, m, who, connected))
+          await attention.handle(m, () => handleAgent(opts, viewer, m, deviceId, connected))
       }
     }
 
     ws.on('close', () => {
       closed = true
-      watches.close()
-      images.clear()
       unsubscribeTeams()
       opts.tickets.off('tickets', onTickets)
       opts.prWatch?.off('change', onReviews)
@@ -382,18 +279,16 @@ export function createWsHandler(opts: WsOptions) {
       video?.off('video', onVideo)
       scenes?.off('scenes', onScenes)
       knowledge?.off('knowledge', onKnowledge)
-      opts.connections?.off('changed', onConnections)
-      opts.transfers?.off('changed', onTransfers)
+      stopConnections()
       mail?.off('changed', onMail)
       computer?.off('computer', onComputer)
       opts.hosts.off('hosts', onHosts)
       opts.hosts.off('tree', onTree)
       stopScreen()
-      control.close()
+      terminal.close()
       opts.agents.detachAll(viewer)
       stopAsks?.()
       stopWork?.()
-      opts.phoneFit.off('fit', onFit)
     })
   }
 
@@ -424,9 +319,26 @@ async function quick(
 ) {
   const { hostId, reqId, add, change } = m
   if (add && change) throw new Error('Only one command can be changed at a time.')
-  const conn = opts.hosts.connection(hostId)
-  const commands = await opts.deps.quickCommands(conn, add, change)
-  if (opts.hosts.connection(hostId) !== conn) throw new Error('The connection changed.')
+  const library = opts.hosts.preferencesFor(hostId).quick
+  const convert = (
+    id: string,
+    { repoId, ...item }: import('@pitter/protocol').TerminalQuickCommand,
+  ): import('@pitter/protocol').QuickCommand => {
+    const projectId = repoId ?? null
+    return item.kind === 'shell' ? { ...item, id, projectId, kind: 'terminal' } : { ...item, id, projectId }
+  }
+  const result = add
+    ? await library.change({ before: null, next: convert(crypto.randomUUID(), add) })
+    : change
+      ? await library.change({
+          before: convert(change.id, change.before),
+          next: change.after ? convert(change.id, change.after) : null,
+        })
+      : await library.get()
+  const commands = result.items.map(({ projectId, ...item }): import('@pitter/protocol').SavedQuickCommand => {
+    const project = projectId ? { repoId: projectId } : {}
+    return item.kind === 'terminal' ? { ...item, ...project, kind: 'shell' } : { ...item, ...project }
+  })
   send({ v: 1, type: 'terminal.quickResult', hostId, reqId, commands })
 }
 
@@ -438,6 +350,120 @@ function localPreference(
   if (remote) return
   if (m.type === 'terminal.parent') return opts.terminals.setParent(m.hostId, m.terminalId, m.parentId)
   return opts.terminals.preference(m.hostId, m.terminalId, m.setting, m.enabled)
+}
+
+function socketViewer(ws: WebSocket, connected: () => boolean): Viewer {
+  return {
+    send: (message) => {
+      if (connected()) ws.send(JSON.stringify(message))
+    },
+    bufferedAmount: () => ws.bufferedAmount,
+  }
+}
+
+function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leaders: Leaders, connected: () => boolean) {
+  const device = who.kind === 'device'
+  const { send } = viewer
+  const fail = (e: unknown, reqId?: string) => {
+    const { body } = toApiError(e)
+    send({ v: 1, type: 'error', ...(reqId ? { reqId } : {}), ...body })
+  }
+
+  const control = new ViewerControl(opts, viewer, leaders, fail)
+  const onFit = (e: FitEvent) => send({ v: 1, type: 'terminal.fit', ...e })
+  opts.phoneFit.on('fit', onFit)
+  const conversations = new TerminalChat(opts, viewer, who.kind === 'device' ? who.id : null, connected)
+  // Attach generation per terminal. If a detach or disconnect arrives while an attach is waiting, the late attach is dropped.
+  const attachGen = new Map<string, number>()
+
+  const unavailable = (reqId: string) =>
+    send({
+      v: 1,
+      type: 'error',
+      reqId,
+      code: 'bad_request',
+      message: 'This action is unavailable for this terminal.',
+    })
+  const handle = async (m: ClientMessage) => {
+    switch (m.type) {
+      case 'terminal.resume':
+        return send(await opts.terminals.resume.handle(m))
+      case 'terminal.quick':
+        return quick(opts, m, send)
+      case 'terminal.chat':
+        return conversations.handle(m)
+      case 'terminal.watchChat':
+        return conversations.watch(m)
+      case 'terminal.unwatchChat':
+        return conversations.detach(m, m.watchId)
+      case 'terminal.setPaneTitle': {
+        const { hostId, terminalId, reqId } = m
+        if (!opts.hosts.localProjects(hostId)) return unavailable(reqId)
+        const title = await opts.hosts.terminalTitles.edit(hostId, terminalId, 'paneTitle', m.title, connected)
+        return send({ v: 1, type: 'terminal.paneTitle', hostId, terminalId, reqId, title })
+      }
+      case 'terminal.buffer':
+        // History and input modes belong to each viewer.
+        return unavailable(m.reqId)
+      default:
+        return stream(m)
+    }
+  }
+  const stream = async (m: ClientMessage) => {
+    switch (m.type) {
+      case 'terminal.open': {
+        const terminalId = await opts.terminals.open(m.hostId, m.worktreeId)
+        send({ v: 1, type: 'terminal.opened', reqId: m.reqId, hostId: m.hostId, terminalId })
+        return
+      }
+      case 'terminal.attach': {
+        const k = m.hostId + '\0' + m.terminalId
+        const gen = (attachGen.get(k) ?? 0) + 1
+        attachGen.set(k, gen)
+        return control.attach(m, device, () => connected() && attachGen.get(k) === gen)
+      }
+      case 'terminal.preference':
+      case 'terminal.parent':
+        return localPreference(opts, m, !!device)
+      case 'terminal.restore':
+        return opts.phoneFit.restore(m.hostId, m.terminalId)
+      case 'terminal.input':
+        return control.input(m)
+      case 'terminal.focus':
+        return control.activate(m)
+      case 'terminal.resize':
+        return control.activate(m, m)
+      case 'terminal.detach': {
+        const k = `${m.hostId}\u0000${m.terminalId}`
+        attachGen.set(k, (attachGen.get(k) ?? 0) + 1)
+        conversations.detach(m)
+        control.detach(m)
+        return
+      }
+      case 'terminal.bell':
+        opts.onBell?.(m.hostId, m.terminalId)
+        return
+      case 'terminal.close': {
+        const k = m.hostId + '\u0000' + m.terminalId
+        attachGen.set(k, (attachGen.get(k) ?? 0) + 1)
+        conversations.detach(m)
+        control.detach(m)
+        await opts.terminals.close(m.hostId, m.terminalId)
+        if (m.reqId !== undefined) send({ v: 1, type: 'terminal.closed', reqId: m.reqId })
+        return
+      }
+    }
+  }
+  return {
+    handle,
+    fail,
+    allows: (m: ClientMessage) => checkTerminalAccess(opts, who, m, control),
+    close: () => {
+      conversations.close()
+      control.close()
+      opts.phoneFit.off('fit', onFit)
+    },
+  }
 }
 
 function protectedScreen(opts: WsOptions, ws: WebSocket, host: string) {

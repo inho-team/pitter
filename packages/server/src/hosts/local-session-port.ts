@@ -19,6 +19,14 @@ type Command<T extends string> = Extract<ClientMessage, { type: T }>
 type TakeFiles = () => { name: string; bytes: Buffer }[]
 
 export interface LocalSessionPort {
+  providerId?(hostId: string, sessionId: string): string | undefined
+  providerBusy?(hostId: string, agent: string, providerId: string): boolean
+  image?(
+    hostId: string,
+    sessionId: string,
+    itemId: string,
+    index: number,
+  ): Promise<import('@pitter/protocol').AgentImage>
   list(hostId: string): AgentSummary[]
   snapshot(hostId: string, sessionId: string): Extract<AgentServerMessage, { type: 'agent.snapshot' }>
   available(includeDisabled?: boolean): Promise<string[]>
@@ -32,4 +40,14 @@ export interface LocalSessionPort {
   submitAutomation(m: AutomationMessage): Promise<{ sessionId: string; status: 'queued' | 'submitted' }>
   waitAutomation(m: AutomationWait): Promise<AutomationResult>
   dispose(): void
+}
+
+export interface TerminalSessionPort extends LocalSessionPort {
+  admitted(m: Command<'agent.send'>): string | undefined
+  subscribe(fn: (event: Extract<AgentServerMessage, { type: 'agent.items' | 'agent.ended' }>) => void): () => void
+  stopAutomation(m: AutomationMessage): void
+  submitAutomation(
+    m: AutomationMessage,
+    guard?: () => void,
+  ): Promise<{ sessionId: string; status: 'queued' | 'submitted' }>
 }

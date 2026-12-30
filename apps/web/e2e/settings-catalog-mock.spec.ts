@@ -88,7 +88,7 @@ test('tells release information in catalog JSON from corrupted entries, and make
     releases: [
       {
         version: '1.2.3',
-        minimumOrca: '1.0.0',
+        minimumPitter: '1.0.0',
         commit: 'a'.repeat(40),
         contentHash: 'b'.repeat(64),
         execution: 'data',
@@ -98,7 +98,7 @@ test('tells release information in catalog JSON from corrupted entries, and make
   }
   await load({ ...base, catalogVersion: 2, plugins: [plugin, null, plugin] })
   await expect(panel.getByText('플러그인 1개')).toBeVisible()
-  await expect(panel.locator('.plugin-entry')).toContainText('1.2.3 · Orca ≥ 1.0.0')
+  await expect(panel.locator('.plugin-entry')).toContainText('1.2.3 · Pitter ≥ 1.0.0')
   expect(calls).toBe(0)
 })
 test('reviews the branch and tag when adding a plugin catalog', async ({ page }) => {
@@ -127,7 +127,7 @@ test('compares file extensions only on a device that loaded official recommendat
     releases: [
       {
         version: '1.0.0',
-        minimumOrca: '1.0.0',
+        minimumPitter: '1.0.0',
         commit: 'a'.repeat(40),
         contentHash: 'b'.repeat(64),
         execution: 'data',
@@ -173,7 +173,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await page.getByRole('tab', { name: '파일' }).click()
   for (const path of ['docs', 'docs/install', 'docs/install/mac-mini.md'])
     await page.locator('[data-file-row="' + path + '"]').click()
-  const offer = page.getByText(/Orca에서 .md 파일을 열려면 demo.viewer/)
+  const offer = page.getByText(/Pitter에서 .md 파일을 열려면 demo.viewer/)
   await expect(offer).toBeVisible()
   await page.getByRole('button', { name: '설치 정보 확인', exact: true }).click()
   await expect(d.getByLabel('플러그인 ID', { exact: true })).toHaveValue('demo.viewer')
@@ -189,7 +189,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await page.getByRole('button', { name: '지금은 건너뛰기' }).click()
   await expect(offer).toHaveCount(0)
   await settings()
-  const enabled = d.getByRole('checkbox', { name: '파일 형식에 맞는 Orca 플러그인 추천' })
+  const enabled = d.getByRole('checkbox', { name: '파일 형식에 맞는 Pitter 플러그인 추천' })
   await enabled.uncheck()
   await expect(load).toHaveCount(0)
   await page.reload()

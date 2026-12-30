@@ -1,13 +1,11 @@
 import { expect, test, vi } from 'vitest'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { Attention } from '../src/remote/attention.js'
 import { openStore } from '../src/storage/store.js'
-import { screen, startTestServer } from './helpers.js'
+import { localProfile, workflowServer } from './local-workflow-fixture.js'
+import { screen } from './helpers.js'
 
 test('mutes persist by host and scope and expire on the hour', () => {
-  const store = openStore(mkdtempSync(join(tmpdir(), 'attention-')))
+  const store = openStore(localProfile())
   let now = 1000
   const a = new Attention(() => now, store)
   const ref = { hostId: 'h', sessionId: 's' }
@@ -25,23 +23,17 @@ test('mutes persist by host and scope and expire on the hour', () => {
 })
 
 test('viewing marks a completed session read on every connected screen', async () => {
-  const t = await startTestServer()
+  const t = await workflowServer(true)
+  const { hostId, worktreeId } = t
   try {
-    const res = await fetch(t.server.url + '/api/v1/hosts', {
-      method: 'POST',
-      headers: { ...t.auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-    const { id: hostId } = (await res.json()) as { id: string }
     const a = await screen(t.server.url)
     const b = await screen(t.server.url)
-    await vi.waitFor(() => expect(t.fake.statusSubs.length).toBeGreaterThan(0))
-    const session = { hostId, sessionId: 's1', worktreeId: 'wt-1', agent: 'claude', title: 'x', updatedAt: 1 }
-    const sink = t.fake.statusSubs[0]!.sink
-    sink.onSnapshot([{ ...session, status: 'working' }])
-    sink.onStatus({ ...session, status: 'idle', updatedAt: 2 })
+    a.send({ type: 'agent.create', reqId: 'open', hostId, worktreeId, agent: 'claude', text: 'Review' })
+    await vi.waitFor(() => expect(a.ofType('agent.created')).toHaveLength(1))
+    const { sessionId } = a.ofType('agent.created')[0]!
+    t.finish()
     await vi.waitFor(() => expect(a.ofType('agents.changed').at(-1)?.sessions[0]?.unread).toBe(true))
-    a.send({ type: 'screen.viewing', hostId, sessionId: 's1', on: true })
+    a.send({ type: 'screen.viewing', hostId, sessionId, on: true })
     for (const client of [a, b]) {
       await vi.waitFor(() => expect(client.ofType('agents.changed').at(-1)?.sessions[0]?.seenAt).toBeDefined())
       expect(client.ofType('agents.changed').at(-1)?.sessions[0]?.unread).toBeUndefined()

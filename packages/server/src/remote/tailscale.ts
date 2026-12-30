@@ -1,4 +1,4 @@
-import { windowsExecutable } from '../orca/windows-executable.js'
+import { windowsExecutable } from './windows-executable.js'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import * as z from 'zod'

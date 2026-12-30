@@ -112,7 +112,7 @@ test('error code android_boot_refused shows message', async () => {
       message: '그 기기의 orca에서 에뮬레이터를 켜 주세요',
     }),
   )
-  expect(screen.getByText('Turn on the emulator in orca on that computer')).toBeTruthy()
+  expect(screen.getByText('Start the emulator on that computer.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Reopen' })).toBeTruthy()
 })
 
@@ -169,10 +169,10 @@ test('shutdown asks confirm twice', async () => {
   const { fake } = await setup()
   fireEvent.click(screen.getByRole('button', { name: 'Shut down' }))
   expect(fake.deviceCalls).not.toContain('shutdown:h1:ios:UDID-1')
-  expect(screen.getByText(/orca panes and agents using it/)).toBeTruthy()
+  expect(screen.getByText(/Sessions and agents using it/)).toBeTruthy()
   // Cancelling returns to the start.
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(screen.queryByText(/orca panes and agents using it/)).toBeNull()
+  expect(screen.queryByText(/Sessions and agents using it/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Shut down' }))
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Shut down now' }))

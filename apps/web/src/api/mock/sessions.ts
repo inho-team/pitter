@@ -35,7 +35,7 @@ export function createSessions(ctx: { chat: MockChat | undefined }) {
             posixShells: ['/bin/zsh', '/bin/bash', '/opt/homebrew/bin/fish'],
             ...(shells.get(id) ?? { shell: null }),
           }
-        : { provider: 'orca', windows: false, shell: null, choices: [] }
+        : { provider: 'daemon', windows: false, shell: null, choices: [] }
   }
   const hostPrefs = new Map<string, HostPreferenceState>()
   function preferences(id: string): HostPreferenceState {

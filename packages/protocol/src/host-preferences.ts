@@ -36,7 +36,7 @@ export const HostPreferences = z
     deleteChats: flag,
     deleteTranscripts: flag,
     deleteCombined: flag,
-    googleSignIn: z.enum(['auto', 'agy', 'orca']),
+    googleSignIn: z.enum(['auto', 'agy', 'orca']).transform((value) => (value === 'orca' ? 'agy' : value)),
     minimaxModels: z.string(),
     minimaxGroup: z.string(),
     minimaxRegion: z.enum(['overseas', 'cn']),

@@ -18,7 +18,7 @@ export async function mirrorAndroid(screen: LocalScreen, jar?: string) {
   const { s, signal, lost, live } = screen
   if (!jar || createHash('sha256').update(readFileSync(jar)).digest('hex') !== SCRCPY_JAR_SHA256)
     throw new DeviceError('stream_unsupported')
-  const { serial, physical } = await androidSerial(s.orcaId, signal)
+  const { serial, physical } = await androidSerial(s.targetId, signal)
   s.physical = physical
   const adb = ['-s', serial]
   const token = randomInt(1, 0x80000000).toString(16).padStart(8, '0')

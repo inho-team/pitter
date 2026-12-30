@@ -89,7 +89,6 @@ jobs:
 
       - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/orca-archive
 
       - name: Check generated protocol schemas and released compatibility
         run: |
@@ -146,7 +145,6 @@ jobs:
       - run: bash scripts/test-intel-ffmpeg.sh
       - run: node scripts/release-version.mjs check
       - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/orca-archive
 
       - name: Check generated protocol schemas and released compatibility
         run: |
@@ -179,6 +177,7 @@ jobs:
           VITEST_MAX_WORKERS: '2'
           npm_config_workspace_concurrency: '2'
           PITTER_COVERAGE: '1'
+      - run: node scripts/check-independent-artifacts.mjs apps/desktop/out apps/web/dist
       - run: node scripts/coverage.mjs --report-only
 
       - name: 맥 화면 앱 시험
@@ -239,9 +238,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/orca-archive
-
-      - run: pnpm --filter @pitter/orca-client bundle
 
       - name: 웹·데스크톱 빌드
         run: pnpm --filter @pitter/web build && pnpm --filter @pitter/desktop build
@@ -303,6 +299,7 @@ jobs:
           pnpm exec vitest run test/video-engine.test.ts
           pnpm pack:win
           node scripts/check-windows.mjs
+          node ../../scripts/check-independent-artifacts.mjs dist/win-unpacked/resources
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -336,7 +333,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/orca-archive
 
       - name: Check Unity fixtures
         run: pnpm --filter @pitter/game-unity exec vitest run --maxWorkers=2

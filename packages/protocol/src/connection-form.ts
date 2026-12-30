@@ -1,6 +1,6 @@
 import type { Connection, ConnectionAuth, ConnectionCreate, ConnectionSecrets, ConnectionUpdate } from './connection.js'
 
-/** Tab colors in orca. The color of a connection is chosen from these too. */
+/** Tab colors in Pitter. The color of a connection is chosen from these too. */
 export const TAB_COLORS = [
   ['blue', '#3b82f6'],
   ['purple', '#a855f7'],

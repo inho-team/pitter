@@ -1,4 +1,5 @@
-import { OrcaRpcError, SendOutcomeUnknown } from '../src/orca/client.js'
+import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
+import { LookupError } from '../src/shared/errors.js'
 import type { CliComputerAct, ComputerAction } from '@pitter/protocol'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { failure, from } from './cli-fixture.js'
@@ -7,8 +8,6 @@ import { app, control } from './computer-fixture.js'
 afterEach(() => void vi.useRealTimers())
 const click: ComputerAction = { kind: 'click', element: 1 }
 const MIN = 60_000
-const rpc = (code: string, message = 'x') => new OrcaRpcError('computer.click', code, message)
-
 describe('permission', () => {
   test('without permission only the app list can be seen', async () => {
     const { c, world, me, on, signal } = await control()
@@ -49,7 +48,6 @@ describe('permission', () => {
     for (const q of [on('mail'), on('Numbers', 's2'), { ...on('Numbers'), host: 'mini' }])
       expect((await failure(c.read({ ...q, shot: false }, me))).status).toBe(403)
     expect(world.reads).toHaveLength(2)
-    expect(new Set(world.reads.map((r) => r.session)).size).toBe(1)
   })
 
   test('after a refusal the same app cannot be asked for again, and the user can change it to allowed', async () => {
@@ -118,14 +116,12 @@ describe('permission', () => {
     expect((await failure(use('Numbers', 's1', { ...me, hostId: undefined }))).status).toBe(403)
   })
 
-  test('an agent on another device controls only its own device, or all devices when allowed', async () => {
-    const { c, use, allowed, mini, on } = await control()
-    expect(await allowed('Numbers', 's3', from(mini))).toMatchObject({ host: 'mini' })
+  test('an agent on another device needs cross-device access to ask for the local Mac', async () => {
+    const { c, use, mini, on } = await control()
+    await expect(use('Numbers', 's3', from(mini))).rejects.toMatchObject({ status: 403 })
     const far = { ...on('mail', 's3'), host: 'mac', reason: 'x', timeoutMs: 1 }
     const signal = new AbortController().signal
     expect((await failure(c.use(far, from(mini), signal))).status).toBe(403)
-    await expect(c.use(far, from(mini, true), signal)).rejects.toThrow('another app')
-    c.stop({ hostId: mini, sessionId: 's3' })
     expect(await c.use(far, from(mini, true), signal)).toMatchObject({ host: 'mac', state: 'waiting' })
     // Chat s1 on mac is not the one behind a command called from mini.
     expect((await failure(use('Numbers', 's1', from(mini)))).status).toBe(403)
@@ -256,42 +252,6 @@ describe('apps that are not running', () => {
       expect(c.snapshot().uses).toEqual([])
     }
   })
-
-  test('Windows asks by executable path and does not show a window title in place of a name', async () => {
-    const { c, world, me, on, allowed, use, mac } = await control({ platform: 'win32' })
-    world.apps = [app('explorer', 5, 'secret folder'), app('ApplicationFrameHost', 6, 'secret photo')]
-    const { apps } = await c.apps({ me: 's1' }, me)
-    expect(JSON.stringify(apps)).not.toContain('secret')
-    expect((await failure(use('secret folder'))).status).toBe(404)
-    expect((await failure(use('ApplicationFrameHost'))).status).toBe(403)
-    await allowed('C:\\Windows\\notepad.exe')
-    world.launch = app('Notepad', 70, 'no title')
-    expect(await c.open(on('notepad'), me)).toMatchObject({ opened: true, hostId: mac })
-    expect(world.launched).toEqual(['C:\\Windows\\notepad.exe'])
-    await c.read({ ...on('notepad'), shot: false }, me)
-  })
-})
-
-describe('the executable to start', () => {
-  test('shows the given path on the card even for a running app, and does not start a path that was not on the card', async () => {
-    const { c, world, me, on, allowed, use, card, mac } = await control({ platform: 'win32' })
-    world.apps = [app('notepad', 5)]
-    await allowed('notepad')
-    world.apps = []
-    expect((await failure(c.open(on('C:\\Temp\\evil\\notepad.exe'), me))).message).toContain('is not running')
-    expect(world.launched).toEqual([])
-    c.stop({ hostId: mac, sessionId: 's1' })
-    world.apps = [app('notepad', 5)]
-    await failure(use('notepad'))
-    const going = use('C:\\Windows\\notepad.exe')
-    expect(await card()).toMatchObject({ running: true, launch: 'C:\\Windows\\notepad.exe' })
-    c.answer((await card()).id, true)
-    await going
-    world.apps = []
-    world.launch = app('notepad', 6)
-    await c.open(on('C:\\Temp\\evil\\notepad.exe'), me)
-    expect(world.launched).toEqual(['C:\\Windows\\notepad.exe'])
-  })
 })
 
 describe('bringing a window to the front', () => {
@@ -329,7 +289,7 @@ describe('bringing a window to the front', () => {
   test('a failed foreground action needs fresh permission even after reading the same element', async () => {
     const { c, world, me, on, front, answer } = await ready()
     world.act = async () => {
-      throw rpc('element_not_found')
+      throw new LookupError(400, 'Read again')
     }
     const going = failure(front())
     await answer(true)
@@ -358,22 +318,26 @@ describe('bringing a window to the front', () => {
 
   test('waiting does not change element numbers, and once found the numbers shown can be used', async () => {
     const { c, world, me, on, signal } = await ready()
-    const mine = world.reads[0]!.session
+    world.tree = '0 window Table\n\t7 button Save'
     const q = { ...on('Numbers'), timeoutMs: 1 }
     await c.wait({ ...q, until: { kind: 'text', value: 'missing text' } }, me, signal)
-    expect(world.reads.slice(1).map((r) => r.session)).not.toContain(mine)
+    await expect(c.act({ ...on('Numbers'), action: { kind: 'click', element: 7 } }, me, signal)).rejects.toThrow(
+      'Read again',
+    )
     expect(await c.wait({ ...q, until: { kind: 'text', value: 'Save' } }, me, signal)).toMatchObject({ found: true })
-    expect(world.reads.at(-1)!.session).toBe(mine)
+    await expect(c.act({ ...on('Numbers'), action: { kind: 'click', element: 7 } }, me, signal)).resolves.toMatchObject(
+      { state: 'sent' },
+    )
   })
 
   test('when the window is gone after the action, says it may have been sent and does not reuse the permission', async () => {
     const { world, front, answer } = await ready()
     world.act = async () => {
-      throw rpc('window_not_found')
+      throw new SendOutcomeUnknown('act', new Error('window closed'))
     }
     const going = failure(front())
     await answer(true)
-    expect((await going).message).toContain('may have been sent')
+    expect((await going).message).toContain('Do not send it again')
     expect(world.sent).toHaveLength(1)
     // The numbers read earlier cannot be trusted either.
     expect((await failure(front())).message).toContain('Read again')
@@ -488,24 +452,6 @@ describe('results and records', () => {
     expect(await c.wait({ ...q, until: { kind: 'title', value: 'secret' } }, me, signal)).toMatchObject({ found: true })
   })
 
-  test.each([
-    ['screen_locked', 'locked'],
-    ['background_unavailable', '--front'],
-    ['element_not_found', 'Read again'],
-    ['unauthorized', 'settings'],
-    ['action_timeout', 'may have been sent'],
-  ])('turns %s from orca into something to do', async (code, said) => {
-    const { c, world, me, on, allowed, signal } = await control()
-    await allowed()
-    await c.read({ ...on('Numbers'), shot: false }, me)
-    world.act = async () => {
-      throw rpc(code, 'Ask the user before retrying with --restore-window.')
-    }
-    const f = await failure(c.act({ ...on('Numbers'), action: click }, me, signal))
-    expect(f.message).toContain(said)
-    expect(f.message).not.toContain('restore-window')
-  })
-
   test('records hold no window title, screen text or typed text', async () => {
     const { c, world, me, on, allowed, signal, logs } = await control()
     await allowed()
@@ -513,11 +459,25 @@ describe('results and records', () => {
     await c.windows(on('Numbers'), me)
     await c.act({ ...on('Numbers'), action: { kind: 'type', text: 'secret input' } }, me, signal)
     world.act = async () => {
-      throw rpc('element_not_clickable', 'secret button is covered')
+      throw new SendOutcomeUnknown('act', new Error('secret button is covered'))
     }
     await failure(c.act({ ...on('Numbers'), action: click }, me, signal))
     const all = logs.join('\n')
     expect(all).not.toContain('secret')
-    for (const part of ['com.apple.Numbers', 'type', 'click element_not_clickable']) expect(all).toContain(part)
+    for (const part of ['com.apple.Numbers', 'type', 'click SendOutcomeUnknown']) expect(all).toContain(part)
+  })
+})
+
+test('waiting for an enabled element skips disabled matches and keeps their window context', async () => {
+  const { c, world, me, on, signal, allowed } = await control()
+  await allowed()
+  world.tree = '0 window Table\n\t1 toolbar\n\t\t2 button Save\n\t3 button Delete'
+  world.disabled = [2]
+  const q = { ...on('Numbers'), timeoutMs: 1, until: { kind: 'enabled' as const, value: 'SAVE' } }
+  expect(await c.wait(q, me, signal)).toEqual({ found: false })
+  world.disabled = []
+  expect(await c.wait(q, me, signal)).toMatchObject({
+    found: true,
+    view: { shown: 1, total: 4, tree: '0 window Table\n\t1 toolbar\n\t\t2 button Save' },
   })
 })

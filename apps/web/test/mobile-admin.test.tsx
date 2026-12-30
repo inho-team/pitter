@@ -13,7 +13,7 @@ const press = async (name: string | RegExp) => {
 }
 const hosts = [connectedHost({ id: 'mini', name: 'Mac mini', isLocal: false })]
 
-test('after unlocking, devices can be added and access managed on the phone', async () => {
+test('remote access can be managed on the phone but only the local window can invite computers', async () => {
   const fake = fakeClient({ hosts })
   fake.client.unlock.gate.save('t')
   const store = createPitterStore(fake.client)
@@ -25,9 +25,13 @@ test('after unlocking, devices can be added and access managed on the phone', as
     )
   const ui = show('hosts')
   expect(screen.getByText('Mac mini')).toBeTruthy()
+  await flush()
+  expect(screen.queryByRole('button', { name: /원격 컴퓨터 연결/ })).toBeNull()
+  ui.unmount()
+  const desktop = show('hosts', true)
   await press(/원격 컴퓨터 연결/)
   expect(screen.getByRole('dialog', { name: '기기 추가' })).toBeTruthy()
-  ui.unmount()
+  desktop.unmount()
   const phones = show('remote')
   await flush()
   expect(screen.getByText('iPhone')).toBeTruthy()

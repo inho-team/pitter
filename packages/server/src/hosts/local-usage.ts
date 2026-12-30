@@ -1,9 +1,7 @@
 import { basename } from 'node:path'
-import type { HistoryQuery, HistorySnapshot, TokenCounts, UsageTotals } from '@pitter/protocol'
+import type { HistoryQuery, HistoryResult, HistorySnapshot, TokenCounts, UsageTotals } from '@pitter/protocol'
 import { localQuotas } from './local-quota.js'
 import type { Store } from '../storage/store.js'
-import type { BoundPort } from '../projects/project-ports.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 
 type Session = { cwd: string; count: number; summary: { agent: string; updatedAt: number; model?: string } }
 type Turn = { input: number; output: number; at: number; model?: string }
@@ -114,10 +112,10 @@ function since(query: Extract<HistoryQuery, { op: 'read' }>) {
   start.setDate(start.getDate() + 1 - parseInt(query.range, 10))
   return start.getTime()
 }
-export function localUsage(store: Store): BoundPort<OrcaDeps['usage']> {
+export function localUsage(store: Store) {
   return {
     get: async () => localQuotas(store),
-    history: async (_, q) => {
+    history: async (q: HistoryQuery): Promise<HistoryResult> => {
       if (q.op === 'stats') return { stats: null }
       if (q.provider !== 'codex' && q.provider !== 'claude')
         return { report: { enabled: false, failed: true, scanning: false, updated: null } }

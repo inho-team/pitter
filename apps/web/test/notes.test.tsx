@@ -126,7 +126,7 @@ test('when it is unknown whether it was sent, says so and does not resend automa
   await flush()
   expect(fake.review.sent.map((s) => s.to)).toEqual([{ agent: 'codex' }])
   expect(screen.getByRole('alert').textContent).toContain('Could not confirm')
-  fake.review.fail = new ApiFailure({ code: 'orca_error', message: 'busy' })
+  fake.review.fail = new ApiFailure({ code: 'device_error', message: 'busy' })
   fireEvent.click(button('Send'))
   await flush()
   expect(screen.getByRole('alert').textContent).toBe('Could not send. busy')

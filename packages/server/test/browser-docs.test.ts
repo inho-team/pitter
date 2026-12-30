@@ -1,4 +1,4 @@
-import type { DocChunk, DocRefusal } from '../src/orca/client.js'
+import type { DocChunk, DocRefusal } from '../src/browser/browser-docs.js'
 import { expect, test } from 'vitest'
 import { BrowserDocs, docType, readDocUrl, type DocRead } from '../src/browser/browser-docs.js'
 import { BrowserService } from '../src/browser/browser.js'

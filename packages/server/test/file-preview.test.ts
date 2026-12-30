@@ -1,22 +1,24 @@
-import { remotePorts } from '../src/projects/project-ports.js'
+import { projectPorts } from '../src/projects/project-ports.js'
 import { Hono } from 'hono'
 import { afterEach, expect, test, vi } from 'vitest'
-import { FILE_CHUNK_BYTES } from '../src/orca/client.js'
+import { FILE_CHUNK_BYTES } from '../src/projects/local-files.js'
 import { OFFICE_LIMIT, type FileGrant } from '@pitter/protocol'
 import { mountFilePreviews } from '../src/git/file-preview.js'
-import { fakeOrca } from './fake-orca.js'
 
 afterEach(() => vi.restoreAllMocks())
 
 async function fixture(size = 10) {
-  const { deps } = fakeOrca()
-  const { connection: conn } = await deps.pairFromCode('fixture')
+  const ports = projectPorts({
+    root: async () => {
+      throw new Error('unexpected file access')
+    },
+  })
   const app = new Hono()
   const reads: string[] = []
-  deps.files.chunk = async (_, wt, { path, length, offset }) => {
+  ports.files.chunk = async (wt, { path, length, offset }) => {
     expect(length).toBeLessThanOrEqual(FILE_CHUNK_BYTES)
     reads.push([wt, path, offset, length].join(':'))
-    return { size, bytes: new Uint8Array(Math.max(0, Math.min(length, size - offset))).fill(65) }
+    return { size, bytes: Buffer.alloc(Math.max(0, Math.min(length, size - offset))).fill(65) }
   }
   app.use('/api/*', async (c, next) => (c.req.header('authorization') === 'mock' ? next() : c.body(null, 401)))
   const revoke = mountFilePreviews(
@@ -24,7 +26,7 @@ async function fixture(size = 10) {
     {
       gitFor: (id) => {
         expect(id).toBe('remote')
-        return remotePorts(conn, deps)
+        return ports
       },
     },
     () => 'phone',

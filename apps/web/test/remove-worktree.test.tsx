@@ -125,7 +125,7 @@ test('does not say it was removed while the device is still removing it', async 
   fake.worktrees.remove = async () => ({ state: 'removing', branch: 'unknown', scriptSkipped: true })
   fireEvent.click(button('Delete'))
   await waitFor(() => expect(onClose).toHaveBeenCalled())
-  expect(notices(store)).toEqual([`orca is still deleting ${NAME}.`, "The repository's cleanup script didn't run."])
+  expect(notices(store)).toEqual([`Pitter is still deleting ${NAME}.`, "The repository's cleanup script didn't run."])
 })
 
 test('when refused, shows the reason and leaves the tabs', async () => {
@@ -135,7 +135,7 @@ test('when refused, shows the reason and leaves the tabs', async () => {
   fireEvent.click(button('Delete'))
   // While removing, the Git and file panels do not read the disappearing folder.
   await waitFor(() => expect(store.get().selectedWorktree).toBeUndefined())
-  refuse(new ApiFailure({ code: 'orca_error', message: 'busy terminal' }))
+  refuse(new ApiFailure({ code: 'device_error', message: 'busy terminal' }))
   await screen.findByText('busy terminal')
   expect(onClose).not.toHaveBeenCalled()
   expect(store.get().tabs).toHaveLength(4)
@@ -159,7 +159,7 @@ test('if the state cannot be read, it cannot be removed and can be checked again
   const store = createPitterStore(fake.client)
   const read = vi
     .spyOn(fake.client.worktrees, 'checkRemoval')
-    .mockRejectedValueOnce(new ApiFailure({ code: 'orca_error', message: 'offline' }))
+    .mockRejectedValueOnce(new ApiFailure({ code: 'device_error', message: 'offline' }))
   render(
     <I18nProvider lang="en">
       <RemoveWorktreeDialog store={store} at={{ ...ref, name: NAME }} onClose={noop} />

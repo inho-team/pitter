@@ -75,7 +75,7 @@ export const files = {
   'file.unsaved': 'Unsaved changes',
   'file.cannotEdit': 'This file can no longer be edited here.',
   'file.locked.encoding': 'This file is not UTF-8, so it can’t be edited here.',
-  'file.locked.update': 'Update orca on this device to edit files.',
+  'file.locked.update': 'Update Pitter on this device to edit files.',
   'file.saveUnknown': 'Couldn’t confirm the save. It’s safe to save again.',
   'file.saveFailed': 'Couldn’t save. {message}',
   'file.changed': 'Something else changed this file while you were editing. Your text isn’t saved yet.',

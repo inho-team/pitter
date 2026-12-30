@@ -25,7 +25,7 @@ pitter terminal read term_4f9d922d5c9afdc8 --screen
 pitter terminal read krill:s1 --history --limit 200
 ```
 
-`Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for the current view. Use `--history` to include earlier full-screen pages on a Pitter daemon. On Orca terminals it reads the Orca tail. SSH history is unavailable. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
+`Created` means that the terminal opened. It does not mean that the command worked. Read the terminal to check. `read` prints the newest 50 lines, and `--limit` goes up to 2000. Use `--screen` for the current view. Use `--history` to include earlier full-screen pages on a Pitter daemon. SSH history is unavailable. `The beginning is missing` means that older lines are missing, so do not treat the output as complete.
 
 ## Wait for output, a status or the terminal to end
 
@@ -38,7 +38,7 @@ pitter terminal wait term_4f9d922d5c9afdc8 --ended --json
 
 By default, `--for` checks new output only. Use `--screen` to include text already visible. The output window holds the latest 256 Ki characters. `--state` checks OSC 7501 reports (working, blocked, done, idle or error). Daemon terminals also provide their current state. Combine conditions to wait for all of them.
 
-`--ended` waits for the terminal process to exit. A command returning to a shell prompt leaves the terminal running. Check `exitCode` when the device supplies it. Orca may report only the end. A match exits with 0 even if the process failed. A timeout (120 seconds by default) or an early end without a match exits with 1 and prints the available output. JSON includes `matched`, `timedOut` and `waitedMs`.
+`--ended` waits for the terminal process to exit. A command returning to a shell prompt leaves the terminal running. Check `exitCode` when the device supplies it. A match exits with 0 even if the process failed. A timeout (120 seconds by default) or an early end without a match exits with 1 and prints the available output. JSON includes `matched`, `timedOut` and `waitedMs`.
 
 ## Type into it
 
@@ -67,7 +67,7 @@ If a command says that an ID is on more than one device, add `--host` with one o
 
 ## When Pitter refuses
 
-These commands never type into or close a terminal that the user opened, or one where an agent is running, even if you opened it. Pitter cannot see an agent that was suspended with Ctrl+Z, so do not close a terminal if you saw someone suspend one there. It also refuses when it cannot tell whether an agent is running; the device may be busy, so you can try again once. Do not work around a refusal with Orca or other tools. Tell the user what you wanted to do, or open your own terminal.
+These commands never type into or close a terminal that the user opened, or one where an agent is running, even if you opened it. Pitter cannot see an agent that was suspended with Ctrl+Z, so do not close a terminal if you saw someone suspend one there. It also refuses when it cannot tell whether an agent is running; the device may be busy, so you can try again once. Do not work around a refusal with other tools. Tell the user what you wanted to do, or open your own terminal.
 
 ## If you do not know whether it worked
 
@@ -82,13 +82,15 @@ pitter terminal create --worktree "r1::/path/to/worktree" --title "dev server" -
 
 ## Resume information
 
+For a local task, run `pitter terminal create --agent codex --worktree <id>`. Use the returned handle with `pitter task start --terminal <handle> --worktree <id> --agent codex` and the task title and body. The terminal shows the agent conversation. Review permission requests in the chat. Stop the assigned turn with `pitter task stop <task-id>`. Ordinary shells cannot accept task assignments.
+
 In a Pitter daemon terminal, a trusted wrapper can run `pitter terminal report claude <session ID>` or `pitter terminal report codex <session ID>` after learning the actual provider session ID. It must run in that terminal with stderr attached to the terminal. Never print or copy `PITTER_RESUME_KEY`. The daemon accepts signed OSC 7577 reports within 60 seconds, keeps the latest session in its original terminal folder and ignores unsigned output. Programs sharing the terminal environment can sign reports.
 
-For Orca, Pitter remembers the provider ID when a user opens an existing Claude or Codex chat in a terminal. The live Orca list includes `resumable` in JSON. A report or list entry never starts an agent. Only the user should select **Resume session** on the ended terminal. **Restart** opens a fresh shell. SSH terminals keep their reconnect action.
+A report or list entry never starts an agent. Only the user should select **Resume session** on the ended terminal. **Restart** opens a fresh shell. SSH terminals keep their reconnect action.
 
 ## Not available
 
-You cannot read terminals that have ended, send arrow keys or other special keys, resize or split a terminal, or create worktrees through Pitter. If the user asks for one of these, use the installed Orca skill for it, but only within the limits above.
+You cannot read terminals that have ended, send arrow keys or other special keys, resize or split a terminal, or create worktrees with these terminal commands.
 
 ## Errors
 
@@ -99,7 +101,7 @@ Exit code 1 means that the command failed, and 2 means it was used incorrectly.
 - `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
 - `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
-- `only on the device itself`: from this device you may open, read, type into or close terminals only on this device itself. Do not work around it with Orca, SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
+- `only on the device itself`: from this device you may open, read, type into or close terminals only on this device itself. Do not work around it with SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
 - `No live terminal`: the terminal ended or the ID is wrong. Check `pitter terminal list`.
 - `Closed, but could not confirm that the program inside ended`: the terminal is closed, but a program may still be running. Tell the user.
 - Any other error: report it as it is.

@@ -1,3 +1,6 @@
+import { resolveBotRoot } from '../channels/bot-home.js'
+import { lstat, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { missingGitTarget, missingWorktree } from '../shared/http.js'
 import { createHash } from 'node:crypto'
 import type { PendingAsk, ApprovalRequest } from '@pitter/protocol'
@@ -5,22 +8,57 @@ import type { WsOptions } from './ws-options.js'
 import { Approvals } from '../shared/approvals.js'
 import { AskWatcher } from '../agents/asks.js'
 
-type Services = Pick<WsOptions, 'hosts' | 'deps' | 'agents' | 'watcher' | 'teams' | 'log'>
+type Services = Pick<WsOptions, 'hosts' | 'agents' | 'watcher' | 'teams' | 'log'>
+
+// A managed bot home is not a Git checkout. Bind its current directory identity
+// and file revisions to the grant, without following links or reading file contents.
+async function botSnapshot(dir: string, id: string) {
+  const root = await resolveBotRoot(dir, id)
+  const hash = createHash('sha256')
+  let remaining = 4096
+  async function visit(path: string, depth: number) {
+    if (--remaining < 0 || depth > 32) throw new Error('Incomplete folder snapshot')
+    const before = await lstat(path, { bigint: true })
+    if (!before.isDirectory() && !before.isFile()) throw new Error('Unsupported folder entry')
+    hash.update(
+      JSON.stringify([
+        path,
+        String(before.dev),
+        String(before.ino),
+        String(before.size),
+        String(before.ctimeNs),
+        String(before.mtimeNs),
+      ]),
+    )
+    if (!before.isDirectory()) return
+    for (const name of (await readdir(path)).sort()) await visit(join(path, name), depth + 1)
+    const after = await lstat(path, { bigint: true })
+    if (after.dev !== before.dev || after.ino !== before.ino || after.ctimeNs !== before.ctimeNs)
+      throw new Error('Folder changed')
+  }
+  await visit(root, 0)
+  if ((await resolveBotRoot(dir, id)) !== root) throw new Error('Folder changed')
+  return hash.digest('hex')
+}
 
 export function approvalService(
-  { hosts }: Pick<Services, 'hosts'>,
+  { hosts, botsDir }: Pick<Services, 'hosts'> & { botsDir?: string },
   notify: (id: string, quick: boolean, session?: ApprovalRequest['session']) => void,
 ) {
   return new Approvals(notify, async ({ hostId, worktreeId }) => {
-    const { conn, git } = hosts.gitFor(hostId)
-    const status = await git.status(conn, worktreeId).catch((e: unknown) => {
+    if (worktreeId.startsWith('bot::')) {
+      if (!botsDir || !hosts.localProjects(hostId)) throw new Error('Folder unavailable')
+      return botSnapshot(botsDir, worktreeId)
+    }
+    const { git } = hosts.gitFor(hostId)
+    const status = await git.status(worktreeId).catch((e: unknown) => {
       if (missingGitTarget(e)) throw new Error(missingWorktree.message)
       throw e
     })
     if (status.incomplete) throw new Error('Incomplete workspace snapshot')
     const hash = createHash('sha256').update(JSON.stringify(status))
     for (const change of status.changes) {
-      const diff = await git.diff(conn, worktreeId, change.path, change.area === 'staged')
+      const diff = await git.diff(worktreeId, change.path, change.area === 'staged')
       if (diff.kind !== 'text') throw new Error('Incomplete diff')
       hash.update(JSON.stringify(diff))
     }
@@ -29,7 +67,7 @@ export function approvalService(
 }
 
 export function watchAssistant(
-  { deps, hosts, agents, watcher, teams, log }: Services,
+  { hosts, agents, watcher, teams, log }: Services,
   approvals: Approvals,
   question: (s: import('@pitter/protocol').AgentSummary, item: PendingAsk['item']) => void,
 ) {
@@ -58,6 +96,21 @@ export function watchAssistant(
       allow && card.detail?.trim()
         ? await approvals.wait({
             operation: 'agent.tool',
+            inspect: () => {
+              const latest = hosts.localSessions?.snapshot(hostId, sessionId)
+              const pending = latest?.items.find((i) => i.id === item.id)
+              if (
+                !include(session) ||
+                !latest?.working ||
+                latest.stopping ||
+                pending?.revision !== item.revision ||
+                pending.historical ||
+                pending.approval?.state !== 'pending' ||
+                JSON.stringify(pending.approval) !== JSON.stringify(card)
+              )
+                throw new Error('Approval unavailable')
+              return pending.approval
+            },
             summary: card.title,
             impact,
             session,
@@ -71,12 +124,6 @@ export function watchAssistant(
     if (!choice) return
     if (hosts.localSessions && hosts.localProjects(hostId))
       return hosts.localSessions.approve({ v: 1, type: 'agent.approve', ...session, optionId: choice.id })
-    const fence = agents.approvalFence(hostId, sessionId, item.id, item.revision)
-    await deps.respondApproval(hosts.connection(hostId), sessionId, fence, {
-      itemId: item.id,
-      revision: item.revision,
-      optionId: choice.id,
-    })
   }
   teams.on('teams', asks.refresh)
   const stop = asks.watch((items) => {

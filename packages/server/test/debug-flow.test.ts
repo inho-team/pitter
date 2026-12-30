@@ -38,7 +38,7 @@ test('local approvals stay off phone previews, subscribers and notifications', a
 async function setup() {
   const dataDir = mkdtempSync(join(tmpdir(), 'debug-app-'))
   const folder = mkdtempSync(join(tmpdir(), 'debug-project-'))
-  const { server, auth } = await startTestServer({}, { dataDir, orcaEnabled: false, cliPort: 0, externalPort: 0 })
+  const { server, auth } = await startTestServer({ dataDir, cliPort: 0, externalPort: 0 })
   const desktop = await screen(server.url)
   onTestFinished(async () => {
     desktop.ws.close()

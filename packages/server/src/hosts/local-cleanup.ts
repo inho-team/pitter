@@ -23,10 +23,10 @@ type Run = CleanupReport['runs'][number]
 type Tree = Awaited<ReturnType<LocalProjects['checkout']>>
 type Review = NonNullable<Awaited<ReturnType<typeof inspectCleanup>>>
 type Target = { project: string; workspace: string }
-async function diskUsage(path: string) {
+export async function diskUsage(path: string) {
   const result = await promisify(execFile)('du', ['-sk', path], { timeout: 10000 }).catch(() => undefined)
   const blocks = Number(result?.stdout.split(/\s+/, 1)[0])
-  return Number.isSafeInteger(blocks) && blocks > 0 ? blocks * 1024 : 0
+  return Number.isSafeInteger(blocks) && blocks >= 0 ? blocks * 1024 : undefined
 }
 export function override(store: Store, id: string) {
   return ProjectCleanup.parse(store.getSetting(key + '.' + id, null))
@@ -173,7 +173,7 @@ export class LocalCleanup {
           const rules = this.rules(w.repoId)
           const review = rules && (await inspectCleanup(this.store, this.projects, this.context, list, w, rules))
           if (review && this.current(revision)) {
-            const bytes = review.action === 'delete' ? await diskUsage(w.path) : 0
+            const bytes = review.action === 'delete' ? ((await diskUsage(w.path)) ?? 0) : 0
             if (this.current(revision)) outcome = await this.apply(w, review, revision)
             if (outcome === 'removed') run.freedBytes += bytes
           }

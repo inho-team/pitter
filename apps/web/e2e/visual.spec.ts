@@ -50,7 +50,7 @@ test('appears in place when simply asked for a chart', async () => {
       .locator('iframe')
       .evaluate((f) => (f as HTMLElement).offsetHeight),
   ).toBeGreaterThan(80)
-  expect(await page.getByText('::orca-visual').count()).toBe(0)
+  expect(await page.getByText('::pitter-visual').count()).toBe(0)
 })
 
 test('theme, enlarged view and refresh', async () => {

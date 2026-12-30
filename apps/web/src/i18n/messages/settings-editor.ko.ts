@@ -93,12 +93,12 @@ export const settingsEditor = {
     'Pitter에서 이 기기에 새로 여는 일반 터미널에만 적용해요. 에이전트와 실행 중인 터미널에는 영향을 주지 않아요.',
   'settings.shellPlatform': 'macOS와 Linux에서는 연결한 기기의 기본 셸을 사용해요.',
   'settings.shellUnavailable':
-    '이 기기에서는 셸을 선택할 수 없어요. Orca 또는 백그라운드 앱의 연결 상태와 버전을 확인하세요.',
+    '이 기기에서는 셸을 선택할 수 없어요. Pitter 또는 백그라운드 앱의 연결 상태와 버전을 확인하세요.',
   'settings.shellDefault': '기기 기본값',
   'settings.shellLabel': '새 터미널 셸',
   'settings.shellDaemon': 'Pitter 백그라운드 앱에서 확인한 셸만 표시해요.',
-  'settings.shellOrca':
-    '선택한 셸을 지원하지 않는 작업 공간에서는 Orca 기본값을 사용해요. PowerShell 버전은 기기의 설치 상태와 설정에 따라 달라져요.',
+  'settings.shellHost':
+    '선택한 셸을 지원하지 않는 작업 공간에서는 Pitter 기본값을 사용해요. PowerShell 버전은 기기의 설치 상태와 설정에 따라 달라져요.',
   'settings.terminalWordSeparator': '단어 구분 문자',
   'settings.separatorHint': '터미널에서 두 번 클릭해 단어를 선택할 때 사용해요. 공백도 구분 문자예요.',
   'settings.customRows': '줄 수 직접 입력',
@@ -213,7 +213,7 @@ export const settingsEditor = {
   'settings.editorFormatter': '포맷터 명령',
   'settings.formatterPatterns': '대상 파일 패턴 (한 줄에 하나씩)',
   'settings.formatterHelp':
-    '신뢰하는 명령만 입력하세요. Orca는 작업 공간 루트에서 셸 없이 실행해요. 표준 입력으로 읽고 표준 출력으로 내보내는 명령을 사용하세요. 경로에는 ${file} 또는 ${relativeFile}을 쓸 수 있어요. 비워 두면 실행하지 않아요.',
+    '신뢰하는 명령만 입력하세요. Pitter는 작업 공간 루트에서 셸 없이 실행해요. 표준 입력으로 읽고 표준 출력으로 내보내는 명령을 사용하세요. 경로에는 ${file} 또는 ${relativeFile}을 쓸 수 있어요. 비워 두면 실행하지 않아요.',
   'settings.patternHelp':
     '작업 공간 루트를 기준으로 지정해요. 숨김 경로는 .github/**/*.yml처럼 명시하세요. 편집기 설정에서 저장할 때 자동 포맷을 켜면 적용돼요.',
   'settings.saveFormatter': '포맷터 저장',

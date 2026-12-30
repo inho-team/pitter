@@ -97,7 +97,7 @@ function projectActions(
       if (agentId && !(await sessions?.available())?.includes(agentId)) invalid()
       const before = await action(edit)
       if (before.revision !== edit.revision) invalid()
-      let menu = before.catalog?.agent === agentId ? before.catalog : null
+      let menu = before.catalog?.agent === agentId ? (before.catalog ?? null) : null
       if (edit.model && agentId) {
         menu = null
         if (edit.model.id) {
@@ -169,37 +169,40 @@ export function localProjectSettings(
   async function list(): Promise<ProjectPreferences[]> {
     const { repos } = await projects.list()
     const profiles = browser().projects
-    return repos.map((r) => ({
-      id: r.id,
-      git: !r.folderOnly,
-      formatterAvailable: true,
-      cleanup: override(store, r.id),
-      values: {
-        displayName: r.name,
-        badgeColor: '#64748b',
-        repoIcon: null,
-        setupAgentStartupPolicy: 'wait-for-setup',
-        issueSourcePreference: 'auto',
-        forkSyncMode: 'ask',
-        externalWorktreeVisibility: null,
-        agentWorktreeVisibility: null,
-        ...(!r.folderOnly
-          ? {
-              worktreeBaseRef: r.worktreeBaseRef ?? '',
-              dictationTerms: [],
-              symlinkPaths: [],
-              worktreeBasePath: '',
-              sourceControlAiEnabled: null,
-              draft: null,
-              useTemplate: null,
-              generateDetailsOnOpen: null,
-              openAfterCreate: null,
-            }
-          : {}),
-        ...projects.preferences(r.id),
-        browserProfileId: profiles?.[r.id] ?? null,
-      },
-    }))
+    return repos
+      .filter((r) => !r.hidden)
+      .map((r) => ({
+        ...(r.groupId && r.groupName ? { groupId: r.groupId, groupName: r.groupName } : {}),
+        id: r.id,
+        git: !r.folderOnly,
+        formatterAvailable: true,
+        cleanup: override(store, r.id),
+        values: {
+          displayName: r.name,
+          badgeColor: '#64748b',
+          repoIcon: null,
+          setupAgentStartupPolicy: 'wait-for-setup',
+          issueSourcePreference: 'auto',
+          forkSyncMode: 'ask',
+          externalWorktreeVisibility: null,
+          agentWorktreeVisibility: null,
+          ...(!r.folderOnly
+            ? {
+                worktreeBaseRef: r.worktreeBaseRef ?? '',
+                dictationTerms: [],
+                symlinkPaths: [],
+                worktreeBasePath: '',
+                sourceControlAiEnabled: null,
+                draft: null,
+                useTemplate: null,
+                generateDetailsOnOpen: null,
+                openAfterCreate: null,
+              }
+            : {}),
+          ...projects.preferences(r.id),
+          browserProfileId: profiles?.[r.id] ?? null,
+        },
+      }))
   }
   async function change(input: ProjectChange) {
     const { id, updates, previousLinks, previousTerms } = ProjectChange.parse(input)

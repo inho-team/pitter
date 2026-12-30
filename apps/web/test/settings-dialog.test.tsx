@@ -1,7 +1,8 @@
 import { pick, picker } from './fields.js'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { DEFAULT_SETTINGS, type HostSummary, type HostUsage } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { ApiFailure } from '../src/api/client.js'
 import { createPitterStore } from '../src/api/store.js'
 import { StatusBar } from '../src/chrome/StatusBar.js'
 import { I18nProvider } from '../src/i18n/index.js'
@@ -154,16 +155,59 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
   const { fake, calls } = rig({ section: 'daemons', device: true })
   await flush()
   expect(screen.getByText('Mac mini')).toBeTruthy()
-  const admin = ['Show pairing QR', '+ Connect remote computer', 'Connect Pitter background app']
+  const admin = [
+    'Add a computer with a code',
+    'Show pairing QR',
+    '+ Connect remote computer',
+    'Connect Pitter background app',
+  ]
   for (const name of admin) expect(screen.queryAllByRole('button', { name })).toEqual([])
   expect(screen.queryByRole('checkbox', { name: 'Allow app control' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
-  act(() => fake.client.unlock.gate.answer(true))
+  act(() => fake.client.unlock.gate.answer(false))
+  await flush()
+  expect(screen.queryByRole('button', { name: 'Add a computer with a code' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
+  act(() => {
+    fake.client.unlock.gate.save('token')
+    fake.client.unlock.gate.answer(true)
+  })
+  await flush()
+  expect(screen.getByRole('button', { name: 'Add a computer with a code' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '+ Connect remote computer' })).toBeNull()
   await flush()
   expect(screen.getAllByRole('button', { name: 'Connect Pitter background app' })).toHaveLength(2)
   expect(screen.getAllByRole('checkbox', { name: 'Allow app control' })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
   expect(calls.pairing).toBe(1)
+})
+
+test('daemons: add a computer without a previous host and retry a rejected code', async () => {
+  const { fake } = rig({ section: 'daemons', hosts: [] })
+  const register = vi
+    .spyOn(fake.client.daemon, 'register')
+    .mockRejectedValueOnce(new ApiFailure({ code: 'daemon_bad_code', message: 'private server text' }))
+  const link = vi.spyOn(fake.client.daemon, 'link')
+  fireEvent.click(screen.getByRole('button', { name: 'Add a computer with a code' }))
+  const name = screen.getByLabelText<HTMLInputElement>('Computer name')
+  const code = screen.getByLabelText<HTMLInputElement>('Pairing code')
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Add computer' })
+  expect(submit.disabled).toBe(true)
+  fireEvent.change(name, { target: { value: ' Studio PC ' } })
+  expect(submit.disabled).toBe(true)
+  fireEvent.change(code, { target: { value: ' invalid ' } })
+  fireEvent.click(submit)
+  await flush()
+  expect(register).toHaveBeenCalledWith('Studio PC', 'invalid')
+  expect(screen.getByRole('alert').textContent).toBe('This is not a Pitter background app pairing code.')
+  expect(name.value).toBe(' Studio PC ')
+  expect(code.value).toBe('')
+  fireEvent.change(code, { target: { value: ' krill-daemon://x/y ' } })
+  fireEvent.click(submit)
+  await flush()
+  expect(register).toHaveBeenLastCalledWith('Studio PC', 'krill-daemon://x/y')
+  expect(link).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Pairing code')).toBeNull()
 })
 
 test('notifications: toggles patch the notify group', async () => {

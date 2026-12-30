@@ -3,6 +3,7 @@ import { ToDaemon } from '../src/protocol.js'
 
 import { createHmac } from 'node:crypto'
 import { acceptResume, resumeLaunch, sessionInfo } from '../src/resume.js'
+import { Screen } from '../src/screen.js'
 import { SequenceGate } from '../src/sequence-gate.js'
 import type { SavedSession } from '../src/session-types.js'
 import { planRestore } from '../src/restore.js'
@@ -76,4 +77,62 @@ test('only an explicit command selects a direct executable and argv', () => {
     file: '/bin/claude',
     args: ['--resume', 'abc'],
   })
+})
+
+test('start and fork execute fixed programs without assigning the parent identity', () => {
+  const resolve = (name: string) => '/bin/' + name
+  for (const command of [
+    ['claude', '--resume', 'abc', '--fork-session'],
+    ['codex', 'fork', 'abc'],
+    ['agy'],
+    ['codex'],
+    ['claude'],
+  ]) {
+    const request = ToDaemon.parse({ ...create, command })
+    if (request.type !== 'create') throw new Error('expected a create request')
+    const launch = resumeLaunch(request.command, resolve)
+    expect(launch.program).toEqual({ file: '/bin/' + command[0], args: command.slice(1) })
+    expect(launch.fields).not.toHaveProperty('resume')
+  }
+  expect(resumeLaunch({ agent: 'codex', model: 'gpt-6', effort: 'high' }, resolve).program).toEqual({
+    file: '/bin/codex',
+    args: ['--model', 'gpt-6', '-c', 'model_reasoning_effort="high"'],
+  })
+  expect(resumeLaunch({ agent: 'claude', model: 'sonnet', effort: 'max' }, resolve).program).toEqual({
+    file: '/bin/claude',
+    args: ['--model', 'sonnet', '--effort', 'max'],
+  })
+  expect(resumeLaunch({ agent: 'antigravity', model: 'gemini' }, resolve).program).toEqual({
+    file: '/bin/agy',
+    args: ['--model', 'gemini'],
+  })
+})
+
+test('a fork cannot add flags and an agent configuration cannot inject options or a prompt', () => {
+  for (const command of [
+    ['claude', '--resume', 'abc', '--dangerously-skip-permissions'],
+    ['codex', 'fork', '--last'],
+    ['codex', 'fork', 'abc', '--help'],
+    ['sh'],
+    { agent: 'codex', model: '--help' },
+    { agent: 'codex', text: 'message' },
+    { agent: 'claude', model: 'a b' },
+    { agent: 'antigravity', model: 'gemini', effort: 'high' },
+  ])
+    expect(ToDaemon.safeParse({ ...create, command }).success).toBe(false)
+})
+
+test('prompt delivery requires an editor, never a trust dialog or a shell', async () => {
+  const screen = new Screen(80, 24)
+  try {
+    screen.write(Buffer.from('> '))
+    expect(await screen.agentPrompt()).toBe(false)
+    screen.write(Buffer.from('\x1b[?2004h\r\n? for shortcuts\r\n❯ '))
+    expect(await screen.agentPrompt()).toBe(true)
+    screen.write(Buffer.from('Trust this folder?\r\n❯ '))
+    expect(await screen.agentPrompt()).toBe(false)
+    expect(await screen.agentPrompt(true)).toBe(false)
+  } finally {
+    screen.dispose()
+  }
 })

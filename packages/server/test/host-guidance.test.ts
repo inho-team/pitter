@@ -1,17 +1,15 @@
 import { koreanText } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { startTestServer } from './helpers.js'
 
-test('local registration without a name uses a platform-neutral default', async () => {
+vi.mock(import('node:os'), async (original) => ({ ...(await original()), hostname: () => '' }))
+
+test('automatic local registration without a name uses a platform-neutral default', async () => {
   const { server, auth } = await startTestServer()
   try {
-    const response = await fetch(server.url + '/api/v1/hosts/local', {
-      method: 'POST',
-      headers: { ...auth, 'content-type': 'application/json' },
-      body: '{}',
-    })
+    const response = await fetch(server.url + '/api/v1/hosts', { headers: auth })
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ name: 'This computer', isLocal: true })
+    expect(await response.json()).toMatchObject([{ name: 'This computer', isLocal: true }])
   } finally {
     await server.close()
   }

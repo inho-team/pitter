@@ -1,35 +1,23 @@
 import type { AssistantAccess } from '@pitter/protocol'
 import { ApiFailure, type PitterClient } from '../client.js'
-import { hosts, trees, MOCK_PIN } from './fixtures.js'
+import { hosts as initialHosts, trees, MOCK_PIN } from './fixtures.js'
 import { type MockContext } from './context.js'
 
 export function hostsApi(
   ctx: MockContext,
 ): Pick<
   PitterClient,
-  | 'listHosts'
-  | 'tree'
-  | 'addHost'
-  | 'addLocalHost'
-  | 'removeHost'
-  | 'adminLock'
-  | 'unlock'
-  | 'daemon'
-  | 'cliDevices'
-  | 'assistants'
-  | 'computer'
+  'listHosts' | 'tree' | 'adminLock' | 'unlock' | 'daemon' | 'cliDevices' | 'assistants' | 'computer'
 > {
+  const hosts = [...initialHosts]
   let assistants: AssistantAccess = { enabled: false, connections: [] }
   const assistantAccess = () => {
     const { enabled, connections } = assistants
     return enabled && connections.length ? { ...assistants, address: 'https://mac.example.ts.net:10000' } : assistants
   }
   return {
-    listHosts: async () => hosts,
+    listHosts: async () => [...hosts],
     tree: async (id) => trees[id] ?? [],
-    addHost: (name) => ctx.admin(() => ({ id: `x${++ctx.n}`, name, isLocal: false, state: 'connecting' })),
-    addLocalHost: async (name) => ({ id: 'mac', name, isLocal: true, state: 'connected' }),
-    removeHost: async () => undefined,
     adminLock: {
       status: async () => ctx.adminLock,
       setPin: async () => (ctx.adminLock = { ...ctx.adminLock, pinSet: true }),
@@ -49,8 +37,33 @@ export function hostsApi(
       registerPasskey: async () => undefined,
     },
     daemon: {
+      register: (name, code) =>
+        ctx.admin(() => {
+          if (!code.startsWith('krill-daemon://'))
+            throw new ApiFailure({ code: 'daemon_bad_code', message: 'Check the pairing code and try again.' })
+          const host = {
+            id: crypto.randomUUID(),
+            name,
+            isLocal: false,
+            state: 'connected' as const,
+            daemon: { state: 'connected' as const },
+          }
+          hosts.push(host)
+          ctx.emit({ v: 1, type: 'hosts.changed', hosts: [...hosts] })
+          return host
+        }),
       link: () => ctx.admin(() => undefined),
-      unlink: () => ctx.admin(() => undefined),
+      unlink: (id) =>
+        ctx.admin(() => {
+          const i = hosts.findIndex((h) => h.id === id)
+          const host = hosts[i]
+          if (!host) return
+          if (host.isLocal) {
+            const { daemon: _daemon, ...local } = host
+            hosts[i] = local
+          } else hosts.splice(i, 1)
+          ctx.emit({ v: 1, type: 'hosts.changed', hosts: [...hosts] })
+        }),
       update: () => ctx.admin(() => undefined),
       // 데몬이 알려 주듯 바로 기기 요약을 바꿔 보낸다.
       setScreen: (hostId, enabled) =>
@@ -98,13 +111,7 @@ export function hostsApi(
       answer: async () => undefined,
       permit: async () => undefined,
       stop: async () => undefined,
-      status: (id) =>
-        ctx.admin(() => {
-          const on = ctx.controlledHosts.has(id)
-          return on || id === 'mac'
-            ? { on }
-            : { on, pair: 'orca pair --address 100.64.0.2 --grant-desktop-control --json' }
-        }),
+      status: (id) => ctx.admin(() => ({ on: ctx.controlledHosts.has(id) })),
       enable: (id) =>
         ctx.admin(() => {
           ctx.controlledHosts.add(id)

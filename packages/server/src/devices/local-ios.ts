@@ -10,7 +10,7 @@ import type { LocalScreen } from './device-session.js'
 import { launch, run } from './local-tools.js'
 
 export async function mirrorIos({ s, signal, lost, live }: LocalScreen) {
-  const id = s.orcaId
+  const id = s.targetId
   const target = await simulator(id, signal)
   if (target.state !== 'booted' && s.state.state === 'reconnecting') throw new DeviceError('stream_failed')
   if (target.state !== 'booted') await run('xcrun', ['simctl', 'bootstatus', id, '-b'], signal)

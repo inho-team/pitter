@@ -2,14 +2,17 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore, type TerminalTab, usePitter } from '../src/api/store.js'
 import { useTerminalChat } from '../src/terminal/TerminalChat.js'
-import { fakeClient } from './fake-client.js'
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
+import { connectedHost, fakeClient } from './fake-client.js'
 
 const conversation = { agent: 'codex', sessionId: 's', incarnation: 'run', status: 'idle' } as const
 function rig(readLine?: () => string | undefined) {
-  const fake = fakeClient()
+  const hosts = ['left', 'right'].map((id) => connectedHost({ id }))
+  const fake = fakeClient({ hosts })
   const store = createPitterStore(fake.client)
+  store.start()
   const request = vi.spyOn(store, 'terminalChat').mockResolvedValue(conversation)
-  for (const host of ['left', 'right']) store.attachTerminal(host, 'term', 'zsh')
+  for (const host of hosts) store.attachTerminal(host.id, mockTerminalId(1), 'zsh')
   const mount = (index: number) =>
     renderHook(() => {
       const tab = usePitter(store, (s) => s.tabs[index]) as TerminalTab
@@ -34,12 +37,12 @@ test('keeps drafts apart when switching between two hosts with the same name and
   expect(right.result.current.memory.reading).toBeUndefined()
   left.unmount()
   right.unmount()
-  const pane = { hostId: 'left', terminalId: 'term', title: 'zsh' }
+  const pane = { hostId: 'left', terminalId: mockTerminalId(1), title: 'zsh' }
   expect(store.terminalMemory(pane).draft?.text).toBe('left')
   expect(store.terminalMemory(pane).reading?.top).toBe(620)
   expect(fake.sent).toHaveLength(0)
   store.closeTerminal(pane)
-  store.attachTerminal('left', 'term', 'zsh')
+  store.attachTerminal('left', mockTerminalId(1), 'zsh')
   expect(store.terminalMemory(pane).draft).toBeUndefined()
   expect(store.terminalMemory(pane).reading).toBeUndefined()
   expect(store.terminalMemory({ ...pane, hostId: 'right' }).draft?.text).toBe('right')

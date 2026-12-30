@@ -1,7 +1,7 @@
 [
-  "conformance-ci.test.mjs",
   "coverage.test.mjs",
   "guards.test.mjs",
+  "independent-build.test.mjs",
   "lint-cycles.mjs",
   "lint-korean.mjs",
   "lint-limit-rules.mjs",
@@ -11,7 +11,6 @@
   "lint-type-escapes.mjs",
   "lint-type-escapes.test.mjs",
   "mobile-ota-signing.test.mjs",
-  "orca-boundary.test.mjs",
   "release-ci.test.mjs",
   "test-affected.test.mjs"
 ]

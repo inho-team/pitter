@@ -13,7 +13,7 @@ export const TreeTerminal = z.object({
   /** The shell ended and only the last screen remains (Pitter daemon terminals). */
   ended: z.literal(true).optional(),
 })
-/** An issue or PR linked to the worktree in orca. key is a short name such as `#12` or `ENG-3`. */
+/** An issue or PR linked to the worktree in Pitter. key is a short name such as `#12` or `ENG-3`. */
 export const TreeLink = z.object({
   kind: z.enum(['issue', 'pr']),
   key: z.string(),
@@ -38,9 +38,9 @@ export const TreeWorktree = z.object({
   windowsPath: z.literal(true).optional(),
   isMain: z.boolean(),
   displayName: z.string(),
-  /** The parent that created this worktree (only relations recorded in orca). It may be in another repository on the same device, or not in the list. */
+  /** The parent that created this worktree (only relations recorded locally). It may be in another repository on the same device, or not in the list. */
   parentId: z.string().optional(),
-  /** Pinned as a favorite in orca. */
+  /** Pinned as a favorite in Pitter. */
   pinned: z.literal(true).optional(),
   links: z.array(TreeLink).optional(),
   terminals: z.array(TreeTerminal),
@@ -71,7 +71,7 @@ export const TreeRepo = z.object({
   kind: z.literal('krill').optional(),
   /** Git commands are not sent to plain folders. */
   folderOnly: z.literal(true).optional(),
-  /** Repository group in orca. */
+  /** Repository group in Pitter. */
   group: z.object({ id: z.string(), name: z.string() }).optional(),
   worktrees: z.array(TreeWorktree),
 })

@@ -1,6 +1,6 @@
 ---
 name: pitter-team
-description: 'Hand work to other agents through Pitter and get the results back in this chat: start an agent on a task in this worktree, a new worktree or another connected device, answer its questions, and receive its final report without polling. Use when the user asks you to delegate, split or parallelize work across agents, or to have another agent do a task and report back. Prefer it over `orca orchestration`. Not for a single question to another agent (use pitter-agents), for searches and reading you can do yourself or with your own subagents, or for task graphs that run in a fixed order.'
+description: 'Hand work to other agents through Pitter and get the results back in this chat: start an agent on a task in this worktree, a new worktree or another connected device, answer its questions, and receive its final report without polling. Use when the user asks you to delegate, split or parallelize work across agents, or to have another agent do a task and report back. Not for a single question to another agent (use pitter-agents), for searches and reading you can do yourself or with your own subagents, or for task graphs that run in a fixed order.'
 ---
 
 # Pitter team

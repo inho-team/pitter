@@ -6,7 +6,7 @@ import { View } from 'react-native'
 import { admin, RequestFailed } from '../src/connection/api'
 import { useConnection } from '../src/connection/provider'
 import { ago, t } from '../src/i18n'
-import { isPin, lockView, unlock } from '../src/state/admin'
+import { isPin, lockView, unlock, watchRegistrations } from '../src/state/admin'
 import { LockedDoor } from '../src/ui/app-lock'
 import { Field } from '../src/ui/field'
 import { Button, Card, Fact, Note, Screen, SectionTitle, Waiting } from '../src/ui/parts'
@@ -26,7 +26,7 @@ export default function Admin() {
 }
 
 function useAdmin() {
-  const { session, phase } = useConnection()
+  const { session, phase, live } = useConnection()
   const c = session.kind === 'paired' ? session.credentials : undefined
   const api = useMemo(() => (c ? admin(fetch, c) : undefined), [c])
   const connected = phase.kind === 'connected'
@@ -53,6 +53,7 @@ function useAdmin() {
           return
         } catch (e) {
           // The computer locked again. Ask for the PIN again.
+          if (!fresh()) return
           if (!(e instanceof RequestFailed) || e.code !== 'locked') throw e
           unlock.clear()
         }
@@ -71,7 +72,12 @@ function useAdmin() {
   useFocusEffect(
     useCallback(() => {
       void read()
-    }, [read]),
+      const leave = watchRegistrations(live, unlock, read)
+      return () => {
+        turn.current++
+        leave()
+      }
+    }, [live, read]),
   )
 
   /** If it locked again, go back to the PIN screen. */

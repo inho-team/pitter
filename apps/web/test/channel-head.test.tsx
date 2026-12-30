@@ -48,7 +48,7 @@ test('a stale selector refreshes the tree once, clears the old selection and sta
     return []
   }
   fake.client.git.status = async () => {
-    throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+    throw new ApiFailure({ code: 'device_error', message: 'git.status: selector_not_found' })
   }
   await act(async () => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
   expect(refresh).toBe(1)

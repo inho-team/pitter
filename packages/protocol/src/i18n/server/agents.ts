@@ -1,6 +1,42 @@
 import type { Row } from '../lookup.js'
 
 export const agents: Row[] = [
+  [
+    'Your choice applies to this chat, but could not be saved for new chats. Choose it again to retry.',
+    '선택한 설정을 이 채팅에 적용했지만 새 채팅에 쓸 기본값으로 저장하지 못했습니다. 다시 선택해 저장해 보세요.',
+  ],
+  [
+    'Could not continue the conversation. Check the last reply before trying again.',
+    '대화를 이어갈 수 없습니다. 마지막 답변을 확인하고 다시 시도하세요.',
+  ],
+  ['This turn has already ended.', '이미 답변이 끝났습니다.'],
+  ['Stop is no longer eligible for force stop.', '지금은 강제로 중지할 수 없습니다. 대화의 진행 상태를 확인하세요.'],
+  ['Invalid question.', '질문을 읽지 못했습니다. 다시 요청하세요.'],
+  ['Chat history is unavailable.', '대화 기록을 불러올 수 없습니다. 잠시 후 다시 시도하세요.'],
+  ['Choose Claude or Codex for text-only conversations.', '텍스트로만 대화하려면 Claude 또는 Codex를 선택하세요.'],
+  ['Choose an available agent.', '사용할 수 있는 에이전트를 선택하세요.'],
+  ['This conversation is already open in a terminal.', '이미 터미널에서 이 대화를 열었습니다.'],
+  [
+    'Open an idle project chat to continue in a terminal.',
+    '터미널에서 이어가려면 진행 중인 작업이 없는 프로젝트 대화를 여세요.',
+  ],
+  ['Open a project with terminal access.', '터미널을 사용할 수 있는 프로젝트를 여세요.'],
+  ['Open Pitter on this computer and try again.', '이 컴퓨터에서 Pitter를 열고 다시 시도하세요.'],
+  ['Open this folder in Pitter and try again: {0}', 'Pitter에서 다음 폴더를 열고 다시 시도하세요. {0}'],
+  ['Open the current folder in Pitter and try again.', 'Pitter에서 현재 폴더를 열고 다시 시도하세요.'],
+  ['{0}: Could not check the request.', '{0}에서 요청을 확인하지 못했습니다.'],
+  ['Open the conversation to continue.', '계속하려면 대화를 여세요.'],
+  [
+    'Wait for the usage limit to reset or choose another agent.',
+    '사용 한도가 초기화될 때까지 기다리거나 다른 에이전트를 선택하세요.',
+  ],
+  [
+    'The source conversation changed. Open it again to hand off.',
+    '원래 대화가 변경되었습니다. 작업을 넘기려면 대화를 다시 여세요.',
+  ],
+  ['The assistant requires approval mode.', '비서를 사용하려면 승인 모드를 켜세요.'],
+  ['The original conversation is read-only.', '원래 대화는 읽기 전용입니다.'],
+  ['Choose a project folder.', '프로젝트 폴더를 선택하세요.'],
   ['Wait for the current reply before sending files.', '현재 답변이 끝난 뒤에 파일을 보내세요.'],
   [
     'The queue is full. Remove a message or wait for one to be sent.',
@@ -47,17 +83,9 @@ export const agents: Row[] = [
   ['The files add up to more than 64 MB.', '파일이 모두 합쳐 64MB를 넘는다.'],
   ['A single file can be up to 50 MB.', '파일 하나는 50MB까지다.'],
   ['A file name is required.', '파일 이름이 필요하다.'],
-  [
-    'orca on this device cannot receive attachments. Update orca on the device, or send without the files.',
-    '이 기기의 orca는 첨부 파일을 받지 못한다. 기기의 orca를 업데이트하거나 파일을 빼고 보낸다.',
-  ],
   // agents/agent-relay.ts
   ['This is not a record of the open conversation.', '열려 있는 대화의 기록이 아닙니다.'],
   ['The conversation changed while the history was being read.', '기록을 읽는 동안 대화가 바뀌었습니다.'],
-  [
-    'Text cannot follow /clear. Clear the conversation, then send the text separately.',
-    '/clear 뒤에는 글을 쓸 수 없다. 대화를 비운 뒤 따로 보낸다.',
-  ],
   // agents/awake-routes.ts
   ['This server cannot prevent sleep.', '이 서버는 잠자기를 막지 못한다.'],
   ['mode and screen are required.', 'mode와 screen이 필요하다.'],
@@ -72,26 +100,7 @@ export const agents: Row[] = [
   ['session and file are required.', 'session과 file이 필요하다.'],
   ['session, file and theme are required.', 'session, file, theme이 필요하다.'],
   // app/agent-ws.ts
-  [
-    'Applied to the current conversation, but the choice for the next Codex chat could not be saved on the device.',
-    '현재 대화에 적용했지만 다음 Codex 채팅을 위한 선택을 기기에 저장하지 못했습니다.',
-  ],
-  [
-    'This device cannot set where an agent runs. Choose a chat, or update Orca.',
-    '이 기기는 에이전트 실행 위치를 지정할 수 없습니다. 채팅을 선택하거나 Orca를 업데이트하세요.',
-  ],
   ['This agent is not available on this device.', '이 기기에서 사용할 수 없는 에이전트입니다.'],
-  ['agent.terminal: the worktree of the session is unknown: {0}', 'agent.terminal: 세션의 워크트리를 모른다: {0}'],
-  [
-    'agent.terminal: orca did not give the provider session id of this session',
-    'agent.terminal: orca가 이 세션의 provider 세션 id를 주지 않았다',
-  ],
-  ['agent.terminal: {0} cannot be continued in a terminal', 'agent.terminal: {0}는 터미널로 이어 갈 수 없다'],
-  [
-    'The assistant can only be started on the connected local device.',
-    '비서는 연결된 로컬 기기에서만 시작할 수 있습니다.',
-  ],
-  ['agent.options: sessionId or agent is required', 'agent.options: sessionId 또는 agent가 필요하다'],
   [
     'The assistant main session cannot be closed. Close only the tab.',
     '비서 메인 세션은 닫을 수 없습니다. 탭만 닫으세요.',
@@ -103,19 +112,11 @@ export const agents: Row[] = [
   ['The setting value is not valid.', '설정 값이 맞지 않다.'],
   ['The selected connection address cannot be used.', '선택한 연결 주소를 사용할 수 없습니다.'],
   // app/http.ts
-  ['A name and a pairing code are required.', '이름과 페어링 코드가 필요하다.'],
-  [
-    'Revoke the pairing on the orca side from that device with `orca pair devices` and `orca pair revoke <id>`.',
-    'orca 쪽 페어링은 그 기기에서 `orca pair devices`·`orca pair revoke <id>`로 해제한다.',
-  ],
   ['Authentication is required.', '인증이 필요하다.'],
   // app/ws.ts
   ['Unknown message: {0*}', '모르는 메시지: {0}'],
   ['This terminal opens only after the admin lock is opened.', '관리 잠금을 풀고 여는 터미널이다.'],
   ['Only one command can be changed at a time.', '한 번에 한 명령만 변경할 수 있습니다.'],
-  ['The connection changed.', '연결이 바뀌었습니다.'],
-  ['This is not a connected Orca terminal.', '연결된 Orca 터미널이 아닙니다.'],
-  ['This terminal cannot be given a title.', '이 터미널에는 제목을 지정할 수 없습니다.'],
   // browser/browser-agent.ts
   [
     'The page was unloaded while idle and has been opened again. What was being typed is gone and the element numbers changed. Read it again with snapshot.',
@@ -240,17 +241,11 @@ export const agents: Row[] = [
     '같은 {0}를 여러 기기에서 찾았다. --host로 지정한다: {1}',
   ],
   ['worktree', '워크트리'],
-  ['orca on this computer is not connected to Pitter.', '이 컴퓨터의 orca가 Pitter에 연결돼 있지 않다.'],
   ['This device is not registered with Pitter.', '이 기기가 Pitter에 등록돼 있지 않다.'],
   [
     '{0}: the worktree list is long and only part of it was read. The current worktree cannot be determined.',
     '{0}: 워크트리 목록이 길어 일부만 읽었다. 현재 워크트리를 확정할 수 없다.',
   ],
-  [
-    "The worktree of the current folder is not in orca's list (it may be hidden): {0}",
-    '현재 폴더의 워크트리가 orca 목록에 없다(숨긴 워크트리일 수 있다): {0}',
-  ],
-  ['The current folder is not a worktree managed by orca.', '현재 폴더는 orca가 관리하는 워크트리가 아니다.'],
   ['Several worktrees share the same folder: {0}', '같은 폴더의 워크트리가 여럿이다: {0}'],
   [
     'No devices are registered. Connect a device in Pitter first.',
@@ -261,10 +256,6 @@ export const agents: Row[] = [
   ['Still connecting.', '아직 연결 중이다.'],
   ['Disconnected.', '연결이 끊겼다.'],
   ['Did not answer within {0} seconds.', '{0}초 안에 답하지 않았다.'],
-  [
-    'orca does not know this lookup. Update orca on that device.',
-    'orca가 이 조회를 모른다. 그 기기의 orca를 업데이트한다.',
-  ],
   ['Could not be read.', '읽지 못했다.'],
   // callers/cli-messages.ts
   ['unknown', '알 수 없음'],
@@ -298,10 +289,6 @@ export const agents: Row[] = [
   ['session', '세션'],
   ['message command failed: {0}: {1*}{2}', '메시지 명령 실패: {0}: {1}{2}'],
   ['{0}: it is unknown whether this was processed.', '{0}: 처리됐는지 알 수 없다.'],
-  [
-    'Same request ID, but the body or the sender differs from the first time. This text was not sent.',
-    '같은 요청 ID인데 본문이나 보낸 이가 처음과 다르다. 이번 글은 보내지 않았다.',
-  ],
   // channels/bot-tools.ts
   [
     'Tools you can use now (run with: pitter tool run <name> -- <arguments>):',

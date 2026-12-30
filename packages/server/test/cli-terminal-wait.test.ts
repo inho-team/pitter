@@ -1,13 +1,10 @@
-import { TerminalRelay } from '../src/terminals/terminal-relay.js'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { cliFixture } from './terminal-fixture.js'
+import type { ServerMessage } from '@pitter/protocol'
 import { CliTerminalWait, formatProgramStatus } from '@pitter/protocol'
 import { expect, test, vi, onTestFinished } from 'vitest'
-import { observeOrca, waitForTerminal, type WaitSink } from '../src/cli/cli-terminal-wait.js'
+import { waitForTerminal, type WaitSink } from '../src/cli/cli-terminal-wait.js'
 
-import { fakeDaemon, session } from './fake-daemon.js'
-import { startTestServer, screen } from './helpers.js'
+import { session } from './fake-daemon.js'
 
 function start(input: unknown) {
   let sink!: WaitSink
@@ -77,51 +74,37 @@ test('a dropped transport is not a successful exit, and early exit is not timeou
   expect(await early.result).toMatchObject({ matched: false, timedOut: false })
 })
 
-test('cancellation while Orca is still opening closes even a late handle', async () => {
+test('cancellation while the relay is opening closes even a late handle', async () => {
+  const { terminals, cli, me } = await cliFixture()
   const control = new AbortController()
   const open = Promise.withResolvers<{ close(): void }>()
   const close = vi.fn()
-  const result = waitForTerminal(
-    CliTerminalWait.parse({ ended: true }),
-    control.signal,
-    observeOrca(() => open.promise),
-  )
+  const stream = vi.spyOn(terminals, 'openStream').mockReturnValueOnce(open.promise)
+  const result = cli.wait('krill:folder', CliTerminalWait.parse({ ended: true }), me, control.signal)
+  await vi.waitFor(() => expect(stream).toHaveBeenCalledOnce())
   control.abort()
   await expect(result).rejects.toMatchObject({ name: 'AbortError' })
   open.resolve({ close })
-  await open.promise
-  expect(close).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
 })
 
 test('Windows daemon session updates and exit share one subscription with the screen', async () => {
-  const daemon = await fakeDaemon({ platform: 'win32' })
+  const { daemon, id: hostId, cli, me, relay, daemons } = await cliFixture()
   daemon.state.sessions = [session('s1', { agent: { state: 'working', at: 1 } })]
-  const dataDir = mkdtempSync(join(tmpdir(), 'wait-test-'))
-  const { server, auth } = await startTestServer({}, { dataDir })
-  onTestFinished(async () => {
-    await server.close()
-    await daemon.stop()
-  })
-  const api = (path: string, method: string, body: object) =>
-    fetch(server.url + '/api/v1' + path, { method, headers: auth, body: JSON.stringify(body) })
-  const { id: hostId } = (await (await api('/hosts', 'POST', { name: 'win', pairingCode: 'x' })).json()) as {
-    id: string
-  }
-  await api('/hosts/' + hostId + '/daemon', 'PUT', { code: daemon.codeText() })
-  await vi.waitFor(() => expect(daemon.sockets.size).toBe(1))
-  const desk = await screen(server.url)
-  desk.send({ type: 'terminal.attach', reqId: 'a', hostId, terminalId: 'krill:s1', cols: 80, rows: 24 })
-  await vi.waitFor(() => expect(desk.ofType('terminal.snapshot')).toHaveLength(1))
+  daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
+  await vi.waitFor(() => expect(daemons.get(hostId)?.sessions[0]?.id).toBe('s1'))
+  const messages: ServerMessage[] = []
+  const viewer = { send: (m: ServerMessage) => messages.push(m), bufferedAmount: () => 0 }
+  await relay.attach(viewer, hostId, 'krill:s1', 80, 24)
+  await vi.waitFor(() => expect(messages[0]?.type).toBe('terminal.snapshot'))
   daemon.send({ type: 'data', id: 's1', data: 'old Ready' })
-  await vi.waitFor(() => expect(desk.ofType('terminal.data').at(-1)?.data).toBe('old Ready'))
-  const attach = vi.spyOn(TerminalRelay.prototype, 'attach')
+  await vi.waitFor(() => expect(messages.at(-1)).toMatchObject({ data: 'old Ready' }))
+  const attach = vi.spyOn(relay, 'attach')
   onTestFinished(() => {
     attach.mockRestore()
+    relay.detachAll(viewer)
   })
-  const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8'))
-  const history = fetch(server.url + '/cli/v1/terminals/krill%3As1/output?history=1&limit=2&host=win', {
-    headers: { authorization: 'Bearer ' + token },
-  })
+  const history = cli.read('krill:s1', { history: true, limit: 2, host: 'win', screen: false }, me)
   const request = await vi.waitFor(() => {
     const msg = daemon.got.find((m) => m.type === 'history')
     if (!msg) throw new Error('Waiting for the history request')
@@ -134,22 +117,20 @@ test('Windows daemon session updates and exit share one subscription with the sc
     ok: true,
     history: { lines: ['before', 'after'], limited: false },
   })
-  expect(await (await history).json()).toMatchObject({
-    output: { hostId, id: 'krill:s1', lines: ['before', 'after'], limited: false },
-  })
-  const result = fetch(server.url + '/cli/v1/terminals/krill%3As1/wait', {
-    method: 'POST',
-    headers: { authorization: 'Bearer ' + token },
-    body: JSON.stringify({ host: 'win', pattern: 'Ready', state: 'done', ended: true, timeout: 4 }),
-  })
+  expect(await history).toMatchObject({ hostId, id: 'krill:s1', lines: ['before', 'after'], limited: false })
+  const result = cli.wait(
+    'krill:s1',
+    CliTerminalWait.parse({ host: 'win', pattern: 'Ready', state: 'done', ended: true, timeout: 4 }),
+    me,
+    new AbortController().signal,
+  )
   await vi.waitFor(() => expect(attach).toHaveBeenCalledOnce())
   daemon.send({ type: 'data', id: 's1', data: 'Ready' })
   daemon.send({ type: 'sessions', sessions: [session('s1', { agent: { state: 'done', at: 2 } })] })
   daemon.send({ type: 'exit', id: 's1', exitCode: 3 })
-  expect(await (await result).json()).toMatchObject({ matched: true, output: 'Ready', state: 'done', exitCode: 3 })
+  expect(await result).toMatchObject({ matched: true, output: 'Ready', state: 'done', exitCode: 3 })
   expect(daemon.got.filter((m) => m.type === 'attach')).toHaveLength(1)
-  await vi.waitFor(() => expect(desk.ofType('terminal.data').at(-1)?.data).toBe('Ready'))
-  desk.ws.close()
+  expect(messages).toContainEqual(expect.objectContaining({ type: 'terminal.data', data: 'Ready' }))
 })
 
 test('an OSC report in replayed screen history is not a new state', async () => {

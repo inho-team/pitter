@@ -34,6 +34,7 @@ test('temporary permissions expire even when busy, still require foreground cons
   try {
     links.updatePolicy(mac, { appId: 'com.apple.numbers', mode: 'exec-allow', minutes: 30 }, 'admin')
     expect((await use()).state).toBe('allowed')
+    await c.read({ ...on('Numbers'), shot: false }, me)
     const action = { ...on('Numbers'), action: { kind: 'key' as const, key: 'A' } }
     expect((await c.act(action, me, signal)).state).toBe('sent')
     world.guard = 'secure'

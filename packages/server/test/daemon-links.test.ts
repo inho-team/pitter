@@ -43,7 +43,7 @@ test('sends neither the code nor the token to an address outside the tailnet', a
   const l = links()
   for (const address of ['192.168.0.2', '8.8.8.8', '100.63.0.1', '100.128.0.1', '10.0.0.1'])
     await expect(l.link('h1', daemon.codeText(address))).rejects.toMatchObject({ code: 'not_tailnet' })
-  await expect(l.link('h1', 'orca://pair?x')).rejects.toMatchObject({ code: 'bad_code' })
+  await expect(l.link('h1', 'invalid://code')).rejects.toMatchObject({ code: 'bad_code' })
 })
 
 test('gives the reason when the code is wrong or the daemon is off, and leaves the previous connection alone', async () => {
@@ -72,7 +72,7 @@ test("removing the connection also revokes the daemon's token, even when the dae
   expect(store.daemons.list()).toEqual([])
 })
 
-test('connecting through the local window API shows in the device state, and deleting the device deletes it too', async () => {
+test('connecting through the local window API shows in the device state, and unlinking revokes its token', async () => {
   const daemon = await fakeDaemon()
   const { server, auth, logs } = await startTestServer()
   onTestFinished(async () => {
@@ -80,9 +80,7 @@ test('connecting through the local window API shows in the device state, and del
     await daemon.stop()
   })
   const api = (path: string, init: RequestInit = {}) => fetch(`${server.url}/api/v1${path}`, { ...init, headers: auth })
-  const host = (await (
-    await api('/hosts', { method: 'POST', body: JSON.stringify({ name: 'win', pairingCode: 'x' }) })
-  ).json()) as { id: string }
+  const [host] = (await (await api('/hosts')).json()) as [{ id: string }]
   const put = (id: string, code: string) =>
     api(`/hosts/${id}/daemon`, { method: 'PUT', body: JSON.stringify({ code }) })
   expect((await put('missing', daemon.codeText())).status).toBe(404)
@@ -96,14 +94,14 @@ test('connecting through the local window API shows in the device state, and del
     const [h] = (await (await api('/hosts')).json()) as object[]
     expect(h).toMatchObject({ daemon: { state: 'connected' } })
   })
-  expect((await api(`/hosts/${host.id}`, { method: 'DELETE' })).status).toBe(200)
+  expect((await api(`/hosts/${host.id}/daemon`, { method: 'DELETE' })).status).toBe(200)
   await until(() => expect(daemon.state.token).toBe('revoked'))
   expect(logs.join()).not.toContain('good-token')
 })
 
 const SCREEN = { platform: 'darwin', screen: { enabled: false } }
 
-test('turning on the screen in the local window changes daemon.screen in the device state', async () => {
+test('only local activation enables sharing, but remote clients can stop it', async () => {
   const daemon = await fakeDaemon(SCREEN)
   const { server, auth, logs } = await startTestServer()
   onTestFinished(async () => {
@@ -111,9 +109,7 @@ test('turning on the screen in the local window changes daemon.screen in the dev
     await daemon.stop()
   })
   const api = (path: string, init: RequestInit = {}) => fetch(`${server.url}/api/v1${path}`, { ...init, headers: auth })
-  const host = (await (
-    await api('/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'x' }) })
-  ).json()) as { id: string }
+  const [host] = (await (await api('/hosts')).json()) as [{ id: string }]
   await api(`/hosts/${host.id}/daemon`, { method: 'PUT', body: JSON.stringify({ code: daemon.codeText() }) })
   const daemonOf = async () => ((await (await api('/hosts')).json()) as { daemon?: object }[])[0]!.daemon
   await vi.waitFor(async () =>
@@ -122,10 +118,13 @@ test('turning on the screen in the local window changes daemon.screen in the dev
   const put = (body: string) => api(`/hosts/${host.id}/daemon/screen`, { method: 'PUT', body })
   expect((await put('{"enabled":"on"}')).status).toBe(400)
   expect(daemon.screenPuts).toEqual([])
-  expect(await (await put('{"enabled":true}')).json()).toEqual({ ok: true })
-  expect(daemon.screenPuts).toEqual([{ enabled: true }])
+  expect((await put('{"enabled":true}')).status).toBe(400)
+  expect(daemon.screenPuts).toEqual([])
+  daemon.send({ type: 'screen', screen: { enabled: true } })
   await vi.waitFor(async () => expect(await daemonOf()).toMatchObject({ screen: { enabled: true } }))
-  expect((await daemonOf()) as object).not.toHaveProperty('terminals')
+  expect((await put('{"enabled":false}')).status).toBe(200)
+  expect(daemon.screenPuts).toEqual([{ enabled: false }])
+  expect(await daemonOf()).toMatchObject({ terminals: false })
   expect((await api('/hosts/missing/daemon/screen', { method: 'PUT', body: '{"enabled":true}' })).status).toBe(404)
   expect(logs.join()).not.toContain('good-token')
 })
@@ -138,13 +137,11 @@ test('when the daemon cannot be reached, keeps the screen state and gives daemon
     await daemon.stop()
   })
   const api = (path: string, init: RequestInit = {}) => fetch(`${server.url}/api/v1${path}`, { ...init, headers: auth })
-  const host = (await (
-    await api('/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'x' }) })
-  ).json()) as { id: string }
+  const [host] = (await (await api('/hosts')).json()) as [{ id: string }]
   await api(`/hosts/${host.id}/daemon`, { method: 'PUT', body: JSON.stringify({ code: daemon.codeText() }) })
   const daemonOf = async () => ((await (await api('/hosts')).json()) as { daemon?: object }[])[0]!.daemon
   await vi.waitFor(async () => expect(await daemonOf()).toMatchObject({ screen: { enabled: false } }))
-  const put = () => api(`/hosts/${host.id}/daemon/screen`, { method: 'PUT', body: '{"enabled":true}' })
+  const put = () => api(`/hosts/${host.id}/daemon/screen`, { method: 'PUT', body: '{"enabled":false}' })
   // The same whether the daemon refuses or cannot be reached at all.
   daemon.state.screenStatus = 503
   let res = await put()

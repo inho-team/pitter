@@ -19,7 +19,6 @@ import { CliSessions } from '../src/tasks/cli-sessions.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
 import { TaskStore } from '../src/tasks/task-store.js'
 import { TaskWatch } from '../src/tasks/task-watch.js'
-import { fakeOrca } from './fake-orca.js'
 
 async function fixture(gitProject = false) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'cli-work-')))
@@ -44,9 +43,8 @@ async function fixture(gitProject = false) {
     )
     writeFileSync(join(project, 'draft'), 'uncommitted')
   }
-  const deps = { ...fakeOrca().deps, disabled: true }
   const log = vi.fn()
-  const hosts = new HostsService(store, deps, log)
+  const hosts = new HostsService(store, log)
   const run = vi.fn(async (t: ProviderTurn) => {
     t.connected(t.sessionId)
     t.started(randomUUID())
@@ -65,7 +63,6 @@ async function fixture(gitProject = false) {
     store.close()
     rmSync(root, { recursive: true, force: true })
   })
-  const connection = vi.spyOn(hosts, 'connection')
   const lookup = new CliLookup(hosts, log)
   const caller = lookup.local()
   const hostId = caller.hostId!
@@ -74,19 +71,18 @@ async function fixture(gitProject = false) {
   const chat = { hostId, worktreeId, agent: 'stub' }
   await owner.ensureAutomation({ ...chat, sessionId: from.me })
   await owner.ensureAutomation({ ...chat, sessionId: 'another' })
-  const messages = new CliMessages(hosts, lookup, deps, log)
+  const messages = new CliMessages(hosts, lookup, log)
   const watcher = Object.assign(new EventEmitter(), { find: () => undefined, ready: () => false })
   const build = () => {
     const saved = new TaskStore(store)
-    const watch = new TaskWatch({ tasks: saved, hosts, watcher, deps, log })
+    const watch = new TaskWatch({ tasks: saved, hosts, watcher, log })
     watch.stop()
-    const tasks = new CliTasks(hosts, lookup, messages, deps, saved, watch)
-    const halts = new ChatHalt({ hosts, watcher, deps, note: log })
+    const tasks = new CliTasks(hosts, lookup, messages, saved, watch)
+    const halts = new ChatHalt({ hosts })
     const sessions = new CliSessions({
       hosts,
       lookup,
       messages,
-      deps,
       halts,
       store,
       tasks: saved,
@@ -95,11 +91,11 @@ async function fixture(gitProject = false) {
     return { watch, tasks, saved, sessions }
   }
   const q = { from, worktreeId, agent: 'stub', body: 'evaluate', requestId: randomUUID() }
-  return { ...build(), build, owner, connection, run, messages, caller, q, hostId, lookup }
+  return { ...build(), build, owner, run, messages, caller, q, hostId, lookup }
 }
 
 it('returns the requested turn once to its original chat after a lost acknowledgement and replay', async () => {
-  const { q, caller, tasks, watch, saved, owner, run, connection, build, hostId } = await fixture()
+  const { q, caller, tasks, watch, saved, owner, run, build, hostId } = await fixture()
   const start = { ...q, title: 'Check' }
   const [{ task }, again] = await Promise.all([tasks.start(start, caller), tasks.start(start, caller)])
   expect(again.task.id).toBe(task.id)
@@ -126,11 +122,10 @@ it('returns the requested turn once to its original chat after a lost acknowledg
   await resumed.watch.sweep()
   expect(resumed.saved.get(task.id)!.news).toMatchObject({ requestId: news.requestId, how: 'sent' })
   expect(run.mock.calls.map(([t]) => t.sessionId)).toEqual([task.sessionId, task.sessionId, q.from.me])
-  expect(connection).not.toHaveBeenCalled()
 })
 
 it('starts, sends, waits, reads and closes a local session without invoking a remote transport', async () => {
-  const { q, caller, messages, sessions, run, connection } = await fixture()
+  const { q, caller, messages, sessions, run } = await fixture()
   const sent = await messages.start(q, caller)
   expect(await messages.start(q, caller)).toEqual(sent)
   const wait = (requestId: string) => messages.wait({ requestId, timeoutMs: 2000 })
@@ -153,7 +148,6 @@ it('starts, sends, waits, reads and closes a local session without invoking a re
   expect((await sessions.close(sent.sessionId, { from: q.from, stop: false }, caller)).outcome).toBe('already')
   await expect(messages.start(q, caller)).rejects.toThrow()
   expect(run).toHaveBeenCalledTimes(2)
-  expect(connection).not.toHaveBeenCalled()
 })
 
 it('keeps private channel folders and their sessions out of CLI targets', async () => {
@@ -188,7 +182,7 @@ it('resumes a task with the original request when its first acknowledgement was 
 })
 
 it('cancels a running local task without routing the cancellation as a failure', async () => {
-  const { q, caller, tasks, run, watch, saved, connection } = await fixture()
+  const { q, caller, tasks, run, watch, saved } = await fixture()
   run.mockImplementationOnce(async (t) => {
     t.connected(t.sessionId)
     t.started(randomUUID())
@@ -200,11 +194,10 @@ it('cancels a running local task without routing the cancellation as a failure',
   await watch.sweep()
   expect(saved.get(task.id)?.news).toBeNull()
   expect(run).toHaveBeenCalledOnce()
-  expect(connection).not.toHaveBeenCalled()
 })
 
 it('starts the worker on the selected fresh branch and reuses the saved target', async () => {
-  const { q, caller, tasks, run, lookup, connection } = await fixture(true)
+  const { q, caller, tasks, run, lookup } = await fixture(true)
   const start = { ...q, worktreeId: undefined, title: 'New branch', fresh: { from: q.worktreeId, name: 'fresh-topic' } }
   const { task, left } = await tasks.start(start, caller)
   expect(left).toBe(1)
@@ -214,22 +207,12 @@ it('starts the worker on the selected fresh branch and reuses the saved target',
   expect((await tasks.start(start, caller)).task.worktreeId).toBe(target.id)
   expect(run).toHaveBeenCalledOnce()
   expect(run.mock.calls[0]![0].cwd).toBe(target.path)
-  expect(connection).not.toHaveBeenCalled()
 }, 30000)
 
 it('counts one local turn across provider binding and enforces the next turn limit', async () => {
   const { owner, hostId, q } = await fixture()
   const views = new LocalViews(owner)
-  const relay = new AgentRelay({
-    local: views,
-    deps: fakeOrca().deps,
-    log: vi.fn(),
-    capabilities: () => [],
-    clientId: 'test',
-    connection: () => {
-      throw Error('unexpected')
-    },
-  })
+  const relay = new AgentRelay({ local: views })
   const turns = new TeamTurns(relay)
   const stop = vi.fn(() => turns.detach('run'))
   turns.watch('run', hostId, [q.from.me], 1, stop)

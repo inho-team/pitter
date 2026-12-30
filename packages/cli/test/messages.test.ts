@@ -17,14 +17,10 @@ test('opening as a member sends the member ID instead of the engine', async () =
   expect(r.calls[0]!.body).not.toHaveProperty('agent')
 })
 
-test.each([
-  [undefined, 'legacy'],
-  ['current', 'current'],
-])('uses the calling chat when its Pitter session ID is %s', async (current, expected) => {
-  const r = rig({ stdin: 'Hello', me: current })
-  r.io.env.ORCA_AGENT_SESSION_ID = 'legacy'
-  expect(await run(send, r.io)).toBe(0)
-  expect(r.calls[0]!.body).toMatchObject({ from: { me: expected } })
+test('starts Antigravity with the agy command name', async () => {
+  const r = rig({ stdin: 'Hello' })
+  expect(await run(['session', 'start', '--agent', 'agy', '--worktree', 'w', ...body], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toMatchObject({ agent: 'antigravity' })
 })
 
 test('send: includes the request ID and the caller', async () => {
@@ -157,7 +153,7 @@ test.each([
   ['submitted', 'was delivered but has not started yet'],
   ['turn_running', 'The agent is still working'],
 ])('after the default 60 seconds, reports the %s stage and how to wait again', async (stage, text) => {
-  // Does not ask again with less than 1 second left. The time would run out before orca reads, and it would answer that the result is unknown.
+  // Does not ask again with less than 1 second left. The time would run out before the device reads, and it would answer that the result is unknown.
   const r = slow([
     [{ ...late, stage }, 50_000],
     [{ ...late, stage }, 9_500],

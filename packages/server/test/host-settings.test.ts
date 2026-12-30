@@ -1,34 +1,23 @@
-import { expect, test } from 'vitest'
-import { rig } from './settings-rig.js'
-test('agent run settings pass on only confirmed requests and hide values contained in device errors', async () => {
-  const { req, logs } = await rig({
-    launchPreferences: {
-      chatPermissions: async () => ({ kind: 'legacy', mode: 'ask' }),
-      changeChatPermission: async (_, edit) => ({ kind: 'legacy', mode: edit.mode }),
-      details: async (_, agent) => ({ agent, revision: 'a'.repeat(64) }),
-      changeDetails: async () => {
-        throw new Error('private-token')
-      },
-      get: async () => ({ defaultAgent: null, canChoose: false, agents: [] }),
-      change: async () => {
-        throw new Error('unused')
-      },
-    },
-  })
-  const host = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + host.id + '/launch-preferences/details'
+import { expect, test, vi } from 'vitest'
+import { localHost as rig, terminalHost } from './local-host-fixture.js'
+import { projectServices } from '../src/hosts/local-project-github.js'
+import * as previews from '../src/knowledge/link-preview.js'
+
+test('local chat stays in ask mode and refused agent settings keep secrets private', async () => {
+  const { req, logs, hostId } = await rig(true)
+  const path = '/api/v1/hosts/' + hostId + '/launch-preferences/details'
   const permissions = path.replace('/details', '/chat-permissions')
   expect(await (await req(permissions)).json()).toEqual({ kind: 'legacy', mode: 'ask' })
   const select = (confirmed: boolean) =>
     req(permissions, { method: 'PATCH', body: JSON.stringify({ before: 'ask', mode: 'auto', confirmed }) })
   expect((await select(false)).status).toBe(400)
-  expect(await (await select(true)).json()).toEqual({ kind: 'legacy', mode: 'auto' })
+  expect((await select(true)).status).toBe(400)
+  expect(await (await req(permissions)).json()).toEqual({ kind: 'legacy', mode: 'ask' })
   const r = await req(path + '/codex')
   expect(r.status).toBe(200)
   expect(r.headers.get('cache-control')).toBe('no-store')
-  const input = { kind: 'setVariable', agent: 'codex', revision: 'a'.repeat(64), name: 'TOKEN', value: 'private-token' }
+  const { revision } = (await r.json()) as { revision: string }
+  const input = { kind: 'setVariable', agent: 'codex', revision, name: 'TOKEN', value: 'private-token' }
   const patch = (v: unknown) => req(path, { method: 'PATCH', body: JSON.stringify(v) })
   expect((await patch(input)).status).toBe(400)
   expect((await patch({ ...input, confirmed: true, name: '__proto__' })).status).toBe(400)
@@ -39,17 +28,18 @@ test('agent run settings pass on only confirmed requests and hide values contain
 })
 
 test('checks project Git action requests and does not cache the commands', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + h.id + '/project-preferences/action'
-  const q = { id: 'one', agent: 'codex', action: 'commitMessage', revision: 'a'.repeat(64) }
+  const { req, hostId, repoId: id } = await rig(true)
+  const path = '/api/v1/hosts/' + hostId + '/project-preferences/action'
+  const r = await req(path + '?id=' + id + '&action=commitMessage')
+  expect(r.status).toBe(200)
+  expect(r.headers.get('Cache-Control')).toBe('no-store')
+  const { revision } = (await r.json()) as { revision: string }
+  const q = { id, agent: 'codex', action: 'commitMessage', revision }
   const lookup = (input: unknown) => req(path + '/models', { method: 'POST', body: JSON.stringify(input) })
   const catalog = await lookup(q)
   expect(catalog.status).toBe(200)
   expect(catalog.headers.get('Cache-Control')).toBe('no-store')
-  expect(await catalog.json()).toMatchObject({ agent: 'codex', origin: 'spec' })
+  expect(await catalog.json()).toMatchObject({ agent: 'codex', origin: 'probe' })
   for (const extra of [
     { action: 'fixChecks' },
     { revision: '' },
@@ -57,13 +47,10 @@ test('checks project Git action requests and does not cache the commands', async
     { worktree: 'other' },
   ])
     expect((await lookup({ ...q, ...extra })).status).toBe(400)
-  const r = await req(path + '?id=one&action=commitMessage')
-  expect(r.status).toBe(200)
-  expect(r.headers.get('Cache-Control')).toBe('no-store')
   const input = {
-    id: 'one',
+    id,
     action: 'commitMessage',
-    revision: 'a'.repeat(64),
+    revision,
     fields: { commandInputTemplate: '{basePrompt}' },
     confirmed: true,
   }
@@ -81,24 +68,18 @@ test('checks project Git action requests and does not cache the commands', async
   const saved = await patch(input)
   expect(saved.headers.get('Cache-Control')).toBe('no-store')
   expect(await saved.json()).toMatchObject({ fields: input.fields })
+  expect((await patch(input)).status).toBe(400)
 })
 
 test('the per-device shell API allows only known shell names on Windows', async () => {
-  const { req, fake } = await rig()
-  const host = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'pc', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const url = '/api/v1/hosts/' + host.id + '/terminal-shell'
+  const { req, hostId } = await terminalHost()
+  const url = '/api/v1/hosts/' + hostId + '/terminal-shell'
   const patch = (shell: unknown) => req(url, { method: 'PATCH', body: JSON.stringify({ shell }) })
   expect((await patch('cmd.exe')).status).toBe(400)
-  const conn = fake.conns[0]!
-  if (conn.state.kind !== 'connected') throw new Error('not connected')
-  conn.state.capabilities = ['terminal.create-shell-selection.v1', 'session-tabs.terminal-shell-choices.v1']
-  conn.state.windows = { gitBashAvailable: false }
   expect((await patch('cmd.exe /c echo')).status).toBe(400)
   expect((await patch('git-bash')).status).toBe(400)
   expect((await patch('wsl.exe')).status).toBe(200)
-  expect(await (await req(url)).json()).toMatchObject({ shell: 'wsl.exe', provider: 'orca' })
+  expect(await (await req(url)).json()).toMatchObject({ shell: 'wsl.exe', provider: 'daemon' })
   expect(await (await patch(null)).json()).toMatchObject({ shell: null })
 })
 
@@ -118,20 +99,17 @@ test('checks the time range of the browser memory saver and keeps the setting af
 })
 
 test('hook commands are read only when asked for explicitly, and saving checks the confirmation and the format', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'one', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + h.id + '/project-preferences/hooks'
+  const { req, hostId, repoId: id } = await rig(true)
+  const path = '/api/v1/hosts/' + hostId + '/project-preferences/hooks'
   const send = (body: unknown, method = 'POST') => req(path, { method, body: JSON.stringify(body) })
-  expect((await send({ id: 'one' })).status).toBe(400)
-  const got = await send({ id: 'one', readScripts: true })
+  expect((await send({ id })).status).toBe(400)
+  const got = await send({ id, readScripts: true })
   expect(got.status).toBe(200)
   expect(got.headers.get('Cache-Control')).toBe('no-store')
   const input = {
-    id: 'one',
-    revision: 'a'.repeat(64),
-    fields: { setupRunPolicy: 'ask', commandSourcePolicy: 'auto', setup: 'private', archive: '' },
+    id,
+    revision: ((await got.json()) as { revision: string }).revision,
+    fields: { setupRunPolicy: 'ask', commandSourcePolicy: 'local-only', setup: 'private', archive: '' },
   }
   for (const bad of [
     input,
@@ -147,17 +125,22 @@ test('hook commands are read only when asked for explicitly, and saving checks t
   expect(saved.headers.get('Cache-Control')).toBe('no-store')
 })
 
-test('project connections and fork sync need confirmation and a separate request, and are not cached', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
+test('project connections and fork sync need confirmation and a separate request, and are not cached', async ({
+  onTestFinished,
+}) => {
+  const accounts = vi.spyOn(projectServices, 'accounts').mockRejectedValue(new Error('offline'))
+  const jira = vi.spyOn(projectServices, 'jira').mockResolvedValue({ connected: false, items: [] })
+  onTestFinished(() => {
+    accounts.mockRestore()
+    jira.mockRestore()
+  })
+  const { req, hostId, repoId: id } = await rig(true)
   const send = (route: string, method: string, input: unknown) =>
-    req('/api/v1/hosts/' + h.id + '/project-preferences/' + route, { method, body: JSON.stringify(input) })
-  const get = await send('integrations', 'POST', { id: 'one' })
+    req('/api/v1/hosts/' + hostId + '/project-preferences/' + route, { method, body: JSON.stringify(input) })
+  const get = await send('integrations', 'POST', { id })
   expect(get.status).toBe(200)
   expect(get.headers.get('Cache-Control')).toBe('no-store')
-  const edit = { id: 'one', key: 'ghAccount', previous: null, value: { host: 'github.com', user: 'test' } }
+  const edit = { id, key: 'ghAccount', previous: null, value: { host: 'github.com', user: 'test' } }
   for (const bad of [
     edit,
     { ...edit, confirmed: true, value: { ...edit.value, token: 'private' } },
@@ -167,18 +150,19 @@ test('project connections and fork sync need confirmation and a separate request
     expect(r.status).toBe(400)
     expect(await r.text()).not.toContain('private')
   }
-  expect((await send('integrations', 'PATCH', { ...edit, confirmed: true })).status).toBe(200)
-  const sync = { id: 'one', upstream: { owner: 'test', repo: 'test' } }
+  expect((await send('integrations', 'PATCH', { ...edit, confirmed: true })).status).toBe(400)
+  expect((await send('integrations', 'PATCH', { ...edit, value: null, confirmed: true })).status).toBe(200)
+  const sync = { id, upstream: { owner: 'test', repo: 'test' } }
   expect((await send('fork-sync', 'POST', sync)).status).toBe(400)
   expect((await send('fork-sync', 'POST', { ...sync, confirmed: true, worktree: 'other' })).status).toBe(400)
-  expect((await send('fork-sync', 'POST', { ...sync, confirmed: true })).status).toBe(200)
+  expect(await (await send('fork-sync', 'POST', { ...sync, confirmed: true })).json()).toMatchObject({
+    status: 'blocked',
+    reason: 'missing-origin',
+  })
 })
 test('does not cache the display rules, and refuses keys that are not allowed and relative paths', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'one', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
-  const path = '/api/v1/hosts/' + h.id + '/project-preferences/visibility'
+  const { req, hostId } = await rig()
+  const path = '/api/v1/hosts/' + hostId + '/project-preferences/visibility'
   const post = await req(path, { method: 'POST', body: '{}' })
   expect(post.headers.get('Cache-Control')).toBe('no-store')
   for (const fields of [
@@ -191,43 +175,41 @@ test('does not cache the display rules, and refuses keys that are not allowed an
   }
 })
 
-test('with previews off or a local address, passes nothing to the device and does not record the URL', async () => {
-  const { req, fake, logs } = await rig()
-  const host = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'mac', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
+test('with previews off or a local address, passes nothing to the device and does not record the URL', async ({
+  onTestFinished,
+}) => {
+  const { req, logs, hostId } = await rig()
+  const fetchPreview = vi.spyOn(previews, 'previewLink').mockResolvedValue(null)
+  onTestFinished(() => {
+    fetchPreview.mockRestore()
+  })
   const preview = (url: string) =>
-    req('/api/v1/hosts/' + host.id + '/link-preview', { method: 'POST', body: JSON.stringify({ url }) })
+    req('/api/v1/hosts/' + hostId + '/link-preview', { method: 'POST', body: JSON.stringify({ url }) })
   const url = 'https://example.org/?q=private-query'
   await preview('http://127.0.0.1')
   const result = await preview(url + '#part')
   expect(result.headers.get('cache-control')).toBe('no-store')
   await req('/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ nativeChatLinkPreviews: false }) })
   expect(await (await preview(url)).json()).toBeNull()
-  expect(fake.agentCalls.filter((x) => x.method === 'readLinkPreview')).toEqual([
-    { method: 'readLinkPreview', args: [url] },
-  ])
+  expect(fetchPreview.mock.calls.map(([url]) => url)).toEqual([url])
   expect(logs.join('')).not.toContain('private-query')
 })
 
 test('SSH settings refuse passwords and device-only fields and do not expose addresses in errors', async () => {
-  const { req } = await rig({
-    deviceTools: {
-      get: async () => ({ page: 'ssh', items: [] }),
-      change: async () => {
-        throw new Error('private.example.test')
-      },
-    },
-  })
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
+  const { req, hostId } = await rig()
   const send = (over: object) =>
-    req('/api/v1/hosts/' + h.id + '/device-tools', {
+    req('/api/v1/hosts/' + hostId + '/device-tools', {
       method: 'PATCH',
       body: JSON.stringify({
         kind: 'sshAdd',
-        target: { label: 'test', host: 'example.test', username: '', port: 22, allowRemoteCliControl: false, ...over },
+        target: {
+          label: 'test',
+          host: 'private.example.test',
+          username: '',
+          port: 22,
+          allowRemoteCliControl: false,
+          ...over,
+        },
       }),
     })
   for (const over of [
@@ -245,26 +227,16 @@ test('SSH settings refuse passwords and device-only fields and do not expose add
     expect((await send(over)).status).toBe(400)
   }
   const r = await send({ relayGracePeriodSeconds: 0 })
-  expect(r.status).not.toBe(400)
+  expect(r.status).toBe(400)
   expect(r.ok).toBe(false)
   expect(r.headers.get('Cache-Control')).toBe('no-store')
   expect(await r.text()).not.toContain('private.example.test')
 })
 
-test('registering an automation passes on only allowed input and hides the instructions in device errors', async () => {
-  const { req } = await rig({
-    deviceTools: {
-      get: async () => ({ page: 'automations', items: [] }),
-      change: async () => {
-        throw new Error('sensitive request')
-      },
-    },
-  })
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
+test('legacy automation registration is rejected without disclosing the instructions', async () => {
+  const { req, hostId } = await rig()
   const submit = (override: object) =>
-    req('/api/v1/hosts/' + h.id + '/device-tools', {
+    req('/api/v1/hosts/' + hostId + '/device-tools', {
       method: 'PATCH',
       body: JSON.stringify({
         kind: 'scheduleCreate',
@@ -297,17 +269,14 @@ test('registering an automation passes on only allowed input and hides the instr
   }
   const response = await submit({})
   expect(response.ok).toBe(false)
-  expect(response.status).not.toBe(400)
+  expect(response.status).toBe(400)
   expect(await response.text()).not.toContain('sensitive request')
 })
 
 test('dictation settings refuse unknown values and wrong keys', async () => {
-  const { req } = await rig()
-  const h = (await (
-    await req('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }) })
-  ).json()) as { id: string }
+  const { req, hostId } = await rig()
   const send = (edit: object) =>
-    req('/api/v1/hosts/' + h.id + '/speech/settings', { method: 'PATCH', body: JSON.stringify(edit) })
+    req('/api/v1/hosts/' + hostId + '/speech/settings', { method: 'PATCH', body: JSON.stringify(edit) })
   for (const edit of [
     { op: 'enabled', enabled: true, apiKey: 'test-only' },
     { op: 'mode', mode: 'bad' },

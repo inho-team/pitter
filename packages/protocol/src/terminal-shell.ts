@@ -35,7 +35,7 @@ export type ShellChoice = z.infer<typeof ShellChoice>
 export type TerminalShellInfo = ShellChoice & {
   posixShells?: string[]
   supportsWslDistro?: boolean
-  provider: 'orca' | 'daemon'
+  provider: 'daemon'
   choices: WindowsShell[]
   current?: WindowsShell
   windows: boolean

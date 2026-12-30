@@ -1,6 +1,7 @@
 import type { TeamsSnapshot, WorkflowsSnapshot } from '@pitter/protocol'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { connect, pair, start } from './external-fixture.js'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { connect, pair, start, terminalDevice } from './external-fixture.js'
 import { phoneFetch, ticketUrl } from './socket-ticket.js'
 
 async function lockedPhone() {
@@ -15,28 +16,32 @@ async function lockedPhone() {
       headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
-  expect(await (await post('hosts/local', { name: 'blocked' })).json()).toMatchObject({ code: 'locked' })
+  expect(await (await post('hosts/daemon', { name: 'blocked', code: 'invalid' })).json()).toMatchObject({
+    code: 'locked',
+  })
   return { ...t, ext, cookie, post }
 }
 
 test('a locked phone can send ordinary input to the fake host', async () => {
-  const { local, fake, ext, cookie } = await lockedPhone()
-  const host = await local('/api/v1/hosts', {
-    method: 'POST',
-    body: JSON.stringify({ name: 'fixture', pairingCode: 'orca://pair?x' }),
-  })
-  const { id: hostId } = (await host.json()) as { id: string }
+  const { server, ext, cookie } = await lockedPhone()
+  const { id: hostId, daemon } = await terminalDevice(server.url)
   const url = await ticketUrl(ext.replace('http', 'ws') + '/api/v1/ws', { cookie })
   const client = await connect(url, { origin: ext, cookie })
   if (client.status !== 'open') throw new Error('Phone connection failed')
   onTestFinished(() => client.ws.close())
   const data = 'fixture-marker'
-  client.ws.send(JSON.stringify({ v: 1, type: 'terminal.input', hostId, terminalId: 'term-1', data }))
-  await vi.waitFor(() => expect(fake.sent).toEqual([expect.objectContaining({ handle: 'term-1', data })]))
+  client.ws.send(JSON.stringify({ v: 1, type: 'terminal.input', hostId, terminalId: 'krill:term-1', data }))
+  await vi.waitFor(() =>
+    expect(daemon.got).toContainEqual(expect.objectContaining({ type: 'input', id: 'term-1', data })),
+  )
 })
 
 test('a locked phone can start and resolve a human-only workflow without an approval token', async () => {
-  const { local, post, fake } = await lockedPhone()
+  const submit = vi.spyOn(LocalSessions.prototype, 'submitAutomation')
+  onTestFinished(() => {
+    submit.mockRestore()
+  })
+  const { local, post } = await lockedPhone()
   const setup = (path: string, body: object, method = 'POST') =>
     local('/api/v1/' + path, { method, body: JSON.stringify(body) })
   const teams = (await (await setup('teams', { name: 'Review', color: 'purple' })).json()) as TeamsSnapshot
@@ -60,5 +65,5 @@ test('a locked phone can start and resolve a human-only workflow without an appr
   expect((await post(decide, { option: 'Invalid' })).status).toBe(400)
   const result = (await (await post(decide, { option: 'Approve' })).json()) as WorkflowsSnapshot
   expect(result.runs[0]).toMatchObject({ id: run.id, status: 'done' })
-  expect(fake.agentCalls).toEqual([])
+  expect(submit).not.toHaveBeenCalled()
 })

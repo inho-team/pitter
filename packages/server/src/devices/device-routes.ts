@@ -15,7 +15,11 @@ export function mountDeviceRoutes(app: Hono, devices: DeviceService, opts: { pho
   const fail = (c: Context, e: unknown) => {
     if (e instanceof BadDeviceId) return c.json({ code: 'bad_request', message: e.message } satisfies ApiError, 400)
     if (e instanceof DeviceNotRunning) return c.json({ code: 'not_found', message: e.message } satisfies ApiError, 404)
-    if (e instanceof DeviceError) return c.json({ code: 'orca_error', message: e.message } satisfies ApiError, 502)
+    if (e instanceof DeviceError)
+      return c.json(
+        { code: e.code === 'physical_device' ? 'forbidden' : 'internal', message: e.message } satisfies ApiError,
+        e.code === 'physical_device' ? 403 : 502,
+      )
     const { status, body } = toApiError(e)
     return c.json(body, status)
   }

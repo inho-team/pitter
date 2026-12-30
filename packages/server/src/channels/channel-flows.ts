@@ -15,7 +15,6 @@ import {
   ChannelAction,
   ChannelError,
   composeFirstMessage,
-  channelAccess,
   sameResource,
   type ChannelRun,
   type ChannelSnapshot,
@@ -180,8 +179,8 @@ export class ChannelFlows {
     const pick = botPick(this.o.hosts.router, hostId, m)
     const work = channelWork(this.o, hostId)
     const profile = this.data.profiles.find((p) => p.memberId === m.id)
-    const requestId = 'sessions' in work ? stepId : randomUUID()
-    const sessionId = 'pitter-' + ('sessions' in work ? sha256(JSON.stringify([m.id, requestId])) : randomUUID()),
+    const requestId = stepId
+    const sessionId = 'pitter-' + sha256(JSON.stringify([m.id, requestId])),
       marker = '[pitter:' + requestId + ']'
     signal.throwIfAborted()
     await work.createEmptyAgentSession({
@@ -189,7 +188,7 @@ export class ChannelFlows {
       agent: pick?.agent ?? m.engine,
       worktreeId,
       model: pick ? pick.model : m.model,
-      permissionMode: 'sessions' in work || pick ? 'ask' : (channelAccess(m.engine, profile?.access) ?? 'ask'),
+      permissionMode: 'ask',
       effort: pick || m.engine === 'antigravity' ? undefined : profile?.effort || m.effort,
     })
     this.o.hosts.router?.announce(hostId, pick)
@@ -214,7 +213,7 @@ export class ChannelFlows {
         ),
       })
       if (delivery.sessionId !== sessionId) throw new ChannelError("The run's session changed.")
-      return await waitForWorkflowReport(work, sessionId, requestId, marker, signal, update, settled)
+      return await waitForWorkflowReport(work, sessionId, requestId, signal, update, settled)
     } finally {
       signal.removeEventListener('abort', stop)
     }

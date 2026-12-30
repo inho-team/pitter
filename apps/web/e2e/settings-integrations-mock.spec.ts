@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { expectValue, inList, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 import { closeChannelTab } from './channel-tab.js'
@@ -42,7 +43,7 @@ test('에이전트별 실행 위치를 저장하고 새 탭에서 터미널과 �
   await page.goto('/?mock=1&lang=ko')
   await closeChannelTab(page)
   await page.locator('[data-kind=worktree] [data-nav]').first().click()
-  await page.locator('[data-terminal-id="t1"]').click()
+  await page.locator(`[data-terminal-id="${mockTerminalId(1)}"]`).click()
   const settings = page.getByRole('button', { name: '설정', exact: true })
   const dialog = page.getByRole('dialog', { name: '설정' })
   const open = async () => {

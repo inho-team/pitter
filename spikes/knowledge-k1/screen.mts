@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startPitterServer } from '../../packages/server/src/index.js'
-import { fakeOrca } from '../../packages/server/test/fake-orca.js'
 
 const at = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
 const { chromium } = createRequire(at('apps/web/package.json'))('@playwright/test') as typeof import('@playwright/test')
@@ -21,7 +20,6 @@ const server = await startPitterServer({
   cloudflarePort: 0,
   cliPort: 0,
   tailscale: null,
-  orca: fakeOrca().deps,
   webRoot: at('apps/web/dist'),
   log: (line) => line.includes('knowledge') && console.log(line),
   knowledge: {

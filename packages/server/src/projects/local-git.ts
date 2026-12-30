@@ -10,7 +10,7 @@ import { Repository, commitId, fields, utf8, failed } from './local-git-command.
 import { status, compare } from './local-git-status.js'
 import { branches, history, blame, diff, workingDiff } from './local-git-read.js'
 import { act, resolveConflict } from './local-git-actions.js'
-import { discardPaths, discardChecked, preview } from './local-git-discard.js'
+import { discardChecked, preview } from './local-git-discard.js'
 
 const busy = new Set<string>()
 
@@ -28,17 +28,17 @@ export function localGit(root: (worktreeId: string) => Promise<string>) {
   }
 
   return {
-    status: async (_: unknown, id: string) => status(await repo(id)),
-    history: async (_: unknown, id: string, opts: { limit: number; all: boolean }) => history(await repo(id), opts),
-    branches: async (_: unknown, id: string) => branches(await repo(id)),
-    commitDraft: async (_: unknown, id: string): Promise<CommitDraft> => {
+    status: async (id: string) => status(await repo(id)),
+    history: async (id: string, opts: { limit: number; all: boolean }) => history(await repo(id), opts),
+    branches: async (id: string) => branches(await repo(id)),
+    commitDraft: async (id: string): Promise<CommitDraft> => {
       await repo(id)
       return { kind: 'disabled' }
     },
-    blame: async (_: unknown, id: string, path: string, known?: string) => blame(await repo(id), path, known),
-    diff: async (_: unknown, id: string, path: string, staged: boolean, encoding?: DiffEncodingOptions) =>
+    blame: async (id: string, path: string, known?: string) => blame(await repo(id), path, known),
+    diff: async (id: string, path: string, staged: boolean, encoding?: DiffEncodingOptions) =>
       workingDiff(await repo(id), path, staged, encoding),
-    ignored: async (_: unknown, id: string, paths: string[]) => {
+    ignored: async (id: string, paths: string[]) => {
       const git = await repo(id)
       if (!paths.length) return []
       for (const path of paths) git.file(path, true)
@@ -46,9 +46,8 @@ export function localGit(root: (worktreeId: string) => Promise<string>) {
         utf8(await git.run(['check-ignore', '--stdin', '-z'], { input: paths.join('\0') + '\0', allowMissing: true })),
       )
     },
-    compare: async (_: unknown, id: string, base: string) => compare(await repo(id), base),
+    compare: async (id: string, base: string) => compare(await repo(id), base),
     compareDiff: async (
-      _: unknown,
       id: string,
       a: GitComparePoints & { path: string; oldPath?: string },
       encoding?: DiffEncodingOptions,
@@ -60,11 +59,8 @@ export function localGit(root: (worktreeId: string) => Promise<string>) {
         encoding,
       )
     },
-    act: (_: unknown, id: string, a: GitAction) => write(id, (git) => act(git, a)),
-    resolve: (_: unknown, id: string, path: string, fix: ConflictFix) =>
-      write(id, (git) => resolveConflict(git, path, fix)),
-    discard: (_: unknown, id: string, a: { paths: string[]; stagedPaths: string[] }) =>
-      write(id, (git) => discardPaths(git, a)),
+    act: (id: string, a: GitAction) => write(id, (git) => act(git, a)),
+    resolve: (id: string, path: string, fix: ConflictFix) => write(id, (git) => resolveConflict(git, path, fix)),
     discardPreview: async (id: string) => preview(await repo(id)),
     discardChecked: (id: string, files: DiscardRequest['files']) => write(id, (git) => discardChecked(git, files)),
   }

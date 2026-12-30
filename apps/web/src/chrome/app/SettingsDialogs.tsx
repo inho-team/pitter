@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { listenAssistantVoice } from '../../agent/assistant-voice.js'
 import { RecentTabs } from '../RecentTabs.js'
 import { type WorktreeRef } from '../../api/store.js'
-import { AddHostDialog } from '../AddHostDialog.js'
+import { RemoteDialog } from '../RemoteDialog.js'
 import { NewWorktreeDialog } from '../../worktree/NewWorktreeDialog.js'
 import { type AppModel } from './model.js'
 import { lazyPanel } from '../../lazy-panel.js'
@@ -35,8 +35,6 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
     activateTab,
     members,
     floating,
-    hasLocal,
-    localName,
   } = model
   const hostId = hosts.find((h) => h.isLocal)?.id ?? ''
   const voice = window.pitter?.globalVoice
@@ -79,13 +77,8 @@ export function SettingsDialogs({ model }: { model: AppModel }) {
           }}
         />
       )}
-      {adding && (
-        <AddHostDialog
-          hasLocal={hasLocal}
-          onClose={() => setAdding(false)}
-          onAdd={(name, code) => store.addHost(name, code)}
-          onConnectLocal={() => store.addLocalHost(localName)}
-        />
+      {adding && who?.kind !== 'device' && (
+        <RemoteDialog computersFirst local client={store.client} onClose={() => setAdding(false)} />
       )}
       {newIn && (
         <NewWorktreeDialog

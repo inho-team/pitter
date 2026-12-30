@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { randomBytes } from 'node:crypto'
-import { FILE_CHUNK_BYTES } from '../orca/client.js'
+import { FILE_CHUNK_BYTES } from '../projects/local-files.js'
 import { FilePath, isOffice, mediaType, OFFICE_LIMIT } from '@pitter/protocol'
 import { officeParts } from '@pitter/protocol/office-zip'
 import type { Context, Hono } from 'hono'
@@ -34,7 +34,7 @@ export function mountFilePreviews(app: Hono, hosts: Pick<HostsService, 'gitFor'>
     const id = c.req.param('id')
     try {
       const h = hosts.gitFor(id)
-      const got = await h.files.chunk(h.conn, worktree, { path, offset: 0, length: 1 }, c.req.raw.signal)
+      const got = await h.files.chunk(worktree, { path, offset: 0, length: 1 }, c.req.raw.signal)
       if (!got || !Number.isSafeInteger(got.size) || got.size < 0) return c.body(null, 404)
       for (const key of grants.keys()) lookup(key)
       if (grants.size >= 512) return c.body(null, 429)
@@ -112,7 +112,6 @@ async function officeResponse(c: Context, hosts: Pick<HostsService, 'gitFor'>, g
     for (let at = 0; at < size;) {
       signal.throwIfAborted()
       const got = await h.files.chunk(
-        h.conn,
         worktree,
         { path, offset: at, length: Math.min(FILE_CHUNK_BYTES, size - at) },
         signal,
@@ -143,12 +142,7 @@ export async function fileBytes(
     const h = hosts.gitFor(id)
     const read = async (offset: number, length: number) => {
       signal.throwIfAborted()
-      const got = await h.files.chunk(
-        h.conn,
-        worktree,
-        { path, offset, length: Math.min(length, FILE_CHUNK_BYTES) },
-        signal,
-      )
+      const got = await h.files.chunk(worktree, { path, offset, length: Math.min(length, FILE_CHUNK_BYTES) }, signal)
       if (grant && got?.size !== grant.size) throw new Error('File changed')
       return got
     }

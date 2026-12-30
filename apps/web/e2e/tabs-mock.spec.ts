@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { pickValue, select } from './pick.js'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { closeChannelTab } from './channel-tab.js'
@@ -10,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await closeChannelTab(page)
   await page.locator('[data-kind=worktree] [data-nav]').first().click()
-  for (const id of ['t1', 't2']) await page.locator(`[data-terminal-id="${id}"]`).click()
+  for (const id of [mockTerminalId(1), mockTerminalId(2)]) await page.locator(`[data-terminal-id="${id}"]`).click()
 })
 
 test('shows the close button on the active tab, the hovered tab and the tab selected by keyboard', async ({ page }) => {

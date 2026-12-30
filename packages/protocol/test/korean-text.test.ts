@@ -50,8 +50,8 @@ describe('Korean for server messages', () => {
       'model',
       'Workflow',
       'not verified',
-      'Please fix this: The connection changed.',
-      'The connection changed.\nand my own words',
+      'Please fix this: Choose the project folder again.',
+      'Choose the project folder again.\nand my own words',
       'Choose a worktree to run in. Then start.',
       '이미 한국어인 글',
       '',
@@ -73,19 +73,22 @@ describe('Korean for server messages', () => {
     expect(koreanText('Invalid password')).toBe('Invalid password')
   })
 
-  it('keeps the orca method and code in front of an error', () => {
+  it('keeps the device operation and code in front of an error', () => {
     expect(koreanText('worktree.create: cannot tell whether the request was handled.')).toBe(
       'worktree.create: 요청이 처리됐는지 알 수 없다.',
     )
-    expect(
-      koreanText('git.discard: unsupported: orca on this device cannot discard staged changes. Update orca.'),
-    ).toBe('git.discard: unsupported: 이 기기의 orca는 스테이지한 변경을 버리지 못한다. orca를 업데이트한다.')
+    expect(koreanText('git.status: device_error: Choose the project folder again.')).toBe(
+      'git.status: device_error: 프로젝트 폴더를 다시 선택하세요.',
+    )
+    expect(koreanText('terminal.send: device_error: Check the terminal before sending your message again.')).toBe(
+      'terminal.send: device_error: 메시지를 다시 보내기 전에 터미널을 확인하세요.',
+    )
     expect(
       koreanText(
-        'a.b: unexpected orca response format: (root) questions is not an array; body.kind Invalid input: expected string, received null',
+        'a.b: Unknown message: (root) Invalid ISO date; body.kind Invalid input: expected string, received null',
       ),
     ).toBe(
-      'a.b: orca 응답 형식이 예상과 다르다: (root) questions가 배열이 아니다; body.kind 잘못된 입력: 예상 타입은 string, 받은 타입은 null입니다',
+      'a.b: 모르는 메시지: (root) 잘못된 ISO 날짜; body.kind 잘못된 입력: 예상 타입은 string, 받은 타입은 null입니다',
     )
     expect(koreanText("Error invoking remote method 'browser:x': Error: Not connected yet.")).toBe(
       "Error invoking remote method 'browser:x': Error: 아직 이어지지 않았다.",
@@ -95,19 +98,42 @@ describe('Korean for server messages', () => {
     )
   })
 
-  it('translates the message after the workflow step, the orca method or the desktop channel', () => {
+  it('translates the message after the workflow step, the device operation or the desktop channel', () => {
     expect(koreanText('Model(node-1): There is no earlier agent step')).toBe('Model(node-1): 앞선 에이전트 단계가 없다')
     expect(koreanText('n(a): The wait time is not valid: done')).toBe('n(a): 기다릴 시간이 잘못됐다: done')
     expect(koreanText('Deploy(a): exit code 1')).toBe('Deploy(a): exit code 1')
     expect(koreanText('git.push: failed: remote: Permission denied')).toBe(
       'git.push: failed: remote: Permission denied',
     )
-    expect(koreanText("Error invoking remote method 'x': Error: The connection changed.")).toBe(
-      "Error invoking remote method 'x': Error: 연결이 바뀌었습니다.",
+    expect(koreanText("Error invoking remote method 'x': Error: Choose the project folder again.")).toBe(
+      "Error invoking remote method 'x': Error: 프로젝트 폴더를 다시 선택하세요.",
     )
-    expect(
-      koreanText('a.b: unexpected orca response format: body.kind Invalid input: expected string, received null'),
-    ).toBe('a.b: orca 응답 형식이 예상과 다르다: body.kind 잘못된 입력: 예상 타입은 string, 받은 타입은 null입니다')
+    expect(koreanText('a.b: Unknown message: body.kind Invalid input: expected string, received null')).toBe(
+      'a.b: 모르는 메시지: body.kind 잘못된 입력: 예상 타입은 string, 받은 타입은 null입니다',
+    )
+  })
+
+  it('translates local approval, project and terminal errors without translating folder names', () => {
+    expect(koreanText('Approval unavailable')).toBe('지금은 승인할 수 없습니다. 승인 요청을 다시 확인하세요.')
+    expect(koreanText('Turn on app control in Pitter settings on that computer.')).toBe(
+      '해당 컴퓨터에서 Pitter 설정을 열고 앱 제어를 켜세요.',
+    )
+    expect(koreanText('Open this folder in Pitter and try again: /tmp/Check the message and try again.')).toBe(
+      'Pitter에서 다음 폴더를 열고 다시 시도하세요. /tmp/Check the message and try again.',
+    )
+    expect(koreanText('An agent is running in this terminal. Nothing was typed.')).toBe(
+      '이 터미널에서 에이전트가 실행 중입니다. 입력하지 않았다.',
+    )
+  })
+
+  it('keeps the host in a terminal error and leaves unrelated output alone', () => {
+    expect(koreanText('Mac: Typing failed. Check the terminal before trying again.')).toBe(
+      'Mac: 입력하지 못했습니다. 다시 시도하기 전에 터미널을 확인하세요.',
+    )
+    expect(koreanText('Mac: Check the terminal list before trying again.')).toBe(
+      'Mac: 다시 시도하기 전에 터미널 목록을 확인하세요.',
+    )
+    expect(koreanText('Mac: Choose the project folder again.')).toBe('Mac: Choose the project folder again.')
   })
 
   it('answers quickly for long text that almost fits a message', () => {
@@ -122,8 +148,8 @@ describe('Korean for server messages', () => {
   })
 
   it('translates only the label of a review reply', () => {
-    expect(koreanReviewLabel('[Fix round 2 → Bob]\nThe connection changed.')).toBe(
-      '[수정 2차 → Bob]\nThe connection changed.',
+    expect(koreanReviewLabel('[Fix round 2 → Bob]\nChoose the project folder again.')).toBe(
+      '[수정 2차 → Bob]\nChoose the project folder again.',
     )
     expect(koreanReviewLabel('[Re-review passed]\nok')).toBe('[재검수 통과]\nok')
     expect(koreanReviewLabel('see [Re-review passed]\nok')).toBe('see [Re-review passed]\nok')

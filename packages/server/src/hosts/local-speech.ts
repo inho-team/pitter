@@ -1,14 +1,21 @@
 import { spellingPass } from '@pitter/core-runtime/dictation'
-import { ProjectTerms } from '@pitter/protocol'
+import type { z } from 'zod'
+import {
+  DICTATION_RATE,
+  type SpeechSetup,
+  ProjectTerms,
+  type DictationStart,
+  type DictationChunk,
+  type DictationHeard,
+  type SpeechChange,
+  type SpeechChangeResult,
+} from '@pitter/protocol'
 import type { LocalProjects } from '../projects/local-projects.js'
 import { DictationRefused } from '@pitter/core-runtime/errors'
-import { DICTATION_RATE, type SpeechSetup } from '@pitter/protocol'
 import { execFile } from 'node:child_process'
 import { access, constants, stat } from 'node:fs/promises'
 import { delimiter, isAbsolute, join } from 'node:path'
 import type { Store } from '../storage/store.js'
-import type { BoundPort } from '../projects/project-ports.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 
 class Refused extends DictationRefused {}
 const key = 'local-speech'
@@ -81,10 +88,7 @@ function transcribe(r: Recording) {
   })
 }
 
-export function localSpeech(
-  store: Store,
-  projects: LocalProjects,
-): BoundPort<OrcaDeps['speech']> & { dispose(): void } {
+export function localSpeech(store: Store, projects: LocalProjects) {
   async function vocabulary(id?: string) {
     if (!id) return []
     const tree = await projects.checkout(id)
@@ -115,7 +119,7 @@ export function localSpeech(
   return {
     dispose,
     setup,
-    manage: async (_, edit) => {
+    manage: async (edit: SpeechChange): Promise<SpeechChangeResult> => {
       if (edit.op === 'vocabulary') return { terms: await vocabulary(edit.worktreeId) }
       if (edit.op === 'keyStatus') return { key: { configured: false, protection: null } }
       if (edit.op === 'mode') store.setSetting(key, { ...settings(), mode: edit.mode })
@@ -126,7 +130,7 @@ export function localSpeech(
       } else throw unavailable()
       return { setup: await setup() }
     },
-    use: async (_, id) => {
+    use: async (id: string) => {
       if (id !== modelId || !(await find())) throw unavailable()
       store.setSetting(key, { ...settings(), enabled: true })
       return setup()
@@ -134,7 +138,7 @@ export function localSpeech(
     download: async () => {
       throw unavailable()
     },
-    start: async (_, q) => {
+    start: async (q: z.infer<typeof DictationStart>) => {
       const terms = await vocabulary(q.worktreeId)
       const correct = spellingPass(terms, terms, 'auto', false)
       const config = await find()
@@ -144,7 +148,7 @@ export function localSpeech(
       const timer = setTimeout(() => cancel(q.id), 150000).unref()
       active.set(q.id, { correct, config, audio: [], bytes: 0, timer, controller: new AbortController() })
     },
-    chunk: async (_, { id, seq, audio }) => {
+    chunk: async ({ id, seq, audio }: z.infer<typeof DictationChunk>): Promise<DictationHeard> => {
       const r = active.get(id)
       if (!r || r.finishing || r.audio.length !== seq || seq >= 10000) throw interrupted()
       const b = Buffer.from(audio, 'base64')
@@ -161,7 +165,7 @@ export function localSpeech(
       r.timer.refresh()
       return r.bytes > maxBytes - 5 * bytesPerSecond || seq === 9999 ? { full: true } : {}
     },
-    finish: async (_, id) => {
+    finish: async (id: string) => {
       const r = active.get(id)
       if (!r || r.finishing) throw interrupted()
       r.timer.refresh()
@@ -173,6 +177,6 @@ export function localSpeech(
         if (active.get(id) === r) cancel(id)
       }
     },
-    cancel: async (_, id) => cancel(id),
+    cancel: async (id: string) => cancel(id),
   }
 }

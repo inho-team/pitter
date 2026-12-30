@@ -8,11 +8,23 @@ import {
   type AgentItem,
   type ServerMessage,
 } from '@pitter/protocol'
+import { paneKey } from '../../terminal/pane-layout.js'
 import { newId } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function conversationActions(ctx: StoreContext) {
+  const agentTerminalState = (tabId: string): 'hidden' | 'disabled' | 'ready' => {
+    const tab = ctx.agentTab(tabId)
+    if (!tab || tab.assistant || isRetiredAgent(tab.agent)) return 'hidden'
+    const host = ctx.state.hosts.find((h) => h.id === tab.hostId)
+    if (!host?.localChat) return tab.sessionId ? 'ready' : 'disabled'
+    if (!['claude', 'codex'].includes(tab.agent)) return 'hidden'
+    if (!tab.sessionId || ctx.state.disconnected || host.state !== 'connected') return 'disabled'
+    const key = paneKey({ hostId: tab.hostId, terminalId: tab.sessionId })
+    return ctx.agentSessions.get(key)?.idle?.() ? 'ready' : 'disabled'
+  }
   return {
+    agentTerminalState,
     launchTerminalAgent: async (
       ref: WorktreeRef,
       agent: Member['engine'],
@@ -53,7 +65,7 @@ export function conversationActions(ctx: StoreContext) {
     /** 같은 대화를 CLI로 이어 가는 터미널 탭을 연다. */
     openAgentTerminal: (tabId: string, fork = false) => {
       const tab = ctx.agentTab(tabId)
-      if (!tab?.sessionId || isRetiredAgent(tab.agent)) return
+      if (!tab?.sessionId || agentTerminalState(tabId) !== 'ready') return
       const reqId = newId('req')
       const opened = ctx.request(reqId)
       ctx.client.send({

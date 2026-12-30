@@ -13,8 +13,6 @@ Read the [contribution guide](contributing.md) before preparing an external patc
 
 ## Build the web and desktop apps
 
-The first build fetches and verifies a pinned Orca archive. For an offline build, set `PITTER_ORCA_ARCHIVE` to the absolute path of the [archive](../packages/orca-client/NOTICE.md) before building. The build works without a running Orca app.
-
 ```sh
 git clone https://github.com/inho-team/pitter.git
 cd pitter
@@ -22,7 +20,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-To test the local desktop build, run `pnpm --filter @pitter/desktop exec electron .`. For a [first chat](../README.md#start-your-first-chat), pair with the running Orca app. To disable pairing and connections, set `PITTER_ORCA=off` before launch. See [Orca dependencies](architecture/orca-dependency-inventory.md#running-and-building) for the effects on existing terminals and SSH.
+To test the local desktop build, run `pnpm --filter @pitter/desktop exec electron .`. For a [first chat](../README.md#start-your-first-chat), sign in to your agent and choose a project folder.
 
 ## Run checks
 
@@ -61,7 +59,7 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [apps/mobile](../apps/mobile) | Native iOS and Android app built with Expo |
 | [packages/app-core](../packages/app-core), [packages/recovery](../packages/recovery) | Shared client logic and UI error recovery |
 | [packages/server](../packages/server), [packages/protocol](../packages/protocol) | HTTP and WebSocket services, SQLite storage, and shared API types |
-| [packages/orca-client](../packages/orca-client), [packages/core-runtime](../packages/core-runtime) | Orca connector, conformance tests, and shared runtime code |
+| [packages/core-runtime](../packages/core-runtime) | Shared runtime utilities and historical attribution |
 | [packages/cli](../packages/cli) | Pitter commands and agent skills |
 | [packages/daemon](../packages/daemon), [packages/screen-mac](../packages/screen-mac) | Local terminal sessions, screen sharing, and the macOS capture and input helper |
 | [packages/browser](../packages/browser), [packages/connections](../packages/connections), [packages/mail](../packages/mail) | Browser control, SSH, SFTP, and mail |

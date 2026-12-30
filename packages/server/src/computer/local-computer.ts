@@ -1,10 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { isAbsolute, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { ComputerAction } from '@pitter/protocol'
 import * as z from 'zod'
 import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
-import type { OrcaComputer } from '../orca/client.js'
+import type { CliComputerLook } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
 
 const App = z.object({ id: z.string(), name: z.string(), pid: z.int().positive() })
@@ -87,7 +87,13 @@ function invoke(request: object, ready?: () => void): Promise<unknown> {
   })
 }
 
-export function localComputer(run = invoke): OrcaComputer {
+export type RunningApp = z.infer<typeof App>
+export type WindowState = z.infer<typeof State>
+export type WindowTarget = { app: string; window?: number; front?: boolean }
+export type NativeControl = ReturnType<typeof localComputer>
+type Approval = { bundle: string; expected?: string | undefined; expectedEnd?: string | undefined }
+
+export function localComputer(run = invoke) {
   async function call<T>(op: string, schema: z.ZodType<T>, payload: object = {}, ready?: () => void): Promise<T> {
     try {
       const value = await run({ op, ...payload }, ready)
@@ -103,15 +109,16 @@ export function localComputer(run = invoke): OrcaComputer {
   return {
     info: () => call('info', Info),
     apps: () => call('apps', z.array(App)),
-    tellsDisabled: async () => true,
-    windows: (c, app) => call('windows', z.object({ app: App, windows: z.array(Window) }), { app, bundle: c.bundle }),
-    read: (c, t, q) => call('read', State, { ...t, ...q, bundle: c.bundle }),
-    launch: (c, app) => {
-      const ready = c.ready
-      if (typeof ready !== 'function') throw new LookupError(403, 'Approval required.')
-      return call('launch', Launch, { app, bundle: c.bundle }, () => ready())
+    windows: (bundle: string, app: string) =>
+      call('windows', z.object({ app: App, windows: z.array(Window) }), { app, bundle }),
+    read: (bundle: string, t: WindowTarget, q: Pick<CliComputerLook, 'element' | 'shot'>) =>
+      call('read', State, { ...t, ...q, bundle }),
+    launch: (bundle: string, app: string, ready: () => void) => {
+      if (!ready) throw new LookupError(403, 'Approval required.')
+      ready()
+      return call('launch', Launch, { app, bundle }, ready)
     },
-    act: (c, t, action, ready) => {
+    act: (c: Approval, t: WindowTarget, action: ComputerAction, ready: () => void) => {
       const checked = ComputerAction.safeParse(action)
       if (!checked.success || t.window === undefined)
         throw new LookupError(400, 'Read the window again before continuing.')

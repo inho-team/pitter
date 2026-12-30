@@ -11,6 +11,7 @@
 
 :root {
   --chat-width: 768px;
+  --rail-background: var(--panel);
 }
 :root[data-chat-width='wide'] {
   --chat-width: 1024px;
@@ -279,7 +280,7 @@ a,
   width: 48px;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
+  background: var(--rail-background);
 }
 .rail-items {
   flex: 1;
