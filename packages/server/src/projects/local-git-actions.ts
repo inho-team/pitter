@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import type { ConflictFix, GitAction, GitActionResult } from '@pitter/protocol'
-import { Repository, failed, commitId, lines } from './local-git-command.js'
+import { Repository, pushAfterCommitFailed, failed, commitId, lines } from './local-git-command.js'
 import { paused, status, validRef } from './local-git-status.js'
 
 export async function resolveConflict(git: Repository, path: string, fix: ConflictFix) {
@@ -126,7 +126,13 @@ export async function act(git: Repository, a: GitAction): Promise<GitActionResul
     case 'commit':
       if (!a.message.trim()) throw failed()
       await git.run(['commit', '-F', '-'], { input: a.message })
-      if (a.push) await sync(git, 'push')
+      if (a.push) {
+        try {
+          await sync(git, 'push')
+        } catch (error) {
+          throw pushAfterCommitFailed(error)
+        }
+      }
       break
     case 'fetch':
     case 'push':
