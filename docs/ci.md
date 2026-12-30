@@ -4,7 +4,26 @@
 
 Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [development guide](development.md#run-checks) to run checks locally. The measurements below describe individual runs.
 
+## When each job runs
+
+| Event | Jobs |
+| --- | --- |
+| Pull request, push to main | `secrets`, `cargo-audit`, `check` and `smoke` on Linux |
+| Every day at 15:41 UTC, or by hand | All of the above, plus `mac`, `video-engine` and `windows` |
+
+Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. The desktop tests open Electron windows, so they run only in the `mac` job. A macOS or Windows problem can therefore reach main and show up in the next daily run.
+
+Start a full run on a branch that changes the desktop app, native code, the video engine or an installer:
+
+```bash
+gh workflow run ci.yml --ref BRANCH
+```
+
+Do the same with `--ref main` before tagging a release. See the [release procedure](desktop-release.md).
+
 ## Timing and cache baseline
+
+These measurements predate the split above. `check` ran on macOS at the time.
 
 The table shows seconds from run creation to job start, then seconds from job start to completion, for the first attempt of each run on 2026-12-28 UTC. The timeout column is the configured ceiling in minutes. The last column counts explicit cache hits in the logs across these three attempts.
 
@@ -19,7 +38,7 @@ The table shows seconds from run creation to job start, then seconds from job st
 
 Both Windows failures and the smoke failure were HTTP 429 responses while fetching the pinned Orca source. The three consumers now cache the compressed archive per OS and resolver hash. Each restore goes through the pinned SHA-256 check. The build checks its private copy again before extraction. Never restore an unchecked extracted source directory.
 
-The Windows installer step took 570 seconds on main, 564 and 438 seconds on the successful PR reruns. The Windows Rust cache now includes the video workspace's actual target directory. The action tracks manifests, Cargo locks, toolchains and compiler identity. The key also tracks the Windows FFmpeg inputs, pnpm lock and workflow. Cargo still builds from checked-out sources with locked dependencies. There are no path filters. Shared code, lockfiles, CI changes, docs and app edits all run security, protocol, architecture, smoke, Mac and Windows checks. Stable and scheduled desktop builds require a complete green main run and retain their full installer matrix.
+The Windows installer step took 570 seconds on main, 564 and 438 seconds on the successful PR reruns. The Windows Rust cache now includes the video workspace's actual target directory. The action tracks manifests, Cargo locks, toolchains and compiler identity. The key also tracks the Windows FFmpeg inputs, pnpm lock and workflow. Cargo still builds from checked-out sources with locked dependencies. There are no path filters. Stable and scheduled desktop builds require a complete green full run on main and retain their full installer matrix.
 
 After merging, compare a cold and warm main run plus a docs and an app PR. Use `gh run view RUN_ID --attempt 1 --json createdAt,jobs` and `gh run view RUN_ID --attempt 1 --log`. Compare the same steps separately, record cache hits and exclude failed steps from speedup calculations. Do not combine rerun start times with the original creation time. No post-change timing has been measured yet.
 

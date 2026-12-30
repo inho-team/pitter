@@ -1,21 +1,24 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const required = ['smoke', 'check', 'secrets', 'cargo-audit', 'video-engine', 'windows']
+const required = ['smoke', 'check', 'mac', 'secrets', 'cargo-audit', 'video-engine', 'windows']
 
-// Only accept the latest push run for this exact commit. PR checks can run on a synthetic merge.
+// Only full runs on main include macOS and Windows. PR checks can run on a synthetic merge.
+const full = ['schedule', 'workflow_dispatch']
+
 export function requireReleaseCI(sha, read) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Missing release commit')
-  const { workflow_runs: runs } = read(`workflows/ci.yml/runs?branch=main&event=push&head_sha=${sha}&per_page=1`)
-  const run = runs[0]
+  const { workflow_runs: runs } = read(`workflows/ci.yml/runs?branch=main&head_sha=${sha}&per_page=100`)
+  const run = runs.find((candidate) => full.includes(candidate.event))
   if (
     run?.head_sha !== sha ||
-    run.event !== 'push' ||
     run.head_branch !== 'main' ||
     run.status !== 'completed' ||
     run.conclusion !== 'success'
   ) {
-    throw new Error(`No successful main push CI for ${sha}. Wait for CI or rerun failed jobs before releasing.`)
+    throw new Error(
+      `No successful full CI on main for ${sha}. Run gh workflow run ci.yml --ref main and wait for it before releasing.`,
+    )
   }
   const { jobs } = read(`runs/${run.id}/jobs?filter=latest&per_page=100`)
   for (const name of required) {
