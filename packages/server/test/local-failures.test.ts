@@ -6,7 +6,8 @@ import * as projects from '../src/projects/local-projects.js'
 import * as removal from '../src/projects/local-removal.js'
 import { WorktreeService } from '../src/git/worktree-service.js'
 import type { HostsService } from '../src/hosts/hosts-service.js'
-import type { OrcaDeps } from '../src/orca/orca-deps.js'
+
+type ServiceDeps = ConstructorParameters<typeof WorktreeService>[1]
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -59,7 +60,7 @@ test('a live local terminal blocks removal without closing it or touching the fo
     localProjects: () => ({ checkout }),
     localTerminals: async () => [{ worktreeId: 'w', alive: true }],
   } as unknown as HostsService
-  const service = new WorktreeService(hosts, {} as OrcaDeps, { close }, { dropWorktree: vi.fn() })
+  const service = new WorktreeService(hosts, {} as ServiceDeps, { close }, { dropWorktree: vi.fn() })
   await expect(
     service.remove('local', { worktree: 'w', token: 'review', force: false, deleteBranch: false }),
   ).rejects.toThrow('terminal')
@@ -88,7 +89,7 @@ test.each(['late terminal', 'server', 'unknown'])('blocks removal without runnin
     localTerminals: list,
   } as unknown as HostsService
   const close = vi.fn()
-  const service = new WorktreeService(hosts, {} as OrcaDeps, { close }, { dropWorktree: vi.fn() })
+  const service = new WorktreeService(hosts, {} as ServiceDeps, { close }, { dropWorktree: vi.fn() })
   await expect(
     service.remove('local', { worktree: 'w', token: 'review', force: false, deleteBranch: false }),
   ).rejects.toThrow(reason === 'late terminal' ? 'Close the terminal' : 'Check for running servers')
