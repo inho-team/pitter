@@ -1,6 +1,7 @@
 import { mockDatabase } from '../mock-database.js'
 import { type PitterClient } from '../client.js'
 import { createMockMail } from '../mock-mail.js'
+import { demoStudio } from '../demo-studio.js'
 import { createMockVideo } from '../mock-video.js'
 import { createMockKnowledge } from '../mock-knowledge.js'
 import { mockLogs } from '../mock-logs.js'
@@ -83,7 +84,12 @@ export function servicesApi(
     },
     usage: async (hostId) => mockUsage(hostId),
     scenes: ctx.scenes.client,
-    video: createMockVideo(ctx.emit),
+    video: {
+      ...createMockVideo(ctx.emit),
+      ...(import.meta.env.VITE_PITTER_DEMO === '1'
+        ? { studio: demoStudio(new URLSearchParams(location.search).get('lang') === 'ko' ? 'ko' : 'en') }
+        : {}),
+    },
     knowledge: createMockKnowledge(ctx.emit, (id) => ctx.heldNames.get(id), ctx.admin),
     database: mockDatabase(),
     connections: ctx.connections.client,
