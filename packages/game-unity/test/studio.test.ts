@@ -1,3 +1,4 @@
+import './fake-launch.js'
 import { expect, it, vi } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'

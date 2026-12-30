@@ -1,0 +1,4 @@
+# Keep generated text, shell scripts and formatter inputs identical across checkouts.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

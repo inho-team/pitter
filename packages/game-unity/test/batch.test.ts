@@ -1,3 +1,4 @@
+import './fake-launch.js'
 import { existsSync, readFileSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -60,9 +61,10 @@ it('blocks path escapes and linked or protected files before launch', async () =
   await expect(a.detectProject(workspace + '/../other')).rejects.toThrow()
   await expect(a.detectProject('/')).rejects.toThrow()
   await expect(a.readAsset(path, 'ProjectSettings/ProjectVersion.txt')).rejects.toThrow()
-  symlinkSync(workspace, join(path, 'Assets/linked'))
+  const type = process.platform === 'win32' ? 'junction' : 'dir'
+  symlinkSync(workspace, join(path, 'Assets/linked'), type)
   await expect(a.readAsset(path, 'Assets/linked/Example/ProjectSettings/ProjectVersion.txt')).rejects.toThrow()
-  symlinkSync(workspace, join(path, 'Builds'))
+  symlinkSync(workspace, join(path, 'Builds'), type)
   await expect(a.build(path, build)).rejects.toThrow()
   expect(existsSync(join(path, 'argv.json'))).toBe(false)
 })
@@ -76,11 +78,11 @@ it('refuses concurrent processes and releases the lock after timeout', async () 
   expect(existsSync(join(path, '.pitter-unity.lock'))).toBe(false)
 })
 it('reports mixed dimensions, missing versions and the five installed targets', async () => {
-  const { a, settings, path, workspace } = example()
+  const { a, settings, path, playback } = example()
   writeFileSync(join(path, 'ProjectSettings/GraphicsSettings.asset'), 'm_CustomRenderPipeline: {fileID: 42}')
   expect((await a.detectProject(path)).dimensions).toEqual(['2d', '3d'])
   for (const name of ['AndroidPlayer', 'iOSSupport', 'MacStandaloneSupport', 'WindowsStandaloneSupport'])
-    mkdirSync(join(workspace, 'PlaybackEngines', name))
+    mkdirSync(join(playback, name))
   expect((await a.status(path)).availableTargets).toHaveLength(5)
   expect(
     await new UnityAdapter({ ...settings, editor: { ...settings.editor, version: 'invalid' } }).status(path),
@@ -93,14 +95,14 @@ it('bounds logs and rejects malformed reports', () => {
 })
 
 it('sends only documented CLI names and does not reuse an occupied output', async () => {
-  const { a, path, workspace } = example()
+  const { a, path, playback } = example()
   for (const [target, folder, flag] of [
     ['StandaloneWindows64', 'WindowsStandaloneSupport', 'win64'],
     ['StandaloneOSXUniversal', 'MacStandaloneSupport', 'osxuniversal'],
     ['Android', 'AndroidPlayer', 'android'],
     ['iOS', 'iOSSupport', 'ios'],
   ] as const) {
-    mkdirSync(join(workspace, 'PlaybackEngines', folder))
+    mkdirSync(join(playback, folder))
     const request = { target, outputPath: 'Builds/' + target, development: false }
     expect(await a.build(path, request)).toMatchObject({ target, ok: true })
     const argv = args(path)
@@ -156,8 +158,8 @@ it('does not count incidental network diagnostics or normal prose as compile err
 })
 
 it('does not advertise a file named like a playback support directory', async () => {
-  const { a, workspace, path } = example()
-  writeFileSync(join(workspace, 'PlaybackEngines/AndroidPlayer'), '')
+  const { a, playback, path } = example()
+  writeFileSync(join(playback, 'AndroidPlayer'), '')
   expect((await a.status(path)).availableTargets).toEqual(['WebGL'])
   await expect(a.build(path, { ...build, target: 'Android', outputPath: 'Builds/Android' })).rejects.toThrow(
     /Install Android/,
