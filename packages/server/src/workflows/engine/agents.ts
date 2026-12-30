@@ -13,6 +13,19 @@ import {
 import { type Allowance, type Active, type Live, StepError } from './types.js'
 import { RunState } from './state.js'
 
+function parseReview(answer: string) {
+  const [first, ...rest] = answer.trim().split(/\r?\n/)
+  const verdict = first
+    ?.trim()
+    .replace(/^\*\*(.+)\*\*$/, '$1')
+    .trim()
+  const issue = rest.join('\n').trim().slice(0, 3500)
+  if (verdict === '[STOP]' || verdict === '[중단]') return { decision: 'stop', index: -1, issue }
+  if (verdict === '[PASS]' || verdict === '[통과]') return { decision: 'pass', index: -1, issue }
+  const match = verdict?.match(/^\[(?:수정|FIX) ([1-9]\d*)\]$/)
+  return { decision: 'fix', index: match ? Number(match[1]) - 1 : -1, issue }
+}
+
 export abstract class AgentSteps extends RunState {
   private memberFor(l: Live, who: string): Member {
     const snap = this.o.teams.snapshot()
@@ -133,8 +146,8 @@ export abstract class AgentSteps extends RunState {
     }
     if (targets.length) {
       text +=
-        '\nOn the first line of the review result, output exactly one of the verdicts below and nothing else. Write the evidence from the next line on. The reviewer must not edit product code. Adding tests and verifying are allowed when they are part of the assigned work. When re-reviewing, check the reported defects again in the current files.\n[통과] Use only when you verified every requirement yourself and found no defects.\n[중단] Use when verification is impossible or there is no assignee.\nIf there are defects, choose from the assignees below the one who should fix first, start with [수정 number], and write the file, how to reproduce it, the expected result and the actual result in detail.\n' +
-        targets.map((t, i) => '[수정 ' + (i + 1) + '] ' + t!.title).join('\n')
+        '\nOn the first line of the review result, output exactly one of the verdicts below and nothing else. Write the evidence from the next line on. The reviewer must not edit product code. Adding tests and verifying are allowed when they are part of the assigned work. When re-reviewing, check the reported defects again in the current files.\n[PASS] Use only when you verified every requirement yourself and found no defects.\n[STOP] Use when verification is impossible or there is no assignee.\nIf there are defects, choose from the assignees below the one who should fix first, start with [FIX number], and write the file, how to reproduce it, the expected result and the actual result in detail.\n' +
+        targets.map((t, i) => '[FIX ' + (i + 1) + '] ' + t!.title).join('\n')
     }
 
     return { sources, targets, text }
@@ -231,7 +244,11 @@ export abstract class AgentSteps extends RunState {
 
             if (targets.length && this.handleReview(l, n, answer, reply, sources, targets)) return
             l.run.replies = [...(l.run.replies ?? []), reply]
-            if (terminal && answer.length <= 8000) l.followups?.collect(this.o.teams.snapshot(), m, answer)
+            if (terminal && l.followups) {
+              // Never interpret a truncated line or a partial code fence as a delegation.
+              if (answer.length > 8000) l.run.followUpStop = 'tooLong'
+              else l.followups.collect(this.o.teams.snapshot(), m, answer)
+            }
             delete l.run.followUp
             this.complete(l, n.id)
             this.save(l)
@@ -392,12 +409,14 @@ export abstract class AgentSteps extends RunState {
     sources: ReturnType<typeof reviewSources>,
     targets: (ReturnType<typeof reviewSources>[number] | undefined)[],
   ): boolean {
-    const [first, ...rest] = answer.trim().split(/\r?\n/)
-    const verdict = first?.replaceAll('**', '').trim()
-    const match = verdict?.match(/^\[수정 ([1-9]\d*)\]$/)
-    const target = match ? targets[Number(match[1]) - 1] : undefined
-    const issue = rest.join('\n').trim().slice(0, 3500)
-    if (verdict !== '[통과]' && (!target || !issue)) {
+    const { decision, index, issue } = parseReview(answer)
+    if (decision === 'stop') {
+      l.run.replies = [...(l.run.replies ?? []), reply]
+      this.close(l, 'canceled')
+      return true
+    }
+    const target = targets[index]
+    if (decision !== 'pass' && (!target || !issue)) {
       l.run.replies = [...(l.run.replies ?? []), reply]
       this.fail(l, n.id, 'The review verdict or the reason for the fix could not be determined.')
       return true
