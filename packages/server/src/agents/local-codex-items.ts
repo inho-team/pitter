@@ -45,6 +45,17 @@ function content(item: z.infer<typeof itemSchema>): Pick<AgentItem, 'kind' | 'te
   }
 }
 
+function sameTool(a: AgentItem['tool'], b: AgentItem['tool']) {
+  if (!a || !b) return a === b
+  return (
+    a.name === b.name &&
+    a.state === b.state &&
+    a.outputBytes === b.outputBytes &&
+    a.input === b.input &&
+    a.output === b.output
+  )
+}
+
 export class CodexItems {
   private entries = new Map<string, AgentItem>()
   private completed = new Set<string>()
@@ -58,13 +69,7 @@ export class CodexItems {
 
   private update(key: string, part: Pick<AgentItem, 'kind' | 'text' | 'tool'>) {
     const old = this.entries.get(key)
-    if (
-      old &&
-      old.kind === part.kind &&
-      old.text === part.text &&
-      JSON.stringify(old.tool) === JSON.stringify(part.tool)
-    )
-      return
+    if (old && old.kind === part.kind && old.text === part.text && sameTool(old.tool, part.tool)) return
     const item = { ...part, turnId: this.turnId, id: this.turnId + ':item:' + key, revision: (old?.revision ?? 0) + 1 }
     this.entries.set(key, item)
     this.turn.item(item)

@@ -2,6 +2,14 @@
 
 Codex reads this file automatically. The rest of the project rules live in [CLAUDE.md](CLAUDE.md), and Claude Code imports this file from there, so the UI copy rules below have one source.
 
+## Portability
+
+- Shared code, package scripts and tests must work from a clean checkout on Windows, macOS and Linux. Keep platform-specific behavior in the adapter that needs it. Use configuration, the OS and tool discovery for paths. Never require a particular user, drive, checkout location or global Git setting.
+- Use Node path and filesystem APIs for local files, POSIX paths for protocol values, and argument arrays for child processes. Avoid shell-specific redirection and implicit script launchers. Run JavaScript fixtures with the current Node executable when a shebang is unavailable.
+- Build fixtures in temporary directories. Exercise the same behavior without administrator rights, developer mode or locally installed editors. Keep real-device and licensed integration checks explicit. Preserve assertions when substituting native link types or executable layouts.
+- Follow `.gitattributes` for line endings. Compare generated text consistently across checkouts and preserve byte-exact checks for binary data.
+- For a portability fix, reproduce the failure on the affected OS and run the same regression on another OS locally or in CI. Report any unverified platform and any remaining failure separately.
+
 ## UI copy
 
 Write to the person, never about the system. Every string the user sees says what it means for them and what to do next. It never explains how Pitter is built, what a prompt asked for, or what a database, enum or state is doing.
