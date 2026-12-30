@@ -15,7 +15,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { httpTimeouts } from './shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
-import { serveStatic } from '@hono/node-server/serve-static'
+import { mountWebUi } from './app/web-ui.js'
 import { BrowserService } from './browser/browser.js'
 import { BrowserAgents } from './browser/browser-agent.js'
 import { mountComputerSettingRoutes } from './computer/computer-routes.js'
@@ -195,10 +195,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   mountAdmin(app)
   opts.onRoutes?.('local', app.routes)
   external.setAdmin(mountAdmin, cloudflare)
-  if (opts.webRoot) {
-    app.use('/*', serveStatic({ root: opts.webRoot }))
-    app.get('*', serveStatic({ root: opts.webRoot, path: 'index.html' }))
-  }
+  if (opts.webRoot) mountWebUi(app, opts.webRoot)
 
   const origins = () => [`http://127.0.0.1:${port}`, `http://localhost:${port}`, ...(opts.extraOrigins ?? [])]
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
