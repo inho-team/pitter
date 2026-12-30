@@ -15,8 +15,10 @@ import { createLaunch } from './launch.js'
 import { createSessions } from './sessions.js'
 
 function initialTeams() {
-  const teams = mockTeams()
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('soloChat'))
+  const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+  const lang = query.get('lang') === 'ko' ? 'ko' : 'en'
+  const teams = mockTeams(import.meta.env.VITE_PITTER_DEMO === '1' ? lang : undefined)
+  if (query.has('soloChat'))
     teams.members = teams.members.map((m) => {
       if (m.id !== 'm1') return m
       const copy = { ...m }
