@@ -1,4 +1,4 @@
-import { DriveFiles, DriveFailure } from '@pitter/connections'
+import { DriveFiles, DriveFailure } from '@pitter/connections/drive'
 import { DriveQuery, driveFolder, type DrivePage, type DriveItem } from '@pitter/protocol'
 import type { Context } from 'hono'
 import type { Store } from '../storage/store.js'

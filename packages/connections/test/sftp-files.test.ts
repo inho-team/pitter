@@ -3,7 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { joinPath, nameOf, parentOf, RemoteFileError, safeName, SshLink, type RemoteFiles } from '../src/index.js'
+import { joinPath, nameOf, parentOf, RemoteFileError, safeName, type RemoteFiles } from '../src/index.js'
+import { SshLink } from '../src/ssh-link.js'
 import { startFakeSshd } from './fake-sshd.js'
 
 const cleanup: (() => unknown)[] = []
