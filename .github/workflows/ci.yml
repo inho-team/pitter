@@ -1,17 +1,21 @@
-# main 푸시와 PR마다 pnpm check(타입 검사·lint·형식·시험·매매 엔진 검사)를 돌린다.
-# 데스크톱 시험이 Electron 창을 띄우므로 macOS에서 돈다.
+# Pull requests and main pushes run on Linux. The macOS and Windows jobs run once a day and on request,
+# because they cost far more on a private repository. A release needs a green full run on its commit:
+#   gh workflow run ci.yml --ref main
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '41 15 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -69,6 +73,61 @@ jobs:
           "$RUNNER_TEMP/cargo-audit" audit --no-fetch --deny warnings
 
   check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: node scripts/release-version.mjs check
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check generated protocol schemas and released compatibility
+        run: |
+          release=packages/protocol/schema/released.json
+          # On a PR, HEAD is the test merge and its first parent is the base.
+          if git diff --quiet HEAD^1 HEAD -- "$release" || [[ -z "$(git ls-tree HEAD^1 -- "$release")" ]]; then
+            pnpm api:schema --check
+          else
+            git show "HEAD^1:$release" > "$RUNNER_TEMP/previous-release.json"
+            pnpm api:schema --check "$RUNNER_TEMP/previous-release.json"
+          fi
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: engine
+
+      - name: Test repository guards and documentation
+        run: node --test "scripts/*.test.mjs" "docs/**/*.test.mjs"
+      - run: pnpm check:static
+      # The connection tests start the system SFTP server. The folder removal tests look for open files with lsof.
+      - name: Prepare lsof and the SFTP server
+        run: |
+          ready() { command -v lsof && test -x /usr/lib/openssh/sftp-server; }
+          if ! ready; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends lsof openssh-sftp-server
+            ready
+          fi
+      # The desktop tests open Electron windows and run in the mac job. An exclusion also selects the root
+      # package, whose test script only looks for uncommitted changes.
+      - run: pnpm -r --filter '!@pitter/desktop' --filter '!pitter' test
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          VITEST_MAX_WORKERS: '2'
+          npm_config_workspace_concurrency: '2'
+      - run: pnpm check:engine
+
+  mac:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -126,6 +185,7 @@ jobs:
 
   # 영상 엔진(Rust): pnpm check와 따로 빌드하고 시험한다. 시험이 ffmpeg로 예제 회차를 렌더한다.
   video-engine:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -161,6 +221,7 @@ jobs:
 
   # Windows에서 로컬 서버와 원격 연결을 시험하고 설치본을 만든다.
   windows:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
