@@ -215,7 +215,7 @@ export const connections = {
   'hostComputer.pairFailed': '이 컴퓨터의 orca에서 연결을 만들지 못했어요. orca가 켜져 있는지 확인해 주세요.',
   'assistants.title': 'AI 어시스턴트',
   'assistants.about':
-    'Pickle, Muse, Dots를 연결하면 봇에게 일을 맡기고, 진행 상황을 확인하고, 내 답을 전하도록 부탁할 수 있어요. 이렇게 시작한 봇은 프로젝트를 읽고 결과를 알려 줘요. 변경하려면 Pitter에서 승인해야 해요.',
+    '피클, Muse, Dots를 연결하면 봇에게 일을 맡기고, 진행 상황을 확인하고, 내 답을 전하도록 부탁할 수 있어요. 이렇게 시작한 봇은 프로젝트를 읽고 결과를 알려 줘요. 변경하려면 Pitter에서 승인해야 해요.',
   'assistants.enable': '연결한 어시스턴트가 이 컴퓨터에 접속하도록 허용',
   'assistants.enableHint':
     '인터넷에서 누구나 찾을 수 있는 주소가 열려요. 여기서 연결한 어시스턴트만 쓸 수 있어요. Tailscale이 필요해요.',
@@ -224,7 +224,7 @@ export const connections = {
   'assistants.needsOne': '어시스턴트를 연결하면 주소가 열려요.',
   'assistants.none': '아직 연결한 어시스턴트가 없어요. 어시스턴트와 프로젝트를 골라 연결하세요.',
   'assistants.service': '어시스턴트',
-  'assistants.service.pickle': 'Pickle',
+  'assistants.service.pickle': '피클',
   'assistants.service.muse': 'Muse',
   'assistants.service.dots': 'Dots(ChatGPT)',
   'assistants.project': '프로젝트',
@@ -247,7 +247,7 @@ export const connections = {
   'assistants.copyAddress': '주소 복사',
   'assistants.copied': '복사됨',
   'assistants.steps.pickle':
-    'Pickle에 PITTER_KEY라는 이름의 비밀 값으로 키를 저장하세요. 특정 사이트에서만 쓰도록 제한하면 여기서는 쓸 수 없어요. 그런 다음 이 메시지를 Pickle에 보내세요.',
+    '피클 앱의 나의 피클 > 비밀 정보에서 키를 PITTER_KEY라는 이름으로 추가하세요. ‘특정 사이트에서만 사용’은 꺼 두세요. 켜면 피클이 이 키로 Pitter에 접속할 수 없어요. 그런 다음 이 메시지를 피클에 보내세요.',
   'assistants.steps.muse':
     '이 메시지를 Muse에 보내세요. Muse가 키를 물으면 채팅이 아니라 Muse가 여는 입력창에 넣으세요.',
   'assistants.steps.dots':
@@ -257,7 +257,8 @@ export const connections = {
   'assistants.codeHelp': 'ChatGPT가 연 페이지에 이 코드를 입력하세요. 남은 시간 {left}',
   'assistants.codeExpired': '코드 시간이 지났어요. 새 코드를 받으세요.',
   'assistants.connected': '{name}에 연결됐어요.',
-  'assistants.message.pickle': '내 Pitter 앱의 봇에게 일을 맡겨 줘. 키는 PITTER_KEY라는 비밀 값으로 저장해 뒀어.',
+  'assistants.message.pickle':
+    '내 Pitter 앱의 봇에게 일을 맡겨 줘. 키는 비밀 정보에 PITTER_KEY라는 이름으로 저장해 뒀어.',
   'assistants.message.muse':
     '내 Pitter 앱의 봇에게 일을 맡길 수 있게 Pitter라는 사용자 지정 커넥터를 만들어 줘. 키는 안전한 입력창으로 물어봐 줘.',
   'assistants.message.details': `주소: {address}

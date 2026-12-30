@@ -85,7 +85,7 @@ export const settingsGeneral = {
   'settings.permissions': '개발자 권한',
   'settings.emulator': '모바일 에뮬레이터',
   'settings.links': '공유 링크',
-  'settings.assistants': 'AI 어시스턴트: Pickle, Muse, Dots',
+  'settings.assistants': 'AI 어시스턴트: 피클, Muse, Dots',
   'settings.servicesList': 'Linear, Jira, Bitbucket',
   'settings.servicesInfo': '저장된 연결 상태를 표시해요. Linear 워크스페이스와 Jira 사이트를 선택할 수 있어요.',
   'settings.chooseService': '선택하세요.',
