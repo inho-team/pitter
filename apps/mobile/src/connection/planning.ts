@@ -17,9 +17,8 @@ import { call, RequestFailed, type Credentials, type Fetch } from './api'
 /** Creates, edits and deletes tickets. The changed list also arrives over the connection. */
 export function tickets(doFetch: Fetch, c: Credentials) {
   const send = async (method: string, path: string, body?: unknown, unlock?: string): Promise<TicketsSnapshot> => {
-    const v = await call(doFetch, c.origin, `/api/v1/tickets${path}`, {
+    const v = await call(doFetch, c, `/api/v1/tickets${path}`, {
       method,
-      token: c.token,
       ...(unlock && { headers: { [UNLOCK_HEADER]: unlock } }),
       ...(body === undefined ? {} : { body }),
     })
@@ -39,9 +38,8 @@ export type Tickets = ReturnType<typeof tickets>
 /** Edits, turns on and runs workflows, and answers running ones. The changed list also arrives over the connection. */
 export function workflows(doFetch: Fetch, c: Credentials) {
   const send = async (path: string, body: unknown = {}, method = 'POST'): Promise<WorkflowsSnapshot> => {
-    const v = await call(doFetch, c.origin, `/api/v1${path}`, {
+    const v = await call(doFetch, c, `/api/v1${path}`, {
       method,
-      token: c.token,
       ...(method === 'DELETE' ? {} : { body }),
     })
     const s = v as WorkflowsSnapshot | null
@@ -75,8 +73,7 @@ export type WorkflowsApi = ReturnType<typeof workflows>
 /** The schedule, and the Google Calendar connected on the computer. Accounts can be connected and disconnected only on the computer. */
 export function schedule(doFetch: Fetch, c: Credentials) {
   const send = (path: string, body?: unknown, timeoutMs?: number) =>
-    call(doFetch, c.origin, `/api/v1${path}`, {
-      token: c.token,
+    call(doFetch, c, `/api/v1${path}`, {
       ...(body === undefined ? {} : { method: 'POST', body }),
       ...(timeoutMs ? { timeoutMs } : {}),
     })

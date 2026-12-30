@@ -12,7 +12,7 @@ export function myTabs(doFetch: Fetch, c: Credentials) {
   const send = async <T>(path: string, key: string, init: Parameters<typeof call>[3] = {}, token?: string) => {
     const headers: Record<string, string> = token ? { [UNLOCK_HEADER]: token } : {}
     const at = `/api/v1/browser/${path}`
-    const v = await call(doFetch, c.origin, at, { token: c.token, headers, timeoutMs: MOVE_MS, ...init })
+    const v = await call(doFetch, c, at, { headers, timeoutMs: MOVE_MS, ...init })
     if (typeof v !== 'object' || v === null || !(key in v)) throw new RequestFailed('refused')
     return v as T
   }
