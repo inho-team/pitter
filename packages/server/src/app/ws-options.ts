@@ -38,6 +38,7 @@ export type WsOptions = {
   terminals: Terminals
   /** SSH terminals of saved servers. */
   connections?: SshTerminals
+  remote?: import('../remote/remote.js').RemoteAccess
   /** Transfers to and from saved servers. */
   transfers?: Transfers
   /** Mail. Its news goes to the desktop window only. */

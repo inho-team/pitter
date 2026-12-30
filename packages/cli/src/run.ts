@@ -180,6 +180,8 @@ export const USAGE = `Usage:
   pitter video show <job ID> [--json]
   pitter video wait <job ID> [--timeout seconds] [--json]
   pitter video cancel <job ID> [--json]
+  pitter game readAsset <project> <asset>
+  pitter game patchAsset <project> <asset> <before> <after>
   pitter game inspect|detect|status|compile|console|shot|hierarchy <project>
   pitter game create <project> <actor> <shape> <name> <x,y,z>
   pitter game delete <project> <actor> <id> <stamp>

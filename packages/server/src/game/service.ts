@@ -28,6 +28,10 @@ async function dispatch(a: GameEngineAdapter, q: GameCommand) {
     case 'transform':
       if (!a.transform) throw Error('Transform unavailable.')
       return { action: 'transform', value: await a.transform(q) } as const
+    case 'readAsset':
+      return { action: q.action, value: await a.readAsset(q.path, q.asset) } as const
+    case 'patchAsset':
+      return { action: q.action, value: await a.patchAsset(q.path, q.asset, q.patch) } as const
     case 'detect':
       return { action: 'detect', value: await a.detectProject(q.path) } as const
     case 'status':

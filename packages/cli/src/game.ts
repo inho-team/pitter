@@ -23,6 +23,12 @@ function gameOptions(action: string | undefined, arg: string | undefined, extra:
     if (extra.length !== count) throw new UsageError('Invalid game arguments.')
   }
   switch (action) {
+    case 'readAsset':
+      arity(0)
+      return { asset: arg }
+    case 'patchAsset':
+      arity(2)
+      return { asset: arg, patch: { before: first, after: second } }
     case 'create':
       arity(3)
       return { actor: arg, shape: first, objectName: second, to: xyz(third) }
