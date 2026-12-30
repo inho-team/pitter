@@ -7,8 +7,11 @@ import { pathToFileURL } from 'node:url'
 // old setting values may still mention the former product by name.
 const marker =
   /@pitter\/orca-client|orca-(?:terminal-host|client|source|runtime|entry|archive|extension-api|content-script-api)\b|PITTER_ORCA\w*|ORCA_(?:AGENT_SESSION_ID|CHAT_SCRATCH_DIR)|\borca\.(?:app|cmd|exe)\b|orca\.dev\/|github\.com\/stablyai\/orca\/(?:archive|releases)|\b(?:(?:import|from)\s*|(?:import|require|(?:spawn|execFile|exec)(?:Sync)?)\s*\(\s*)['"`]orca(?:['"`/\s]|\.js)/i
+const launch = /\bCommand::new\(\s*"orca"|^[ \t]*(?:-[ \t]+)?(?:run:|exec)[ \t]+(?:exec[ \t]+)?orca(?:[ \t]|$)/im
+const checkout = /github\.com[/:]stablyai\/orca\.git\b/i
+
 export function checkContent(name, data) {
-  const match = marker.exec(data)
+  const match = marker.exec(data) ?? launch.exec(data) ?? checkout.exec(data)
   if (match) throw new Error('Retired component in ' + name + ' (' + match[0] + ')')
 }
 

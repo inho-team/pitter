@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { readdirSync, readFileSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync, existsSync, globSync } from 'node:fs'
 import { join } from 'node:path'
 
 test('build and launch without the retired connector or source archive', () => {
@@ -11,7 +11,24 @@ test('build and launch without the retired connector or source archive', () => {
     '.github/actions/orca-archive/action.yml',
   ])
     assert.equal(existsSync(file), false, file)
-  const files = ['pnpm-lock.yaml', 'package.json', '.github/workflows/ci.yml']
+  const files = [
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    'package.json',
+    '.github/workflows/ci.yml',
+    'apps/desktop/cli/pitter',
+    ...globSync([
+      '.github/workflows/*.{yaml,yml}',
+      '.github/actions/**/*.{yaml,yml,sh,ps1,mjs,cjs,js}',
+      'scripts/release*.mjs',
+      'apps/desktop/electron-builder*.yml',
+      'apps/desktop/cli/*.cmd',
+      'apps/desktop/native/**/*.{m,rs,cjs,toml,lock}',
+      'packages/*/{Cargo.toml,Cargo.lock,Package.swift}',
+      'packages/*/Sources/**/*.swift',
+      'packages/video-engine/crates/**/{Cargo.toml,*.rs}',
+    ]),
+  ]
   for (const folder of ['packages', 'apps']) {
     for (const item of readdirSync(folder)) {
       const dir = join(folder, item)
@@ -20,11 +37,11 @@ test('build and launch without the retired connector or source archive', () => {
         const root = join(dir, part)
         if (!existsSync(root)) continue
         for (const file of readdirSync(root, { recursive: true }))
-          if (/\.[mc]?[jt]sx?$/.test(file)) files.push(join(root, file))
+          if (/\.(?:[mc]?[jt]sx?|rs|swift|sh|ps1|cmd)$/.test(file)) files.push(join(root, file))
       }
     }
   }
-  for (const file of files) {
+  for (const file of new Set(files)) {
     const code = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '')
     checkContent(file, code)
     assert.doesNotMatch(
@@ -46,11 +63,15 @@ test('rejects imports, archive downloads and renamed helpers', () => {
     'spawnSync("orca", args)',
     'execFileSync("orca", args)',
     'execSync("orca status")',
+    'Command::new("orca")',
+    'run: orca status',
+    'exec orca "$@"',
+    'git clone https://github.com/stablyai/orca.git',
     "import client from 'orca'",
     "import 'orca/runtime'",
   ])
     assert.throws(() => checkContent('renamed-helper', source), /Retired component/)
-  checkContent('NOTICE.md', 'Historical attribution to Orca')
+  checkContent('NOTICE.md', 'Orca historical attribution (MIT)')
 })
 
 test('installed CLI skills describe only supported providers and tools', () => {
