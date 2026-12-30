@@ -221,9 +221,20 @@ test('cross-origin lists, popups and scrolling work on the phone too', async () 
   await expect.poll(() => p2.frames).toBeGreaterThan(0)
   s.tap(100, 460)
   await expect.poll(() => s.notice).toBe('file')
+  // The file notice comes from the server. Wait for the page itself to receive the next
+  // gesture before sending the drag, and observe scrolling before lifting the finger.
+  await inPage(
+    '/signin',
+    "addEventListener('touchstart', () => window.swiping = true, { once: true, passive: true }); 0",
+  )
   s.send({ type: 'touch', phase: 'begin', x: 0.9, y: 0.8 })
-  for (let y = 0.78; y > 0.2; y -= 0.04) s.send({ type: 'touch', phase: 'move', x: 0.9, y })
-  s.send({ type: 'touch', phase: 'end', x: 0.9, y: 0.2 })
+  try {
+    await expect.poll(() => inPage('/signin', 'window.swiping')).toBe(true)
+    for (let y = 0.78; y > 0.2; y -= 0.04) s.send({ type: 'touch', phase: 'move', x: 0.9, y })
+    await expect.poll(() => inPage('/signin', 'scrollY')).toBeGreaterThan(0)
+  } finally {
+    s.send({ type: 'touch', phase: 'end', x: 0.9, y: 0.2 })
+  }
   await expect.poll(() => inPage('/signin', 'scrollY')).toBeGreaterThan(200)
 }, 40_000)
 
