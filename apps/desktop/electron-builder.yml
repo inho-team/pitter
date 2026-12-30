@@ -25,11 +25,13 @@ extraResources:
     to: web
   - from: assets
     to: assets
-  # scrcpy-server for the Android screen (Apache-2.0, packages/orca-client/NOTICE.md). main passes this path to the server.
-  - from: ../../packages/orca-client/vendor/scrcpy-server-v2.4
+  # scrcpy-server for the Android screen (Apache-2.0, packages/server/vendor/NOTICE.md). main passes this path to the server.
+  - from: ../../packages/server/vendor/scrcpy-server-v2.4
     to: scrcpy/scrcpy-server-v2.4
-  - from: ../../packages/orca-client/NOTICE.md
+  - from: ../../packages/server/vendor/NOTICE.md
     to: scrcpy/NOTICE.md
+  - from: ../../packages/server/vendor/LICENSE.scrcpy
+    to: scrcpy/LICENSE.scrcpy
   - from: out/cli
     to: cli
     filter: ['**/*', '!**/*.map']
@@ -53,6 +55,8 @@ mac:
     # Official Node that runs the pitter command, and its license (downloaded by scripts/node.mjs). The app's executable does not run as Node.
     - from: out/node
       to: node
+    - from: out/native/pitter-control
+      to: pitter-control
     - from: out/native/trackpad.node
       to: trackpad.node
     # Video engine (packages/video-engine). dist builds it first. It reads the Homebrew FFmpeg libraries of this Mac.

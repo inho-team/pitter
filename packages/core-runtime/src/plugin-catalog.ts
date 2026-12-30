@@ -98,7 +98,8 @@ export const suggestionRules = {
   },
   blockedKeys(raw: unknown) {
     const list = revocations.parse(raw)
-    if (Date.parse(list.generatedAt) > Date.now() + 300000) throw Error('Invalid revocation date')
+    const age = Date.now() - Date.parse(list.generatedAt)
+    if (age < -300000 || age > 90 * 86400000) throw Error('Invalid revocation date')
     return list.plugins.map((row) => row.pluginKey)
   },
 }

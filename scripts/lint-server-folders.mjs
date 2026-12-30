@@ -11,7 +11,7 @@ const BASE = ['shared', 'storage', 'orca']
 const ALLOWED = {
   live: [],
   projects: [],
-  hosts: ['live', 'projects'],
+  hosts: ['live', 'projects', 'knowledge'],
   goals: ['hosts'],
   terminals: ['hosts'],
   callers: ['hosts', 'agents'],

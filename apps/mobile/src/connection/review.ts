@@ -5,7 +5,7 @@ export function reviewApi(fetcher: Fetch, c: Credentials, host: string, worktree
   const url = '/api/v1/hosts/' + encodeURIComponent(host) + '/review'
   const query = '?worktree=' + encodeURIComponent(worktree)
   async function request<T>(path: string, body?: unknown) {
-    return (await call(fetcher, c.origin, path, { token: c.token, ...(body ? { method: 'POST', body } : {}) })) as T
+    return (await call(fetcher, c, path, body ? { method: 'POST', body } : {})) as T
   }
   async function read() {
     const status = await request<ReviewStatus>(url + query + '&fresh=1')

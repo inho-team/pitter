@@ -57,6 +57,11 @@ for (const f of ['install.sh', 'install.ps1']) cpSync(`${cli}/install/${f}`, `ou
 // Trackpad swipe (macOS). Uses only Node-API, so it is not rebuilt when the Electron version changes.
 if (process.platform === 'darwin') {
   mkdirSync('out/native', { recursive: true })
+  const screen = resolve('../../packages/screen-mac')
+  const args = ['build', '--package-path', screen, '-c', 'release']
+  execFileSync('swift', [...args, '--product', 'pitter-control'], { stdio: 'inherit' })
+  const bin = execFileSync('swift', [...args, '--show-bin-path'], { encoding: 'utf8' }).trim()
+  cpSync(resolve(bin, 'pitter-control'), 'out/native/pitter-control')
   const flags =
     '-bundle -undefined dynamic_lookup -fobjc-arc -Os -mmacosx-version-min=11.0 -framework AppKit -framework Carbon -framework ApplicationServices'
   const defines = '-DNAPI_VERSION=8 -DNODE_GYP_MODULE_NAME=pitter_trackpad'
@@ -74,6 +79,9 @@ if (process.platform === 'darwin') {
 
 // Files to send when updating the Pitter daemon on a connected device.
 await bundleApp(resolve('out/daemon'))
+if (process.platform === 'win32')
+  execFileSync(process.execPath, ['scripts/windows.mjs', '--control-only'], { stdio: 'inherit' })
+
 // Development only. Native files here are excluded from the app archive.
 if (process.platform !== 'win32') {
   mkdirSync('out/native', { recursive: true })

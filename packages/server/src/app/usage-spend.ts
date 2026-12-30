@@ -60,6 +60,7 @@ export function usageSpend(
       .slice(0, 10)
     // Match only exact provider IDs. Never return IDs, file paths or prompts to the dashboard.
     const match = async () => {
+      if (!conn) return
       for (const s of sessions) {
         const task = work.find((t) => t.hostId === host && t.sessionId === s.sessionId)
         const run = runs.find((r) => r.sessions?.some((b) => b.hostId === host && b.sessionId === s.sessionId))

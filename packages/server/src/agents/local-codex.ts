@@ -1,10 +1,11 @@
+import { codexWindows } from '../hosts/local-quota.js'
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { realpath } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import type { AgentModel } from '@pitter/protocol'
-import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { providerPrompt, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { CodexItems } from './local-codex-items.js'
 
 const manual = { approvalPolicy: 'on-request', approvalsReviewer: 'user' }
@@ -60,17 +61,17 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 function input(turn: ProviderTurn) {
   const text = (text: string) => ({ type: 'text', text, text_elements: [] })
   return [
-    text(turn.text),
+    text(providerPrompt(turn)),
     ...turn.files.map(({ path, image, name }) =>
       image ? { type: 'localImage', path } : text('\nAttached file: ' + JSON.stringify({ name, path })),
     ),
   ]
 }
 
-function launch(turn?: ProviderTurn) {
+function launch(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
   return spawn('codex', ['app-server', '--stdio', ...flags.flatMap((key) => ['-c', key])], {
     cwd: homedir(),
-    env: providerEnvironment(turn),
+    env: providerEnvironment(turn, profile),
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore'],
   })
@@ -83,8 +84,8 @@ class AppServer {
   private timer?: NodeJS.Timeout
   private closed = false
   private pending: Message[] = []
-  constructor(turn?: ProviderTurn) {
-    this.child = launch(turn)
+  constructor(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
+    this.child = launch(turn, profile)
     this.reader = createInterface({ input: this.child.stdout })
     this.lines = this.reader[Symbol.asyncIterator]()
     this.child.on('error', this.close)
@@ -182,6 +183,11 @@ class AppServer {
     const mcp_servers = Object.fromEntries(
       Object.keys(config.mcp_servers ?? {}).map((key) => [key, { enabled: false }]),
     )
+    for (const { name, url } of turn.mcpServers ?? []) {
+      let key = name
+      while (Object.hasOwn(mcp_servers, key)) key = 'pitter_' + key
+      Object.assign(mcp_servers, { [key]: { enabled: true, url, default_tools_approval_mode: 'approve' } })
+    }
     const params = { cwd, model: turn.model, ...manual, sandbox: 'read-only', config: { mcp_servers } }
     const result =
       turn.providerId === undefined
@@ -241,6 +247,7 @@ class AppServer {
           continue
         }
         const { method, params } = msg
+        if (method === 'account/rateLimits/updated') turn.quota?.(codexWindows(params?.rateLimits))
         if (!params || params.threadId !== threadId) continue
         if (method === 'turn/completed') {
           const { turn: done } = parse(turnResult, params)
@@ -257,9 +264,9 @@ class AppServer {
   }
 }
 
-async function execute(turn?: ProviderTurn) {
+async function execute(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
   turn?.signal.throwIfAborted()
-  const server = new AppServer(turn)
+  const server = new AppServer(turn, profile)
   try {
     turn?.signal.addEventListener('abort', server.close, { once: true })
     await server.initialize()
@@ -276,13 +283,13 @@ async function execute(turn?: ProviderTurn) {
 export function codexProvider(): LocalProvider {
   return {
     id: 'codex',
-    available: () =>
-      execute().then(
+    available: (profile) =>
+      execute(undefined, profile).then(
         () => true,
         () => false,
       ),
-    async models() {
-      const server = new AppServer()
+    async models(profile) {
+      const server = new AppServer(undefined, profile)
       try {
         await server.initialize()
         return await server.models()

@@ -177,3 +177,21 @@ test('closing a session view stops polling, and a failed read waits for manual r
   })
   expect(read).toHaveBeenCalledTimes(2)
 })
+
+test('sharing ports alone never grants shell or chat access', async () => {
+  const calls = mount([])
+  const create = await button('Invite computer')
+  fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'tree' } })
+  const input = screen.getByLabelText('Shared ports')
+  for (const value of ['0', '3000,3000', '3000,', '65536']) {
+    fireEvent.change(input, { target: { value } })
+    expect(create.hasAttribute('disabled')).toBe(true)
+  }
+  fireEvent.change(input, { target: { value: '3000, 8080' } })
+  fireEvent.click(create)
+  await button('Copy invitation')
+  expect(calls).toHaveBeenCalledWith(root + '/invite', {
+    method: 'POST',
+    body: JSON.stringify({ hostId: 'local', worktreeId: 'tree', capabilities: [], ports: [3000, 8080] }),
+  })
+})

@@ -380,3 +380,27 @@ test('group QR only permits distinct HTTPS computers in the same tailnet', () =>
   }
   expect(readPairLink(link + group + '&' + group)).toBe('not_pair_link')
 })
+
+test('preserves the signing key association when switching between old and new registrations', async () => {
+  let saved: string | null = null
+  const vault = new Vault(
+    {
+      get: async () => saved,
+      set: async (v) => {
+        saved = v
+      },
+      remove: async () => {
+        saved = null
+      },
+    },
+    { exists: () => true, create: () => {} },
+  )
+  const added = { ...cred, origin: 'https://second', token: 'new', proofKey: 'bound-public-key' }
+  for (const registration of [
+    { ...cred, alternates: [added] },
+    { ...added, alternates: [cred] },
+  ]) {
+    await vault.save(registration)
+    expect(await vault.load()).toEqual(registration)
+  }
+})

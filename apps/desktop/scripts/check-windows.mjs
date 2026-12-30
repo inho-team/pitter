@@ -14,6 +14,17 @@ for (const file of ['package.json', 'Editor/Pitter.EditorBridge.asmdef', 'Editor
 
 const node = join(resources, 'node/node.exe')
 const video = join(resources, 'video')
+const control = JSON.parse(
+  execFileSync(join(resources, 'node/pitter-control.exe'), {
+    input: '{"op":"info"}\n',
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 15000,
+  }),
+)
+assert.equal(control.platform, 'win32')
+assert.equal(typeof control.locked, 'boolean')
+assert.ok(!control.missing.includes('accessibility'))
 const supervisor = fork(join(resources, 'node/extension-supervisor.cjs'), ['', node, '-e', 'console.log("started")'], {
   execPath: node,
   silent: true,

@@ -58,7 +58,11 @@ test('a new profile has one local device through retries and two restarts withou
         (await fetch(url + '/local', { headers, method: 'POST', body: JSON.stringify({ name: 'Other' }) })).json()
       expect(await Promise.all([add(), add()])).toEqual([initial, initial])
       expect(await (await fetch(url + '/' + initial.id + '/tree', { headers })).json()).toEqual([])
-      expect((await fetch(url + '/' + initial.id + '/daemon', { headers, method: 'PUT' })).status).toBe(404)
+      const invalid = await fetch(url + '/' + initial.id + '/daemon', { headers, method: 'PUT' })
+      expect(invalid.status).toBe(400)
+      expect(await invalid.json()).toMatchObject({ code: 'daemon_bad_code' })
+      expect((await fetch(url + '/unknown/daemon', { headers, method: 'PUT' })).status).toBe(404)
+      expect(await (await fetch(url, { headers })).json()).toEqual([initial])
     } finally {
       await server.close()
     }

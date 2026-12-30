@@ -16,9 +16,8 @@ function Editor({ c }: { c: Credentials }) {
   const uri = c.origin + '/studio?lang=' + lang
   useEffect(() => {
     const abort = new AbortController()
-    void call(fetch, c.origin, '/api/v1/video/studio-ticket', {
+    void call(fetch, c, '/api/v1/video/studio-ticket', {
       method: 'POST',
-      token: c.token,
       signal: abort.signal,
     }).then(
       (result) => {
@@ -30,7 +29,7 @@ function Editor({ c }: { c: Credentials }) {
       },
     )
     return () => abort.abort()
-  }, [attempt, c.origin, c.token])
+  }, [attempt, c])
   return (
     <Screen
       fill

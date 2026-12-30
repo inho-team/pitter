@@ -5,7 +5,7 @@ import { createServer } from 'node:http2'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { NativePush, postHttp2, type AppSub, type Post } from '../src/remote/native-push.js'
 import { PushService } from '../src/remote/push.js'
 import { openStore } from '../src/storage/store.js'
@@ -106,7 +106,9 @@ function googleReply(send: () => Response) {
   const calls: { url: string; init: RequestInit }[] = []
   const fetch = (async (url: string, init: RequestInit) => {
     calls.push({ url, init })
-    return url.includes('oauth2') ? Response.json({ access_token: 'at', expires_in: 3600 }) : send()
+    return url === 'https://oauth2.googleapis.com/token'
+      ? Response.json({ access_token: 'at', expires_in: 3600 })
+      : send()
   }) as unknown as typeof globalThis.fetch
   return { calls, fetch }
 }
@@ -131,10 +133,25 @@ test('Google gets an access token fetched for it, which is reused for an hour', 
 })
 
 test('an Android phone that deleted the app is gone, and other errors leave a reason', async () => {
-  const send = (r: Response) =>
-    new NativePush({ keyDir: keys(), now: () => 0, fetch: googleReply(() => r).fetch }).send(droid, alert, 1000)
-  expect(await send(new Response('{"errorCode":"UNREGISTERED"}', { status: 404 }))).toEqual({ kind: 'gone' })
-  expect(await send(new Response('', { status: 503 }))).toEqual({ kind: 'failed', why: 'FCM HTTP 503' })
+  const gone = googleReply(() => Response.json({ errorCode: 'UNREGISTERED' }, { status: 404 }))
+  const push = new NativePush({ keyDir: keys(), now: () => 0, fetch: gone.fetch })
+  expect(await push.send(droid, alert, 1000)).toEqual({ kind: 'gone' })
+
+  vi.useFakeTimers({ now: 0 })
+  try {
+    const attempts: number[] = []
+    const busy = googleReply(() => {
+      attempts.push(Date.now())
+      return new Response('', { status: 503 })
+    })
+    const retrying = new NativePush({ keyDir: keys(), now: Date.now, fetch: busy.fetch })
+    const result = retrying.send(droid, alert, 1000)
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(await result).toEqual({ kind: 'failed', why: 'FCM HTTP 503' })
+    expect(attempts).toEqual([0, 1000, 3000, 7000])
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('says it cannot send when the key is missing or broken, without telling the content of the key', async () => {
@@ -169,6 +186,8 @@ test('sends over HTTP/2 and reads the answer; no answer is a timeout', async () 
       res.end(`${req.method} ${req.headers['apns-topic'] as string} ${body}`)
     })
   })
+  let sessions = 0
+  server.on('session', () => sessions++)
   servers.push(server)
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -176,7 +195,12 @@ test('sends over HTTP/2 and reads the answer; no answer is a timeout', async () 
     status: 400,
     body: 'POST t hello',
   })
-  await expect(postHttp2(`${at}/slow`, {}, '', 50)).rejects.toThrow('timed out')
+  const slow = expect(postHttp2(`${at}/slow`, {}, '', 50)).rejects.toThrow('timed out')
+  const other = postHttp2(`${at}/3/device/y`, {}, '', 5000)
+  await slow
+  expect((await other).status).toBe(400)
+  expect((await postHttp2(`${at}/3/device/z`, {}, '', 5000)).status).toBe(400)
+  expect(sessions).toBe(1)
 })
 
 test('app and web registrations do not mix, and an expired app registration is deleted', async () => {
@@ -314,4 +338,127 @@ test('masks sensitive patterns before choosing lines and filtering code', async 
   }
   expect(maskPreview('Call +82 10-1234-5678')).toBe('Call [redacted]')
   expect(maskPreview('First\n```js\nprivate\n```\n@@ hunk\n+private\n-private\nNext')).toBe('First\nNext')
+})
+
+test('APNs retries a timeout and 502 within the original expiration', async () => {
+  vi.useFakeTimers({ now: 0 })
+  try {
+    const times: number[] = []
+    const push = new NativePush({
+      keyDir: keys(),
+      now: Date.now,
+      apns: async (_, headers) => {
+        times.push(Date.now())
+        expect(headers['apns-expiration']).toBe('300')
+        if (times.length === 1) throw new Error('APNs timed out')
+        return { status: times.length === 2 ? 502 : 200, body: '' }
+      },
+    })
+    const sent = push.send(phone, alert, 1000)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await sent).toEqual({ kind: 'ok' })
+    expect(times).toEqual([0, 1000, 3000])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('FCM refreshes once on 401 and preserves the ID and remaining lifetime across retries', async () => {
+  vi.useFakeTimers({ now: 0 })
+  try {
+    let tokens = 0
+    const attempts: unknown[] = []
+    const push = new NativePush({
+      keyDir: keys(),
+      now: Date.now,
+      fetch: async (url, init) => {
+        if (String(url) === 'https://oauth2.googleapis.com/token')
+          return Response.json({ access_token: String(++tokens), expires_in: 3600 })
+        const { message } = JSON.parse(String(init?.body))
+        attempts.push([
+          Date.now(),
+          new Headers(init?.headers).get('authorization'),
+          message.android.ttl,
+          message.data.notificationId,
+        ])
+        if (attempts.length === 1) return new Response(null, { status: 401 })
+        if (attempts.length === 2) throw new TypeError('fetch failed')
+        if (attempts.length === 3) return new Response(null, { status: 429, headers: { 'Retry-After': '5' } })
+        return Response.json({})
+      },
+    })
+    const sent = push.send(droid, { ...alert, notificationId: 'same' }, 1000)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(await sent).toEqual({ kind: 'ok' })
+    expect(attempts).toEqual([
+      [0, 'Bearer 1', '300s', 'same'],
+      [0, 'Bearer 2', '300s', 'same'],
+      [1000, 'Bearer 2', '299s', 'same'],
+      [6000, 'Bearer 2', '294s', 'same'],
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('an answered approval stops retrying before its ten-minute deadline', async () => {
+  vi.useFakeTimers({ now: 0 })
+  try {
+    let pending = true
+    const apns = vi.fn(async () => ({ status: 503, body: '' }))
+    const push = new NativePush({ keyDir: keys(), now: Date.now, approvalPending: () => pending, apns })
+    const result = push.send(phone, { kind: 'approval', approvalId: 'a', tag: 'approval' }, 1000)
+    await vi.advanceTimersByTimeAsync(10)
+    pending = false
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await result).toMatchObject({ kind: 'failed' })
+    expect(apns).toHaveBeenCalledTimes(1)
+    expect(apns).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ 'apns-expiration': '600' }),
+      expect.anything(),
+      1000,
+    )
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a late OAuth response cannot send an expired notification', async () => {
+  let now = 0
+  const fetch = vi.fn(async () => {
+    now += 300_000
+    return Response.json({ access_token: 'token', expires_in: 3600 })
+  })
+  const push = new NativePush({ keyDir: keys(), now: () => now, fetch })
+  expect(await push.send(droid, alert, 1000)).toMatchObject({ kind: 'failed' })
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test('a late invalidation cannot remove a rotated token', async () => {
+  const store = openStore(temp())
+  try {
+    const tokens: string[] = []
+    const push = new PushService({
+      store,
+      keyDir: keys(),
+      log: vi.fn(),
+      fetch: async (url, init) => {
+        if (String(url) === 'https://oauth2.googleapis.com/token')
+          return Response.json({ access_token: 'mock', expires_in: 3600 })
+        tokens.push(JSON.parse(String(init?.body)).message.token)
+        if (tokens.length === 1) {
+          push.subscribe('phone', { ...droid, token: 'rotated' })
+          return Response.json({ errorCode: 'UNREGISTERED' }, { status: 404 })
+        }
+        return Response.json({})
+      },
+    })
+    push.subscribe('phone', droid)
+    await push.send(alert)
+    await push.send(alert)
+    expect(tokens).toEqual([droid.token, 'rotated'])
+  } finally {
+    store.close()
+  }
 })

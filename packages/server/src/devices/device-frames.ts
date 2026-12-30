@@ -20,7 +20,7 @@ export function onJpeg(s: Session, gen: number, jpeg: Buffer): void {
   s.lastJpeg = f
   s.lastFrameAt = Date.now()
   for (const q of s.viewers) {
-    if (!q.jpeg && s.video?.h264Path) continue
+    if (!q.jpeg && (s.video?.h264Path || (s.localVideo && s.config && s.gop.length))) continue
     q.queue = [f]
     flush(q)
   }

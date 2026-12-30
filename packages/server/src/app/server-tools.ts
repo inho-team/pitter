@@ -10,6 +10,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { videoFile } from '../video/project-path.js'
 import { join } from 'node:path'
+import { ExecutionGrants } from '../remote/execution-grants.js'
 import { deviceRoutes } from './forward-routes.js'
 import type { PageConsole } from '../browser/browser-host.js'
 import { BrowserService } from '../browser/browser.js'
@@ -74,6 +75,7 @@ export function createServerTools(
     ...(opts.phoneMinuteMs ? { minuteMs: opts.phoneMinuteMs } : {}),
   })
   const devices = new DeviceService({
+    local: (id) => !!hosts.localProjects(id),
     deps,
     connection: (id) => hosts.connection(id),
     log,
@@ -83,15 +85,12 @@ export function createServerTools(
   phoneFit.on('fit', ({ hostId, terminalId, cols, rows }: FitEvent) => {
     if (!isPitterTerminal(terminalId) && cols && rows) relay.size(hostId, terminalId, cols, rows)
   })
-  const pitterPorts = () =>
-    [
-      port(),
-      opts.externalPort ?? 47801,
-      opts.cloudflarePort ?? 47802,
-      opts.cliPort ?? 47803,
-      opts.assistantPort ?? 47804,
-    ].filter((p) => p > 0)
-  const { browserRoutes, forwards } = deviceRoutes(hosts, deps, () => [...pitterPorts(), ...listeningPorts()])
+  const { browserRoutes, forwards, executionTunnels } = deviceRoutes(
+    hosts,
+    deps,
+    () => [...pitterPorts(opts, port), ...listeningPorts()],
+    new ExecutionGrants(store, opts.secrets),
+  )
   const browser = new BrowserService({
     memoryPolicy: () => readSettings(store),
     store,
@@ -101,7 +100,7 @@ export function createServerTools(
       return h.files.docChunk(h.conn, doc.worktreeId, a, signal)
     },
     routes: browserRoutes,
-    pitterPorts,
+    pitterPorts: () => pitterPorts(opts, port),
   })
   browser.on('pages', (snap: BrowserSnapshot) => alerter.onSpaces(snap.spaces))
   browser.on('pages', (snap: BrowserSnapshot) => logs.keepPages(snap.pages.map((p) => p.id)))
@@ -165,7 +164,7 @@ export function createServerTools(
     guard: opts.computerGuard,
     links: computerLinks,
     lookup,
-    computer: deps.computer,
+    computer: computerLinks.computer,
     root: (hostId, me) => hosts.agentRoot(hostId, me),
     chats: {
       has: (hostId, sessionId) => isChat(watcher.find(hostId, sessionId)),
@@ -204,10 +203,7 @@ export function createServerTools(
       video,
       approvals,
       lang: opts.alertLang,
-      revision: (episode) =>
-        createHash('sha256')
-          .update(readFileSync(videoFile(episode, 'episode.json')))
-          .digest('hex'),
+      revision: episodeRevision,
     },
     detached: saved.detached,
     inventory: { hosts, base: deps.defaultBaseRef, create: deps.createWorktree },
@@ -227,6 +223,7 @@ export function createServerTools(
   })
   observeChannels(services, channels)
   return {
+    executionTunnels,
     forwards,
     phoneFit,
     devices,
@@ -248,6 +245,16 @@ export function createServerTools(
   }
 }
 export const isChat = (s: AgentSummary | undefined) => !!s && s.terminalId === undefined
+
+function pitterPorts(opts: PitterServerOptions, port: () => number) {
+  return [
+    port(),
+    opts.externalPort ?? 47801,
+    opts.cloudflarePort ?? 47802,
+    opts.cliPort ?? 47803,
+    opts.assistantPort ?? 47804,
+  ].filter((p) => p > 0)
+}
 
 function articleOptions(files: KnowledgeFiles | undefined) {
   return files ? { article: publicArticle({ file: files.reader, spawn: files.spawnReader }) } : {}
@@ -303,4 +310,10 @@ function observeChannels(
   store.replica.onChange((kinds) => {
     if (kinds.has('rooms') || kinds.has('messages')) channels.reloadHistory()
   })
+}
+
+function episodeRevision(episode: string) {
+  return createHash('sha256')
+    .update(readFileSync(videoFile(episode, 'episode.json')))
+    .digest('hex')
 }

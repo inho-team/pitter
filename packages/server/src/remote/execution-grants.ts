@@ -13,16 +13,29 @@ const name = z.string().trim().min(1).max(128)
 const code = z.string().regex(/^[A-HJ-NP-Z2-9]{8}$/)
 const invite = z.strictObject({ address, id, code })
 const claim = z.strictObject({ version, target: id, id, name, code })
-const scope = z.strictObject({
-  hostId: z.string().min(1).max(256),
-  worktreeId: z.string().min(1).max(4096),
-  project: z.string().min(1).max(1024),
-  capabilities: z
-    .array(z.enum(['terminal', 'chat']))
-    .min(1)
-    .max(2)
-    .refine((v) => new Set(v).size === v.length),
-})
+export const tunnelPorts = z
+  .array(
+    z
+      .int()
+      .min(1)
+      .max(65535)
+      .refine((p) => p < 47800 || p > 47803),
+  )
+  .min(1)
+  .max(16)
+  .refine((v) => new Set(v).size === v.length)
+const scope = z
+  .strictObject({
+    hostId: z.string().min(1).max(256),
+    worktreeId: z.string().min(1).max(4096),
+    project: z.string().min(1).max(1024),
+    capabilities: z
+      .array(z.enum(['terminal', 'chat']))
+      .max(2)
+      .refine((v) => new Set(v).size === v.length),
+    ports: tunnelPorts.optional(),
+  })
+  .refine((s) => s.capabilities.length > 0 || !!s.ports)
 const accepted = z.strictObject({
   version,
   target: id,

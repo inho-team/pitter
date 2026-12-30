@@ -1,5 +1,5 @@
 import { filesUrl, FIND_MS, type FilePlace } from './file-source'
-import { proof } from './proof'
+import { prepareProofKey, proof } from './proof'
 import {
   API_VERSION,
   type BrowserAct,
@@ -59,7 +59,7 @@ import {
 import { serverText } from '../i18n/server-text'
 import type { PairTarget } from './pair-link'
 
-export type Credentials = { origin: string; token: string; deviceName: string }
+export type Credentials = { origin: string; token: string; deviceName: string; proofKey?: string }
 
 /**
  * Why a request failed. The saved token is deleted only for revoked.
@@ -100,11 +100,10 @@ export type Fetch = typeof fetch
 
 export async function call(
   doFetch: Fetch,
-  origin: string,
+  registration: Credentials | { origin: string; proofKey?: string; token?: never },
   path: string,
   init: {
     method?: string
-    token?: string
     body?: unknown
     /** Text to send as is instead of JSON. */
     text?: string
@@ -114,6 +113,7 @@ export async function call(
     headers?: Record<string, string>
   } = {},
 ): Promise<unknown> {
+  const { origin, token, proofKey } = registration
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), init.timeoutMs ?? TIMEOUT_MS)
   // If the screen gives up, cut the request too.
@@ -126,8 +126,8 @@ export async function call(
       credentials: 'omit',
       signal: abort.signal,
       headers: {
-        ...proof(origin, path, method),
-        ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+        ...proof(origin, path, method, proofKey),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...init.headers,
       },
@@ -164,31 +164,33 @@ function checkVersion(who: WhoAmI): void {
 
 /** Registers this phone with a one-time code. */
 export async function claim(doFetch: Fetch, target: PairTarget, name: string): Promise<Credentials> {
-  const paired = (await call(doFetch, target.origin, '/api/v1/pair', {
+  const key = prepareProofKey()
+  const binding = key === undefined ? {} : { proofKey: key }
+  const paired = (await call(doFetch, { origin: target.origin, ...binding }, '/api/v1/pair', {
     method: 'POST',
     body: { code: target.code, name, client: 'app' },
   })) as AppPaired
   // Old servers do not know client and give only a cookie. Without a token the app cannot use it.
   if (typeof paired.token !== 'string') throw new RequestFailed('outdated_server')
   checkVersion(paired)
-  return { origin: target.origin, token: paired.token, deviceName: paired.deviceName ?? name }
+  return { ...binding, origin: target.origin, token: paired.token, deviceName: paired.deviceName ?? name }
 }
 
 /** Checks that the registration is alive and the version matches. */
 export async function check(doFetch: Fetch, c: Credentials): Promise<void> {
-  checkVersion((await call(doFetch, c.origin, '/api/v1/whoami', { token: c.token })) as WhoAmI)
+  checkVersion((await call(doFetch, c, '/api/v1/whoami')) as WhoAmI)
 }
 
 export async function tree(doFetch: Fetch, c: Credentials, hostId: string): Promise<TreeRepo[]> {
   const path = `/api/v1/hosts/${encodeURIComponent(hostId)}/tree`
-  const list = await call(doFetch, c.origin, path, { token: c.token })
+  const list = await call(doFetch, c, path)
   if (!Array.isArray(list)) throw new RequestFailed('refused')
   return list as TreeRepo[]
 }
 
 /** Removes only this phone's registration. */
 export async function unpair(doFetch: Fetch, c: Credentials): Promise<void> {
-  await call(doFetch, c.origin, '/api/v1/pair', { method: 'DELETE', token: c.token })
+  await call(doFetch, c, '/api/v1/pair', { method: 'DELETE' })
 }
 
 export type { FilePlace } from './file-source'
@@ -196,14 +198,17 @@ export type { FilePlace } from './file-source'
 /** Reads files in a worktree. A reply that is not in the agreed shape counts as a refusal. */
 export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
   const get = async <T>(url: string, ok: (v: unknown) => boolean, signal?: AbortSignal, timeoutMs?: number) => {
-    const v = await call(doFetch, c.origin, url, { token: c.token, signal, ...(timeoutMs ? { timeoutMs } : {}) })
+    const v = await call(doFetch, c, url, { signal, ...(timeoutMs ? { timeoutMs } : {}) })
     if (!ok(v)) throw new RequestFailed('refused')
     return v as T
   }
   const has = (key: string) => (v: unknown) => typeof v === 'object' && v !== null && key in v
   const raw = (path: string) => ({
     uri: `${c.origin}${filesUrl(at, 'raw', { path })}`,
-    headers: { authorization: `Bearer ${c.token}`, ...proof(c.origin, filesUrl(at, 'raw', { path }), 'GET') },
+    headers: {
+      authorization: `Bearer ${c.token}`,
+      ...proof(c.origin, filesUrl(at, 'raw', { path }), 'GET', c.proofKey),
+    },
   })
   return {
     list: (path: string, signal?: AbortSignal) =>
@@ -213,7 +218,7 @@ export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
     search: async (query: string, signal: AbortSignal): Promise<FoundText> => {
       const body = { worktree: at.worktreeId, query, caseSensitive: false, wholeWord: false, regex: false }
       const url = `/api/v1/hosts/${encodeURIComponent(at.hostId)}/files/search`
-      const v = await call(doFetch, c.origin, url, { method: 'POST', token: c.token, body, signal, timeoutMs: 60_000 })
+      const v = await call(doFetch, c, url, { method: 'POST', body, signal, timeoutMs: 60_000 })
       if (!has('files')(v)) throw new RequestFailed('refused')
       return v as FoundText
     },
@@ -226,7 +231,7 @@ export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
     write: async (a: { path: string; content: string; version: string; recreate?: true }) => {
       const url = `/api/v1/hosts/${encodeURIComponent(at.hostId)}/files/write`
       const body = { worktree: at.worktreeId, ...a }
-      const v = await call(doFetch, c.origin, url, { method: 'POST', token: c.token, body, timeoutMs: FIND_MS })
+      const v = await call(doFetch, c, url, { method: 'POST', body, timeoutMs: FIND_MS })
       if (!has('state')(v)) throw new RequestFailed('refused')
       return v as WriteFileResult
     },
@@ -234,7 +239,7 @@ export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
     raw,
     media: async (path: string) => {
       const url = filesUrl(at, 'raw', { path })
-      const { grant } = (await call(doFetch, c.origin, url, { method: 'POST', token: c.token })) as { grant: string }
+      const { grant } = (await call(doFetch, c, url, { method: 'POST' })) as { grant: string }
       if (!grant) throw new RequestFailed('refused')
       return { uri: c.origin + url, headers: { authorization: 'Media ' + grant } }
     },
@@ -257,7 +262,7 @@ export type Files = ReturnType<typeof files>
 export function worktrees(doFetch: Fetch, c: Credentials, hostId: string) {
   const base = `/api/v1/hosts/${encodeURIComponent(hostId)}/worktrees`
   const send = async <T>(path: string, key: string, init: Parameters<typeof call>[3] = {}): Promise<T> => {
-    const v = await call(doFetch, c.origin, `${base}${path}`, { token: c.token, timeoutMs: GIT_MS, ...init })
+    const v = await call(doFetch, c, `${base}${path}`, { timeoutMs: GIT_MS, ...init })
     if (typeof v !== 'object' || v === null || !(key in v)) throw new RequestFailed('refused')
     return v as T
   }
@@ -286,9 +291,8 @@ export type Worktrees = ReturnType<typeof worktrees>
 /** Creates, edits and deletes Bots and teams. The changed list also arrives over the connection. */
 export function teams(doFetch: Fetch, c: Credentials) {
   const send = async (method: string, path: string, body?: unknown): Promise<TeamsSnapshot> => {
-    const v = await call(doFetch, c.origin, `/api/v1${path}`, {
+    const v = await call(doFetch, c, `/api/v1${path}`, {
       method,
-      token: c.token,
       ...(body === undefined ? {} : { body }),
     })
     const snapshot = v as Partial<TeamsSnapshot> | null
@@ -315,7 +319,7 @@ export function teams(doFetch: Fetch, c: Credentials) {
  */
 export function admin(doFetch: Fetch, c: Credentials) {
   const send = async <T>(path: string, ok: (v: unknown) => boolean, init: Parameters<typeof call>[3] = {}) => {
-    const v = await call(doFetch, c.origin, `/api/v1${path}`, { token: c.token, ...init })
+    const v = await call(doFetch, c, `/api/v1${path}`, init)
     if (!ok(v)) throw new RequestFailed('refused')
     return v as T
   }
@@ -339,7 +343,7 @@ export function admin(doFetch: Fetch, c: Credentials) {
 /** Keeps the computer running the server awake. If the server cannot do this, get returns undefined. */
 export function awake(doFetch: Fetch, c: Credentials) {
   const send = async (init: Parameters<typeof call>[3]): Promise<AwakeState | undefined> => {
-    const v = (await call(doFetch, c.origin, '/api/v1/awake', { token: c.token, ...init })) as Partial<AwakeAnswer>
+    const v = (await call(doFetch, c, '/api/v1/awake', init)) as Partial<AwakeAnswer>
     if (typeof v !== 'object' || v === null || typeof v.supported !== 'boolean') throw new RequestFailed('refused')
     if (!v.supported) return undefined
     const { supported: _supported, ...state } = v as AwakeAnswer & { supported: true }
@@ -355,8 +359,7 @@ export function awake(doFetch: Fetch, c: Credentials) {
 export function logs(doFetch: Fetch, c: Credentials) {
   return {
     async read(req: LogRequest, signal?: AbortSignal): Promise<LogChunk> {
-      const v = (await call(doFetch, c.origin, '/api/v1/logs/read', {
-        token: c.token,
+      const v = (await call(doFetch, c, '/api/v1/logs/read', {
         method: 'POST',
         body: req,
         signal,
@@ -372,14 +375,13 @@ export function devices(doFetch: Fetch, c: Credentials, hostId: string) {
   const base = `/api/v1/hosts/${encodeURIComponent(hostId)}/devices`
   return {
     async list(): Promise<DeviceListResponse> {
-      const v = (await call(doFetch, c.origin, base, { token: c.token })) as Partial<DeviceListResponse>
+      const v = (await call(doFetch, c, base)) as Partial<DeviceListResponse>
       if (!Array.isArray(v?.devices)) throw new RequestFailed('refused')
       return v as DeviceListResponse
     },
     /** Opens a screen session. A device that is off takes long because it has to boot. */
     async open(deviceId: string): Promise<string> {
-      const v = (await call(doFetch, c.origin, `${base}/${encodeURIComponent(deviceId)}/open`, {
-        token: c.token,
+      const v = (await call(doFetch, c, `${base}/${encodeURIComponent(deviceId)}/open`, {
         method: 'POST',
         body: {},
         timeoutMs: 90_000,
@@ -394,7 +396,7 @@ export function devices(doFetch: Fetch, c: Credentials, hostId: string) {
 export function browser(doFetch: Fetch, c: Credentials) {
   // Handing back takes time to save the sign-in and detach the page.
   const send = async (path: string, body?: unknown, method = 'POST') =>
-    void (await call(doFetch, c.origin, `/api/v1/browser/${path}`, { method, token: c.token, timeoutMs: 30_000, body }))
+    void (await call(doFetch, c, `/api/v1/browser/${path}`, { method, timeoutMs: 30_000, body }))
   const space = (id: string) => `spaces/${encodeURIComponent(id)}`
   const page = (id: string) => `pages/${encodeURIComponent(id)}`
   return {
@@ -416,7 +418,7 @@ export function chat(doFetch: Fetch, c: Credentials) {
     /** The address for uploading a file. The body is the file as is, and the id in the reply goes with the message sent. */
     hold: (name: string) => ({
       uri: `${c.origin}/api/v1/files?name=${encodeURIComponent(name)}`,
-      headers: { authorization: `Bearer ${c.token}`, ...proof(c.origin, '/api/v1/files', 'POST') },
+      headers: { authorization: `Bearer ${c.token}`, ...proof(c.origin, '/api/v1/files', 'POST', c.proofKey) },
     }),
     /** The index-th image attached to a message. ok is false if it was deleted or is not an image. */
     image: async (
@@ -427,7 +429,7 @@ export function chat(doFetch: Fetch, c: Credentials) {
     ): Promise<AgentImage> => {
       const q = `session=${encodeURIComponent(at.sessionId)}&item=${encodeURIComponent(itemId)}&index=${index}`
       const url = `/api/v1/hosts/${encodeURIComponent(at.hostId)}/chat-image?${q}`
-      const v = await call(doFetch, c.origin, url, { token: c.token, signal, timeoutMs: FIND_MS })
+      const v = await call(doFetch, c, url, { signal, timeoutMs: FIND_MS })
       if (typeof v !== 'object' || v === null || !('ok' in v)) throw new RequestFailed('refused')
       return v as AgentImage
     },
@@ -440,7 +442,7 @@ export function chat(doFetch: Fetch, c: Credentials) {
     ): Promise<AgentVisualPage> => {
       const body: VisualPageRequest = { session: at.sessionId, file, ...look }
       const url = `/api/v1/hosts/${encodeURIComponent(at.hostId)}/visual-page`
-      const v = await call(doFetch, c.origin, url, { method: 'POST', token: c.token, body, signal, timeoutMs: FIND_MS })
+      const v = await call(doFetch, c, url, { method: 'POST', body, signal, timeoutMs: FIND_MS })
       if (typeof v !== 'object' || v === null || !('ok' in v)) throw new RequestFailed('refused')
       return v as AgentVisualPage
     },
@@ -459,7 +461,7 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&')
   const get = async <T>(url: string, key: string, signal?: AbortSignal) => {
-    const v = await call(doFetch, c.origin, url, { token: c.token, signal, timeoutMs: FIND_MS })
+    const v = await call(doFetch, c, url, { signal, timeoutMs: FIND_MS })
     if (typeof v !== 'object' || v === null || !(key in v)) throw new RequestFailed('refused')
     return v as T
   }
@@ -470,8 +472,7 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
     history: (limit: number, signal?: AbortSignal) =>
       get<GitHistory>(`${base}/history?${query({ limit: String(limit) })}`, 'commits', signal),
     branches: async (signal?: AbortSignal): Promise<GitBranch[]> => {
-      const v = await call(doFetch, c.origin, `${base}/branches?${query({})}`, {
-        token: c.token,
+      const v = await call(doFetch, c, `${base}/branches?${query({})}`, {
         signal,
         timeoutMs: FIND_MS,
       })
@@ -481,18 +482,16 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
     /** Resolves one conflict. Without force, a file that still has conflict markers is not resolved. */
     resolve: async (path: string, fix: ConflictFix, force: boolean): Promise<ResolveConflictResult> => {
       const body = { worktree: at.worktreeId, path, fix, force }
-      const v = await call(doFetch, c.origin, `${base}/resolve`, {
+      const v = await call(doFetch, c, `${base}/resolve`, {
         method: 'POST',
-        token: c.token,
         body,
         timeoutMs: GIT_MS,
       })
       return v as ResolveConflictResult
     },
     checkpoints: async (request: Omit<import('@pitter/protocol').CheckpointRequest, 'worktree'>) =>
-      (await call(doFetch, c.origin, `${base}/checkpoints`, {
+      (await call(doFetch, c, `${base}/checkpoints`, {
         method: 'POST',
-        token: c.token,
         body: { ...request, worktree: at.worktreeId },
         timeoutMs: GIT_MS,
       })) as import('@pitter/protocol').CheckpointResult,
@@ -501,9 +500,8 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
       (await get<{ files: DiscardableChange[] }>(`${base}/discard?${query({})}`, 'files', signal)).files,
     discard: async (files: Pick<DiscardableChange, 'path' | 'area' | 'token'>[]): Promise<DiscardResult> => {
       const body = { worktree: at.worktreeId, files: files.map(({ path, area, token }) => ({ path, area, token })) }
-      const v = await call(doFetch, c.origin, `${base}/discard`, {
+      const v = await call(doFetch, c, `${base}/discard`, {
         method: 'POST',
-        token: c.token,
         body,
         timeoutMs: GIT_MS,
       })
@@ -512,9 +510,8 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
     /** Requests that change things are not sent again. */
     act: async (action: GitAction): Promise<GitActionResult> => {
       const body = { worktree: at.worktreeId, action }
-      const v = await call(doFetch, c.origin, `${base}/action`, {
+      const v = await call(doFetch, c, `${base}/action`, {
         method: 'POST',
-        token: c.token,
         body,
         timeoutMs: GIT_MS,
       })
@@ -540,7 +537,7 @@ export async function channels(
   revision: number,
 ): Promise<ChannelSnapshot | null | 'unsupported'> {
   try {
-    const got = await call(doFetch, c.origin, `/api/v1/channels?revision=${revision}`, { token: c.token })
+    const got = await call(doFetch, c, `/api/v1/channels?revision=${revision}`)
     if (got === null) return null
     if (!isSnapshot(got)) throw new RequestFailed('refused')
     return got
@@ -552,21 +549,21 @@ export async function channels(
 
 /** Posts to a channel or picks a workflow. The reason for a refusal is in detail. */
 export async function channelAct(doFetch: Fetch, c: Credentials, action: ChannelAction): Promise<ChannelSnapshot> {
-  const got = await call(doFetch, c.origin, '/api/v1/channels', { method: 'POST', token: c.token, body: action })
+  const got = await call(doFetch, c, '/api/v1/channels', { method: 'POST', body: action })
   if (!isSnapshot(got)) throw new RequestFailed('refused')
   return got
 }
 
 /** Skills that can be picked with / in a channel. */
 export async function channelSkills(doFetch: Fetch, c: Credentials): Promise<{ name: string; description: string }[]> {
-  const got = await call(doFetch, c.origin, '/api/v1/channels/skills', { token: c.token })
+  const got = await call(doFetch, c, '/api/v1/channels/skills')
   if (!Array.isArray(got)) throw new RequestFailed('refused')
   return got as { name: string; description: string }[]
 }
 
 export async function usageOverview(doFetch: Fetch, c: Credentials, hostId: string) {
   const path = '/api/v1/hosts/' + encodeURIComponent(hostId) + '/usage?overview=1'
-  const data = (await call(doFetch, c.origin, path, { token: c.token })) as import('@pitter/protocol').HostUsage
+  const data = (await call(doFetch, c, path)) as import('@pitter/protocol').HostUsage
   if (data?.hostId !== hostId || !Array.isArray(data.engines)) throw new RequestFailed('refused')
   return data
 }
