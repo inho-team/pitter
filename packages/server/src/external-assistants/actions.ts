@@ -114,13 +114,14 @@ export class AssistantActions {
     const read = this.service.store.latest(q.task_id)?.question
     const now = this.get(q.task_id)
     if (!read) throw unanswerable(now)
-    const { accepted, event } = await this.service.answer({
+    const { accepted, event, message } = await this.service.answer({
       taskId: q.task_id,
       questionId: read.id,
       answer: q.answer,
     })
-    if (!accepted || !event) throw unanswerable(this.get(q.task_id))
-    return this.view(event)
+    if (message) throw new ActionRefused('conflict', message)
+    if (!accepted) throw unanswerable(this.get(q.task_id))
+    return event ? this.view(event) : this.get(q.task_id)
   }
 
   private view(e: TaskEvent): TaskView {

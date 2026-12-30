@@ -1,9 +1,11 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
 import { mcp } from './mcp.js'
 import type { AssistantService } from './service.js'
+
+const skew = 300_000
 
 export function mountAssistant(
   app: Hono,
@@ -16,7 +18,7 @@ export function mountAssistant(
     c.header('Cache-Control', 'no-store')
     const stamp = c.req.header('x-pitter-timestamp') ?? ''
     const sig = c.req.header('x-pitter-signature') ?? ''
-    if (!/^\d{13}$/.test(stamp) || Math.abs(Date.now() - Number(stamp)) > 300000 || !/^[a-f0-9]{64}$/.test(sig))
+    if (!/^\d{13}$/.test(stamp) || Math.abs(Date.now() - Number(stamp)) > skew || !/^[a-f0-9]{64}$/.test(sig))
       return c.body(null, 401)
     const url = new URL(c.req.url)
     const raw = c.req.method === 'POST' ? new Uint8Array(await c.req.arrayBuffer()) : ''
@@ -31,7 +33,15 @@ export function mountAssistant(
   const cursor = z.int().nonnegative()
   app.get(root + '/events', (c) => {
     const parsed = cursor.safeParse(Number(c.req.query('cursor') ?? 0))
-    return parsed.success ? c.json(service.outbox.read(parsed.data)) : c.body(null, 400)
+    if (!parsed.success) return c.body(null, 400)
+    // The verified signature already binds the adapter path, query and timestamp.
+    // Store only its digest so the replay ledger cannot authorize a read.
+    const digest = createHash('sha256').update(c.req.header('x-pitter-signature')!).digest()
+    const expires = Number(c.req.header('x-pitter-timestamp')) + skew
+    const now = Date.now()
+    if (expires < now) return c.body(null, 401)
+    if (!service.store.claimRead(digest, expires, now)) return c.body(null, 409)
+    return c.json(service.outbox.read(parsed.data))
   })
   app.post(root + '/:action', async (c) => {
     try {
