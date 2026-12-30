@@ -76,6 +76,36 @@ test('history, branches, diff and files go to orca with their options', async ()
   ])
 })
 
+test('rejects invalid Git paths before calling orca', async () => {
+  const { get, post, fake } = await rig()
+  const worktree = 'wt-1'
+  const at = `worktree=${worktree}&mergeBase=${A}&head=${'b'.repeat(40)}`
+  for (const path of ['', '../a', '..\\a', '.git/config', '/abs', 'C:\\a', 'a\0b']) {
+    const encoded = encodeURIComponent(path)
+    expect((await get(`/git/diff?worktree=${worktree}&path=${encoded}`)).status).toBe(400)
+    expect((await get(`/git/compare/diff?${at}&path=${encoded}`)).status).toBe(400)
+    expect((await get(`/git/compare/diff?${at}&path=a&oldPath=${encoded}`)).status).toBe(400)
+    const paths = ['src/main.ts', path]
+    for (const op of ['stage', 'unstage']) {
+      expect((await post('/git/action', { worktree, action: { op, paths } })).status).toBe(400)
+    }
+    expect((await post('/git/ignored', { worktree, paths })).status).toBe(400)
+    const files = paths.map((path) => ({ path, area: 'staged', token: 't' }))
+    expect((await post('/git/discard', { worktree, files })).status).toBe(400)
+  }
+  expect(fake.agentCalls.filter((c) => c.method.startsWith('git.'))).toEqual([])
+})
+
+test('stage and unstage preserve relative paths', async () => {
+  const { post, fake } = await rig()
+  const paths = ['docs/new file.md', 'src/index.ts']
+  for (const op of ['stage', 'unstage']) {
+    const action = { op, paths }
+    expect((await post('/git/action', { worktree: WT, action })).status).toBe(200)
+    expect(fake.agentCalls).toContainEqual({ method: 'git.act', args: [WT, action] })
+  }
+})
+
 test('valid action reaches orca and returns its result', async () => {
   const { post, fake } = await rig()
   const r = await post('/git/action', { worktree: WT, action: { op: 'revert', commitId: A } })
@@ -150,6 +180,11 @@ test('compare diff opens a file only at full commit ids', async () => {
   expect(fake.agentCalls).toContainEqual({
     method: 'git.compareDiff',
     args: ['wt-1', { path: 'b.md', oldPath: 'a.md', mergeBase: A, head: 'b'.repeat(40) }],
+  })
+  expect((await get(`/git/compare/diff?worktree=wt-1&path=b.md&${at}`)).status).toBe(200)
+  expect(fake.agentCalls).toContainEqual({
+    method: 'git.compareDiff',
+    args: ['wt-1', { path: 'b.md', mergeBase: A, head: 'b'.repeat(40) }],
   })
   expect((await get('/git/compare/diff?worktree=wt-1&path=b.md&mergeBase=main&head=HEAD')).status).toBe(400)
 })

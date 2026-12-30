@@ -56,6 +56,8 @@ async function resolveConflict(g: Git, a: ResolveConflictRequest): Promise<Resol
 
 class BadRequest extends Error {}
 
+const compareDiffQuery = GitComparePoints.extend({ path: FilePath, oldPath: FilePath.optional() })
+
 /**
  * REST for the Git panel. Worktree ids contain `::`, `/` and spaces, so they come in the query (worktree=) instead of the path.
  * Phones (external) use the same routes (committing from the mobile Changes screen).
@@ -130,8 +132,9 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
   app.get(
     `${base}/git/diff`,
     handle((g, c, wt) => {
-      if (!path(c)) throw new BadRequest('path is required.')
-      return g.git.diff(g.conn, wt, path(c), c.req.query('staged') === '1', readDiffEncoding(c))
+      const file = FilePath.safeParse(path(c))
+      if (!file.success) throw new BadRequest('Check the file path.')
+      return g.git.diff(g.conn, wt, file.data, c.req.query('staged') === '1', readDiffEncoding(c))
     }),
   )
   app.get(
@@ -147,15 +150,9 @@ export function mountGitRoutes(app: Hono, hosts: HostsService): void {
   app.get(
     `${base}/git/compare/diff`,
     handle((g, c, wt) => {
-      const points = GitComparePoints.safeParse(c.req.query())
-      if (!path(c) || !points.success) throw new BadRequest('path and the compared commits are required.')
-      const oldPath = c.req.query('oldPath')
-      return g.git.compareDiff(
-        g.conn,
-        wt,
-        { ...points.data, path: path(c), ...(oldPath ? { oldPath } : {}) },
-        readDiffEncoding(c),
-      )
+      const query = compareDiffQuery.safeParse(c.req.query())
+      if (!query.success) throw new BadRequest('Check the file paths and commit IDs.')
+      return g.git.compareDiff(g.conn, wt, query.data, readDiffEncoding(c))
     }),
   )
   app.post(
