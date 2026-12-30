@@ -116,8 +116,10 @@ test('에이전트 단축키를 여러 개 지정하고 탭 번호와 충돌을 
   await open()
   const find = dialog.getByRole('searchbox', { name: '명령 또는 키 조합 검색' })
   const filter = select(dialog, '단축키 필터')
-  await expect(dialog.locator('.binding-row')).toHaveCount(96)
-  await expect(dialog.locator('[data-setting^="tab.newAgent."]')).toHaveCount(47)
+  await expect(dialog.locator('.binding-row')).toHaveCount(95)
+  await expect(dialog.locator('[data-setting^="tab.newAgent."]')).toHaveCount(46)
+  await expect(dialog.locator('[data-setting="tab.newAgent.antigravity"]')).toHaveCount(1)
+  await expect(dialog.locator('[data-setting="tab.newAgent.gemini"]')).toHaveCount(0)
   const bind = async (name: string, keys: string) => {
     await dialog.getByRole('button', { name, exact: true }).click()
     await page.keyboard.press(keys)

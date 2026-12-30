@@ -71,22 +71,40 @@ export function registerQueueEditingTests() {
       await shot('queue-typing')
     })
 
-  test('moves queued messages by dragging or with arrow keys', async ({ page }) => {
+  test('moves queued messages by dragging or with arrow keys', async ({ page, browserName }) => {
     await page.goto('/?mock=1&lang=ko&chat=queue')
     await openMember(page, 1440)
     const order = () =>
       page.locator('[data-queued]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.queued))
     const grip = (id: string) => page.locator(`[data-queued="${id}"]`).getByRole('button', { name: '순서 바꾸기' })
     const last = page.locator('[data-queued="m3"]')
-    // WebKit sends drop only after one more move inside the target row once it has been entered.
-    await grip('m1').hover()
+    const source = grip('m1')
+    await source.hover()
     const box = (await last.boundingBox())!
-    await page.mouse.down()
     const y = box.y + box.height - 10
-    await page.mouse.move(box.x + 50, y, { steps: 8 })
-    await page.mouse.move(box.x + 51, y)
-    await page.mouse.move(box.x + 52, y)
-    await page.mouse.up()
+    if (browserName === 'webkit' && process.platform === 'win32') {
+      // Windows WebKit drops custom MIME types between native dragstart and dragover.
+      // Carry the application's own payload through the same handlers.
+      await expect(source).toHaveAttribute('draggable', 'true')
+      const dataTransfer = await page.evaluateHandle(() => new DataTransfer())
+      await source.dispatchEvent('dragstart', { dataTransfer })
+      const target = { dataTransfer, clientX: box.x + 50, clientY: y }
+      const accepted = await last.evaluate(
+        (row, init) => !row.dispatchEvent(new DragEvent('dragover', { ...init, bubbles: true, cancelable: true })),
+        target,
+      )
+      expect(accepted).toBe(true)
+      await last.dispatchEvent('drop', target)
+      await source.dispatchEvent('dragend', { dataTransfer })
+      await dataTransfer.dispose()
+    } else {
+      await page.mouse.down()
+      await page.mouse.move(box.x + 50, y, { steps: 8 })
+      // WebKit needs another move inside the row before dropping.
+      await page.mouse.move(box.x + 51, y)
+      await page.mouse.move(box.x + 52, y)
+      await page.mouse.up()
+    }
     await expect.poll(order).toEqual(['m2', 'm3', 'm1'])
     // The order on screen changes before the response. The next input is accepted after the move finishes.
     await expect(grip('m3')).toBeEnabled()

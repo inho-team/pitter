@@ -88,6 +88,8 @@ export function registerTerminalQuickCommandsTests() {
     await page.getByRole('button', { name: 'New tab', exact: true }).first().click()
     await page.getByRole('menuitem', { name: /^Terminal/ }).click()
     const term = page.locator('[data-terminal]').first()
+    // Resolving the terminal's chat target dismisses any menu opened before it was ready.
+    await expect(page.getByRole('button', { name: 'Switch to chat' })).toBeVisible()
     const open = async () => {
       await term.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Quick Commands', exact: true }).click()
