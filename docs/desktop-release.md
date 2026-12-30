@@ -22,6 +22,10 @@ The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from sc
 
 As of 2026-12-28 the main ruleset requires only `smoke`. The proposed ruleset change in #613 adds `check` and `secrets` from GitHub Actions. Repository administrators must apply that change separately. See [CI measurements and operations](ci.md).
 
+### Recover an unpublished stable tag
+
+If a build failed before publication and the workflow itself needed a fix, merge the fix into main. Check that neither repository has published the release. Run `gh workflow run release.yml --ref main -f tag=vX.Y.Z` with the existing tag. The tag must match the current version on main, point to a commit in its history and have passed full CI. The runners build that exact commit. Never move the tag. If only the second upload failed, rerun the failed publish job in the original run instead.
+
 ## Public release repository
 
 The app, the README and the bug report form use [pitter-releases](https://github.com/inho-team/pitter-releases), which stays public when the source repository becomes private. The publish job uploads the same signed files to the source repository first and to `pitter-releases` second. Clients up to v0.6.2 only read the source repository, so they need one release published there before it becomes private. After that they cannot find updates and need a manual download.

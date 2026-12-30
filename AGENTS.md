@@ -31,6 +31,15 @@ Write to the person, never about the system. Every string the user sees says wha
 
 The checklist, examples and the self-review steps are in [.claude/skills/ui-copy/SKILL.md](.claude/skills/ui-copy/SKILL.md).
 
+## Reclaim completed worktrees
+
+The task owner cleans up dedicated worktrees when work finishes, including investigations and verification runs without a PR. For merged PRs, the merging agent applies these checks before the steps below. A finished session alone does not prove completion.
+
+1. Fetch `origin/main`. Check the task result, branch, HEAD, open PRs, handoffs, locks, sessions, processes and shared dependencies. Keep the primary checkout, explicitly retained copies and work still in use.
+2. Investigate a dirty status. Compare staged, unstaged and untracked changes, including deletions and file modes, with the actual merged files and current main. Inspect ignored assets and local patches too. For squash merges, rebases or later edits, compare the relevant hunks and history. An ancestor check alone says nothing about uncommitted edits.
+3. If every change is already integrated, do not create another backup or defer cleanup just because Git reports changes. Recheck the exact paths and contents immediately before clearing only verified duplicates and disposable task outputs. Never use a blanket reset, clean or forced removal. Preserve unique work and identify the specific remaining difference or dependency.
+4. Remove the released worktree with `orca worktree rm` for Orca or `git worktree remove` for ordinary linked worktrees. Verify the path and applicable Git and Orca lists. Report removals and concrete blockers, then revisit deferred worktrees when released.
+
 ## After merging a pull request
 
 The agent that merges the PR owns cleanup. Finish these steps before reporting completion. Limit cleanup to the merged task. A repository-wide sweep needs a separate request.
