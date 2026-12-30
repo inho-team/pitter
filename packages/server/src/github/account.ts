@@ -94,24 +94,42 @@ export class GitHubAccount {
       headers: { accept: 'application/json' },
       body: new URLSearchParams({ client_id: this.o.clientId, ...fields }),
     })
+    const data = (await res.json()) as Record<string, unknown>
+    // Status alone can mean throttling or a client configuration error.
+    if (fields.grant_type === 'refresh_token' && (res.ok || [400, 401, 403].includes(res.status))) {
+      if (data.error === 'invalid_grant' || data.error === 'bad_refresh_token' || data.error === 'expired_token')
+        throw new Rejected()
+    }
     if (!res.ok) throw invalid()
-    return (await res.json()) as Record<string, unknown>
+    return data
   }
-  private async user(access: string) {
-    const res = await this.request('https://api.github.com/user', {
+  private requestUser(access: string) {
+    return this.request('https://api.github.com/user', {
       redirect: 'error',
       signal: AbortSignal.timeout(10000),
       headers: { authorization: 'Bearer ' + access, accept: 'application/vnd.github+json' },
     })
-    if (res.status === 401 || res.status === 403) throw new Rejected()
+  }
+  private async user(access: string, refreshGeneration?: number) {
+    let res = await this.requestUser(access).catch(() => undefined)
+    // A refresh may already have rotated the token. Retry only the read, never the exchange.
+    if ((!res || res.status >= 500) && refreshGeneration === this.generation && !res?.headers.has('retry-after')) {
+      void res?.body?.cancel().catch(() => undefined)
+      res = await this.requestUser(access)
+    }
+    if (!res) throw invalid()
+    if (res.status === 401) throw new Rejected()
     if (!res.ok) throw invalid()
-    if (!narrow(res.headers.get('x-oauth-scopes'))) throw new Rejected()
+    const scope = res.headers.get('x-oauth-scopes')
+    if (scope === null) throw invalid()
+    if (!narrow(scope)) throw new Rejected()
     return user.parse(await res.json())
   }
   private async accept(raw: unknown, generation: number, old?: Saved) {
     const data = token.parse(raw)
     if (data.scope !== undefined && !narrow(data.scope)) throw new Rejected()
-    const profile = await this.user(data.access_token)
+    if (generation !== this.generation) throw invalid()
+    const profile = await this.user(data.access_token, old ? generation : undefined)
     if (old && profile.id !== old.userId) throw new Rejected()
     const now = this.now()
     return this.save(
@@ -192,14 +210,14 @@ export class GitHubAccount {
   private async refresh(old: Saved): Promise<Saved> {
     const generation = this.generation
     try {
-      if (!old.refreshToken || (old.refreshExpiresAt && old.refreshExpiresAt <= this.now())) throw invalid()
+      if (!old.refreshToken || (old.refreshExpiresAt && old.refreshExpiresAt <= this.now())) throw new Rejected()
       const data = await this.post('oauth/access_token', {
         grant_type: 'refresh_token',
         refresh_token: old.refreshToken,
       })
       return await this.accept(data, generation, old)
-    } catch {
-      if (this.generation === generation) {
+    } catch (e) {
+      if (e instanceof Rejected && this.generation === generation && this.current === old) {
         this.disconnect()
         this.reauth = true
       }

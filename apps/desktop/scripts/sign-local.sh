@@ -31,6 +31,7 @@ else
   # --deep does not sign these files. They cannot load if their team differs from the app. Node keeps its publisher's signature.
   find "$app/Contents" \( -name '*.dylib' -o -name '*.node' -o -name ShipIt \) -type f -print0 |
     while IFS= read -r -d '' file; do sign "$file"; done
+  sign "$app/Contents/Resources/pitter-control"
   sign --entitlements "$here/build/entitlements.vengine.plist" "$app/Contents/Resources/video/vengine"
   sign --deep --entitlements "$here/build/entitlements.mac.plist" "$app"
   bash "$here/scripts/sign-outer.sh" "$app" "$found" --timestamp=none

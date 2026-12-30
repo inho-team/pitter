@@ -20,14 +20,14 @@ export function TemplateCard() {
   const [error, fail] = useState(false)
   const [label, select] = useState('')
   if (session.kind !== 'paired') return null
-  const { origin, token } = session.credentials
+  const { credentials } = session
   async function load(target: DraftTarget, title: string) {
     wait(true)
     fail(false)
     set(undefined)
     select(title)
     try {
-      set(DraftLayers.parse(await call(fetch, origin, '/api/v1/templates', { method: 'POST', token, body: target })))
+      set(DraftLayers.parse(await call(fetch, credentials, '/api/v1/templates', { method: 'POST', body: target })))
     } catch {
       fail(true)
     } finally {

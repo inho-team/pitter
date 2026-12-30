@@ -1,4 +1,4 @@
-import { isOrcaTerminal } from '../api/terminal-id.js'
+import { isLocalTerminal } from '../api/terminal-id.js'
 import { HandoffDialog } from './HandoffDialog.js'
 import { ForkDialog } from './ForkDialog.js'
 import type { Fork } from './session-fork.js'
@@ -67,7 +67,7 @@ export function useTitleEditor(
   const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
-  const canEdit = enabled && !saving && isOrcaTerminal(pane.terminalId)
+  const canEdit = enabled && !saving && isLocalTerminal(store.get().hosts, pane)
   if (editing && (!active || !canEdit)) setEditing(false)
   const edit = () => {
     if (!canEdit || !tab) return

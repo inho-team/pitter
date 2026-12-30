@@ -2,6 +2,50 @@ import type { AgentItem, ClientMessage } from '@pitter/protocol'
 import type { MockContext } from './context.js'
 import { edits, localize, question } from './demo-chat.js'
 
+function guideReply(lang: 'ko' | 'en', answers: import('@pitter/protocol').AgentAnswer[]) {
+  const t = localize(lang)
+  const second = (id: string) => answers.find((a) => a.questionId === id)?.optionIds.includes('1')
+  const steps = second('readers')
+    ? [
+        t('팀을 만드세요.', 'Create a team.'),
+        t('팀원을 초대하세요.', 'Invite your teammates.'),
+        t('첫 공지에 팀의 목표와 이번 주 할 일을 적으세요.', 'Post your team goal and this week’s tasks.'),
+        t('팀원에게 맡을 일을 댓글로 남겨 달라고 하세요.', 'Ask teammates to reply with the tasks they’ll take.'),
+      ]
+    : [
+        t('새 대화를 여세요.', 'Open a new chat.'),
+        t('무엇을 만들지, 누가 볼지 적으세요.', 'Describe what you need and who it’s for.'),
+        t(
+          '예를 들어 “신입 팀원에게 보낼 환영 인사를 써 줘”라고 보내세요.',
+          'Try sending “Write a welcome note for a new teammate.”',
+        ),
+        t(
+          '답변을 읽고 같은 대화에서 “두 문장으로 줄여 줘”처럼 수정을 요청하세요.',
+          'Read the reply and follow up with “Shorten it to two sentences.”',
+        ),
+      ]
+  const checklist = second('format')
+  return steps.map((step, i) => (checklist ? '- [ ] ' : `${i + 1}. `) + step).join('\n')
+}
+
+function releaseNotes(lang: 'ko' | 'en') {
+  const t = localize(lang)
+  return [
+    '## ' + t('릴리스 노트 초안', 'Release notes draft'),
+    '',
+    '- ' +
+      t(
+        '영상 소개 문구를 검토한 뒤 ‘초안 승인’을 누르면 초안에 저장됩니다.',
+        'Choose “Approve draft” to save a video caption after reviewing it.',
+      ),
+    '- ' +
+      t(
+        '대기 중인 메시지를 보낼 때 첨부 파일도 함께 전송됩니다.',
+        'Queued messages now include their attachments when sent.',
+      ),
+  ].join('\n')
+}
+
 function report(lang: 'ko' | 'en') {
   const t = localize(lang)
   const section = t('기기별 검사 결과', 'Checks by device')
@@ -79,7 +123,58 @@ export function demoSender(ctx: MockContext) {
       if (chat.working && (key === 'stream' || key === 'stream-mobile')) stream()
       return true
     }
+    if (m.type === 'agent.queue' && m.action.op === 'send' && ctx.queue) {
+      const { messageId } = m.action
+      const queued = ctx.queue.messages.find((entry) => entry.id === messageId)
+      if (queued) {
+        ctx.queue = { ...ctx.queue, messages: ctx.queue.messages.filter((entry) => entry.id !== messageId) }
+        update(
+          [{ kind: 'user', id: 'sent-' + messageId, revision: 1, text: queued.text, files: queued.files }],
+          chat.working,
+        )
+      }
+      ctx.emit({ v: 1, type: 'agent.done', reqId: m.reqId })
+      return true
+    }
     return respond(m)
+  }
+  function approve(m: Extract<ClientMessage, { type: 'agent.approve' }>) {
+    const item = chat.items.find((i) => i.id === m.itemId && i.revision === m.revision)
+    if (!item?.approval || item.approval.state !== 'pending' || !item.approval.options.some((o) => o.id === m.optionId))
+      return
+    const resolved: AgentItem = {
+      ...item,
+      revision: item.revision + 1,
+      approval: { ...item.approval, state: 'resolved', selected: m.optionId },
+    }
+    if (key === 'tour') {
+      const approved = m.optionId === 'yes'
+      update([
+        resolved,
+        answer(
+          approved
+            ? t(
+                '영상 소개를 초안에 담았어요. 해가 지고 파도 소리만 남는 시간',
+                'Saved your video caption as a draft. After sunset, only the waves remain.',
+              )
+            : t('초안을 저장하지 않았어요.', 'The draft was not saved.'),
+        ),
+      ])
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('demo-decision', { detail: approved }))
+    } else if (m.optionId === 'no') update([resolved, question(lang, true)], true)
+    else if (key === 'sensitive')
+      update([resolved, answer(t('예시 초안 12개를 삭제했습니다.', 'Removed 12 sample drafts.'))])
+    else
+      update([
+        resolved,
+        ...edits(),
+        answer(
+          t(
+            '안내 문서 두 개에 첫 대화를 여는 방법을 추가했습니다.',
+            'I added the steps for starting a chat to both guides.',
+          ),
+        ),
+      ])
   }
   function respond(m: ClientMessage): boolean {
     const done = () => {
@@ -87,32 +182,7 @@ export function demoSender(ctx: MockContext) {
       return true
     }
     if (m.type === 'agent.approve') {
-      const item = chat.items.find((i) => i.id === m.itemId && i.revision === m.revision)
-      if (
-        !item?.approval ||
-        item.approval.state !== 'pending' ||
-        !item.approval.options.some((o) => o.id === m.optionId)
-      )
-        return done()
-      const resolved: AgentItem = {
-        ...item,
-        revision: item.revision + 1,
-        approval: { ...item.approval, state: 'resolved', selected: m.optionId },
-      }
-      if (m.optionId === 'no') update([resolved, question(lang, true)], true)
-      else if (key === 'sensitive')
-        update([resolved, answer(t('예시 초안 12개를 삭제했습니다.', 'Removed 12 sample drafts.'))])
-      else
-        update([
-          resolved,
-          ...edits(),
-          answer(
-            t(
-              '안내 문서 두 개에 첫 대화를 여는 방법을 추가했습니다.',
-              'I added the steps for starting a chat to both guides.',
-            ),
-          ),
-        ])
+      approve(m)
       return done()
     }
     if (m.type === 'agent.answer') {
@@ -121,16 +191,26 @@ export function demoSender(ctx: MockContext) {
         const ask = { ...item.ask, state: 'resolved' as const, answers: m.answers }
         const reply =
           key === 'questions'
-            ? t('선택한 대상과 형식에 맞춰 초안을 준비했습니다.', 'I prepared a draft for your audience and format.')
-            : t('원본은 그대로 두고 새 지시를 기록했습니다.', 'I kept the original and noted your new instructions.')
+            ? guideReply(lang, m.answers)
+            : t(
+                '초안입니다. 새 대화를 열고 첫 메시지를 보내세요. 원본은 바꾸지 않았습니다.',
+                'Draft: Open a new chat and send your first message. The original is unchanged.',
+              )
         update([{ ...item, revision: item.revision + 1, ask }, answer(reply)])
       }
       return done()
     }
     if (m.type === 'agent.retryLimit') {
-      update([
-        answer(t('검사를 다시 시작했습니다. 링크 120개를 확인했습니다.', 'Retried the check and verified 120 links.')),
-      ])
+      const limit = chat.items.find((item) => item.id === m.itemId && item.retryLimit)
+      if (limit) {
+        update([
+          {
+            ...answer(t('링크 120개를 다시 검사했습니다. 모두 열립니다.', 'All 120 links opened on the second check.')),
+            id: limit.id,
+            revision: limit.revision + 1,
+          },
+        ])
+      }
       return done()
     }
     if (m.type === 'agent.stop') {
@@ -148,7 +228,14 @@ export function demoSender(ctx: MockContext) {
       update(
         [
           { kind: 'user', id: 'message-' + ++serial, revision: 1, text: m.text },
-          answer(t('예시 대화에 메시지를 추가했습니다.', 'Added your message to the sample chat.')),
+          answer(
+            /릴리스|배포|release/i.test(m.text)
+              ? releaseNotes(lang)
+              : t(
+                  '어떤 결과를 원하시나요? 원하는 형식이나 예시를 알려 주세요.',
+                  'What should the result look like? Share a format or an example.',
+                ),
+          ),
         ],
         chat.working,
       )

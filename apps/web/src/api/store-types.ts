@@ -172,7 +172,12 @@ export type AgentView = {
 export type AgentSink = { update(view: AgentView): void; ended(reason: string): void }
 /** 대기 중인 메시지를 다룬 결과. gone: 이미 전달됐거나 없다. changed: 그 사이 다른 곳에서 고쳤다. */
 export type QueueOutcome = 'done' | 'unknown' | 'gone' | 'changed' | 'failed'
-export type AgentSession = { resume?(): void; setSuggestions(enabled: boolean): void; dispose(): void }
+export type AgentSession = {
+  idle?(): boolean
+  resume?(): void
+  setSuggestions(enabled: boolean): void
+  dispose(): void
+}
 export type AgentOptions = {
   models: AgentModel[]
   current: { model?: string; effort?: string; permissionMode?: string }
@@ -183,8 +188,7 @@ export type NoticeTone = 'info' | 'warn' | 'error'
 export type Notice = {
   id: string
   message: string
-  orcaFailed?: boolean
-  orcaMethod?: string
+  requestFailed?: boolean
   daemonFailure?: DaemonFailure
   tone?: NoticeTone
 }

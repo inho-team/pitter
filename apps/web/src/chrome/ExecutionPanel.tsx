@@ -108,6 +108,19 @@ export function ExecutionPanel({ api, canInvite }: Props) {
   )
 }
 
+function requestedPorts(input: string) {
+  if (!input.trim()) return []
+  const entries = input.split(',').map((x) => x.trim())
+  const ports = entries.map(Number)
+  if (
+    ports.length > 16 ||
+    new Set(ports).size !== ports.length ||
+    entries.some((x) => !/^[1-9]\d{0,4}$/.test(x) || Number(x) > 65535)
+  )
+    return null
+  return ports
+}
+
 function Invite({ api, canInvite, projects, busy, run }: Props & { projects: Project[]; busy: boolean; run: Run }) {
   const { t, lang } = useI18n()
   const [offer, show] = useState<Offer>()
@@ -121,6 +134,8 @@ function Invite({ api, canInvite, projects, busy, run }: Props & { projects: Pro
       notify('execution.copyFailed')
     }
   }
+  const [input, setInput] = useState('')
+  const ports = requestedPorts(input)
   const [tree, select] = useState('')
   const [capabilities, allow] = useState<Capability[]>([])
   const project = projects.find((p) => p.worktreeId === tree)
@@ -130,10 +145,10 @@ function Invite({ api, canInvite, projects, busy, run }: Props & { projects: Pro
     return () => clearTimeout(timer)
   }, [offer])
   function create() {
-    if (!project || !capabilities.length) return
+    if (!project || !ports || (!capabilities.length && !ports.length)) return
     const { hostId, worktreeId } = project
     notify(undefined)
-    run(async () => show(await api.invite({ hostId, worktreeId, capabilities })))
+    run(async () => show(await api.invite({ hostId, worktreeId, capabilities, ...(ports.length ? { ports } : {}) })))
   }
   return (
     <>
@@ -170,7 +185,21 @@ function Invite({ api, canInvite, projects, busy, run }: Props & { projects: Pro
               {t(`execution.${cap}`)}
             </label>
           ))}
-          <button disabled={busy || !!offer || !project || !capabilities.length} onClick={create}>
+          <label>
+            {t('execution.ports')}
+            <input
+              disabled={busy || !!offer}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              aria-invalid={!ports}
+              placeholder="3000, 8080"
+            />
+          </label>
+          {input && <small>{t(ports ? 'execution.sharePorts' : 'execution.invalidPorts')}</small>}
+          <button
+            disabled={busy || !!offer || !project || !ports || (!capabilities.length && !ports.length)}
+            onClick={create}
+          >
             {t('execution.invite')}
           </button>
         </div>
@@ -209,6 +238,11 @@ function Connection({
       </strong>
       <div className="cleanup-actions">
         <span>{t(grant.role === 'caller' ? 'execution.outgoing' : 'execution.incoming')}</span>
+        {!!grant.ports?.length && (
+          <span>
+            {t('execution.ports')} · {grant.ports.join(', ')}
+          </span>
+        )}
         {grant.capabilities.map((cap) =>
           grant.role === 'listener' ? (
             <span key={cap}>{t(`execution.${cap}`)}</span>

@@ -216,7 +216,7 @@ test('the first step offers a bot before asking for a channel lead', () => {
   const edit = vi.fn()
   const props = {
     rooms: { data: emptyChannels(), edit, draft: '' },
-    firstUse: { connect: vi.fn(), ticket: vi.fn(), phone: vi.fn() },
+    firstUse: { hasTicket: true, ticket: vi.fn(), phone: vi.fn() },
     editMember,
     members: [],
     teams: [],
@@ -232,6 +232,8 @@ test('the first step offers a bot before asking for a channel lead', () => {
   const { rerender } = render(view([]))
   fireEvent.click(screen.getByRole('button', { name: 'Add bot' }))
   expect(editMember).toHaveBeenCalledWith('new')
+  expect(screen.queryByRole('button', { name: 'Open folder' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'New ticket' })).toBeNull()
   rerender(view(members))
   fireEvent.click(screen.getByRole('button', { name: 'Create channel' }))
   expect(edit).toHaveBeenCalledWith({})

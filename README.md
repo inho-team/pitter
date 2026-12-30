@@ -17,14 +17,14 @@
   <a href="#english">English</a> · <a href="#다운로드와-설치">설치</a> · <a href="#첫-대화">첫 대화</a> · <a href="docs/README.md">문서</a> ·
   <a href="https://inho-team.github.io/pitter/?demo=1&amp;lang=ko">설치 없이 30초 체험하기</a> ·
   <a href="https://pitter.iknow.run">홈페이지</a> ·
-  <a href="https://github.com/inho-team/pitter/releases/latest">최신 릴리스</a> ·
+  <a href="https://github.com/inho-team/pitter-releases/releases/latest">최신 릴리스</a> ·
   <a href="docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md">모바일 앱 설계</a> ·
-  <a href="https://github.com/inho-team/pitter/issues">이슈</a>
+  <a href="https://github.com/inho-team/pitter-releases/issues">이슈</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/inho-team/pitter/actions/workflows/ci.yml"><img src="https://github.com/inho-team/pitter/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI 상태"></a>
-  <a href="https://github.com/inho-team/pitter/releases/latest"><img src="https://img.shields.io/github/v/release/inho-team/pitter?label=release" alt="최신 릴리스"></a>
+  <a href="https://github.com/inho-team/pitter-releases/releases/latest"><img src="https://img.shields.io/github/v/release/inho-team/pitter-releases?label=release" alt="최신 릴리스"></a>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ Pitter(피터)는 서버가 실행되는 컴퓨터에 대화와 설정을 저장
 
 ## 다운로드와 설치
 
-1. [최신 안정 버전](https://github.com/inho-team/pitter/releases/latest)의 **Assets**에서 아래 표에 맞는 파일과 `SHA256SUMS`를 받으세요. 목록에 없는 설치 파일은 해당 버전에서 제공하지 않습니다.
+1. [최신 안정 버전](https://github.com/inho-team/pitter-releases/releases/latest)의 **Assets**에서 아래 표에 맞는 파일과 `SHA256SUMS`를 받으세요. 목록에 없는 설치 파일은 해당 버전에서 제공하지 않습니다.
 2. 설치 파일의 SHA-256 값이 `SHA256SUMS`의 값과 일치하는지 확인하세요. 값이 다르면 설치하지 마세요.
 3. Mac에서는 DMG를 열고 Pitter를 응용 프로그램 폴더로 옮기세요. Windows에서는 EXE를 실행하세요. 서명되지 않은 설치 파일에는 Windows가 경고를 표시할 수 있습니다.
 
@@ -56,8 +56,8 @@ Pitter(피터)는 서버가 실행되는 컴퓨터에 대화와 설정을 저장
 
 ## 첫 대화
 
-1. 작업할 컴퓨터에서 사용할 에이전트에 로그인하고 [Orca](https://github.com/stablyai/orca)를 여세요.
-2. Pitter를 열고 **이 컴퓨터 연결**을 선택하세요.
+1. 작업할 컴퓨터에서 사용할 에이전트에 로그인하세요.
+2. Pitter를 열고 작업할 프로젝트 폴더를 선택하세요.
 3. **채널 만들기**를 선택하세요. 봇이 없으면 **봇 추가**에서 에이전트를 설정한 뒤 **채널 만들기**를 다시 여세요.
 4. 채널 이름을 입력하고 봇을 선택하세요. **담당자** 항목과 **작업 위치와 기기** 항목을 확인한 뒤 **저장**을 누르세요.
 5. “비 오는 날 동네 책방을 소개하는 30초 영상의 장면 세 개를 제안해 주세요.”라고 보내세요. 답이 오면 같은 채널에서 “첫 장면의 내레이션을 한 문장으로 써 주세요.”라고 요청하세요.
@@ -71,12 +71,13 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 ## 휴대폰 연결과 개인정보
 
+독립 실행 버전으로 처음 업데이트한 뒤에는 휴대폰과 컴퓨터를 다시 연결하고 원격 접근 권한을 확인하세요.
+
 서버에 표시되는 일회용 QR 코드로 신뢰하는 휴대폰만 등록하세요. 등록한 휴대폰에서는 PIN이나 패스키를 다시 입력하지 않고도 터미널 명령을 실행하거나 파일을 삭제할 수 있습니다. 휴대폰을 잃어버리면 서버에서 즉시 등록을 해제하세요.
 
 - 알림에는 프로젝트 이름과 질문 요약이 포함될 수 있습니다. [Apple과 Google에 전달할 내용](docs/phone-notifications.md#what-apple-and-google-can-see)을 설정하세요.
 - Pitter는 진단 정보를 자동으로 보내지 않습니다. [버그 제보 미리보기](docs/bug-report-redaction.md)와 첨부 파일을 확인하고 개인정보를 지운 뒤 GitHub에 게시하세요. GitHub에서 이슈를 등록하면 본문과 첨부 파일이 공개됩니다. 긴 본문은 미리보기에서 복사해 붙여 넣으세요.
 - [GitHub 계정 연결과 직접 제보](docs/github-account.md)를 설정한 서버에서는 앱에서 공개 이슈를 등록할 수 있습니다. 이때 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개됩니다. 첨부 파일은 전송되지 않습니다.
-- Orca의 사용 통계 공유 여부는 각 기기의 Orca에서 설정하세요.
 
 ## 다음 작업
 
@@ -88,8 +89,8 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 ## 기여와 이슈
 
-- [버그 제보 양식](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml)에 버전, 운영체제, 화면, 재현 순서와 예상한 결과, 실제 결과를 적어 주세요. 본문과 첨부 파일에서 개인정보와 인증 정보를 지워 주세요.
-- [기능 제안](https://github.com/inho-team/pitter/issues/new)에는 하려는 일과 필요한 동작을 적어 주세요. 외부 기여자는 먼저 이슈로 변경을 제안하세요. 관리자가 해당 이슈에서 동의한 뒤에만 PR을 열어 주세요. [권리 유보 안내](RIGHTS.md)와 [기여 안내](docs/contributing.md)를 참고하세요.
+- [버그 제보 양식](https://github.com/inho-team/pitter-releases/issues/new?template=bug_report.yml)에 버전, 운영체제, 화면, 재현 순서와 예상한 결과, 실제 결과를 적어 주세요. 본문과 첨부 파일에서 개인정보와 인증 정보를 지워 주세요.
+- [기능 제안](https://github.com/inho-team/pitter-releases/issues/new)에는 하려는 일과 필요한 동작을 적어 주세요. 외부 기여자는 먼저 이슈로 변경을 제안하세요. 관리자가 해당 이슈에서 동의한 뒤에만 PR을 열어 주세요. [권리 유보 안내](RIGHTS.md)와 [기여 안내](docs/contributing.md)를 참고하세요.
 - [구현 계획](docs/superpowers/plans/)의 체크박스는 작성 당시의 기록입니다. [보안](docs/security-review/NOTICE.md), [릴리스](docs/release-compliance/NOTICE.md), [아키텍처](docs/architecture/NOTICE.md) 자료는 검토할 때 쓰는 참고 목록입니다. 감사 결과나 법률 의견을 제공하지 않습니다.
 
 ## 라이선스
@@ -98,9 +99,8 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 | 고지 문서 | 대상 |
 | --- | --- |
-| [packages/orca-client/NOTICE.md](packages/orca-client/NOTICE.md) | Orca(MIT) 클라이언트 코드 |
-| [packages/core-runtime/NOTICE.md](packages/core-runtime/NOTICE.md) | Orca 공통 코드 |
-| [packages/daemon/NOTICE.md](packages/daemon/NOTICE.md) | Orca 터미널 호스트, ConPTY, t3code 참고 |
+| [packages/core-runtime/NOTICE.md](packages/core-runtime/NOTICE.md) | 공통 코드의 출처 |
+| [packages/daemon/NOTICE.md](packages/daemon/NOTICE.md) | 터미널 실행 환경의 출처 |
 | [packages/video-engine/NOTICE.md](packages/video-engine/NOTICE.md) | 비공개 저장소 `inho-team/videos`에서 가져온 영상 엔진 |
 | [packages/cli/NOTICE.md](packages/cli/NOTICE.md) | pstack, oh-my-teams(MIT) 참고 |
 | [packages/design/NOTICE.md](packages/design/NOTICE.md) | oh-my-design(MIT) 참고 |
@@ -118,14 +118,14 @@ Pitter lets you work with AI bots in chat. A bot is an agent with a name and a r
 
 ### Install the desktop app
 
-1. Find your [desktop installer](#다운로드와-설치) and `SHA256SUMS` under **Assets** in the [latest stable release](https://github.com/inho-team/pitter/releases/latest). Each release provides only the files listed there.
+1. Find your [desktop installer](#다운로드와-설치) and `SHA256SUMS` under **Assets** in the [latest stable release](https://github.com/inho-team/pitter-releases/releases/latest). Each release provides only the files listed there.
 2. Compare the installer's SHA-256 digest with its entry in `SHA256SUMS`. Stop if they differ.
 3. On macOS, open the DMG and drag Pitter to Applications. On Windows, run the EXE. Windows may warn you about an unsigned installer.
 
 ### Start your first chat
 
-1. Sign in to your agent and open [Orca](https://github.com/stablyai/orca) on the computer where the agent will work.
-2. Open Pitter and select **Connect this computer**.
+1. Sign in to your agent on the computer where the agent will work.
+2. Open Pitter and select your project folder.
 3. Select **Create channel**. If you have no bots, choose **Add bot**, configure an agent, and reopen **Create channel**.
 4. Name the channel and choose a bot. Check **Lead** and **Work locations and devices**, then select **Save**.
 5. Send "Suggest three scenes for a 30-second video about a neighborhood bookshop on a rainy day." When the bot replies, ask "Write one sentence of narration for the first scene."
@@ -136,6 +136,8 @@ Since v0.6.0, fresh Mac and Windows x64 installations start a local server. The 
 
 A remote client uses one server at a time. Keep the host awake to access running tasks. Optional [computer sync](docs/peer-sync.md) shares existing records, including chats and extracted text, across the entire connected group. Files and running tasks stay on their original computer.
 
+After the first upgrade to independent operation, pair your phones and computers again and review remote access permissions.
+
 Only pair trusted phones using the server's one-time QR code. A paired phone can run commands and delete files without another PIN or passkey prompt. Revoke a lost phone on the server immediately. Review [notification previews](docs/phone-notifications.md#what-apple-and-google-can-see) before sending project details to Apple or Google.
 
 ### Next steps
@@ -144,7 +146,7 @@ The [video engine](packages/video-engine/README.md) renders prepared scenes and 
 
 ### Reports and proposals
 
-Use the [bug form](https://github.com/inho-team/pitter/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
+Use the [bug form](https://github.com/inho-team/pitter-releases/issues/new?template=bug_report.yml) or [propose a feature](https://github.com/inho-team/pitter-releases/issues/new). Remove private data from reports and attachments. External contributors must propose changes in an issue first. Open a pull request only after a maintainer agrees in that issue. See the [contribution guide](docs/contributing.md).
 
 [Plans](docs/superpowers/plans/) record past work. The [review guides](docs/knowledge-lookup.md#review-guides) are checklists. They provide no audit results or legal opinions.
 

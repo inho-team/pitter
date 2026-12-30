@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ServerMessage } from '@pitter/protocol'
 import { TerminalRelay, type Viewer } from '../src/terminals/terminal-relay.js'
-import { fakeOrca } from './fake-orca.js'
+import type { DaemonStreamSink } from '../src/hosts/daemon-connection.js'
 
 function viewer(buffered = 0): Viewer & { got: ServerMessage[]; buffered: number } {
   const v = {
@@ -16,14 +16,26 @@ function viewer(buffered = 0): Viewer & { got: ServerMessage[]; buffered: number
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }))
 afterEach(() => void vi.useRealTimers())
 
-const conn = { endpoint: 'ws://fake' }
-const relayWith = (fake = fakeOrca()) => ({
+function streamsFixture() {
+  const streams: { sink: DaemonStreamSink; closed: boolean }[] = []
+  const openStream = vi.fn(async (_host: string, _id: string, _size: object, sink: DaemonStreamSink) => {
+    const stream = { sink, closed: false, ..._size }
+    streams.push(stream)
+    return {
+      close: () => {
+        stream.closed = true
+      },
+    }
+  })
+  return { streams, openStream }
+}
+const relayWith = (fake = streamsFixture()) => ({
   fake,
-  relay: new TerminalRelay({ deps: fake.deps, connection: () => conn, clientId: 'krill-desktop' }),
+  relay: new TerminalRelay({ openStream: fake.openStream }),
 })
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
-test('two screens share one orca subscription', async () => {
+test('two screens share one daemon subscription', async () => {
   const { fake, relay } = relayWith()
   const a = viewer()
   const b = viewer()
@@ -51,7 +63,7 @@ test('two screens share one orca subscription', async () => {
   ])
 })
 
-test('closes the orca subscription when the last screen leaves', async () => {
+test('closes the daemon subscription when the last screen leaves', async () => {
   const { fake, relay } = relayWith()
   const a = viewer()
   const b = viewer()
@@ -87,18 +99,18 @@ test('cuts a slow screen and tells it slow-client (attaching again gives a new s
   expect(slow.got.at(-3)).toMatchObject({ type: 'terminal.snapshot' })
 })
 
-test('when orca reports the end, passes it on as terminal.ended and cleans up the subscription', async () => {
+test('when daemon reports the end, passes it on as terminal.ended and cleans up the subscription', async () => {
   const { fake, relay } = relayWith()
   const a = viewer()
   await relay.attach(a, 'h', 'term-1', 80, 24)
-  fake.streams[0]!.sink.onEnd({ code: 1006, reason: 'orca restarting' })
+  fake.streams[0]!.sink.onEnd({ code: 1006, reason: 'daemon restarting' })
   await tick()
   expect(a.got.at(-1)).toEqual({
     v: 1,
     type: 'terminal.ended',
     hostId: 'h',
     terminalId: 'term-1',
-    reason: 'closed 1006 orca restarting',
+    reason: 'closed 1006 daemon restarting',
   })
   await relay.attach(a, 'h', 'term-1', 80, 24)
   expect(fake.streams).toHaveLength(2)
@@ -117,12 +129,10 @@ test('when backed-up output passes the limit, subscribes again for the next scre
 })
 
 test('ignores the end notice of a subscription we closed (no ended on the screen, no recheck of the device)', async () => {
-  const fake = fakeOrca()
+  const fake = streamsFixture()
   const ends: string[] = []
   const relay = new TerminalRelay({
-    deps: fake.deps,
-    connection: () => conn,
-    clientId: 'krill-desktop',
+    openStream: fake.openStream,
     onStreamEnd: (h) => ends.push(h),
   })
   const a = viewer()
@@ -140,7 +150,7 @@ test('ignores the end notice of a subscription we closed (no ended on the screen
   expect([...a.got, ...b.got].some((m) => m.type === 'terminal.ended')).toBe(false)
 })
 
-test('when dropping a slow screen leaves no screens, closes the orca subscription and deletes the entry', async () => {
+test('when dropping a slow screen leaves no screens, closes the daemon subscription and deletes the entry', async () => {
   const { fake, relay } = relayWith()
   const slow = viewer()
   await relay.attach(slow, 'h', 'term-1', 80, 24)
@@ -202,7 +212,7 @@ test('when subscribing fails after a reset, tells the watching windows so that t
     b = viewer()
   await relay.attach(a, 'h', 't', 80, 24)
   await relay.attach(b, 'h', 't', 80, 24)
-  vi.spyOn(fake.deps, 'openTerminalStream').mockRejectedValueOnce(new Error('offline'))
+  fake.openStream.mockRejectedValueOnce(new Error('offline'))
   await expect(relay.refresh('h', 't', 'buffer')).rejects.toThrow('offline')
   expect(a.got).toMatchObject([{ type: 'terminal.ended', reason: 'refresh-failed' }])
   expect(b.got).toEqual(a.got)
@@ -232,7 +242,7 @@ test.each(['krill', 'mobile-fit'])('replays %s grid changes between UTF-8 chunks
   expect(fake.streams).toHaveLength(1)
 })
 
-test('a fit reply racing the first Orca snapshot is applied at offset zero', async () => {
+test('a fit reply racing the first daemon snapshot is applied at offset zero', async () => {
   const { fake, relay } = relayWith()
   const a = viewer()
   await relay.attach(a, 'h', 't', 80, 24)

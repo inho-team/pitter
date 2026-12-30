@@ -140,14 +140,3 @@ export async function discardChecked(git: Repository, files: DiscardRequest['fil
   if (both.length) await git.text('restore', '--staged', '--worktree', '--source=' + head, '--', ...both)
   return { kept }
 }
-
-export async function discardPaths(git: Repository, a: { paths: string[]; stagedPaths: string[] }) {
-  const files = await preview(git)
-  const chosen = files.filter((f) => (f.area === 'staged' ? a.stagedPaths.includes(f.path) : a.paths.includes(f.path)))
-  if (
-    a.paths.some((path) => !chosen.some((f) => f.area !== 'staged' && f.path === path)) ||
-    a.stagedPaths.some((path) => !chosen.some((f) => f.area === 'staged' && (f.path === path || f.oldPath === path)))
-  )
-    throw failed()
-  return discardChecked(git, chosen)
-}

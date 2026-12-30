@@ -23,19 +23,19 @@ function excerpt(before: string, after: string) {
   return ['@@ ' + (start + 1) + ' @@', block(a, endA, '-'), block(b, endB, '+')].join('\n')
 }
 
-export function dagEvidence(connect: (hostId: string) => Pick<ProjectPorts, 'git' | 'conn'>) {
+export function dagEvidence(connect: (hostId: string) => Pick<ProjectPorts, 'git'>) {
   return async ({ hostId, worktreeId }: ChannelRef, answer: string) => {
     const files = answer.match(/^DAG_FILES: *(\[.*\]) *$/m)?.[1]
     if (!files) return ''
     try {
       const paths: unknown = JSON.parse(files)
       if (!Array.isArray(paths) || !paths.length) return ''
-      const { conn, git } = connect(hostId)
-      const { changes } = await git.status(conn, worktreeId)
+      const { git } = connect(hostId)
+      const { changes } = await git.status(worktreeId)
       const selected = changes.filter((c) => paths.includes(c.path))
       const parts: string[] = []
       for (const c of selected.slice(0, 4)) {
-        const diff = await git.diff(conn, worktreeId, c.path, c.area === 'staged')
+        const diff = await git.diff(worktreeId, c.path, c.area === 'staged')
         parts.push(
           c.path +
             ' (' +

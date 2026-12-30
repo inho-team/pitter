@@ -1,31 +1,89 @@
-import type { ServerMessage } from '@pitter/protocol'
-import { onTestFinished } from 'vitest'
-import WebSocket from 'ws'
-import { ticketUrl } from './socket-ticket.js'
-import { startTestServer } from './helpers.js'
+import { tmpdir } from 'node:os'
+import { onTestFinished, vi } from 'vitest'
+import type { ClientMessage, ServerMessage } from '@pitter/protocol'
+import { LocalSessions } from '../src/agents/local-session.js'
+import { AgentRelay } from '../src/agents/agent-relay.js'
+import { AgentStatusWatcher } from '../src/agents/agent-status.js'
+import { LocalViews } from '../src/agents/local-views.js'
+import { HeldFiles } from '../src/agents/agent-files.js'
+import type { LocalProvider, ProviderTurn } from '../src/agents/local-provider.js'
+import { TeamsService } from '../src/teams/teams.js'
+import { handleAgent, type AgentWsOptions } from '../src/app/agent-ws.js'
+import { SessionLeases } from '../src/app/session-leases.js'
+import { tempStore } from './temp-store.js'
 
-export async function open(over: Parameters<typeof startTestServer>[0] = {}) {
-  const t = await startTestServer(over)
-  onTestFinished(t.server.close)
-  const res = await fetch(`${t.server.url}/api/v1/hosts`, {
-    method: 'POST',
-    headers: { ...t.auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-  })
-  const hostId = ((await res.json()) as { id: string }).id
-  const ws = new WebSocket(await ticketUrl(`${t.server.url.replace('http', 'ws')}/api/v1/ws`), {
-    headers: { origin: t.server.url },
-  })
+export function screen() {
   const got: ServerMessage[] = []
-  ws.on('message', (m) => got.push(JSON.parse(String(m)) as ServerMessage))
-  await new Promise((r) => ws.once('open', r))
-  const until = async (pred: (m: ServerMessage) => boolean) => {
-    for (let i = 0; i < 100; i++) {
-      const m = got.find(pred)
-      if (m) return m
-      await new Promise((r) => setTimeout(r, 10))
-    }
-    throw new Error(`no message came: ${JSON.stringify(got.map((m) => m.type))}`)
+  return { got, send: (m: ServerMessage) => got.push(m), bufferedAmount: () => 0 }
+}
+
+export const create = {
+  v: 1,
+  type: 'agent.create',
+  hostId: 'h',
+  worktreeId: 'w',
+  agent: 'claude',
+  text: 'start',
+  reqId: 'start',
+} as const
+
+export function open(
+  run?: LocalProvider['run'],
+  router?: AgentWsOptions['hosts']['router'],
+  homes?: AgentWsOptions['homes'],
+  extra?: {
+    terminals?: AgentWsOptions['terminals']
+    providerBusy?: import('../src/agents/local-terminal-access.js').TerminalBusy
+    suggestions?: ConstructorParameters<typeof LocalViews>[1]
+  },
+) {
+  const store = tempStore()
+  const calls = vi.fn(async (t: ProviderTurn) => {
+    t.connected(t.sessionId)
+    t.started('turn-' + calls.mock.calls.length)
+    if (run) await run(t)
+  })
+  const options = {
+    providerBusy: extra?.providerBusy,
+    store,
+    resolve: () => tmpdir(),
+    providers: ['claude', 'codex', 'antigravity'].map((id) => ({
+      id,
+      available: async () => true,
+      run: calls,
+      models: async () =>
+        ['first', 'next'].map((model) => ({ id: model, label: model, isDefault: model === 'first', efforts: [] })),
+    })),
   }
-  return { ...t, ws, got, until, hostId, send: (m: object) => ws.send(JSON.stringify({ v: 1, ...m })) }
+  const sessions = new LocalSessions(options)
+  const local = new LocalViews(sessions, extra?.suggestions)
+  const agents = new AgentRelay({ local })
+  const watcher = new AgentStatusWatcher({ local: sessions })
+  watcher.sync([{ id: 'h', name: 'here', isLocal: true, state: 'connected' }])
+  const leases = new SessionLeases(store, watcher, [])
+  onTestFinished(() => {
+    leases.close()
+    watcher.stopAll()
+    sessions.dispose()
+  })
+  const viewer = screen()
+  const teams = new TeamsService(store)
+  const opts = {
+    leases,
+    terminals: extra?.terminals,
+    ...(homes ? { homes } : {}),
+    watcher,
+    teams,
+    agents,
+    files: new HeldFiles(),
+    hosts: { localProjects: (h: string) => h === 'h', ...(router ? { router } : {}) },
+  }
+  const send = (m: ClientMessage, from = viewer) => handleAgent(opts, from, m, null, () => true)
+  const created = async (message: Extract<ClientMessage, { type: 'agent.create' }> = create) => {
+    await send(message)
+    const result = viewer.got.findLast((m) => m.type === 'agent.created' && m.reqId === message.reqId)
+    if (result?.type !== 'agent.created') throw new Error('Missing chat')
+    return result.sessionId
+  }
+  return { files: opts.files, viewer, agents, sessions, teams, send, created, calls, options, watcher }
 }

@@ -17,7 +17,7 @@ export type Refused = 'count' | 'size' | 'total'
 
 /**
  * Adds chosen files within the limits. Those over are left out, and one reason is reported.
- * The limits are the same as orca's on the computer: 50MB each, 20 at a time, 64MB in total.
+ * The limits are shared with the computer: 50MB each, 20 at a time, 64MB in total.
  */
 export function addPicked(now: Picked[], more: Picked[]): { picked: Picked[]; refused?: Refused } {
   const picked = [...now]

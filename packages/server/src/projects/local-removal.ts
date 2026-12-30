@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { type RemovalCheck, type TidyCandidate } from '@pitter/protocol'
+import { windowsInUse } from './windows-occupancy.js'
 import { Repository } from './local-git-command.js'
 import { paused } from './local-git-status.js'
 import { sha256 } from './git-contents.js'
 import { projectGit, type LocalProjects } from './local-projects.js'
 
-async function inUse(path: string) {
-  if (process.platform === 'win32') return true
+export async function inUse(path: string) {
+  if (process.platform === 'win32') return windowsInUse(path)
   try {
     await promisify(execFile)('lsof', ['-nP', '-t', '+D', path], { timeout: 10000 })
     return true
@@ -24,10 +25,9 @@ async function unchecked(path: string, head: string) {
   return (await paused(await Repository.at(path), head)).run !== null
 }
 
-export async function localCheck(projects: LocalProjects, id: string, active: boolean) {
-  const tree = await projects.checkout(id)
-  const status = await projectGit(
-    tree.path,
+export function localStatus(path: string) {
+  return projectGit(
+    path,
     'status',
     '--porcelain=v1',
     '-z',
@@ -35,9 +35,16 @@ export async function localCheck(projects: LocalProjects, id: string, active: bo
     '--untracked-files=all',
     '--ignore-submodules=none',
   )
+}
+
+export async function localCheck(projects: LocalProjects, id: string, active: boolean, terminals = 0) {
+  const tree = await projects.checkout(id)
+  const status = await localStatus(tree.path)
   const files = status.split('\0').filter(Boolean)
   const ignored = files.filter((f) => f.startsWith('!! ')).map((f) => f.slice(3))
-  const busy = active || (!status && ((await unchecked(tree.path, tree.head)) || (await inUse(tree.path))))
+  const blocked = active || terminals > 0 || (!status && (await unchecked(tree.path, tree.head)))
+  const occupied = !blocked && !status && (await inUse(tree.path))
+  const busy = blocked || occupied
   const check: RemovalCheck = {
     name: tree.displayName ?? tree.branch,
     branch: tree.branch || null,
@@ -53,10 +60,10 @@ export async function localCheck(projects: LocalProjects, id: string, active: bo
       tree.created.name === tree.branch &&
       !busy,
     sessions: active ? 1 : 0,
-    terminals: 0,
-    token: sha256(JSON.stringify([tree, status, busy])),
+    terminals,
+    token: sha256(JSON.stringify([tree, status, busy, terminals])),
   }
-  return { check, tree, safe: check.complete && !status }
+  return { check, tree, occupied, safe: check.complete && !status }
 }
 
 export async function isMerged(path: string, head: string, base: string) {
@@ -71,7 +78,7 @@ export async function mergedLocal(projects: LocalProjects) {
   const result: TidyCandidate[] = []
   for (const w of worktrees) {
     const repo = repos.find((r) => r.id === w.repoId)
-    if (!repo || !w.created || w.isMain || w.locked || w.pinned || !w.branch) continue
+    if (!repo || repo.hidden || !w.created || w.isMain || w.locked || w.pinned || !w.branch) continue
     if ((await isMerged(w.path, w.head, w.created.baseBranch)) && (await localCheck(projects, w.id, false)).safe)
       result.push({ worktreeId: w.id, repo: repo.name, name: w.displayName ?? w.branch, branch: w.branch })
   }

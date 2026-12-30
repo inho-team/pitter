@@ -187,9 +187,12 @@ export type GameSceneNode = z.infer<typeof GameSceneNode>
 export type GameAssetPatch = z.infer<typeof GameAssetPatch>
 export type GameAssetDiff = z.infer<typeof GameAssetDiff>
 
+const asset = path.regex(/^Assets\/[^\\]+\.(cs|json|asmdef|txt)$/)
 export const GameCommand = z.discriminatedUnion('action', [
   UnityTransform,
   UnitySceneCommand,
+  z.strictObject({ action: z.literal('readAsset'), path, asset }),
+  z.strictObject({ action: z.literal('patchAsset'), path, asset, patch: GameAssetPatch }),
   z.strictObject({ action: z.enum(['detect', 'status', 'compile', 'console', 'shot', 'hierarchy']), path }),
   z.strictObject({ action: z.literal('play'), path, mode: z.enum(['enter', 'exit']) }),
   z.strictObject({ action: z.literal('test'), path, platform: GameTestPlatform }),

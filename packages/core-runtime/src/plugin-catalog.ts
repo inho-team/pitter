@@ -6,7 +6,7 @@ const version = z.string().regex(/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/)
 const release = z.object({
   name: z.string().optional(),
   version,
-  minimumOrca: version,
+  minimumPitter: version,
   commit: z.string().regex(/^[a-f0-9]{40}$/),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/),
   execution: z.string().min(1),
@@ -30,7 +30,7 @@ const legacy = listing.transform((data) => ({ ...data, releases: [] }))
 const published = listing.extend({ releases: z.array(release).min(1) })
 export type PluginListing = Omit<z.infer<typeof listing>, 'source'> &
   Pick<z.infer<typeof release>, 'fileTypes' | 'editorFileTypes' | 'types'> &
-  Partial<Pick<z.infer<typeof release>, 'name' | 'version' | 'minimumOrca' | 'execution'>>
+  Partial<Pick<z.infer<typeof release>, 'name' | 'version' | 'minimumPitter' | 'execution'>>
 
 // Local previews do not carry installation instructions or download locations.
 export function readListings(raw: unknown): PluginListing[] {
@@ -49,14 +49,14 @@ export function readListings(raw: unknown): PluginListing[] {
     }
     if (categories.includes('skills')) continue
     const latest = result.data.releases[0]
-    const { name, version, minimumOrca, execution, fileTypes = [], editorFileTypes = [], types = [] } = latest ?? {}
+    const { name, version, minimumPitter, execution, fileTypes = [], editorFileTypes = [], types = [] } = latest ?? {}
     found.set(id, {
       id,
       description,
       categories,
       name,
       version,
-      minimumOrca,
+      minimumPitter,
       execution,
       fileTypes,
       editorFileTypes,
@@ -98,7 +98,8 @@ export const suggestionRules = {
   },
   blockedKeys(raw: unknown) {
     const list = revocations.parse(raw)
-    if (Date.parse(list.generatedAt) > Date.now() + 300000) throw Error('Invalid revocation date')
+    const age = Date.now() - Date.parse(list.generatedAt)
+    if (age < -300000 || age > 90 * 86400000) throw Error('Invalid revocation date')
     return list.plugins.map((row) => row.pluginKey)
   },
 }

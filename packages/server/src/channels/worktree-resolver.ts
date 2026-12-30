@@ -7,13 +7,10 @@ import {
   type Team,
 } from '@pitter/protocol'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { randomUUID } from 'node:crypto'
 
 export type Inventory = {
-  hosts: Pick<HostsService, 'summaries' | 'worktrees' | 'connection'> & Partial<Pick<HostsService, 'localProjects'>>
-  base: OrcaDeps['defaultBaseRef']
-  create: OrcaDeps['createWorktree']
+  hosts: Pick<HostsService, 'summaries' | 'worktrees' | 'localProjects'>
 }
 
 export function preferences(o: { teams: () => Team[] }, data: ChannelSnapshot, r: ChannelRun, w?: Workflow) {
@@ -30,7 +27,7 @@ export function preferences(o: { teams: () => Team[] }, data: ChannelSnapshot, r
   )
 }
 
-const missing = () => new ChannelError('Choose a worktree to run in.')
+const missing = () => new ChannelError('Choose a project folder.')
 // A missing default can only be skipped when the host returned a complete inventory.
 async function existingDefault(hosts: Inventory['hosts'], defaults: ChannelRef[]) {
   const lists = new Map<string, Awaited<ReturnType<typeof hosts.worktrees>>>()
@@ -83,7 +80,7 @@ async function resolveSource(
   const candidates = repos.filter((x) => !x.folderOnly && !x.hidden && (!from || x.id === from.repoId))
   const repo = candidates[0]
   if (!repo || candidates.length !== 1 || truncated) throw missing()
-  const baseBranch = repo.worktreeBaseRef || (await defaultBranch(inventory, hostId, repo.id))
+  const baseBranch = repo.worktreeBaseRef
   if (!baseBranch) throw missing()
   const root = 'chat-' + run.id.replace(/[^a-z0-9-]/gi, '').slice(0, 8) + '-' + new Date().toISOString().slice(0, 10)
   let name = root
@@ -99,24 +96,18 @@ async function resolveSource(
   save()
   const { repoId, name: branch, baseBranch: base, requestId } = request
   const args = { repoId, name: branch, baseBranch: base, requestId, setup: 'skip' as const, replay }
-  const made = await createBranch(inventory, hostId, args)
+  const projects = hosts.localProjects(hostId)
+  if (!projects) throw missing()
+  const made = await projects.create(args).catch(() => {
+    throw new ChannelError(
+      'Could not confirm whether the new folder was created. Check the project folders before trying again.',
+    )
+  })
   if (made.baseChanged) throw missing()
-  return { hostId, worktreeId: 'worktreeId' in made ? made.worktreeId : made.id }
+  return { hostId, worktreeId: made.worktreeId }
 }
 
 function singleHost(hosts: Inventory['hosts']) {
   const connected = hosts.summaries().filter((h) => h.state === 'connected')
   return connected.length === 1 ? connected[0]?.id : undefined
-}
-
-async function defaultBranch({ hosts, base }: Inventory, hostId: string, repoId: string) {
-  if (hosts.localProjects?.(hostId)) return null
-  return base(hosts.connection(hostId), repoId).catch(() => null)
-}
-
-async function createBranch({ hosts, create }: Inventory, hostId: string, args: Parameters<Inventory['create']>[1]) {
-  const local = hosts.localProjects?.(hostId)
-  return (local ? local.create(args) : create(hosts.connection(hostId), args)).catch(() => {
-    throw new ChannelError('Worktree creation could not be confirmed. Check the worktree list before retrying.')
-  })
 }

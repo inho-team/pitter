@@ -1,4 +1,4 @@
-import { DEFAULT_SKIN, isSkin, SKIN_NAMES, SKINS } from '@pitter/protocol'
+import { isSkin, SKIN_NAMES, SKINS } from '@pitter/protocol'
 import {
   Check,
   ChevronDown,
@@ -20,6 +20,12 @@ import './demo-shell.css'
 
 const en: typeof ko = {
   demo: 'Pitter demo',
+  intro: 'Chat with AI in Pitter to get help with software and video projects.',
+  complete: 'Your video caption is saved as a draft.',
+  skipped: 'You skipped saving the draft.',
+  more: 'Show developer view',
+  focus: 'Show chat only',
+  questions: 'Next, answer questions',
   sample: 'You’re exploring sample data.',
   choose: 'Choose a scenario',
   search: 'Search scenarios',
@@ -29,6 +35,8 @@ const en: typeof ko = {
   next: 'Next scenario',
   desktop: 'Desktop',
   mobile: 'Mobile web',
+  mobileView: 'Showing this scenario on a phone.',
+  desktopView: 'Showing this scenario on a computer.',
   light: 'Switch to light mode',
   dark: 'Switch to dark mode',
   skin: 'Skin',
@@ -60,7 +68,7 @@ function readView(): View {
   const lang = p.get('lang')
   return {
     item,
-    skin: isSkin(skin) ? skin : DEFAULT_SKIN,
+    skin: isSkin(skin) ? skin : 'navy',
     viewport:
       viewport === 'mobile' || viewport === 'desktop' ? viewport : window.innerWidth <= 700 ? 'mobile' : item.viewport,
     theme: p.get('theme') === 'light' ? 'light' : 'dark',
@@ -87,7 +95,16 @@ function frameUrl({ item, viewport, lang, theme, skin }: View) {
   return path + '?' + query.toString()
 }
 
-function Preview({ view }: { view: View }) {
+function Preview({ view, next }: { view: View; next: () => void }) {
+  const tour = view.item.key === 'tour'
+  const t = view.lang === 'ko' ? ko : en
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [decision, setDecision] = useState<boolean>()
+  const [expanded, setExpanded] = useState(false)
+  function changeView() {
+    frame.current?.contentDocument?.documentElement.classList.toggle('tour-focus', expanded)
+    setExpanded(!expanded)
+  }
   const stage = useRef<HTMLDivElement>(null)
   const [width, height] = view.viewport === 'mobile' ? ([390, 844] as const) : ([1440, 900] as const)
   const src = frameUrl(view)
@@ -95,24 +112,61 @@ function Preview({ view }: { view: View }) {
   useLayoutEffect(() => {
     const node = stage.current!
     if (typeof ResizeObserver === 'undefined') return
-    const resize = () => setScale(Math.min(1, node.clientWidth / width, node.clientHeight / height))
+    const resize = () =>
+      setScale(
+        view.viewport === 'mobile' && window.innerWidth <= 700
+          ? 1
+          : Math.min(1, node.clientWidth / width, node.clientHeight / height),
+      )
     const observer = new ResizeObserver(resize)
     observer.observe(node)
     resize()
     return () => observer.disconnect()
-  }, [width, height])
+  }, [width, height, view.viewport])
   return (
-    <div className="demo-stage" ref={stage}>
-      <iframe
-        key={src}
-        data-testid="demo-frame"
-        title={view.item.title[view.lang]}
-        src={src}
-        width={width}
-        height={height}
-        style={{ transform: 'translate(-50%, -50%) scale(' + scale + ')' }}
-      />
-    </div>
+    <>
+      {tour && (
+        <div className="demo-caption demo-tour">
+          <div>
+            <strong>{t.intro}</strong>
+            <div role="status">
+              {decision === undefined
+                ? '1 / 2 · ' + view.item.description[view.lang]
+                : '2 / 2 · ' + (decision ? t.complete : t.skipped)}
+            </div>
+          </div>
+          <button className="tour-switch" aria-pressed={expanded} onClick={changeView}>
+            {expanded ? t.focus : t.more}
+          </button>
+          {decision !== undefined && (
+            <button className="tour-next" onClick={next}>
+              {t.questions} →
+            </button>
+          )}
+        </div>
+      )}
+      <div className="demo-stage" ref={stage}>
+        <iframe
+          data-viewport={view.viewport}
+          ref={frame}
+          onLoad={({ currentTarget }) => {
+            if (!tour) return
+            setDecision(undefined)
+            setExpanded(false)
+            currentTarget.contentWindow?.addEventListener('demo-decision', (e) =>
+              setDecision((e as CustomEvent<boolean>).detail),
+            )
+          }}
+          key={src}
+          data-testid="demo-frame"
+          title={view.item.title[view.lang]}
+          src={src}
+          width={width}
+          height={height}
+          style={{ transform: 'translate(-50%, -50%) scale(' + scale + ')' }}
+        />
+      </div>
+    </>
   )
 }
 
@@ -278,7 +332,7 @@ function Display({ view, update }: { view: View; update: (patch: Partial<View>) 
 
 export function DemoShell() {
   const [view, setView] = useState(readView)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 700)
   const { item, lang, theme, skin } = view
   const t = lang === 'ko' ? ko : en
   const index = scenarios.indexOf(item)
@@ -334,20 +388,21 @@ export function DemoShell() {
           title={toggle}
           onClick={() => setCollapsed(!collapsed)}
         >
+          <span>{toggle}</span>
           {collapsed ? <ChevronDown /> : <ChevronUp />}
         </button>
       </header>
-      {!collapsed && (
+      {item.key !== 'tour' && (
         <div className="demo-caption" aria-live="polite" aria-atomic="true">
           <strong>
             {index + 1} / {scenarios.length} · {item.group[lang]}
           </strong>
-          <span>{item.description[lang]}</span>
+          <span>{collapsed ? item.title[lang] : item.description[lang]}</span>
         </div>
       )}
-      <Preview view={view} />
+      <Preview key={frameUrl(view)} view={view} next={() => choose(scenarios.find((s) => s.key === 'questions')!)} />
       <footer className="demo-meta">
-        <span>{view.viewport === 'mobile' ? t.mobile + ' · 390 × 844' : t.desktop + ' · 1440 × 900'}</span>
+        <span aria-live="polite">{view.viewport === 'mobile' ? t.mobileView : t.desktopView}</span>
         <span>
           {sha ? t.build + ' ' + sha.slice(0, 9) : t.local}{' '}
           {built && <time dateTime={built}>{built.slice(0, 16).replace('T', ' ')} UTC</time>}

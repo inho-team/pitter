@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DesktopApp } from '../src/App.js'
 import { AgentPane } from '../src/agent/AgentPane.js'
@@ -60,13 +60,13 @@ test('advanced mode on a legacy host keeps the shortcut and terminal launch pref
   expect(fake.sent.at(-1)).toMatchObject({ type: 'agent.startTerminal', agent: 'codex', worktreeId: 'wt-main' })
 })
 
-async function chat(localChat?: true) {
+async function chat(localChat?: true, agent = 'claude') {
   const hosts = [connectedHost({ localChat })]
   const fake = fakeClient({ hosts, trees: { h1: sampleTree } })
   fake.client.tickets.delegation = vi.fn()
   const store = createPitterStore(fake.client)
   store.start()
-  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary()], available: ['claude'] })
+  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary({ agent })], available: [agent] })
   store.attachAgent('h1', 's1')
   const tab = store.get().tabs[0] as AgentTab
   render(
@@ -90,15 +90,15 @@ async function chat(localChat?: true) {
       }),
     )
   snapshot(false)
-  return { fake, snapshot, actions: tabMenuItems(store, tab, (key) => key).map((m) => m.label) }
+  return { fake, snapshot, store, tab, actions: tabMenuItems(store, tab, (key) => key).map((m) => m.label) }
 }
 
-test('local chat hides unsupported mobile actions and keeps the draft while the agent works', async () => {
+test('local chat offers delegation and handoff while preserving drafts during a turn', async () => {
   const { fake, snapshot, actions } = await chat(true)
-  expect(actions).toEqual(['tabs.closeSession'])
-  expect(fake.client.tickets.delegation).not.toHaveBeenCalled()
+  expect(actions).toEqual(['tabs.openInTerminal', 'tabs.closeSession'])
+  expect(fake.client.tickets.delegation).toHaveBeenCalledWith('h1', 's1', undefined, true)
   for (const label of ['Fork in terminal', 'Automatic delegation', 'Hand off to agent'])
-    expect(screen.queryByText(label)).toBeNull()
+    expect(screen.getByText(label)).toBeTruthy()
   snapshot(true)
   const box = screen.getByRole('textbox')
   fireEvent.change(box, { target: { value: 'Next' } })
@@ -127,6 +127,84 @@ test('a local session with a queue accepts a follow-up without interrupting the 
   expect(fake.sent.at(-1)).not.toHaveProperty('immediate')
 })
 
+test.each(['claude', 'codex'])('only an idle attached %s chat can continue or fork in a terminal', async (agent) => {
+  const { fake, snapshot, store, tab } = await chat(true, agent)
+  const open = () => tabMenuItems(store, tab, (k) => k).find((m) => m.label === 'tabs.openInTerminal')!
+  expect(open().disabled).toBe(false)
+  snapshot(true)
+  expect(open().disabled).toBe(true)
+  expect(screen.queryByText('Fork in terminal')).toBeNull()
+  snapshot(false)
+  fireEvent.click(screen.getByText('Fork in terminal'))
+  const fork = fake.sent.at(-1)
+  if (fork?.type !== 'agent.forkTerminal') throw Error('Missing fork')
+  await act(async () =>
+    fake.emit({ v: 1, type: 'agent.terminalOpened', reqId: fork.reqId, hostId: 'h1', terminalId: 'forked' }),
+  )
+  expect(store.get().tabs.at(-1)).toMatchObject({ kind: 'terminal', panes: [{ terminalId: 'forked' }] })
+  act(() => {
+    open().run()
+  })
+  expect(fake.sent.at(-1)).toMatchObject({ type: 'agent.terminal', sessionId: 's1' })
+})
+
+test('local providers without terminal resume do not offer it', async () => {
+  const { actions } = await chat(true, 'antigravity')
+  expect(actions).toEqual(['tabs.closeSession'])
+  expect(screen.queryByText('Fork in terminal')).toBeNull()
+})
+
+test('local questions send the current revision and follow-up suggestions stay editable', async () => {
+  const { fake } = await chat(true)
+  expect(fake.sent).toContainEqual(expect.objectContaining({ type: 'agent.attach', promptSuggestions: true }))
+  const ref = { v: 1, hostId: 'h1', sessionId: 's1' } as const
+  act(() =>
+    fake.emit({
+      ...ref,
+      type: 'agent.items',
+      removed: [],
+      items: [
+        {
+          kind: 'question',
+          id: 'ask',
+          revision: 4,
+          ask: {
+            state: 'pending',
+            questions: [
+              {
+                id: 'q',
+                text: 'Pick a color',
+                multi: false,
+                skippable: false,
+                options: [{ id: 'blue', label: 'Blue' }],
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  )
+  fireEvent.click(screen.getByText('Blue'))
+  expect(fake.sent.some((m) => m.type === 'agent.answer')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+  const sent = fake.sent.at(-1)
+  if (sent?.type !== 'agent.answer') throw Error('Missing answer')
+  expect(sent).toMatchObject({ itemId: 'ask', revision: 4, answers: [{ questionId: 'q', optionIds: ['blue'] }] })
+  await act(async () => {
+    fake.emit({ v: 1, type: 'agent.done', reqId: sent.reqId })
+    fake.emit({
+      ...ref,
+      type: 'agent.items',
+      items: [],
+      removed: ['ask'],
+      promptSuggestion: { id: 'next', text: 'Review changes' },
+    })
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Accept suggestion, Review changes' }))
+  expect(screen.getByRole('textbox')).toHaveProperty('value', 'Review changes')
+  expect(fake.sent.some((m) => m.type === 'agent.send')).toBe(false)
+})
+
 test.each(['darwin', 'win32'] as const)(
   'the %s setup guide uses live local providers and the desktop folder picker',
   async (platform) => {
@@ -148,7 +226,14 @@ test.each(['darwin', 'win32'] as const)(
       act(() => fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [], available: ids }))
     available([])
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Start a local chat' }).disabled).toBe(true)
-    available(['claude', 'codex', 'antigravity'])
+    expect(screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Setup progress' }).value).toBe(0)
+    const refresh = vi.fn(async () => {
+      available(['claude', 'codex', 'antigravity'])
+    })
+    fake.client.recheckAgents = refresh
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith('h1'))
+    expect(screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Setup progress' }).value).toBe(1)
     expect(screen.getByText(/Claude Code, Codex, Antigravity/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Start a local chat' }))
     expect(openLocalProject).toHaveBeenCalledOnce()

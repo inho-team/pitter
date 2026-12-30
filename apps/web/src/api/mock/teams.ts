@@ -11,7 +11,19 @@ import {
   type WorkflowsSnapshot,
 } from '@pitter/protocol'
 
-export function mockTickets(): Ticket[] {
+const koreanTickets: Record<number, [string, string]> = {
+  40: ['0.3.1 변경 사항과 기기별 설치 결과 정리', '배포'],
+  42: ['중복된 패키지 의존성 정리', '화면'],
+  44: ['Windows에서 동시 작업 수 확인', 'Windows'],
+  41: ['화면별 미확인 항목 점검', '화면'],
+  45: ['편집기에서 전체 검색과 바꾸기 확인', '편집기'],
+  46: ['위키 변경 내역과 묶음 정리', '위키'],
+  43: ['데스크톱 검사 결과 검토', '화면'],
+  37: ['하위 폴더에서 MSVC 실행 파일 찾기', 'Windows'],
+  38: ['데스크톱 검사 결과 기록', '화면'],
+}
+
+export function mockTickets(lang: 'ko' | 'en' = 'en'): Ticket[] {
   const k = (
     number: number,
     title: string,
@@ -23,9 +35,9 @@ export function mockTickets(): Ticket[] {
   ): Ticket => ({
     id: `k${number}`,
     number,
-    title,
+    title: lang === 'ko' ? (koreanTickets[number]?.[0] ?? title) : title,
     body: '',
-    tag,
+    tag: lang === 'ko' ? (koreanTickets[number]?.[1] ?? tag) : tag,
     status,
     assigneeId,
     link,
@@ -47,7 +59,7 @@ export function mockTickets(): Ticket[] {
 }
 
 /** 시안 2.3절 팀·팀원. 서하·도윤은 위 세션에 묶는다. */
-export function mockTeams(): TeamsSnapshot {
+export function mockTeams(lang?: 'ko' | 'en'): TeamsSnapshot {
   const p = DEFAULT_PERSONALITY
   const m = (
     id: string,
@@ -68,16 +80,36 @@ export function mockTeams(): TeamsSnapshot {
     ...extra,
   })
   const members = [
-    m('m1', '서하', '#D0694A', 'Release manager', 'claude', {
-      session: { hostId: 'mac', worktreeId: 'k-1', sessionId: 'a1' },
-    }),
-    m('m2', '태오', '#4B76D1', 'Build engineer', 'claude'),
-    m('m3', '하린', '#348F63', 'QA', 'antigravity'),
-    m('m4', '민재', '#8455C9', 'Backend developer', 'claude'),
-    m('m5', '도윤', '#5B6675', 'Windows engineer', 'codex', {
-      session: { hostId: 'mini', worktreeId: 's-main', sessionId: 'a2' },
-    }),
-    m('m6', '지안', '#B8507A', 'Docs reviewer', 'claude'),
+    m(
+      'm1',
+      lang === 'en' ? 'Seoha' : '서하',
+      '#D0694A',
+      lang === 'ko' ? '릴리스 매니저' : 'Release manager',
+      'claude',
+      {
+        session: { hostId: 'mac', worktreeId: 'k-1', sessionId: 'a1' },
+      },
+    ),
+    m('m2', lang === 'en' ? 'Taeo' : '태오', '#4B76D1', lang === 'ko' ? '빌드 엔지니어' : 'Build engineer', 'claude'),
+    m('m3', lang === 'en' ? 'Harin' : '하린', '#348F63', lang === 'ko' ? '품질 관리' : 'QA', 'antigravity'),
+    m(
+      'm4',
+      lang === 'en' ? 'Minjae' : '민재',
+      '#8455C9',
+      lang === 'ko' ? '백엔드 개발자' : 'Backend developer',
+      'claude',
+    ),
+    m(
+      'm5',
+      lang === 'en' ? 'Doyun' : '도윤',
+      '#5B6675',
+      lang === 'ko' ? 'Windows 엔지니어' : 'Windows engineer',
+      'codex',
+      {
+        session: { hostId: 'mini', worktreeId: 's-main', sessionId: 'a2' },
+      },
+    ),
+    m('m6', lang === 'en' ? 'Jian' : '지안', '#B8507A', lang === 'ko' ? '문서 검토자' : 'Docs reviewer', 'claude'),
   ]
   const t = (id: string, name: string, color: Team['color'], memberIds: string[], leadId: string): Team => ({
     id,

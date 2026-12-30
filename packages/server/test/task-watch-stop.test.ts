@@ -1,6 +1,5 @@
-import { type WaitResult } from '../src/orca/client.js'
 import { expect, test } from 'vitest'
-import { done, saved, setup } from './task-watch-fixture.js'
+import { saved, setup } from './task-watch-fixture.js'
 
 /** When a stop is sent, the chat that took the work becomes what after says. */
 const halting = (t: ReturnType<typeof setup>, after: () => void = () => t.set({ status: 'idle' })) => {
@@ -16,8 +15,8 @@ const halting = (t: ReturnType<typeof setup>, after: () => void = () => t.set({ 
     )
   return { cancels, halt }
 }
-const cancelled: WaitResult = { status: 'done', outcome: 'cancellation', shared: false }
-const running: WaitResult = { status: 'timed_out', stage: 'turn_running' }
+const cancelled = 'canceled'
+const running = 'turn_running'
 
 test('stop: marks it stopped once the stop is sent and it is seen idle, and makes no news of failure', async () => {
   const t = setup()
@@ -33,7 +32,7 @@ test('stop: marks it stopped once the stop is sent and it is seen idle, and make
 
 test('stop: a chat that stopped at once and left the list also counts as stopped when it is open nowhere', async () => {
   const t = setup()
-  t.w.turn = { status: 'unproven', reason: 'unattributed' }
+  t.w.turn = 'uncertain'
   const h = halting(t, () => void (t.w.open.mini = []))
   expect(await h.halt()).toEqual({ outcome: 'halted', queued: false })
   expect(t.get().state).toBe('halted')
@@ -53,7 +52,7 @@ test('stop: even if the state remains, it is stopped when the turn of the last t
 
 test('stop: tells about texts left waiting', async () => {
   const t = setup()
-  t.w.turn = { status: 'timed_out', stage: 'queued' }
+  t.w.turn = 'queued'
   expect(await halting(t).halt()).toEqual({ outcome: 'halted', queued: true })
 })
 
@@ -63,7 +62,6 @@ test('stop: stays as is when it cannot be confirmed, and decides as usual after 
   const h = halting(t, () => undefined)
   expect(await h.halt(0)).toEqual({ outcome: 'unconfirmed', queued: false })
   expect(t.get().state).toBe('working')
-  t.w.turn = done
   t.finish('pitter: 끝냄')
   await t.sweep()
   expect(t.get().state).toBe('done')

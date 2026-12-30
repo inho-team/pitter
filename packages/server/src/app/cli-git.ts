@@ -1,3 +1,4 @@
+import { mountArchive } from './cli-archive.js'
 import { mountProjectCli } from '../cli/cli-projects.js'
 import { mountAgentUsage } from './cli-usage.js'
 import { localGameCli } from '../game/game-routes.js'
@@ -25,7 +26,7 @@ const checks = z.strictObject({ host: z.string(), input: ReviewChecksRequest, wa
 export function localCli(
   cli: CliServices,
   token: string,
-  { hosts, deps, prWatch, watcher }: ReviewDeps & { watcher?: { ready(host: string): boolean } },
+  { hosts, prWatch }: ReviewDeps,
   worktrees: WorktreeService,
   forwards?: Forwards,
   kibitzer?: Kibitzer,
@@ -34,12 +35,14 @@ export function localCli(
     game,
     approveLocalProject,
   }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject'> = {},
+  store?: import('../storage/store.js').Store,
 ) {
   const app = new Hono()
   if (game) app.route('/', localGameCli(game, token))
   else localGame(app, token, cli.approvals, log)
-  const reviews = new ReviewService(hosts, deps)
+  const reviews = new ReviewService(hosts)
   for (const path of [
+    '/archive/*',
     '/export',
     '/agent-usage',
     '/git/*',
@@ -55,17 +58,18 @@ export function localCli(
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  if (store) mountArchive(app, store, hosts)
   app.get('/export', (c) => {
     c.header('Cache-Control', 'no-store')
     c.header('Content-Type', 'application/x-ndjson')
     return stream(c, async (out) => {
-      for await (const line of hosts.archive(c.req.raw.signal, (host) => watcher?.ready(host) === true)) {
+      for await (const line of hosts.archive(c.req.raw.signal)) {
         if (out.aborted) break
         await out.write(line)
       }
     })
   })
-  if (deps.disabled) mountProjectCli(app, hosts, approveLocalProject)
+  mountProjectCli(app, hosts, approveLocalProject)
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
   if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
@@ -84,11 +88,11 @@ export function localCli(
   app.get('/git/merged', async (c) => c.json(await worktrees.merged(id.parse(c.req.query('host')))))
   app.post('/git/sweep', async (c) =>
     c.json(
-      await sweep(hosts, worktrees, Sweep.parse(await c.req.json()), undefined, async (workspace, impact) => {
+      await sweep(hosts, worktrees, Sweep.parse(await c.req.json()), async (workspace, impact) => {
         return (
           (await cli.approvals?.wait({
             operation: 'worktree.delete',
-            summary: 'Delete worktree and branch',
+            summary: 'Delete worktree',
             target: workspace.worktreeId,
             workspace,
             impact,
@@ -104,7 +108,7 @@ export function localCli(
   })
   app.post('/git/status', async (c) => {
     const a = place.parse(await c.req.json())
-    return c.json(await reviews.status(a.host, a.worktree, true))
+    return c.json(await reviews.status(a.host, a.worktree))
   })
   app.post('/git/review', async (c) => {
     const a = create.parse(await c.req.json())
@@ -141,7 +145,7 @@ export function localCli(
         signal.addEventListener('abort', done, { once: true })
         if (signal.aborted) done()
       })
-    return c.json({ checks: await reviews.checks(a.host, a.input, true) })
+    return c.json({ checks: await reviews.checks(a.host, a.input) })
   })
   app.route(
     '/',

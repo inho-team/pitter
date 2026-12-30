@@ -14,7 +14,7 @@ export type Grant = {
   /** Value used to launch an app that is not running. */
   launch?: string
   used: number
-  intervention?: symbol
+  intervention: AbortController
   busy: number
   live: boolean
   /** Elements last read per window (number → kind and name). Used to show on the card what will be pressed. */
@@ -43,7 +43,7 @@ export async function reviewAction(
     target,
     summary: q.action.kind,
     impact: JSON.stringify(q.action),
-    signal,
+    signal: AbortSignal.any([signal, g.intervention.signal]),
     inspect,
   })
   if (state !== 'approved' || !g.live) throw new LookupError(403, 'Approval required.')

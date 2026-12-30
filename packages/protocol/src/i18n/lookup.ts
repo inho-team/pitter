@@ -13,7 +13,9 @@ type Options = {
 const SLOT = /\{\d+\*?\}/g
 const MAX_DEPTH = 4
 /** One or two words without a full stop, such as `not verified`. Too common to be taken for a whole message. */
-const isFragment = (en: string) => en.search(SLOT) < 0 && !/[.?!]$/.test(en) && en.split(' ').length <= 2
+// The approval endpoint sends this two-word error as the entire message.
+const isFragment = (en: string) =>
+  en !== 'Approval unavailable' && en.search(SLOT) < 0 && !/[.?!]$/.test(en) && en.split(' ').length <= 2
 
 function template([en, ko]: Row): Template {
   const parts = en.split(SLOT)
@@ -50,14 +52,13 @@ function argsOf({ parts, nested }: Template, text: string): string[] | undefined
 
 /** What the server puts in front of a message. The name in front stays as it is. */
 const PREFIXES = [
-  // The orca method, and the code when orca gave one: `git.discard: unsupported: …`.
+  // The device operation and its optional error code: `git.discard: unsupported: …`.
   /^([a-z]\w*\.[\w.]+: (?:[a-z]\w*: )?)([\s\S]+)$/,
   // The workflow step that failed: `Review(node-1): …`.
   /^(.{0,200}?\([\w-]+\): )([\s\S]+)$/,
   // An error thrown in the desktop app. Electron adds the name of the channel.
   /^(Error invoking remote method '[^']*': (?:\w*Error: )?)([\s\S]+)$/,
 ]
-const BAD_SHAPE = /^([a-z]\w*\.[\w.]+: )unexpected orca response format: ([\s\S]+)$/
 
 /** Finds the Korean for a whole message in the rows. Gives undefined when the message is not one of them. */
 export function koreanLookup(
@@ -103,8 +104,6 @@ export function koreanLookup(
   }
 
   function prefixed(text: string, depth: number): string | undefined {
-    const bad = BAD_SHAPE.exec(text)
-    if (bad) return `${bad[1]}orca 응답 형식이 예상과 다르다: ${find(bad[2]!, depth + 1) ?? bad[2]}`
     for (const p of [...PREFIXES, ...prefixes]) {
       const m = p.exec(text)
       const ko = m && find(m[2]!, depth + 1)

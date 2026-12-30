@@ -147,7 +147,7 @@ function MoreActions({ model }: { model: GitPanelBodyModel }) {
           </button>
           <CheckpointButton client={client} at={worktree} phone={!!touch} refresh={git.refresh} />
           <UnavailableActions t={t} />
-          <label title={t('git.notInOrca')} style={{ fontSize: 11.5, color: 'var(--muted)', padding: 6 }}>
+          <label title={t('git.unavailable')} style={{ fontSize: 11.5, color: 'var(--muted)', padding: 6 }}>
             <input type="checkbox" disabled />
             {t('git.amend')}
           </label>
@@ -159,7 +159,7 @@ function MoreActions({ model }: { model: GitPanelBodyModel }) {
 
 function UnavailableActions({ t }: { t: Translate }) {
   return (['git.stash', 'git.popStash', 'git.merge', 'git.rebase'] as const).map((k) => (
-    <button key={k} className="ui-btn small" disabled title={t('git.notInOrca')}>
+    <button key={k} className="ui-btn small" disabled title={t('git.unavailable')}>
       {t(k)}
     </button>
   ))

@@ -153,7 +153,11 @@ export function DaemonLink({
       )}
       {step === 'confirm' && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <span style={note}>{t(daemon?.terminals === false ? 'daemonLink.confirmScreen' : 'daemonLink.confirm')}</span>
+          <span style={note}>
+            {host.isLocal
+              ? t(daemon?.terminals === false ? 'daemonLink.confirmScreen' : 'daemonLink.confirm')
+              : t('daemonLink.disconnectComputer', { name: host.name })}
+          </span>
           <ActionButton size="small" disabled={busy} onClick={() => void run(() => api.unlink(host.id))}>
             {t('daemonLink.confirmYes')}
           </ActionButton>
@@ -182,5 +186,92 @@ function updateHint(daemon: HostSummary['daemon'], available: boolean, t: Return
       {daemon?.update === 'manual' && <span style={note}>{t('daemonLink.updateManual')}</span>}
       {daemon?.update === 'app_older' && <span style={note}>{t('daemonLink.appOlder')}</span>}
     </>
+  )
+}
+
+export function AddComputer({ api }: { api: Pick<PitterClient['daemon'], 'register'> }) {
+  const { t } = useI18n()
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  function close() {
+    setAdding(false)
+    setName('')
+    setCode('')
+    setError(undefined)
+  }
+  const ready = !busy && !!name.trim() && !!code.trim()
+  async function register() {
+    if (!ready) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      await api.register(name.trim(), code.trim())
+      close()
+    } catch (e) {
+      const key = e instanceof ApiFailure ? REASONS[e.error.code as keyof typeof REASONS] : undefined
+      if (!isDeclined(e)) setError(t(key ?? 'daemonLink.failed'))
+    } finally {
+      setCode('')
+      setBusy(false)
+    }
+  }
+  if (!adding)
+    return (
+      <ActionButton size="small" onClick={() => setAdding(true)}>
+        {t('daemonLink.add')}
+      </ActionButton>
+    )
+  return (
+    <form
+      aria-label={t('daemonLink.add')}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void register()
+      }}
+      style={{ display: 'grid', width: '100%', minWidth: 0, gap: 8 }}
+    >
+      <input
+        autoFocus
+        className="ui-input small"
+        aria-label={t('daemonLink.name')}
+        placeholder={t('daemonLink.name')}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        disabled={busy}
+        autoComplete="off"
+        maxLength={64}
+        style={{ minWidth: 0 }}
+      />
+      <span style={note}>{t('daemonLink.help')}</span>
+      <input
+        className="ui-input small mono"
+        aria-label={t('daemonLink.code')}
+        placeholder={t('daemonLink.code')}
+        autoComplete="off"
+        data-private-input=""
+        spellCheck={false}
+        value={code}
+        disabled={busy}
+        onChange={(e) => setCode(e.target.value)}
+        maxLength={4096}
+        style={{ minWidth: 0 }}
+      />
+      {error && (
+        <span role="alert" style={{ ...note, color: 'var(--redtext)' }}>
+          {error}
+        </span>
+      )}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <ActionButton size="small" type="submit" disabled={!ready}>
+          {t('daemonLink.register')}
+        </ActionButton>
+        <ActionButton size="small" type="button" disabled={busy} onClick={close}>
+          {t('add.cancel')}
+        </ActionButton>
+      </div>
+    </form>
   )
 }

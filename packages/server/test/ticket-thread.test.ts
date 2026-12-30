@@ -5,7 +5,7 @@ import { startChannelServer } from './channel-server-fixture.js'
 test('desktop pickup creates one private bot thread and keeps the ticket worktree for workers', async ({
   onTestFinished,
 }) => {
-  const { t, options, sent } = await startChannelServer(() => 'Ready.', undefined, false, true)
+  const { t, options, sent, hostId } = await startChannelServer(() => 'Ready.', undefined, false, true)
   onTestFinished(() => t.server.close())
   const request = (path: string, body?: unknown) =>
     fetch(t.server.url + '/api/v1/' + path, {
@@ -17,7 +17,6 @@ test('desktop pickup creates one private bot thread and keeps the ticket worktre
     expect(response.status).toBe(200)
     return (await response.json()) as T
   }
-  const { id: hostId } = await json<{ id: string }>('hosts/local', { name: 'test' })
   const ref = { hostId, worktreeId: 'wt-1' }
   const { members } = await json<TeamsSnapshot>('members', { name: 'Taeo', engine: 'codex' })
   const other = members[0]!
@@ -42,7 +41,7 @@ test('desktop pickup creates one private bot thread and keeps the ticket worktre
     { ticketId: ticket.id, messageId: saved.thread!.threadId, ref: ref, memberId: other.id },
   ])
   expect(data.messages[0]).toMatchObject(saved.thread!)
-  expect(options).toMatchObject([{ worktreeId: expect.stringMatching(/^home::/) }])
+  expect(options).toMatchObject([{ worktreeId: expect.stringMatching(/^bot::/) }])
   expect([...sent.values()][0]).toContain(ref.worktreeId)
   expect([...sent.values()][0]).toContain('Check the diff')
 })

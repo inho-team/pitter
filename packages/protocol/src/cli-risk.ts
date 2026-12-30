@@ -3,6 +3,10 @@ export type CliRisk = 'read' | 'change' | 'irreversible'
 /** Explicit inventory. A read still needs a fixed batch handler. Never dispatch arbitrary commands. */
 export const CLI_RISK = {
   batch: 'irreversible',
+  'archive import': 'change',
+  'archive list': 'read',
+  'archive read': 'read',
+  'archive link': 'change',
   'export chats': 'change',
   'export verify': 'read',
   'agent-team accept': 'irreversible',
@@ -62,6 +66,8 @@ export const CLI_RISK = {
   'game delete': 'irreversible',
   'game detect': 'irreversible',
   'game hierarchy': 'irreversible',
+  'game readAsset': 'irreversible',
+  'game patchAsset': 'irreversible',
   'game inspect': 'irreversible',
   'game material': 'irreversible',
   'game play': 'irreversible',

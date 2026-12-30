@@ -2,11 +2,13 @@ import { mountDebug } from './app/debug-routes.js'
 export { GoogleAuthError } from './connections/drive-routes.js'
 import { trendRoutes } from './trends/trends-routes.js'
 import { mountTimelineAdmin } from './computer/timeline-routes.js'
+import { ownProfile } from './storage/upgrade-owner.js'
 import { localPreviewPath } from './git/local-preview.js'
 import { mountDelegation, removeDelegation } from './tasks/delegation.js'
 import { mountTaskBoard } from './tasks/task-board.js'
 import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
+import { assistantAccess } from './external-assistants/access.js'
 import { installProcessErrorLogging } from './shared/process-errors.js'
 import { knowledgeCliRoutes } from './knowledge/knowledge-cli-routes.js'
 import { randomBytes } from 'node:crypto'
@@ -15,7 +17,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { httpTimeouts } from './shared/http-timeouts.js'
 import { getRequestListener } from '@hono/node-server'
-import { serveStatic } from '@hono/node-server/serve-static'
+import { mountWebUi } from './app/web-ui.js'
 import { BrowserService } from './browser/browser.js'
 import { BrowserAgents } from './browser/browser-agent.js'
 import { mountComputerSettingRoutes } from './computer/computer-routes.js'
@@ -26,14 +28,13 @@ import { CliRemote, mountCliDeviceRoutes } from './cli/cli-remote.js'
 import { createCliTerminals } from './app/terminal-wait-source.js'
 import type { Hono } from 'hono'
 import { mountRemoteRoutes } from './app/external.js'
-import { mountHostAdminRoutes } from './app/http.js'
+import { mountPastSessions } from './app/past-sessions.js'
 import { localCli } from './app/cli-git.js'
-import { type OrcaDeps } from './orca/orca-deps.js'
 import { teamService } from './tasks/team-service.js'
 import { DesignChecks } from './design/design-check.js'
 import { Captures } from './capture/captures.js'
 import { SceneShots } from './scenes/scene-shot.js'
-import { CLI_HTTPS_PORT, createTailscale, type TailscaleExec } from './remote/tailscale.js'
+import { CLI_HTTPS_PORT, createTailscale } from './remote/tailscale.js'
 import { createWsHandler } from './app/ws.js'
 import { CloudflareAccess, mountCloudflareRoutes } from './remote/cloudflare.js'
 import { createCloudflared, systemCloudflaredBin } from './remote/cloudflared.js'
@@ -42,13 +43,12 @@ export { defaultKnowledgeDir } from './knowledge/folder.js'
 export type { ReaderSpawn } from './knowledge/reader-process.js'
 export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
-export type { TailscaleExec, OrcaDeps }
 
 export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'
 export { GameService } from './game/service.js'
 /** Used to check the scrcpy jar that the desktop app ships with. */
-export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './orca/client.js'
+export { SCRCPY_JAR_SHA256, defaultScrcpyJarPath } from './devices/scrcpy-asset.js'
 export type { BrowserAgents } from './browser/browser-agent.js'
 export { ROUTE_HEADER, type RouteFailure, type RouteProxy } from './browser/browser-route.js'
 export type { BrowserHost, BrowserHostEvents } from './browser/browser-host.js'
@@ -60,7 +60,7 @@ import { createServerServices } from './app/server-services.js'
 import { createServerWorkflows } from './app/server-workflows.js'
 import { createServerTools, isChat, type ServerTools } from './app/server-tools.js'
 import { createServerRoutes } from './app/server-routes.js'
-export { type PitterServerOptions, phoneSettings, PITTER_CLIENT_ID } from './app/server-options.js'
+export { type PitterServerOptions, phoneSettings } from './app/server-options.js'
 export type PitterServer = {
   url: string
   port: number
@@ -76,6 +76,22 @@ export type PitterServer = {
 }
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
+  const release = await ownProfile(opts.dataDir, true)
+  try {
+    const owner = await startOwner(opts)
+    return {
+      ...owner,
+      close: async () => {
+        await owner.close()
+        release()
+      },
+    }
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   let port = 0
   const services = createServerServices(opts)
   const flows = createServerWorkflows(opts, services, () => tools)
@@ -84,11 +100,10 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     services,
     flows,
     () => port,
-    () => [external.listeningPort ?? 0, cloudflare.listeningPort ?? 0, cliRemote.listeningPort ?? 0],
+    () => [external.listeningPort ?? 0, cloudflare.listeningPort ?? 0, cliRemote.listeningPort ?? 0, access.port ?? 0],
   )
   const routes = createServerRoutes(opts, services, flows, tools, () => assistantRuntime)
   const {
-    deps,
     logs,
     log,
     store,
@@ -111,7 +126,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     agents,
     peers,
   } = services
-  const { approvals, prWatch, usagePoll, stopTicker, stopUsageWorker, stopLocalWork } = flows
+  const { approvals, prWatch, usagePoll, stopUsageWorker, stopTicker, stopLocalWork } = flows
   const {
     phoneFit,
     devices,
@@ -131,10 +146,12 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
   const { app, localTickets, wsDeps, external, review, stopApprovals, tailscaleExec, remote } = routes
   // The pitter command uses a different token from the screen. Attach it before static file handling.
   const cliToken = randomBytes(32).toString('hex')
-  const workOptions = { hosts, lookup, deps, log, teams, watcher, saved, channels, store }
+  const cliTerminals = createCliTerminals(hosts, lookup, store, log, { relay, daemons, ssh, terminals })
+  const workOptions = { terminals: cliTerminals, hosts, lookup, log, teams, watcher, saved, channels, store }
   const { messaging, tasks, taskWatch, botOf, kibitzer } = createCliWork(workOptions)
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
-  const agentTeams = teamService(store, saved, tasks, lookup, hosts, deps, agents)
+  const access = assistantAccess(opts, { store, tasks, tickets, hosts, exec: tailscaleExec, log })
+  const agentTeams = teamService(store, saved, tasks, lookup, hosts, agents)
   const cli = {
     drive: routes.drive,
     trendsRoutes: trendRoutes(flows.trends),
@@ -146,7 +163,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     lookup,
     ...messaging,
     tasks,
-    terminals: createCliTerminals(hosts, lookup, deps, store, log, { relay, daemons, ssh, terminals }),
+    terminals: cliTerminals,
     browser: browserAgents,
     computer,
     video,
@@ -156,7 +173,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     tools: { service: botTools, botOf },
   }
   const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts))
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store))
   const cliDevices = new CliDevices(store, hosts)
   const cliRemote = new CliRemote({
     devices: cliDevices,
@@ -184,47 +201,49 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
     mountTimelineAdmin(a, computer.timeline)
     mountTaskBoard(a, tasks, saved)
     mountDelegation(a, saved, (host, id) => isChat(watcher.find(host, id)))
-    mountHostAdminRoutes(a, wsDeps, log)
-    mountComputerSettingRoutes(a, computerLinks, computer, a === app ? 'local admin' : 'remote admin')
+    mountPastSessions(a, { hosts, store, terminals })
     mountRemoteRoutes(a, external, remote)
+    mountComputerSettingRoutes(a, computerLinks, computer, a === app)
     mountDaemonRoutes(a, hosts, daemons)
     mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
     mountCloudflareRoutes(a, cloudflare)
+    access.mount(a)
   }
+  mountLocalSetup(app, wsDeps)
   mountAdmin(app)
   opts.onRoutes?.('local', app.routes)
   external.setAdmin(mountAdmin, cloudflare)
-  if (opts.webRoot) {
-    app.use('/*', serveStatic({ root: opts.webRoot }))
-    app.get('*', serveStatic({ root: opts.webRoot, path: 'index.html' }))
-  }
+  if (opts.webRoot) mountWebUi(app, opts.webRoot)
 
   const origins = () => [`http://127.0.0.1:${port}`, `http://localhost:${port}`, ...(opts.extraOrigins ?? [])]
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
   const server = localListener(origins, getRequestListener(app.fetch), ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
-  publishCli(opts.dataDir, port, cliToken, !!agentTeams.request, log)
+  publishCommand(opts.dataDir, port, cliToken, !!agentTeams.request, log)
   live.start()
   hosts.start()
   mail?.start()
   taskWatch.start()
   agentTeams.start()
   daemons.start()
+  cliDevices.start()
   await external.resume()
   peers.start()
   await cloudflare.resume()
   await cliRemote.sync()
+  await access.start()
   log(`server started: http://127.0.0.1:${port}`)
   return {
     url: `http://127.0.0.1:${port}`,
     port,
     browser,
     browserAgents,
-    ...(deps.disabled ? { openLocalProject: (path: string) => hosts.openLocalProject(path) } : {}),
+    openLocalProject: (path: string) => hosts.openLocalProject(path),
     localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
       await connections.reseal(reseal)
       await peers.reseal(reseal)
+      await flows.push.reseal(reseal)
     },
     wake: () => mail?.wake(),
     close: async () => {
@@ -232,10 +251,10 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       closeDebug()
       flows.alerter.activity.close()
       await forwards.close()
-      stopUsageWorker()
       live.close()
       kibitzer.stop()
       await assistantRuntime?.close()
+      await access.close()
       peers.close()
       stopApprovals()
       channels.close()
@@ -256,6 +275,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       removeCliConnection(opts.dataDir, cliToken)
       devices.closeAll()
       logs.close()
+      stopUsageWorker()
       clearInterval(usagePoll)
       await phoneFit.closeAll()
       await cloudflare.close()
@@ -265,7 +285,7 @@ export async function startPitterServer(opts: PitterServerOptions): Promise<Pitt
       stopLocalWork?.()
       prWatch.stop()
       await terminals.detach()
-      hosts.stop()
+      await hosts.stop()
       daemons.stop()
       ws.close()
       await closeHttp(server)
@@ -321,13 +341,19 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
   }
 }
 
-function publishCli(dataDir: string, port: number, cliToken: string, team: boolean, log: (line: string) => void) {
+function publishCommand(
+  dataDir: string,
+  port: number,
+  cliToken: string,
+  hasTeams: boolean,
+  log: (message: string) => void,
+) {
   try {
     writeCliConnection(dataDir, {
       v: 1,
       url: `http://127.0.0.1:${port}`,
       token: cliToken,
-      ...(team ? { agentTeam: true as const } : {}),
+      ...(hasTeams ? { agentTeam: true as const } : {}),
     })
   } catch (e) {
     // Only the command is unavailable; the app still starts.
@@ -335,4 +361,18 @@ function publishCli(dataDir: string, port: number, cliToken: string, team: boole
       `could not write the pitter command connection details: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`,
     )
   }
+}
+
+function mountLocalSetup(
+  app: Hono,
+  { hosts, watcher }: Pick<import('./app/ws-options.js').WsOptions, 'hosts' | 'watcher'>,
+) {
+  // The desktop setup guide may recheck its own installed providers. Never expose this on remote or CLI routes.
+  app.post('/api/v1/hosts/:id/recheck-agents', async (c) => {
+    const id = c.req.param('id')
+    if (!hosts.summaries().some((h) => h.id === id && h.isLocal && h.localChat && h.state === 'connected'))
+      return c.json({ code: 'not_found', message: 'Connect this computer and try again.' }, 404)
+    await watcher.reconcile(id)
+    return c.json({ ok: true })
+  })
 }

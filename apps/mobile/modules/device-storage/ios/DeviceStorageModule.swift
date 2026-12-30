@@ -4,17 +4,29 @@ import ExpoModulesCore
 import Foundation
 
 public final class DeviceStorageModule: Module {
+  private let keys = ProofKeys()
+
   public func definition() -> ModuleDefinition {
     Name("DeviceStorage")
 
+    Function("prepareProofKey") { () throws -> String in
+      try self.keys.prepare()
+    }
+
+    Function("enclaveProofKey") { (id: String) throws -> [String] in
+      try self.coordinates(self.keys.enclave(id))
+    }
+
+    Function("enclaveProofSign") { (id: String, message: String) throws -> String in
+      try self.encode(self.keys.enclave(id).sign(Data(message.utf8)).rawRepresentation)
+    }
+
     Function("proofKey") { () throws -> [String] in
-      let point = try self.signingKey().publicKey.x963Representation
-      return [self.encode(point[1..<33]), self.encode(point[33..<65]), UUID().uuidString]
+      try self.coordinates(self.keys.legacy())
     }
 
     Function("proofSign") { (message: String) throws -> String in
-      let signature = try self.signingKey().signature(for: Data(message.utf8))
-      return self.encode(signature.rawRepresentation)
+      try self.encode(self.keys.legacy().sign(Data(message.utf8)).rawRepresentation)
     }
 
     Function("seal") { (scope: String, label: String, bytes: Data) throws -> Data in
@@ -59,25 +71,9 @@ public final class DeviceStorageModule: Module {
       .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
   }
 
-  private func signingKey() throws -> P256.Signing.PrivateKey {
-    var query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "dev.pitter.proof",
-      kSecAttrAccount as String: "P-256",
-      kSecReturnData as String: true,
-    ]
-    var data: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &data)
-    if status == errSecSuccess, let raw = data as? Data {
-      return try P256.Signing.PrivateKey(rawRepresentation: raw)
-    }
-    guard status == errSecItemNotFound else { throw CocoaError(.fileReadUnknown) }
-    let key = P256.Signing.PrivateKey()
-    query.removeValue(forKey: kSecReturnData as String)
-    query[kSecValueData as String] = key.rawRepresentation
-    query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-    guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { throw CocoaError(.fileWriteUnknown) }
-    return key
+  private func coordinates(_ key: ProofSigner) -> [String] {
+    let point = key.publicKey.x963Representation
+    return [encode(point[1..<33]), encode(point[33..<65]), UUID().uuidString]
   }
 
   private func documents() throws -> URL {

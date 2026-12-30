@@ -1,3 +1,4 @@
+import { CodexItems } from '../src/agents/local-codex-items.js'
 import { EventEmitter } from 'node:events'
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -38,6 +39,8 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
     connected: vi.fn(),
     started: vi.fn(),
     item: vi.fn(),
+    question: vi.fn<NonNullable<ProviderTurn['question']>>(),
+    quota: vi.fn(),
     usage: vi.fn(),
     approve: vi.fn<ProviderTurn['approve']>().mockResolvedValue('decline'),
   } satisfies ProviderTurn
@@ -56,6 +59,9 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
     switch (message.method) {
       case 'initialize':
         reply({})
+        break
+      case 'account/rateLimits/read':
+        reply({ rateLimits: { primary: { usedPercent: 8, windowDurationMins: 300, resetsAt: 2000000000 } } })
         break
       case 'account/read':
         reply({ account: options.account === null ? null : { type: 'apiKey' } })
@@ -77,9 +83,9 @@ function fixture(options: { account?: null; thread?: unknown } = {}) {
         break
     }
   })
-  const run = (onStart?: () => void, providerId?: string) => {
+  const run = (onStart?: () => void, providerId?: string, mcpServers?: ProviderTurn['mcpServers']) => {
     if (onStart) begin = onStart
-    return codexProvider().run({ ...turn, providerId })
+    return codexProvider().run({ ...turn, providerId, mcpServers })
   }
   return { controller, turn, notify, finish, messages, run, stdout }
 }
@@ -227,4 +233,124 @@ test('does not retry a lost submission', async () => {
   await expect(f.run(() => f.stdout.end())).rejects.toThrow()
   expect(f.messages.filter((m) => m.method === 'turn/start')).toHaveLength(1)
   expect(launch).toHaveBeenCalledTimes(1)
+})
+
+test('records quota notifications without thread IDs or account data', async () => {
+  const f = fixture()
+  await f.run(() => {
+    f.stdout.write(
+      JSON.stringify({
+        method: 'account/rateLimits/updated',
+        params: {
+          rateLimits: {
+            primary: { usedPercent: 89, windowDurationMins: 300, resetsAt: 2000000000 },
+            account: 'private',
+          },
+        },
+      }) + '\n',
+    )
+    f.finish()
+  })
+  expect(f.turn.quota).toHaveBeenCalledWith([{ kind: 'session', usedPercent: 89, resetsAt: 2000000000000 }])
+})
+
+test('adds the chat bridge without enabling inherited MCP commands', async () => {
+  const f = fixture()
+  const url = 'http://127.0.0.1:1234/demo'
+  await f.run(undefined, undefined, [{ name: 'docs', url }])
+  expect(f.messages.find((m) => m.method === 'thread/start')?.params).toMatchObject({
+    config: { mcp_servers: { tool: { enabled: false }, docs: { enabled: true, url } } },
+  })
+})
+
+test('reads quota without opening a thread and recognizes only structured limit failures', async () => {
+  const probe = fixture()
+  expect(await codexProvider().readQuota?.()).toEqual([{ kind: 'session', usedPercent: 8, resetsAt: 2000000000000 }])
+  expect(probe.messages.some((m) => m.method?.startsWith('thread/'))).toBe(false)
+  const f = fixture()
+  await expect(
+    f.run(() =>
+      f.notify('turn/completed', {
+        turn: { id: 'turn', status: 'failed', error: { codexErrorInfo: 'usageLimitExceeded' } },
+      }),
+    ),
+  ).rejects.toThrow('usage limit')
+  const other = fixture()
+  await expect(
+    other.run(() =>
+      other.notify('turn/completed', {
+        turn: { id: 'turn', status: 'failed', error: { message: 'usageLimitExceeded' } },
+      }),
+    ),
+  ).rejects.toThrow('Codex turn failed')
+})
+
+test('answers only a current non-secret requestUserInput using its provider question id', async () => {
+  const t = fixture()
+  const question = {
+    id: 'color',
+    header: 'Color',
+    question: 'Choose one',
+    isOther: false,
+    isSecret: false,
+    options: [{ label: 'Blue', description: 'Cool' }],
+  }
+  t.turn.question.mockResolvedValue([{ questionId: 'color', optionIds: ['0'] }])
+  const result = t.run(() => {
+    t.notify('item/tool/requestUserInput', { itemId: 'a', questions: [question] }, 21)
+    t.notify('item/tool/requestUserInput', { itemId: 'b', questions: [question], turnId: 'old' }, 22)
+    t.notify('item/tool/requestUserInput', { itemId: 'c', questions: [{ ...question, isSecret: true }] }, 23)
+  })
+  try {
+    await vi.waitFor(() =>
+      expect(t.messages).toContainEqual({ id: 21, result: { answers: { color: { answers: ['Blue'] } } } }),
+    )
+    expect(t.messages.find((m) => m.id === 22)?.error).toBeDefined()
+    expect(t.messages.find((m) => m.id === 23)?.error).toBeDefined()
+    expect(t.turn.question).toHaveBeenCalledTimes(1)
+  } finally {
+    t.finish()
+    await result
+  }
+})
+
+test('large patch and shell snapshots distinguish equal-length changes from repeated deliveries', () => {
+  const { turn } = fixture()
+  const items = new CodexItems(turn, 'thread', 'turn')
+  const prefix = 'x'.repeat(256 * 1024)
+  const patch = (end: string) =>
+    items.receive('item/fileChange/patchUpdated', { itemId: 'edit', changes: [{ path: 'file', diff: prefix + end }] })
+  const shell = (method: string, end: string, status: string) =>
+    items.receive(method, {
+      item: { type: 'commandExecution', id: 'cmd', command: 'example', aggregatedOutput: prefix + end, status },
+    })
+  const stringify = vi.spyOn(JSON, 'stringify')
+  try {
+    patch('a')
+    patch('a')
+    patch('b')
+    patch('b')
+    shell('item/started', 'a', 'inProgress')
+    shell('item/completed', 'b', 'inProgress')
+    shell('item/completed', 'b', 'completed')
+    items.receive('item/started', { item: { type: 'commandExecution', id: 'state', status: 'inProgress' } })
+    items.receive('item/completed', { item: { type: 'commandExecution', id: 'state', status: 'completed' } })
+    expect(stringify.mock.calls.some(([value]) => value?.name === 'Edit' || value?.name === 'Shell')).toBe(false)
+  } finally {
+    stringify.mockRestore()
+  }
+  expect(
+    turn.item.mock.calls.map(([item]) => [
+      item.revision,
+      item.tool?.name,
+      (item.tool?.output ?? item.tool?.input)?.slice(-1),
+    ]),
+  ).toEqual([
+    [1, 'Edit', 'a'],
+    [2, 'Edit', 'b'],
+    [1, 'Shell', 'a'],
+    [2, 'Shell', 'b'],
+    [1, 'Shell', ''],
+    [2, 'Shell', ''],
+  ])
 })

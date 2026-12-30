@@ -115,6 +115,26 @@ export class Screen {
     })
   }
 
+  agentPrompt(pasted = false): Promise<boolean> {
+    return new Promise((resolve) =>
+      this.terminal.write('', () => {
+        const { buffer, modes } = this.terminal
+        const { baseY, cursorY, cursorX } = buffer.active
+        const line = buffer.active.getLine(baseY + cursorY)
+        const before = line?.translateToString(true, 0, cursorX) ?? ''
+        const page = Array.from({ length: this.terminal.rows }, (_, i) =>
+          buffer.active.getLine(baseY + i)?.translateToString(true),
+        ).join('\n')
+        // A highlighted menu item can have the same chevron as the editor.
+        const idle = this.status.current?.state
+        const editor =
+          idle === 'idle' || (!idle && /\? (?:for )?(?:shortcuts|help)|ctrl\+[^ ]+ (?:to |for )/i.test(page))
+        const dialog = /(?:trust (?:the|this)|yes,? (?:allow|proceed)|sign in to|enter to confirm)/i.test(page)
+        resolve(modes.bracketedPasteMode && editor && !dialog && (pasted || /^[\s│]*[❯›>]\s*$/u.test(before)))
+      }),
+    )
+  }
+
   history(limit: number): Promise<import('./protocol.js').History> {
     return new Promise((resolve) => this.terminal.write('', () => resolve(this.pages.read(limit))))
   }

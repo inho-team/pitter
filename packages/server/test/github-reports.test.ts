@@ -149,7 +149,7 @@ test('only confirmed, already masked content reaches a bot with the verified cre
     beforeWrite()
     return {
       issueNumber: 2,
-      issueUrl: 'https://github.com/inho-team/pitter/issues/2',
+      issueUrl: 'https://github.com/inho-team/pitter-releases/issues/2',
     }
   })
   const app = new Hono()
@@ -168,12 +168,22 @@ test('only confirmed, already masked content reaches a bot with the verified cre
   )
   reports.mount(app)
   const send = (q: unknown) => app.request('/api/v1/reports', { method: 'POST', body: JSON.stringify(q) })
-  const q = creditedReport(reportPreview('Title', '@other gh' + 'r_sample me@example.com'), 'example')
+  const codes = JSON.stringify({
+    user_code: 'ABCD-EFGH',
+    deviceCode: 'private-device',
+    refreshToken: 'private-refresh',
+  })
+  const preview = reportPreview('Title', '@other gh' + 'r_sample me@example.com\n' + codes)
+  expect(preview.body).not.toMatch(/ABCD-EFGH|private-device|private-refresh/)
+  expect(preview.counts.secret).toBe(3)
+  const q = creditedReport(preview, 'example')
   const count = f.request.mock.calls.length
   for (const invalid of [
     { consent: false },
     { repo: 'other' },
     { body: 'unsafe @other' },
+    { title: 'user_code=ABCD-EFGH' },
+    creditedReport({ title: 'Title', body: codes }, 'example'),
     { title: 'a'.repeat(121) },
     { body: 'a'.repeat(16001) },
   ]) {
@@ -210,10 +220,10 @@ test('only the installation token writes to the fixed repository with both label
   })
   expect(await post('Title', 'preview', vi.fn())).toEqual({
     issueNumber: 123,
-    issueUrl: 'https://github.com/inho-team/pitter/issues/123',
+    issueUrl: 'https://github.com/inho-team/pitter-releases/issues/123',
   })
-  expect(await requests[0]!.json()).toEqual({ repositories: ['pitter'], permissions: { issues: 'write' } })
-  expect(requests[1]!.url).toBe('https://api.github.com/repos/inho-team/pitter/issues')
+  expect(await requests[0]!.json()).toEqual({ repositories: ['pitter-releases'], permissions: { issues: 'write' } })
+  expect(requests[1]!.url).toBe('https://api.github.com/repos/inho-team/pitter-releases/issues')
   expect(requests[1]!.headers.get('authorization')).toBe('Bearer installation')
   expect(await requests[1]!.json()).toEqual({ title: 'Title', body: 'preview', labels: ['bug', 'user-report'] })
 })
@@ -291,4 +301,92 @@ test('review: logout while acquiring an installation token stops public submissi
   f.reject()
   expect((await send()).status).toBe(409)
   expect(requests).toHaveLength(1)
+})
+
+test.each(['offline', 'timeout', 'malformed', 'profile limit', 'missing scope', 400, 401, 403, 429, 503] as const)(
+  'keeps the saved account and retries after a refresh failure: %s',
+  async (reason) => {
+    const f = fixture()
+    await f.login()
+    const saved = readFileSync(f.file)
+    f.advance(60)
+    if (reason === 'offline') f.request.mockRejectedValueOnce(new TypeError('offline'))
+    else if (reason === 'timeout') f.request.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+    else if (reason === 'malformed') f.request.mockResolvedValueOnce(new Response('{'))
+    else if (reason === 'profile limit' || reason === 'missing scope') {
+      f.request.mockResolvedValueOnce(Response.json({ access_token: 'replacement' }))
+      f.request.mockResolvedValueOnce(new Response(null, { status: reason === 'profile limit' ? 403 : 200 }))
+    } else {
+      const error = reason >= 429 ? 'invalid_grant' : 'temporarily_unavailable'
+      f.request.mockResolvedValueOnce(Response.json({ error }, { status: reason }))
+    }
+    await expect(f.auth.verifiedLogin()).rejects.toThrow('GitHub sign-in unavailable')
+    expect(f.auth.connected).toBe(true)
+    expect(readFileSync(f.file)).toEqual(saved)
+    expect(await new GitHubAccount(f.options).verifiedLogin()).toBe('example')
+    expect(f.forms.at(-1)?.grant_type).toBe('refresh_token')
+  },
+)
+
+test.each([
+  [200, 'bad_refresh_token'],
+  [400, 'invalid_grant'],
+  [401, 'expired_token'],
+] as const)('a confirmed refresh rejection requires sign-in: %i %s', async (status, error) => {
+  const f = fixture()
+  await f.login()
+  f.advance(60)
+  f.request.mockResolvedValueOnce(Response.json({ error }, { status }))
+  expect(await f.auth.profile(true, true)).toMatchObject({ connected: false, needsReauth: true })
+  expect(existsSync(f.file)).toBe(false)
+})
+
+test('after rotation a temporary profile failure retries only verification before saving', async () => {
+  const f = fixture()
+  await f.login()
+  const saved = readFileSync(f.file)
+  f.advance(60)
+  f.request.mockResolvedValueOnce(
+    Response.json({ access_token: 'replacement', refresh_token: 'rotated', expires_in: 120 }),
+  )
+  f.request.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  const verification = Promise.withResolvers<Response>()
+  f.request.mockImplementationOnce(() => verification.promise)
+  const pending = f.auth.verifiedLogin()
+  await vi.waitFor(() => expect(f.request).toHaveBeenCalledTimes(6))
+  expect(readFileSync(f.file)).toEqual(saved)
+  expect(f.request.mock.calls.slice(-2).map(([url]) => String(url))).toEqual(
+    Array(2).fill('https://api.github.com/user'),
+  )
+  verification.resolve(
+    Response.json(
+      { id: 45, login: 'example', avatar_url: 'https://avatars.githubusercontent.com/u/45' },
+      { headers: { 'X-OAuth-Scopes': 'read:user' } },
+    ),
+  )
+  expect(await pending).toBe('example')
+  f.advance(60)
+  await new GitHubAccount(f.options).verifiedLogin()
+  expect(f.forms.at(-1)?.refresh_token).toBe('rotated')
+})
+
+test.each(['scope', 'identity', 'outage'])('an unverifiable replacement is never saved: %s', async (reason) => {
+  const f = fixture()
+  await f.login()
+  const saved = readFileSync(f.file)
+  f.advance(60)
+  f.request.mockResolvedValueOnce(Response.json({ access_token: 'replacement', refresh_token: 'rotated' }))
+  f.request.mockRejectedValueOnce(new TypeError('offline'))
+  if (reason === 'outage') f.request.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  else
+    f.request.mockResolvedValueOnce(
+      Response.json(
+        { id: 99, login: 'another', avatar_url: 'https://avatars.githubusercontent.com/u/99' },
+        { headers: { 'X-OAuth-Scopes': reason === 'scope' ? 'repo' : 'read:user' } },
+      ),
+    )
+  await expect(f.auth.verifiedLogin()).rejects.toThrow()
+  expect(f.request).toHaveBeenCalledTimes(6)
+  if (reason === 'outage') expect(readFileSync(f.file)).toEqual(saved)
+  else expect(existsSync(f.file)).toBe(false)
 })

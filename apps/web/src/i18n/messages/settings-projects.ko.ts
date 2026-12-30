@@ -139,6 +139,7 @@ export const settingsProjects = {
   'settings.cleanupIgnored':
     '완료된 봇 작업, node_modules와 빌드 결과물에는 적용되지 않아요. 삭제된 .env 파일은 복구할 수 없어요.',
   'settings.cleanupDays': '마지막 활동 이후 경과 일수',
+  'settings.cleanupArchiveCount': '{n}개는 목록에서만 숨겨요. 폴더와 브랜치는 그대로 남아요.',
   'settings.cleanupCount': '현재 삭제 대상은 {n}개이며 {kept}개를 유지해요.',
   'settings.cleanupSchedule':
     '규칙은 다음 예약 실행부터 적용돼요. 실행 시점의 상태와 프로젝트별 규칙에 따라 대상이 달라질 수 있어요.',
@@ -153,12 +154,12 @@ export const settingsProjects = {
   'settings.invalidGitModel': '영문자나 숫자로 시작하는 모델 ID를 입력하세요.',
   'settings.gitDefaults': '기기의 Git 작업 기본값',
   'settings.gitDefaultsHelp':
-    '기기에서 제공하는 오류 해결 및 리뷰 작업 5개의 기본값을 확인해요. 기기 전체의 기본값은 Orca에서 변경하세요.',
+    '기기에서 제공하는 오류 해결 및 리뷰 작업 5개의 기본값을 확인해요. 기기 전체의 기본값은 Pitter에서 변경하세요.',
   'settings.gitNotReported': '기기에서 값을 제공하지 않아요.',
   'settings.openProjectActions': '프로젝트별 Git 작업 설정 열기',
   'settings.gitAction': 'Git 작업별 AI 설정',
   'settings.pickAction': '작업 선택',
-  'settings.actionHelp': '이 프로젝트에서 Orca가 작업을 실행할 때 적용해요. 지정하지 않은 항목은 기기 설정을 따라요.',
+  'settings.actionHelp': '이 프로젝트에서 Pitter가 작업을 실행할 때 적용해요. 지정하지 않은 항목은 기기 설정을 따라요.',
   'settings.commitMessage': '커밋 메시지 생성',
   'settings.pullRequest': 'PR 제목과 본문 생성',
   'settings.branchName': '브랜치 이름 생성',
@@ -169,11 +170,12 @@ export const settingsProjects = {
   'settings.resolveComments': '리뷰 의견 반영',
   'settings.globalAction': '기기 설정 따르기',
   'settings.autoAction': '자동 선택',
-  'settings.boundAction': '모델이나 권한이 연결된 에이전트와 구조화된 인수는 Orca에서 변경하세요.',
+  'settings.boundAction': '모델이나 권한이 연결된 에이전트와 구조화된 인수는 Pitter에서 변경하세요.',
   'settings.actionSurface': '실행 위치',
   'settings.useActionTemplate': '이 프로젝트에서 프롬프트 직접 지정',
   'settings.actionTemplate': '작업 프롬프트',
-  'settings.variableHint': '아래 변수를 누르면 커서 위치에 삽입해요. 첫 번째 변수는 Orca가 제공하는 기본 프롬프트예요.',
+  'settings.variableHint':
+    '아래 변수를 누르면 커서 위치에 삽입해요. 첫 번째 변수는 Pitter가 제공하는 기본 프롬프트예요.',
   'settings.actionArguments': '에이전트 실행 인수',
   'settings.noArguments': '인수 없이 실행',
   'settings.customArguments': '실행 인수 직접 입력',
@@ -192,7 +194,7 @@ export const settingsProjects = {
   'settings.reviewOn': '사용',
   'settings.reviewOff': '사용 안 함',
   'settings.browserProfileId': '프로젝트 브라우저 프로필',
-  'settings.profileScope': '이 프로젝트에서 새로 여는 Orca 브라우저 탭에 적용해요.',
+  'settings.profileScope': '이 프로젝트에서 새로 여는 Pitter 브라우저 탭에 적용해요.',
   'settings.profileUnavailable': '이 기기에서 프로필을 확인할 수 없어요.',
   'settings.cleanupScope': '규칙 적용 범위',
   'settings.cleanupGlobal': '기기 기본 규칙',
@@ -227,8 +229,7 @@ export const settingsProjects = {
   'settings.cleanupSave': '자동 정리 규칙 저장',
   'settings.cleanupWaiting': '기기 응답을 기다리고 있어요.',
   'settings.launch': '에이전트 실행',
-  'settings.launchScope':
-    '캐시 타이머와 새 탭의 실행 위치는 Pitter에 저장돼요. 나머지 설정은 선택한 기기의 Orca에 저장돼요.',
+  'settings.launchScope': '캐시 타이머와 실행 위치는 새 탭에 적용돼요. 나머지 설정은 선택한 기기에 저장돼요.',
   'settings.agentDefaultSurface': '새 탭의 기본 실행 위치',
   'settings.nativeChatProviders': '에이전트별 실행 위치',
   'settings.surfaceHint': '모든 기기에서 Pitter의 새 탭 메뉴에 적용돼요. 에이전트별 선택이 우선해요.',
@@ -258,7 +259,7 @@ export const settingsProjects = {
   'settings.confirmLaunch':
     '선택한 기기에 ‘{label}’ 설정을 적용할까요? 명령과 변수에 따라 실행 내용이 달라져요. 전체 권한을 주면 승인 없이 명령을 실행할 수 있어요.',
   'settings.launchFailed':
-    '실행 설정을 확인하지 못했어요. 다시 불러와서 Orca가 변경 내용을 적용하거나 조정했는지 확인하세요.',
+    '실행 설정을 확인하지 못했어요. 다시 불러와서 Pitter가 변경 내용을 적용하거나 조정했는지 확인하세요.',
   'settings.launchSaved': '실행 설정을 저장했어요.',
   'settings.invalidLaunch': '입력값을 확인하세요. 변수 이름에는 영문자, 숫자와 밑줄만 쓰고 숫자로 시작하지 마세요.',
   'settings.chatPermissions': '새 채팅 권한',

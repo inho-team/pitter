@@ -18,6 +18,7 @@ node scripts/node.mjs
 node ../../packages/video-engine/scripts/build.mjs
 codesign --force --timestamp --options runtime --entitlements build/entitlements.vengine.plist \
   --sign "$identity" ../../packages/video-engine/out/bin/vengine
+codesign --force --timestamp --options runtime --sign "$identity" out/native/pitter-control
 out=dist/signed
 # Build each architecture on its own host so Node, trackpad and vengine match Electron.
 arch=$(node -p process.arch)
@@ -33,6 +34,7 @@ pnpm exec electron-builder --mac dir "--$arch" --publish never \
 bash scripts/sign-outer.sh "$app" "$identity" --timestamp
 codesign --verify --strict --deep "$app"
 bash scripts/check-signed.sh "$app"
+node ../../scripts/check-independent-artifacts.mjs "$app/Contents/Resources"
 info=$(codesign -dv --verbose=4 "$app" 2>&1)
 grep -Fx "TeamIdentifier=$team" <<<"$info"
 grep -F 'Authority=Developer ID Application:' <<<"$info"

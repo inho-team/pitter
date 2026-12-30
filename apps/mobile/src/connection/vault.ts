@@ -11,6 +11,11 @@ export type InstallMark = { exists(): boolean; create(): void }
 
 export type Registration = Credentials & { alternates?: Credentials[] }
 
+// A malformed binding must fail locally, never fall back to the legacy signing key.
+function binding(c: Partial<Credentials>) {
+  return c.proofKey === undefined ? {} : { proofKey: typeof c.proofKey === 'string' ? c.proofKey : '' }
+}
+
 function alternative(input: unknown): input is Credentials {
   if (!input || typeof input !== 'object') return false
   const c = input as Partial<Credentials>
@@ -43,14 +48,14 @@ export class Vault {
     try {
       const c = JSON.parse(text) as Partial<Registration>
       if (typeof c.origin === 'string' && typeof c.token === 'string' && typeof c.deviceName === 'string') {
-        const active = { origin: c.origin, token: c.token, deviceName: c.deviceName }
+        const active = { ...binding(c), origin: c.origin, token: c.token, deviceName: c.deviceName }
         if (!Array.isArray(c.alternates)) return active
         const seen = new Set([c.origin])
         const alternates: Credentials[] = []
         for (const entry of c.alternates) {
           if (!alternative(entry) || seen.has(entry.origin)) continue
           seen.add(entry.origin)
-          alternates.push({ origin: entry.origin, token: entry.token, deviceName: entry.deviceName })
+          alternates.push({ ...binding(entry), origin: entry.origin, token: entry.token, deviceName: entry.deviceName })
         }
         return { ...active, alternates }
       }

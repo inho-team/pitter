@@ -1,0 +1,9 @@
+{
+  "id": "example.docs",
+  "name": "Documentation example",
+  "version": "1.0.0",
+  "publisher": "Pitter examples",
+  "mcpServers": {
+    "docs": { "url": "https://example.com/mcp" }
+  }
+}

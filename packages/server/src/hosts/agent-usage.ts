@@ -195,19 +195,3 @@ export class AgentUsage {
     return result
   }
 }
-
-export function usageProjects(
-  host: string,
-  repos: { id: string; name: string; hidden?: boolean }[],
-  trees: { id: string; repoId: string }[],
-) {
-  const visible = new Map(
-    repos.filter((r) => !r.hidden).map((r) => [r.id, { id: JSON.stringify([host, r.id]), name: r.name }]),
-  )
-  const byTree = new Map<string, Label>()
-  for (const tree of trees) {
-    const project = visible.get(tree.repoId)
-    if (project) byTree.set(tree.id, project)
-  }
-  return byTree
-}

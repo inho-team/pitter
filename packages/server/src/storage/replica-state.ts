@@ -7,6 +7,7 @@ import {
   KnowledgeAnswer,
   MemberInput,
   TeamInput,
+  type TicketComment,
   TicketComments,
   TicketInput,
   WorkflowInput,
@@ -104,9 +105,27 @@ export function merge(left: Document, right: Document): Document {
   return { ...left, deleted: left.deleted || right.deleted, clock, fields }
 }
 
+function visibleComments(dots: Dot[]) {
+  const comments = new Map<string, TicketComment>()
+  for (const { value } of dots) {
+    if (value === null) continue
+    for (const comment of value as TicketComment[]) {
+      if (!comments.has(comment.id)) comments.set(comment.id, comment)
+    }
+  }
+  // Keep the full alternatives in the document while respecting the TicketComments limit.
+  return [...comments.values()]
+    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, 100)
+}
+
 export function visible(doc: Document): Row {
   const row: Row = {}
   for (const [key, dots] of Object.entries(doc.fields)) {
+    if (doc.kind === 'tickets' && key === 'comments' && dots.length > 1 && !doc.deleted) {
+      if (dots.some((d) => d.value !== null)) row.comments = visibleComments(dots)
+      continue
+    }
     const chosen = key === 'updatedAt' ? Math.max(...dots.map((d) => Number(d.value))) : dots[0]!.value
     if (chosen !== null || key === 'author' || key === 'assigneeId' || key === 'leadId') row[key] = chosen
   }

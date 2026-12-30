@@ -49,7 +49,7 @@ export class RemoteAccess extends EventEmitter {
     const key = deviceThumbprint(d.id)
     const bound = this.store.getSetting<string | null>(key, null)
     if (bound && bound !== jkt) return
-    if (bound && Date.now() - (d.lastSeenAt ?? d.createdAt) >= 30 * 86400000) {
+    if (Date.now() - (d.lastSeenAt ?? d.createdAt) >= 30 * 86400000) {
       this.revoke(d.id)
       return
     }
@@ -68,4 +68,15 @@ export class RemoteAccess extends EventEmitter {
     this.emit('revoked', id)
     this.emit('changed')
   }
+}
+
+export function watchDevices(
+  remote: RemoteAccess,
+  device: boolean,
+  send: (message: import('@pitter/protocol').RemoteServerMessage) => void,
+) {
+  // Device sockets have no admin unlock. They must fetch the list through the locked route.
+  const changed = () => send({ v: 1, type: 'devices.changed', devices: device ? [] : remote.list() })
+  remote.on('changed', changed)
+  return () => remote.off('changed', changed)
 }

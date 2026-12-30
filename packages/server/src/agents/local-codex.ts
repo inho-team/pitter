@@ -1,10 +1,12 @@
+import { providerPrompt } from './local-visual-guide.js'
+import { codexWindows, QuotaReached } from '../hosts/local-quota.js'
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { realpath } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import type { AgentModel } from '@pitter/protocol'
-import { providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
+import { ownProcess, providerEnvironment, type LocalProvider, type ProviderTurn } from './local-provider.js'
 import { CodexItems } from './local-codex-items.js'
 
 const manual = { approvalPolicy: 'on-request', approvalsReviewer: 'user' }
@@ -60,17 +62,17 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 function input(turn: ProviderTurn) {
   const text = (text: string) => ({ type: 'text', text, text_elements: [] })
   return [
-    text(turn.text),
+    text(providerPrompt(turn)),
     ...turn.files.map(({ path, image, name }) =>
       image ? { type: 'localImage', path } : text('\nAttached file: ' + JSON.stringify({ name, path })),
     ),
   ]
 }
 
-function launch(turn?: ProviderTurn) {
+function launch(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
   return spawn('codex', ['app-server', '--stdio', ...flags.flatMap((key) => ['-c', key])], {
     cwd: homedir(),
-    env: providerEnvironment(turn),
+    env: providerEnvironment(turn, profile),
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore'],
   })
@@ -83,8 +85,9 @@ class AppServer {
   private timer?: NodeJS.Timeout
   private closed = false
   private pending: Message[] = []
-  constructor(turn?: ProviderTurn) {
-    this.child = launch(turn)
+  constructor(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
+    this.child = launch(turn, profile)
+    ownProcess(turn, this.child)
     this.reader = createInterface({ input: this.child.stdout })
     this.lines = this.reader[Symbol.asyncIterator]()
     this.child.on('error', this.close)
@@ -149,6 +152,10 @@ class AppServer {
     if (!account) throw new Error('Codex sign-in required')
   }
 
+  async readQuota() {
+    const result = await this.request('account/rateLimits/read', {})
+    return codexWindows(z.object({ rateLimits: z.unknown() }).parse(result).rateLimits)
+  }
   async models() {
     const models = new Map<string, AgentModel>()
     const cursors = new Set<string>()
@@ -182,6 +189,11 @@ class AppServer {
     const mcp_servers = Object.fromEntries(
       Object.keys(config.mcp_servers ?? {}).map((key) => [key, { enabled: false }]),
     )
+    for (const { name, url } of turn.mcpServers ?? []) {
+      let key = name
+      while (Object.hasOwn(mcp_servers, key)) key = 'pitter_' + key
+      Object.assign(mcp_servers, { [key]: { enabled: true, url, default_tools_approval_mode: 'approve' } })
+    }
     const params = { cwd, model: turn.model, ...manual, sandbox: 'read-only', config: { mcp_servers } }
     const result =
       turn.providerId === undefined
@@ -202,7 +214,12 @@ class AppServer {
   private handleRequest(msg: Message, items: CodexItems) {
     const { id, method, params } = msg
     if (id === undefined) return
-    if (method === 'item/permissions/requestApproval') {
+    if (method === 'item/tool/requestUserInput') {
+      void items.question(params ?? {}).then(
+        (result) => this.write({ id, result }),
+        () => this.refuse(id),
+      )
+    } else if (method === 'item/permissions/requestApproval') {
       this.write({ id, result: { permissions: {}, scope: 'turn' } })
     } else if (method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval') {
       void items.approve(method, id, params ?? {}).then(
@@ -225,9 +242,10 @@ class AppServer {
     const {
       turn: { id: turnId },
     } = parse(turnResult, result)
+    let requested = false
     const items = new CodexItems(turn, threadId, turnId)
     const interrupt = () => {
-      this.deadline(10000)
+      this.deadline(30000)
       this.write({ id: ++this.id, method: 'turn/interrupt', params: { threadId, turnId } })
     }
     try {
@@ -237,15 +255,27 @@ class AppServer {
       for (;;) {
         const msg = this.pending.shift() ?? (await this.read())
         if (msg.id !== undefined) {
-          if (msg.method) this.handleRequest(msg, items)
+          if (msg.method) {
+            requested = true
+            this.handleRequest(msg, items)
+          }
           continue
         }
         const { method, params } = msg
+        if (method === 'account/rateLimits/updated') turn.quota?.(codexWindows(params?.rateLimits))
         if (!params || params.threadId !== threadId) continue
         if (method === 'turn/completed') {
           const { turn: done } = parse(turnResult, params)
           if (done.id !== turnId) continue
           if (done.status === 'interrupted' && turn.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+          if (
+            !requested &&
+            done.status === 'failed' &&
+            z
+              .object({ turn: z.object({ error: z.object({ codexErrorInfo: z.literal('usageLimitExceeded') }) }) })
+              .safeParse(params).success
+          )
+            throw new QuotaReached()
           if (done.status !== 'completed') throw new Error('Codex turn failed')
           return
         }
@@ -257,9 +287,9 @@ class AppServer {
   }
 }
 
-async function execute(turn?: ProviderTurn) {
+async function execute(turn?: ProviderTurn, profile?: ProviderTurn['profile']) {
   turn?.signal.throwIfAborted()
-  const server = new AppServer(turn)
+  const server = new AppServer(turn, profile)
   try {
     turn?.signal.addEventListener('abort', server.close, { once: true })
     await server.initialize()
@@ -276,13 +306,22 @@ async function execute(turn?: ProviderTurn) {
 export function codexProvider(): LocalProvider {
   return {
     id: 'codex',
-    available: () =>
-      execute().then(
+    available: (profile) =>
+      execute(undefined, profile).then(
         () => true,
         () => false,
       ),
-    async models() {
-      const server = new AppServer()
+    async readQuota(profile) {
+      const server = new AppServer(undefined, profile)
+      try {
+        await server.initialize()
+        return await server.readQuota()
+      } finally {
+        server.close()
+      }
+    },
+    async models(profile) {
+      const server = new AppServer(undefined, profile)
       try {
         await server.initialize()
         return await server.models()

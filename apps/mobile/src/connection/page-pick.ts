@@ -4,7 +4,7 @@ import { call, type Credentials, type Fetch } from './api'
 /** Picks the element at the pressed spot on a page this phone controls and sends it to a chat. */
 export function pagePick(doFetch: Fetch, c: Credentials) {
   const post = (path: string, body: unknown) =>
-    call(doFetch, c.origin, `/api/v1/browser/${path}`, { method: 'POST', token: c.token, timeoutMs: 30_000, body })
+    call(doFetch, c, `/api/v1/browser/${path}`, { method: 'POST', timeoutMs: 30_000, body })
   const read = async (pageId: string, path: string, body: unknown) => {
     const v = await post(`pages/${encodeURIComponent(pageId)}/pick/${path}`, body)
     return (v as { element?: PickedElement | null } | undefined)?.element ?? undefined

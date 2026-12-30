@@ -29,8 +29,7 @@ export function remoteFiles(doFetch: Fetch, c: Credentials, unlocked: () => stri
     ok: (v: unknown) => boolean,
     init: Parameters<typeof call>[3] = {},
   ): Promise<T> => {
-    const v = await call(doFetch, c.origin, `/api/v1${path}`, {
-      token: c.token,
+    const v = await call(doFetch, c, `/api/v1${path}`, {
       headers: headers(),
       timeoutMs: WORK_MS,
       ...init,
@@ -50,7 +49,7 @@ export function remoteFiles(doFetch: Fetch, c: Credentials, unlocked: () => stri
     headers: {
       authorization: `Bearer ${c.token}`,
       ...headers(),
-      ...proof(c.origin, '/api/v1' + at(id, '/content'), method),
+      ...proof(c.origin, '/api/v1' + at(id, '/content'), method, c.proofKey),
     },
   })
   return {

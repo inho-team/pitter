@@ -1,3 +1,4 @@
+import { codexInput } from './local-questions.js'
 import { z } from 'zod'
 import type { AgentItem } from '@pitter/protocol'
 import type { ProviderTurn } from './local-provider.js'
@@ -44,6 +45,23 @@ function content(item: z.infer<typeof itemSchema>): Pick<AgentItem, 'kind' | 'te
   }
 }
 
+function sameTool(a: AgentItem['tool'], b: AgentItem['tool']) {
+  if (!a || !b) return a === b
+  return (
+    a.name === b.name &&
+    a.state === b.state &&
+    a.outputBytes === b.outputBytes &&
+    a.input === b.input &&
+    a.output === b.output
+  )
+}
+
+// Keep exact replay guards for the turn. Evicting old IDs would reopen approvals
+// or restart revisions, so refuse excess requests and stop on stream overflow.
+const maxActive = 1024
+const maxCompleted = 65_536
+const maxDecisions = 8192
+
 export class CodexItems {
   private entries = new Map<string, AgentItem>()
   private completed = new Set<string>()
@@ -57,15 +75,12 @@ export class CodexItems {
 
   private update(key: string, part: Pick<AgentItem, 'kind' | 'text' | 'tool'>) {
     const old = this.entries.get(key)
-    if (
-      old &&
-      old.kind === part.kind &&
-      old.text === part.text &&
-      JSON.stringify(old.tool) === JSON.stringify(part.tool)
-    )
-      return
+    if (old && old.kind === part.kind && old.text === part.text && sameTool(old.tool, part.tool)) return
     const item = { ...part, turnId: this.turnId, id: this.turnId + ':item:' + key, revision: (old?.revision ?? 0) + 1 }
-    this.entries.set(key, item)
+    if (!this.completed.has(key)) {
+      if (!old && this.entries.size >= maxActive) throw new Error('Too many active Codex items.')
+      this.entries.set(key, item)
+    }
     this.turn.item(item)
   }
 
@@ -90,18 +105,41 @@ export class CodexItems {
           : params.item,
       )
       if (!parsed.success) return
-      const item = parsed.data
-      if (this.completed.has(item.id) || (method === 'item/started' && this.entries.has(item.id))) return
-      if (method === 'item/completed') this.completed.add(item.id)
-      const part = content(item)
-      if (part) this.update(item.id, part)
+      this.snapshot(method, parsed.data)
     }
+  }
+
+  private snapshot(method: string, item: z.infer<typeof itemSchema>) {
+    if (this.completed.has(item.id) || (method === 'item/started' && this.entries.has(item.id))) return
+    if (method === 'item/completed') {
+      if (this.completed.size >= maxCompleted) throw new Error('Too many completed Codex items.')
+      this.completed.add(item.id)
+    }
+    const part = content(item)
+    if (part) this.update(item.id, part)
+    if (method === 'item/completed') this.entries.delete(item.id)
   }
 
   private detail(file: boolean, itemId: string, params: Params) {
     if (!file) return command.safeParse(params).data
     const tool = this.entries.get(itemId)?.tool
     return tool?.name === 'Edit' ? { command: tool.input, cwd: undefined } : undefined
+  }
+
+  async question(params: Params) {
+    const { threadId, turnId, itemId } = params
+    if (
+      this.turn.signal.aborted ||
+      threadId !== this.threadId ||
+      turnId !== this.turnId ||
+      typeof itemId !== 'string' ||
+      !itemId ||
+      this.completed.has(itemId)
+    )
+      throw new Error('Invalid question.')
+    const result = await codexInput(this.turn, itemId, params)
+    if (this.completed.has(itemId)) throw new Error('This request has already ended or changed.')
+    return result
   }
 
   async approve(method: string, id: string | number, params: Params) {
@@ -120,7 +158,8 @@ export class CodexItems {
     const action = this.detail(file, itemId, params)
     if (!action?.command) return 'decline'
     const key = JSON.stringify([itemId, params.approvalId ?? id])
-    if (this.decisions.has(key)) return 'decline'
+    if (this.decisions.has(key) || this.decisions.size >= maxDecisions) return 'decline'
+    this.decisions.add(key)
     const answer = this.turn.approve({
       id: this.turnId + ':approval:' + key,
       revision: 1,
@@ -138,7 +177,6 @@ export class CodexItems {
         ],
       },
     })
-    this.decisions.add(key)
     const choice = await answer
     return choice === 'accept' && !this.turn.signal.aborted && !this.completed.has(itemId) ? 'accept' : 'decline'
   }

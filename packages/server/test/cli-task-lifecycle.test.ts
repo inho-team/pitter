@@ -1,7 +1,7 @@
 import { served } from './task-server-fixture.js'
-import { OrcaRpcError, SendRefused } from '../src/orca/client.js'
 import type { CliTaskSend, RemoteStatus } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { expect, test, vi, onTestFinished } from 'vitest'
+import { TaskWatch } from '../src/tasks/task-watch.js'
 import { type SavedTask } from '../src/storage/records.js'
 import { firstText, nextText } from '../src/tasks/task-text.js'
 import { agent, at as folder, failure, from as remote, type Fake } from './cli-fixture.js'
@@ -35,7 +35,6 @@ test('a chat after /clear still counts as the one that handed the work out', asy
   const t = await working({}, [
     mac({ agents: [me, agent({ sessionId: `krill-${ID}` })], root: async (id) => (id === 'now' ? 'me' : id) }),
   ])
-  t.deps.agentRoot = async (_c, id) => (id === 'now' ? 'me' : id)
   expect(await t.tasks.list({ all: false, me: 'now' }, t.by)).toHaveLength(1)
   await t.tasks.drop(TASK, { me: 'now' }, t.by)
   expect(t.saved.get(TASK)!.state).toBe('dropped')
@@ -69,12 +68,13 @@ test('sending to finished work makes it active again, and news not yet delivered
 test('leaves everything as is when sending fails, and does not send to a closed chat', async () => {
   const t = await working({ state: 'question' })
   const before = t.saved.get(TASK)!
-  t.deps.sendToAgent = async () => {
-    throw new OrcaRpcError('agent.send', 'x', 'not allowed')
+  t.sessions.submitAutomation = async () => {
+    throw new Error('not allowed')
   }
   expect((await failure(t.send())).status).toBe(502)
   expect(t.saved.get(TASK)).toMatchObject({ state: 'question', round: before.round })
   const u = await working({ state: 'question' }, [mac()])
+  u.sessions.list = () => [me]
   expect(await failure(u.send())).toEqual({
     status: 404,
     message: `The chat that took the work is closed. Reopen it, or hand it out again to a new chat with pitter task retry ${TASK}.`,
@@ -84,37 +84,19 @@ test('leaves everything as is when sending fails, and does not send to a closed 
 
 test('when the result of sending is unknown, sends the same text again with the same request ID, and refuses a different body', async () => {
   const t = await working({ state: 'question' })
-  const send = t.deps.sendToAgent
-  t.deps.sendToAgent = async (c, a) => {
-    await send(c, a)
+  const send = t.sessions.submitAutomation
+  t.sessions.submitAutomation = async (a) => {
+    await send(a)
     throw lost('agent.send')
   }
   expect((await failure(t.send())).status).toBe(504)
   expect(t.saved.get(TASK)!.state).toBe('working')
-  t.deps.sendToAgent = send
+  t.sessions.submitAutomation = send
   expect((await failure(t.send({ ...more, body: 'Another text' }))).status).toBe(400)
   await t.send()
   await t.send()
   expect(t.sent).toHaveLength(3)
   expect(t.sent[2]).toEqual(t.sent[1])
-})
-
-test('when a text with an unknown result is refused on resending, the next one goes with a new ID', async () => {
-  const t = await working({ state: 'question' })
-  const send = t.deps.sendToAgent
-  const fail = (e: Error) => async (c: never, a: never) => {
-    await send(c, a)
-    throw e
-  }
-  t.deps.sendToAgent = fail(lost('agent.send')) as never
-  await failure(t.send())
-  t.deps.sendToAgent = fail(new SendRefused('agent.send', 'x', 'not allowed')) as never
-  expect((await failure(t.send())).status).toBe(502)
-  t.deps.sendToAgent = send
-  await t.send()
-  const ids = t.sent.slice(1).map((s) => s.requestId)
-  expect(ids[1]).toBe(ids[0])
-  expect(ids[2]).not.toBe(ids[0])
 })
 
 test('reopening finished work also checks the limit of four', async () => {
@@ -140,9 +122,8 @@ test('giving up waiting does not touch the agent or the worktree', async () => {
 
 test('routes: response shapes, input checks, missing work and the external port', async () => {
   const t = await served(ID)
-  await t.api('POST', '/hosts', { name: 'mac', pairingCode: '0' })
-  const from = { here: folder('/p/krill') }
-  const one = { ...q, worktreeId: 'r1::/p/krill', from }
+  const from = { here: folder(t.project) }
+  const one = { ...q, worktreeId: t.worktreeId, from }
   expect(await t.ask('POST', '/tasks', one)).toMatchObject({
     status: 200,
     body: { started: { task: { id: TASK, state: 'working' }, tell: 'wait' } },
@@ -173,34 +154,40 @@ test('routes: response shapes, input checks, missing work and the external port'
 
 test('news arrives in the chat when the waiting connection is cut', async () => {
   const t = await served(ID)
-  await t.api('POST', '/hosts/local')
-  const r = await t.ask('POST', '/tasks', { ...q, worktreeId: 'r1::/p/krill' })
+  const r = await t.ask('POST', '/tasks', {
+    ...q,
+    worktreeId: t.worktreeId,
+    from: { me: 'me', here: folder(t.project) },
+  })
   expect(r.status).toBe(200)
   const tell = (r.body.started as { tell: string }).tell
   const gone = new AbortController()
+  const watch = vi.spyOn(TaskWatch.prototype, 'wait')
+  onTestFinished(() => watch.mockRestore())
   const waiting = t.ask('POST', `/tasks/${TASK}/wait`, { me: 'me', timeoutMs: 20_000 }, { signal: gone.signal })
-  setTimeout(() => gone.abort(), 100)
+  await vi.waitFor(() => expect(watch).toHaveBeenCalledOnce())
+  gone.abort()
   await expect(waiting).rejects.toThrow()
+  await vi.waitFor(() => expect(watch.mock.calls[0]?.[2]?.aborted).toBe(true))
   t.finish('pitter: 끝냄')
   expect(tell).toBe('chat')
   await expect.poll(() => t.sent.filter((s) => s.id === 'me').length, { timeout: 9000 }).toBe(1)
 }, 15_000)
 
-/** An orca that accepts a stop. */
 async function stoppable(over: Partial<SavedTask> = {}, list?: Fake[]) {
-  const stops: { id: string; fence: number; how: object }[] = []
+  const stops: string[] = []
   const closed: string[] = []
   const t = await working(over, list)
-  t.deps.stopAgent = async (_c, id, fence, how) => void stops.push({ id, fence, how })
-  t.deps.closeAgentSession = async (_c, id) => void closed.push(id)
+  t.sessions.stop = ({ sessionId }) => void stops.push(sessionId)
+  t.sessions.close = ({ sessionId }) => void closed.push(sessionId)
   return { ...t, stops, closed, stop: (c = t.by) => t.tasks.stop(TASK, { me: 'me' }, c) }
 }
 
-test('a stop is sent without a fence and marks the task stopped', async () => {
+test('a stop targets the managed chat and marks the task stopped', async () => {
   const t = await stoppable()
   const r = await t.stop()
   expect(r).toMatchObject({ outcome: 'halted', queued: false, task: { state: 'halted' } })
-  expect(t.stops).toEqual([{ id: `krill-${ID}`, fence: 0, how: { conversationStop: false } }])
+  expect(t.stops).toEqual([`krill-${ID}`])
   // Stopped work leaves the limit of four.
   for (const n of [2, 3, 4, 5]) await t.start({ ...q, requestId: uuid(n) })
 })
@@ -227,8 +214,8 @@ test('work that never started cannot be stopped, and work that is not running is
 
 test('leaves everything as is when the stop cannot be sent', async () => {
   const t = await stoppable()
-  t.deps.stopAgent = async () => {
-    throw new OrcaRpcError('agentSession.cancel', 'x', 'not allowed')
+  t.sessions.stop = () => {
+    throw new Error('not allowed')
   }
   expect((await failure(t.stop())).status).toBe(502)
   expect(t.saved.get(TASK)!.state).toBe('working')
@@ -269,8 +256,8 @@ test('does not close while it is working, and records nothing when closing fails
     `It is still working. Stop it first with pitter task stop ${TASK}.`,
   )
   t.saved.update(TASK, { state: 'failed' })
-  t.deps.closeAgentSession = async () => {
-    throw new OrcaRpcError('agentSession.close', 'x', 'not allowed')
+  t.sessions.close = () => {
+    throw new Error('not allowed')
   }
   expect((await failure(t.tasks.close(TASK, { me: 'me' }, t.by))).status).toBe(502)
   expect(t.saved.get(TASK)!.chatClosed).toBeUndefined()
@@ -279,6 +266,7 @@ test('does not close while it is working, and records nothing when closing fails
 test('does not send to a closed chat even for stopped work, and tells how to hand it out again', async () => {
   const t = await stoppable({}, [mac()])
   await t.stop()
+  t.sessions.list = () => [me]
   await t.tasks.close(TASK, { me: 'me' }, t.by)
   expect((await failure(t.send())).message).toContain(`pitter task retry ${TASK}`)
 })
@@ -319,7 +307,7 @@ test('changing the agent when handing out again does not carry over the model an
   const t = await withEffort(e)
   await t.start({ ...q, model: 'm1', effort: 'high' })
   t.saved.update(TASK, { state: 'not_done' })
-  t.deps.listAgents = async () => ['codex', 'claude']
+  t.sessions.available = async () => ['codex', 'claude']
   await t.tasks.retry(TASK, again({ agent: 'claude', body: 'New body' }), t.lookup.local())
   const made = t.chats.at(-1)!
   expect(made).toMatchObject({ agent: 'claude' })
@@ -344,14 +332,14 @@ test('does not hand out again work that is running, or old work whose body is no
 
 test('when handing out again fails to create the chat, leaves the earlier task as is and continues with the same request', async () => {
   const t = await stoppable({ state: 'failed' })
-  const create = t.deps.createEmptyAgentSession
-  t.deps.createEmptyAgentSession = async () => {
+  const create = t.sessions.ensureAutomation
+  t.sessions.ensureAutomation = async () => {
     throw lost('agentSession.create')
   }
   expect((await failure(t.tasks.retry(TASK, again(), t.by))).status).toBe(504)
   expect(t.saved.get(TASK)!.state).toBe('failed')
   expect(t.saved.get(NEXT)!.state).toBe('starting')
-  t.deps.createEmptyAgentSession = create
+  t.sessions.ensureAutomation = create
   expect((await failure(t.tasks.retry(TASK, again({ body: 'Another text' }), t.by))).message).toBe(
     'Same request ID, but the content differs from the first time.',
   )
@@ -368,12 +356,13 @@ test('handing out again does not count the earlier task toward the limit of four
 
 test('routes: stop, close and hand out again', async () => {
   const t = await served(ID)
-  await t.api('POST', '/hosts', { name: 'mac', pairingCode: '0' })
-  const from = { here: folder('/p/krill') }
-  await t.ask('POST', '/tasks', { ...q, worktreeId: 'r1::/p/krill', from })
+  const from = { here: folder(t.project) }
+  await t.ask('POST', '/tasks', { ...q, worktreeId: t.worktreeId, from })
   expect(await t.ask('POST', `/tasks/${TASK}/close`, {})).toMatchObject({ status: 400 })
-  t.kid.status = 'idle'
-  t.kid.updatedAt++
+  t.finish('No verdict')
+  await expect
+    .poll(async () => (await t.ask('GET', '/sessions/krill-' + ID)).body)
+    .toMatchObject({ sessions: [{ status: 'idle' }] })
   expect(await t.ask('POST', `/tasks/${TASK}/stop`, {})).toMatchObject({
     status: 200,
     body: { outcome: 'idle', queued: false, task: { state: 'halted' } },

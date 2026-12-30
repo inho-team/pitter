@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { SessionManager, type Shell } from '../src/index.js'
-import { pickShell } from '../src/shells.js'
+import { pickShell, windowsShells } from '../src/shells.js'
 import {
   cleanup,
   conptyDllPath,
@@ -172,15 +172,16 @@ test.runIf(win)('the default shell clears the status when an agent is killed', a
   await waitFor(() => expect(agent()).toBeUndefined())
 })
 
-/** On a Mac, this also runs if KRILL_PWSH gives the path to pwsh. */
-const powershells = win ? ['pwsh.exe', 'powershell.exe'] : [process.env.KRILL_PWSH ?? ''].filter(Boolean)
+// Windows PowerShell ships with Windows. PowerShell 7 is a separate installation.
+const pwsh = process.env.KRILL_PWSH || (win ? windowsShells().get('pwsh.exe')?.file : undefined)
+const powershells = [...(pwsh ? [pwsh] : []), ...(win ? [testShell().file] : [])]
 
 /** Opens a PowerShell with a customized prompt and watches the output after sending a command. */
 async function customShell(onFinished: OnFinished, file: string, setup: string) {
   const { manager, create } = await open(onFinished)
   const { args } = await pickShell((f) => Promise.resolve(f === file || f.endsWith('pwsh.exe')))
   const s = await create({
-    file: await shellPath(file),
+    file,
     args: ['-NoProfile', ...args.slice(0, -1), setup + args.at(-1)],
   })
   let text = ''
@@ -198,8 +199,6 @@ async function customShell(onFinished: OnFinished, file: string, setup: string) 
   }
   return { run, shows }
 }
-const shellPath = async (file: string) => (file === 'powershell.exe' ? testShell().file : file)
-
 test.for(powershells)(
   'keeps $? of a customized prompt as is and sends the mark: %s',
   async (file, { onTestFinished }) => {

@@ -1,6 +1,82 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  ['Enter a device name and registration code.', '기기 이름과 등록 코드를 입력하세요.'],
+  [
+    'Could not link this device. Get a new code and try again.',
+    '기기를 연결하지 못했습니다. 새 코드를 발급받고 다시 시도하세요.',
+  ],
+  ['This device is unavailable.', '이 기기를 사용할 수 없습니다. 연결 상태를 확인하세요.'],
+  [
+    'Quit Pitter on this computer after your tasks finish, then try again.',
+    '작업이 끝나면 이 컴퓨터에서 Pitter를 종료하고 다시 시도하세요.',
+  ],
+  ['Check the device list before upgrading.', '업데이트하기 전에 기기 목록을 확인하세요.'],
+  ['Choose this computer in Pitter settings.', 'Pitter 설정에서 이 컴퓨터를 선택하세요.'],
+  [
+    'App control is unavailable. Check the installation on this computer.',
+    '앱을 제어할 수 없습니다. 이 컴퓨터에 Pitter가 제대로 설치됐는지 확인하세요.',
+  ],
+  [
+    'App control is unavailable. Check the installation and permissions on this computer.',
+    '앱을 제어할 수 없습니다. 이 컴퓨터에서 Pitter 설치 상태와 권한을 확인하세요.',
+  ],
+  ['Install AXe to control iOS simulators on this Mac.', '이 Mac에서 iOS 시뮬레이터를 제어하려면 AXe를 설치하세요.'],
+  [
+    'Could not verify the listener. Refresh the port list and try again.',
+    '포트를 사용 중인 프로그램을 확인할 수 없습니다. 포트 목록을 새로 고친 뒤 다시 시도하세요.',
+  ],
+  [
+    'Could not read the open ports. Check access on this device.',
+    '열린 포트를 확인할 수 없습니다. 이 기기의 접근 권한을 확인하세요.',
+  ],
+  ['Update the agent on this device.', '이 기기에서 에이전트를 업데이트하세요.'],
+  [
+    'Git could not authenticate. Check your account and repository access, then try again.',
+    'Git 인증에 실패했어요. 계정과 저장소 접근 권한을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'Review the remote changes and integrate them before pushing again.',
+    '원격 변경 사항을 확인하고 반영한 다음 다시 푸시하세요.',
+  ],
+  ['Set your Git name and email before committing.', '커밋하기 전에 Git 사용자 이름과 이메일을 설정하세요.'],
+  [
+    'The commit did not finish. Review the project checks before trying again.',
+    '커밋을 마치지 못했어요. 프로젝트 검사 결과를 확인하고 다시 시도하세요.',
+  ],
+  ['That branch already exists. Choose another name.', '이미 있는 브랜치예요. 다른 이름을 선택하세요.'],
+  [
+    'Git could not reach the server. Check your connection and try again.',
+    'Git 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'Committed locally, but the push did not finish. Check the remote branch before retrying the push.',
+    '로컬에 커밋했지만 푸시를 마치지 못했어요. 원격 브랜치를 확인한 다음 다시 푸시하세요.',
+  ],
+  [
+    'Committed locally, but the push failed. Check your repository access and retry the push.',
+    '로컬에 커밋했지만 푸시에 실패했어요. 저장소 접근 권한을 확인하고 다시 푸시하세요.',
+  ],
+  [
+    'Committed locally, but the push was rejected. Review the remote changes before pushing again.',
+    '로컬에 커밋했지만 푸시가 거절됐어요. 원격 변경 사항을 확인하고 다시 푸시하세요.',
+  ],
+  [
+    'Committed locally, but the push did not finish. Check your connection and the remote branch before retrying the push.',
+    '로컬에 커밋했지만 푸시를 마치지 못했어요. 인터넷 연결과 원격 브랜치를 확인하고 다시 푸시하세요.',
+  ],
+  [
+    'Could not finish the Git operation. Refresh the project and try again.',
+    'Git 작업을 마치지 못했어요. 프로젝트를 새로고침하고 다시 시도하세요.',
+  ],
+  [
+    'Close the terminal using this folder before removing it.',
+    '폴더를 삭제하려면 이 폴더를 사용하는 터미널을 먼저 닫으세요.',
+  ],
+  [
+    'Could not confirm the folder is idle. Check for running servers and terminals before trying again.',
+    '폴더가 사용 중인지 확인하지 못했어요. 실행 중인 서버와 터미널을 확인하고 다시 시도하세요.',
+  ],
   ['Choose a regular file inside the project folder.', '프로젝트 폴더 안에 있는 일반 파일을 선택하세요.'],
   [
     'Could not reach GitHub. Check the connection and try again.',
@@ -37,7 +113,6 @@ export const devices: Row[] = [
     '재는 사이에 페이지의 주소가 바뀌었다. 크기를 하나씩 검사하거나 --rule로 focus를 뺀다.',
   ],
   // devices/device-errors.ts
-  ['Start the emulator in orca on that device', '그 기기의 orca에서 에뮬레이터를 켜 주세요'],
   ["This device's screen format is not supported", '이 기기 화면 형식은 지원하지 않습니다'],
   ['Could not receive the device screen stream', '기기 화면 스트림을 받지 못했습니다'],
   ['Could not open the device screen', '기기 화면을 열지 못했습니다'],
@@ -54,8 +129,6 @@ export const devices: Row[] = [
     'The device id format is not valid (ios:<id> or android:<id>)',
     '기기 id 형식이 맞지 않다(ios:<id> 또는 android:<id>)',
   ],
-  // devices/device-ios.ts
-  ['serve-sim refused the input connection: HTTP {0}', 'serve-sim 입력 연결 거절 HTTP {0}'],
   // devices/device-routes.ts
   ['phone must be true or false.', 'phone은 참·거짓이다.'],
   // devices/log-routes.ts
@@ -89,9 +162,9 @@ export const devices: Row[] = [
   ['The git action is not in the right format.', 'git 동작 형식이 맞지 않다.'],
   ['Check the workspace and the draft request.', '작업 공간과 초안 생성 요청을 확인하세요.'],
   ['Check the file path or commit ID.', '파일 경로나 커밋 ID를 확인하세요.'],
-  ['path is required.', 'path가 필요하다.'],
+  ['Check the file path.', '파일 경로를 확인하세요.'],
   ['Check the upstream branch name.', '업스트림 브랜치 이름을 확인하세요.'],
-  ['path and the compared commits are required.', 'path와 비교한 커밋이 필요하다.'],
+  ['Check the file paths and commit IDs.', '파일 경로와 커밋 ID를 확인하세요.'],
   ['The paths to check are not in the right format.', '확인할 경로 형식이 맞지 않다.'],
   ['The conflict resolution is not in the right format.', '충돌 해결 형식이 맞지 않다.'],
   ['The files to discard are not in the right format.', '버릴 파일 형식이 맞지 않다.'],
@@ -105,7 +178,39 @@ export const devices: Row[] = [
   ['{0} is required.', '{0}가 필요하다.'],
   ['Unknown device.', '모르는 기기다.'],
   // git/reviews.ts
-  ['The branch or repository changed after it was reviewed.', '확인한 뒤 브랜치나 저장소가 바뀌었다.'],
+  ['Open the project on this computer and try again.', '이 컴퓨터에서 프로젝트를 열고 다시 시도하세요.'],
+  ['Select a conversation for this project.', '이 프로젝트의 대화를 선택하세요.'],
+  [
+    'The branch changed. Refresh the project and try again.',
+    '브랜치가 바뀌었습니다. 프로젝트를 새로고침하고 다시 시도하세요.',
+  ],
+  ['Check the repository before pushing this branch.', '브랜치를 푸시하기 전에 저장소를 확인하세요.'],
+  [
+    'Could not push this branch. Check your GitHub access and try again.',
+    '브랜치를 푸시하지 못했습니다. GitHub 접근 권한을 확인하고 다시 시도하세요.',
+  ],
+  ['Check your GitHub account and try again.', 'GitHub 계정을 확인하고 다시 시도하세요.'],
+  ['Could not reach GitHub. Try again.', 'GitHub에 연결하지 못했습니다. 다시 시도하세요.'],
+  ['Could not read the response from GitHub. Try again.', 'GitHub의 응답을 읽지 못했습니다. 다시 시도하세요.'],
+  ['There are too many results to check safely.', '결과가 너무 많아 모두 확인할 수 없습니다. 검색 범위를 좁혀 주세요.'],
+  ['Check the formatter and try again.', '코드 포매터 설정을 확인하고 다시 시도하세요.'],
+  [
+    'The branch could not be found. Check your project before trying again.',
+    '브랜치를 찾을 수 없습니다. 프로젝트를 확인하고 다시 시도하세요.',
+  ],
+  [
+    'The repository changed. Refresh the project and try again.',
+    '저장소가 바뀌었습니다. 프로젝트를 새로고침하고 다시 시도하세요.',
+  ],
+  ['Sign in to GitHub and try again.', 'GitHub에 로그인하고 다시 시도하세요.'],
+  [
+    'Could not read pull requests. Check your GitHub access and try again.',
+    '풀 리퀘스트를 불러오지 못했습니다. GitHub 접근 권한을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'The branch or repository changed. Refresh the project and try again.',
+    '브랜치나 저장소가 바뀌었습니다. 프로젝트를 새로고침하고 다시 시도하세요.',
+  ],
   ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
   ['Choose the project folder again.', '프로젝트 폴더를 다시 선택하세요.'],
@@ -126,19 +231,9 @@ export const devices: Row[] = [
   // git/worktree-service.ts
   ['The worktree changed after it was reviewed.', '확인한 뒤 워크트리가 바뀌었다.'],
   [
-    'The setup commands changed or could not be checked. Review them again.',
-    '준비 명령이 바뀌었거나 확인할 수 없습니다. 다시 검토하세요.',
-  ],
-  [
-    'Not cleaned up, because there are uncommitted changes or the state could not be checked.',
-    '커밋하지 않은 변경이 있거나 상태를 확인하지 못해 정리하지 않는다.',
-  ],
-  ['Something would be lost, so confirmation is required.', '사라지는 것이 있어 확인이 필요하다.'],
-  [
     'A team run or another removal is using this worktree.',
     '팀이 이 워크트리를 사용 중이거나 다른 삭제 요청을 처리하고 있습니다.',
   ],
-  ["The repository's main worktree cannot be deleted.", '저장소의 본 워크트리는 지울 수 없다.'],
   // hosts/daemon-connection.ts
   ['Could not connect to the Pitter daemon', 'Pitter 백그라운드 앱에 연결할 수 없다'],
   ['The Pitter daemon did not report the terminal it created', 'Pitter 백그라운드 앱이 만든 터미널을 알려 주지 않았다'],
@@ -203,7 +298,6 @@ export const devices: Row[] = [
   ['This screen is not supported.', '지원하지 않는 화면입니다.'],
   ['Could not get the list from the device.', '기기에서 목록을 가져올 수 없습니다.'],
   ['Check the item and the change.', '항목과 변경 내용을 확인하세요.'],
-  ['Check the permissions and the latest state in Orca.', 'Orca에서 권한과 최신 상태를 확인하세요.'],
   ['Check the name and content of the quick command.', '빠른 명령의 이름과 내용을 확인하세요.'],
   ['Check the cleanup rules.', '정리 규칙을 확인하세요.'],
   ['Could not read the new chat permissions from the device.', '기기에서 새 채팅 권한을 읽지 못했습니다.'],
@@ -219,13 +313,8 @@ export const devices: Row[] = [
   ['Check the agent settings.', '에이전트 설정을 확인하세요.'],
   ['Change device settings one at a time.', '기기 설정을 한 번에 하나씩 변경하세요.'],
   // index.ts
-  ['Not connected to orca on this computer.', '이 컴퓨터의 orca에 연결되지 않았다.'],
   ['{0} has no default team space to use', '{0}에게 쓸 팀 기본 스페이스가 없다'],
   ['That chat is closed or does not exist.', '닫혔거나 없는 채팅이다.'],
-  [
-    'orca on this device cannot receive chat images. Send it without the image.',
-    '이 기기의 orca는 채팅 그림을 받지 못한다. 그림을 빼고 보낸다.',
-  ],
   ['could not write the pitter command connection details: {0*}', 'pitter 명령 접속 정보를 쓰지 못했다: {0}'],
   // knowledge/ask.ts
   ['Not found in the sources.', '자료에서 찾지 못했다.'],
@@ -291,14 +380,6 @@ export const devices: Row[] = [
   ['Could not fetch the web page.', '웹 글을 받지 못했다.'],
   ['The address is not valid.', '주소가 올바르지 않다.'],
   ['The web page is too large.', '웹 글이 너무 크다.'],
-  // orca/local-pairing.ts
-  ['Orca connections are disabled.', 'Orca 연결이 꺼져 있습니다.'],
-  [
-    'Install the Orca CLI or set PITTER_ORCA_CLI to its executable path.',
-    'Orca CLI를 설치하거나 PITTER_ORCA_CLI에 실행 파일 경로를 지정하세요.',
-  ],
-  ['Check that Orca is running and try pairing again.', 'Orca가 실행 중인지 확인한 후 다시 페어링하세요.'],
-  ['The output of orca pair has no deviceId.', 'orca pair 출력에 deviceId가 없다.'],
   // remote/admin-lock-routes.ts
   ['The PIN must be 6 to 12 digits.', 'PIN은 숫자 6~12자리다.'],
   ['Passkeys cannot be used at this address.', '이 주소에서는 패스키를 쓸 수 없다.'],
@@ -356,6 +437,7 @@ export const devices: Row[] = [
   ['user verified', '사용자 확인'],
   ['Could not verify the passkey (public key).', '패스키를 확인하지 못했다(공개키).'],
   // remote/push.ts
+  ['Could not send the test notification. Try again later.', '시험 알림을 보내지 못했어요. 잠시 후 다시 시도하세요.'],
   ['timed out', '시간 초과'],
   ['The push subscription is not in the right format.', '푸시 구독 형식이 맞지 않다.'],
   ['The app notification registration is not in the right format.', '앱 알림 등록 형식이 맞지 않다.'],

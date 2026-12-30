@@ -19,7 +19,13 @@ export const transition = (state) =>
 export const alert = vi.fn()
 export const settings = vi.fn()
 export const openURL = vi.fn()
-export const router = { navigate: vi.fn(), back: vi.fn(), replace: vi.fn(), push: vi.fn() }
+export const router = {
+  canGoBack: vi.fn(() => true),
+  navigate: vi.fn(),
+  back: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+}
 export const openTerminal = vi.fn()
 export const scrollToIndex = vi.fn()
 export const route = { params: {}, path: '/', width: 390 }
@@ -236,6 +242,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }))
 vi.mock('expo-router', () => ({
   router,
+  Redirect: ({ href }) => <span>{href}</span>,
   Stack: Object.assign(({ children }) => <nav>{children}</nav>, {
     Protected: ({ guard, children }) => (guard ? children : null),
     Screen: ({ name, options }) => (

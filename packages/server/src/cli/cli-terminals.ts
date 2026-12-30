@@ -1,6 +1,4 @@
-import { savedResumes } from '../storage/terminal-resume.js'
 import { createHash } from 'node:crypto'
-import { OrcaRpcError, SendOutcomeUnknown, UnexpectedOrcaResponse } from '../orca/client.js'
 import type {
   CliHostReport,
   CliTerminal,
@@ -10,118 +8,110 @@ import type {
   CliTerminalRead,
   CliTerminalWait,
   CliTerminalSend,
+  CliTaskStart,
 } from '@pitter/protocol'
 import * as z from 'zod'
-import { Drafts } from '../shared/terminal-draft.js'
-import { isDaemonTerminal, isPitterTerminal } from '../shared/terminal-id.js'
-import { waitForTerminal, observeOrca, type Subscribe } from './cli-terminal-wait.js'
-import { allow, type CliCaller } from '../callers/cli-caller.js'
+import { bareTerminalId, isDaemonTerminal, isSshTerminal, TERMINAL_PREFIX } from '../shared/terminal-id.js'
+import { waitForTerminal, readScreen, type Subscribe } from './cli-terminal-wait.js'
+import { allow, type At, type CliCaller } from '../callers/cli-caller.js'
 import { only, type CliLookup } from '../callers/cli-lookup.js'
 import { LookupError } from '../shared/errors.js'
-import { type At } from '../callers/cli-caller.js'
-import { reason, settled } from '../shared/errors.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
+import type { Terminals } from '../terminals/terminals.js'
 import type { Store } from '../storage/store.js'
 
-/** Number of created terminals remembered. Beyond it the oldest are forgotten (a forgotten terminal cannot be typed into). */
 const MADE_MAX = 1000
-/** Records of created terminals. Keeps only a hash for comparison instead of the command text. */
+const Request = z.object({ requestId: z.string() })
 const Made = z.object({ requestId: z.string(), hostId: z.string(), handle: z.string(), digest: z.string() })
 type Made = z.infer<typeof Made>
 
 const digest = (q: CliTerminalCreate) =>
   createHash('sha256')
-    .update(JSON.stringify([q.worktreeId, q.title ?? null, q.command ?? null]))
+    .update(JSON.stringify([q.worktreeId, q.title ?? null, q.command ?? null, ...(q.agent ? [q.agent] : [])]))
     .digest('hex')
 
-/** undefined if it does not finish within ms. */
-async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), ms)
-  })
-  try {
-    return await Promise.race([work, late])
-  } finally {
-    clearTimeout(timer)
-  }
-}
+type NativeTerminals = Pick<Terminals, 'agents' | 'sessions' | 'open' | 'input' | 'close' | 'history' | 'drafts'>
 
-/**
- * Terminals for the pitter command. Typing and closing work only on terminals made with pitter terminal create, and are blocked while an agent runs there.
- * This keeps it away from the user's own shells and other agents.
- */
+/** Ownership is scoped to the device and the session id, and survives a restart. */
 export class CliTerminals {
+  private readonly creating = new Map<string, Promise<CliTerminalMade>>()
+  // A title can include private text. It is never written to the request log.
+  private readonly titles = new Map<string, string>()
+
   constructor(
-    private readonly hosts: HostsService,
-    private readonly lookup: CliLookup,
-    private readonly deps: OrcaDeps,
+    private readonly hosts: Pick<HostsService, 'summaries' | 'worktrees'>,
+    private readonly lookup: Pick<CliLookup, 'readAll' | 'pick' | 'worktree'>,
+    private readonly terminals: NativeTerminals,
     private readonly store: Store,
     private readonly log: (line: string) => void,
-    private readonly agentTimeoutMs = 3000,
-    private readonly guardTimeoutMs = 15_000,
-    private readonly observeOwned?: (id: string, host: string | undefined, caller: CliCaller) => Subscribe,
-    private readonly drafts = new Drafts(),
-    private readonly history?: (
-      id: string,
-      host: string | undefined,
-      caller: CliCaller,
-      limit: number,
-    ) => Promise<CliTerminalRead>,
+    private readonly observeOwned: (id: string, host: string | undefined, caller: CliCaller) => Subscribe,
   ) {}
 
   async list(q: {
     host?: string | undefined
     worktree?: string | undefined
   }): Promise<{ hosts: CliHostReport[]; terminals: CliTerminal[] }> {
-    const resumes = savedResumes(this.store)
-    const made = new Set(this.made().map((m) => `${m.hostId}\0${m.handle}`))
+    const made = new Map(this.made().map((m) => [m.hostId + '\0' + m.handle, m]))
     const { hosts, rows } = await this.lookup.readAll(this.lookup.pick(q.host), async (h) => {
-      const conn = this.hosts.connection(h.id)
-      const [page, trees] = await Promise.all([
-        this.deps.listTerminalsPage(conn),
-        // Used only to attach names. If it cannot be read, the terminals are still returned.
-        this.hosts.worktrees(h.id).catch(() => ({ repos: [], worktrees: [] })),
-      ])
-      const live = page.terminals.filter((t) => t.live && (q.worktree === undefined || t.worktreeId === q.worktree))
-      const rows = await Promise.all(
-        live.map(async (t): Promise<CliTerminal> => {
-          const w = trees.worktrees.find((x) => x.id === t.worktreeId)
-          return {
+      const sessions = await this.terminals.sessions(h.id)
+      const trees = await this.hosts.worktrees(h.id).catch(() => ({ repos: [], worktrees: [] }))
+      const rows = sessions.flatMap((s): CliTerminal[] => {
+        const worktreeId = h.isLocal ? (s.worktreeId ?? '') : TERMINAL_PREFIX + s.cwd
+        if (!s.alive || (q.worktree !== undefined && worktreeId !== q.worktree)) return []
+        const w = trees.worktrees.find((x) => x.id === worktreeId)
+        const id = TERMINAL_PREFIX + s.id
+        const record = made.get(h.id + '\0' + id)
+        return [
+          {
             hostId: h.id,
             host: h.name,
-            id: t.handle,
-            worktreeId: t.worktreeId,
+            id,
+            worktreeId,
             repo: trees.repos.find((r) => r.id === w?.repoId)?.name ?? null,
             workspace: w ? (w.displayName ?? w.branch) : null,
-            title: t.title || null,
-            resumable: resumes.some(
-              (r) => r.hostId === h.id && r.terminalId === t.handle && r.worktreeId === t.worktreeId,
-            ),
-            made: made.has(`${h.id}\0${t.handle}`),
-            agent: await this.hasAgent(h.id, t.handle),
-          }
-        }),
-      )
-      return { rows, truncated: page.truncated }
+            title: (record && this.titles.get(record.requestId)) || s.title || null,
+            resumable: !!s.resume,
+            made: !!record,
+            agent: !!s.agent || !!s.resume,
+          },
+        ]
+      })
+      return { rows, truncated: false }
     })
     return { hosts, terminals: rows }
   }
 
-  async checkTask(q: import('@pitter/protocol').CliTaskStart, caller: CliCaller) {
+  taskAgent(hostId: string, handle: string, worktreeId: string | null, agent: string) {
+    const owner = this.terminals.agents
+    const pane = isDaemonTerminal(handle) && owner?.find(hostId, bareTerminalId(handle))
+    if (
+      !owner ||
+      !pane ||
+      pane.draft ||
+      pane.binding.agent !== agent ||
+      pane.binding.worktreeId !== worktreeId ||
+      !this.hosts.summaries().some((h) => h.id === hostId && h.isLocal && h.state === 'connected')
+    )
+      throw new LookupError(400, 'Choose an idle agent in a Pitter terminal on this device.')
+    this.checkMade({ hostId, host: hostId }, handle, 'Nothing was typed.')
+    const { sessionId, incarnation } = pane.binding
+    return { local: owner.local, binding: { handle, sessionId, incarnation } }
+  }
+
+  async checkTask(q: CliTaskStart, caller: CliCaller) {
+    if (!caller.local || caller.external)
+      throw new LookupError(403, 'Choose an idle agent in a Pitter terminal on this device.')
     const at = await this.target(q.terminal!, q.host, caller)
     this.checkMade(at, q.terminal!, 'Nothing was typed.')
-    const list = await this.deps.listTerminalsPage(this.hosts.connection(at.hostId))
-    if (
-      list.truncated ||
-      !list.terminals.some((x) => x.handle === q.terminal && x.worktreeId === q.worktreeId && x.live)
-    )
-      throw new LookupError(400, 'Terminal worktree changed.')
+    if (at.worktreeId !== q.worktreeId) throw new LookupError(400, 'Terminal worktree changed.')
     q.host = at.hostId
   }
 
   async create(q: CliTerminalCreate, caller: CliCaller): Promise<CliTerminalMade> {
+    if (q.agent && (!caller.local || caller.external))
+      throw new LookupError(403, 'Choose an idle agent in a Pitter terminal on this device.')
+    const pending = this.creating.get(q.requestId)
+    if (pending) await pending
     const known = this.made().find((m) => m.requestId === q.requestId)
     if (known) {
       if (known.digest !== digest(q))
@@ -132,26 +122,51 @@ export class CliTerminals {
       const host = this.hosts.summaries().find((h) => h.id === known.hostId)
       if (!host) throw new LookupError(404, 'The device where this request created a terminal is no longer in Pitter.')
       allow(caller, { hostId: host.id, host: host.name })
+      if (!known.handle) throw new LookupError(504, 'Creation could not be confirmed. Check the terminal list.')
       return { hostId: host.id, host: host.name, id: known.handle, requestId: q.requestId }
     }
-    const { hostId, host } = await this.lookup.worktree(q.worktreeId, q.host)
-    allow(caller, { hostId, host })
+    if (q.retry) throw new LookupError(404, 'No record of this request was found. Check the terminal list.')
+    const work = this.createOnce(q, caller)
+    this.creating.set(q.requestId, work)
     try {
-      const { handle } = await this.deps
-        .createTerminalOnce(this.hosts.connection(hostId), {
-          worktreeId: q.worktreeId,
-          requestId: q.requestId,
-          adopt: q.retry,
-          ...(q.title === undefined ? {} : { title: q.title }),
-          ...(q.command === undefined ? {} : { command: q.command }),
-        })
-        .catch((e: unknown) => {
-          throw settled('terminal.create', e)
-        })
-      this.remember({ requestId: q.requestId, hostId, handle, digest: digest(q) })
-      return { hostId, host, id: handle, requestId: q.requestId }
+      return await work
+    } finally {
+      this.creating.delete(q.requestId)
+    }
+  }
+
+  private async project(q: CliTerminalCreate) {
+    if (!q.worktreeId.startsWith(TERMINAL_PREFIX)) return this.lookup.worktree(q.worktreeId, q.host)
+    const { rows } = await this.lookup.readAll(this.lookup.pick(q.host), async (h) => {
+      const sessions = h.isLocal ? [] : await this.terminals.sessions(h.id)
+      return {
+        rows: sessions.some((s) => TERMINAL_PREFIX + s.cwd === q.worktreeId) ? [{ hostId: h.id, host: h.name }] : [],
+        truncated: false,
+      }
+    })
+    if (!rows.length) throw new LookupError(404, 'The project folder could not be found.')
+    return only(rows, 'worktree')
+  }
+
+  private async createOnce(q: CliTerminalCreate, caller: CliCaller) {
+    const { hostId, host } = await this.project(q)
+    allow(caller, { hostId, host })
+    const agents = this.terminals.agents
+    if (q.agent && (!agents || !caller.local || caller.external || caller.hostId !== hostId || q.command))
+      throw new LookupError(403, 'Choose an idle agent in a Pitter terminal on this device.')
+    const record = { requestId: q.requestId, hostId, handle: '', digest: digest(q) }
+    // Reserve the request before opening. A crash must never replay a shell command.
+    this.remember(record)
+    try {
+      const id = q.agent
+        ? await agents!.create(hostId, q.worktreeId, q.agent)
+        : await this.terminals.open(hostId, q.worktreeId)
+      this.remember({ ...record, handle: id })
+      if (q.title) this.titles.set(q.requestId, q.title)
+      if (q.command) await this.send(id, { host: hostId, text: q.command, enter: true, interrupt: false }, caller)
+      return { hostId, host, id, requestId: q.requestId }
     } catch (e) {
-      throw this.failed({ hostId, host }, e, 'Could not create the terminal')
+      throw this.failed({ hostId, host }, e, 'Check the terminal list before trying again', 504)
     }
   }
 
@@ -161,168 +176,114 @@ export class CliTerminals {
     caller: CliCaller,
   ): Promise<CliTerminalRead> {
     if (q.history && q.screen) throw new LookupError(400, 'Choose either screen or history.')
-    if (q.history && isDaemonTerminal(id) && this.history) return this.history(id, q.host, caller, q.limit)
-    if (q.history && isPitterTerminal(id)) throw new LookupError(400, 'Terminal history is unavailable.')
-    const { hostId, host } = await this.target(id, q.host, caller)
+    const { hostId, host } = await this.target(id, q.host, caller, q.history)
     try {
-      const r = await this.deps.readTerminal(this.hosts.connection(hostId), {
-        handle: id,
-        limit: q.limit,
-        screen: q.screen,
-      })
-      return { hostId, host, id, ...r }
+      const data = q.screen
+        ? await readScreen(this.observeOwned(id, hostId, caller), q.limit)
+        : await this.terminals.history(hostId, id, q.limit)
+      return { hostId, host, id, ...data, screenUnavailable: false }
     } catch (e) {
       throw this.failed({ hostId, host }, e, 'Could not read the terminal')
     }
   }
 
   async wait(id: string, q: CliTerminalWait, caller: CliCaller, signal: AbortSignal) {
-    if (isPitterTerminal(id)) {
-      if (!this.observeOwned) throw new LookupError(404, `No live terminal: ${id}`)
-      return waitForTerminal(q, signal, this.observeOwned(id, q.host, caller))
-    }
-    const { hostId } = await this.target(id, q.host, caller)
-    return waitForTerminal(
-      q,
-      signal,
-      observeOrca((clientId, sink) =>
-        this.deps.openTerminalStream(
-          this.hosts.connection(hostId),
-          id,
-          { clientId, cols: 80, rows: 24, observe: true },
-          sink,
-        ),
-      ),
-    )
+    const host = isSshTerminal(id) ? q.host : (await this.target(id, q.host, caller)).hostId
+    return waitForTerminal(q, signal, this.observeOwned(id, host, caller))
   }
 
   async send(id: string, q: CliTerminalSend, caller: CliCaller, signal = new AbortController().signal) {
     const at = await this.target(id, q.host, caller)
     this.checkMade(at, id, 'Nothing was typed.')
-    return this.drafts.send(
+    const data = q.interrupt ? '\x03' : (q.text ?? '') + (q.enter ? '\r' : '')
+    return this.terminals.drafts.send(
       at.hostId,
       id,
       q.wait !== false,
       signal,
       () => this.guard(at, id, 'Nothing was typed.'),
-      () => this.typeKeys(at, id, q),
+      async () => {
+        try {
+          await this.terminals.input(at.hostId, id, data, 'cli')
+        } catch (e) {
+          throw this.failed(at, e, 'Typing failed. Check the terminal before trying again')
+        }
+      },
     )
-  }
-
-  private async typeKeys(at: At, id: string, q: CliTerminalSend) {
-    const keys = q.interrupt
-      ? ({ interrupt: true } as const)
-      : { ...(q.text === undefined ? {} : { text: q.text }), enter: q.enter }
-    try {
-      await this.deps.sendToTerminal(this.hosts.connection(at.hostId), id, keys)
-    } catch (e) {
-      if (e instanceof OrcaRpcError && e.code === 'input_rejected') {
-        this.note(at.hostId, e)
-        // orca writes the text and Enter separately, so only the text may have gone in.
-        throw new LookupError(
-          502,
-          `${at.host}: the terminal did not accept all of the input. Part of it may have gone in, so read the terminal to check.`,
-        )
-      }
-      throw this.failed(
-        at,
-        settled('terminal.send', e),
-        'Typing failed (part of it may have gone in, so read the terminal to check)',
-      )
-    }
   }
 
   async close(id: string, host: string | undefined, caller: CliCaller): Promise<CliTerminalClosed> {
     const at = await this.target(id, host, caller)
     await this.guard(at, id, 'It was not closed.')
     try {
-      const stopped = await this.deps.closeTerminalChecked(this.hosts.connection(at.hostId), id)
-      if (stopped) this.drafts.clear(at.hostId, id)
-      return { hostId: at.hostId, host: at.host, id, stopped }
+      await this.terminals.close(at.hostId, id)
+      return { hostId: at.hostId, host: at.host, id, stopped: true }
     } catch (e) {
-      throw this.failed(at, settled('terminal.close', e), 'Could not close it')
+      throw this.failed(at, e, 'Could not close it')
     }
   }
 
   private checkMade(at: At, id: string, refused: string) {
-    const no = (why: string) => new LookupError(400, `${why} ${refused}`)
     if (!this.made().some((m) => m.hostId === at.hostId && m.handle === id))
-      throw no('This terminal was not created with pitter terminal create.')
+      throw new LookupError(400, 'This terminal was not created with pitter terminal create. ' + refused)
   }
 
-  /** Passes only when the terminal was created here and is confirmed to have no agent. */
-  private async guard(at: At, id: string, refused: string): Promise<void> {
+  private async guard(at: At, id: string, refused: string) {
     this.checkMade(at, id, refused)
-    const no = (why: string) => new LookupError(400, `${why} ${refused}`)
-    let occupant
-    try {
-      occupant = await within(this.deps.terminalOccupant(this.hosts.connection(at.hostId), id), this.guardTimeoutMs)
-    } catch (e) {
-      throw this.failed(at, e, `Could not check whether an agent is running there. ${refused.slice(0, -1)}`)
-    }
-    // If this is late, stop here so nothing is typed after the command has given up.
-    if (occupant === undefined)
-      throw new LookupError(502, `${at.host}: could not check in time whether an agent is running there. ${refused}`)
-    if (occupant === 'agent') throw no('An agent is running in this terminal.')
-    if (occupant !== 'none') throw no('It cannot be confirmed whether an agent is running there.')
+    // Apply the same device deadline as the original lookup. A late answer must never trigger a write.
+    const check = await this.lookup
+      .readAll(this.lookup.pick(at.hostId), async (h) => ({
+        rows: (await this.terminals.sessions(h.id)).filter((s) => s.id === bareTerminalId(id)),
+        truncated: false,
+      }))
+      .catch(() => undefined)
+    const session = check?.rows[0]
+    if (!session?.alive || session.recoveryError)
+      throw new LookupError(502, 'Could not check whether an agent is running there. ' + refused)
+    if (session.agent || session.resume) throw new LookupError(400, 'An agent is running in this terminal. ' + refused)
   }
 
-  /** One live terminal. orca may restart an ended terminal just by reading it, so those are not touched. */
-  private async target(id: string, host: string | undefined, caller: CliCaller): Promise<At> {
-    const { hosts, rows } = await this.lookup.readAll(this.lookup.pick(host), async (h) => {
-      const { terminals, truncated } = await this.deps.listTerminalsPage(this.hosts.connection(h.id))
+  private async target(id: string, host: string | undefined, caller: CliCaller, includeEnded = false) {
+    if (!isDaemonTerminal(id)) throw new LookupError(404, 'No live terminal: ' + id)
+    const { rows } = await this.lookup.readAll(this.lookup.pick(host), async (h) => {
+      const sessions = await this.terminals.sessions(h.id)
+      const session = sessions.find((s) => s.id === bareTerminalId(id) && (includeEnded || s.alive))
       return {
-        rows: terminals.filter((t) => t.live && t.handle === id).map(() => ({ hostId: h.id, host: h.name })),
-        truncated,
+        rows: session
+          ? [{ hostId: h.id, host: h.name, worktreeId: h.isLocal ? session.worktreeId : TERMINAL_PREFIX + session.cwd }]
+          : [],
+        truncated: false,
       }
     })
-    if (rows.length) {
-      const at = only(rows, 'terminal')
-      allow(caller, at)
-      return at
-    }
-    const missed = hosts.filter((h) => h.error || h.truncated).map((h) => h.name)
-    throw new LookupError(
-      404,
-      `No live terminal: ${id}${missed.length ? `. Devices not fully read: ${missed.join(', ')}` : ''}`,
-    )
+    if (!rows.length) throw new LookupError(404, 'No live terminal: ' + id)
+    const at = only(rows, 'terminal')
+    allow(caller, at)
+    return at
   }
 
-  /** The value shown in the list. null if it is late or cannot be checked. */
-  private async hasAgent(hostId: string, handle: string): Promise<boolean | null> {
-    const asked = this.deps.terminalOccupant(this.hosts.connection(hostId), handle).catch(() => undefined)
-    const found = await within(asked, this.agentTimeoutMs)
-    return found === undefined || found === 'unknown' ? null : found === 'agent'
-  }
-
-  private made(): Made[] {
+  private made() {
     return this.store.cliTerminals.list().flatMap((d) => {
       const r = Made.safeParse(d)
       return r.success ? [r.data] : []
     })
   }
 
-  private remember(m: Made): void {
+  private remember(m: Made) {
     this.store.transaction(() => {
       this.store.cliTerminals.save(m.requestId, m, Date.now())
-      const all = this.store.cliTerminals.list() as { requestId: string }[]
-      for (const old of all.slice(0, Math.max(0, all.length - MADE_MAX))) this.store.cliTerminals.delete(old.requestId)
+      const all = this.store.cliTerminals.list().flatMap((row) => {
+        const parsed = Request.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+      for (const old of all.slice(0, Math.max(0, all.length - MADE_MAX))) {
+        this.store.cliTerminals.delete(old.requestId)
+        this.titles.delete(old.requestId)
+      }
     })
   }
 
-  /** Raw text that may contain commands and typed input is not kept. */
-  private note(hostId: string, e: unknown): void {
-    const code =
-      e instanceof OrcaRpcError ? ` ${e.method} ${e.code}` : e instanceof UnexpectedOrcaResponse ? ` ${e.method}` : ''
-    this.log(
-      `terminal command failed: ${hostId.slice(0, 8)}: ${e instanceof Error ? e.constructor.name : typeof e}${code}`,
-    )
-  }
-
-  private failed(at: At, e: unknown, what: string): LookupError {
-    this.note(at.hostId, e)
-    if (e instanceof SendOutcomeUnknown)
-      return new LookupError(504, `${at.host}: it is unknown whether this was processed.`)
-    return new LookupError(502, `${at.host}: ${what}. ${reason(e)}`)
+  private failed(at: At, e: unknown, what: string, status: 502 | 504 = 502) {
+    this.log(`terminal command failed: ${at.hostId.slice(0, 8)}: ${e instanceof Error ? e.constructor.name : typeof e}`)
+    return new LookupError(status, `${at.host}: ${what}.`)
   }
 }

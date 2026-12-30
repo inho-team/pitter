@@ -21,6 +21,10 @@ export type OutboxStore = {
   upload(file: SavedFile, signal: AbortSignal, progress: (sent: number) => void): Promise<string>
   clear(): void
 }
+export class TemporaryUploadError extends Error {}
+const retryDelays = [1000, 2000, 4000]
+type Retry = { attempts: number; timer?: ReturnType<typeof setTimeout>; offline: boolean }
+
 export class Full extends Error {}
 const bytes = (m: Letter) => utf8Bytes(m.text) + m.files.reduce((sum, f) => sum + f.size, 0)
 const closed = (reason = '') =>
@@ -39,6 +43,7 @@ export class Outbox {
   private store?: OutboxStore
   private unsubscribe?: () => void
   private editing?: string
+  private retries = new Map<string, Retry>()
 
   constructor(private readonly live: Live) {}
 
@@ -62,6 +67,7 @@ export class Outbox {
 
   stop(clear = false) {
     this.generation++
+    for (const id of this.retries.keys()) this.cancelRetry(id)
     this.unsubscribe?.()
     this.active?.abort()
     this.active = undefined
@@ -129,6 +135,7 @@ export class Outbox {
   change(id: string, action: 'retry' | 'delete' | 'edit', text = '') {
     const m = this.list.find((x) => x.clientId === id)
     if (!m || this.progress?.id === id || m.state === 'sending') return
+    if (action === 'retry') this.cancelRetry(id)
     if (action === 'delete') this.drop(m)
     else {
       const next: Letter = action === 'retry' ? { ...m, state: 'waiting' } : { ...m, text: text.trim() }
@@ -151,6 +158,8 @@ export class Outbox {
     if (!this.store) throw new Error('storage_unavailable')
     this.store.write(next)
     this.list = next
+    for (const id of this.retries.keys())
+      if (!next.some((m) => m.clientId === id && (m.state === 'waiting' || m.state === 'sending'))) this.cancelRetry(id)
     this.refresh()
   }
 
@@ -173,8 +182,32 @@ export class Outbox {
     for (const fn of this.listeners) fn()
   }
 
+  private cancelRetry(id: string) {
+    clearTimeout(this.retries.get(id)?.timer)
+    this.retries.delete(id)
+  }
+
+  private defer(id: string, offline: boolean) {
+    const attempts = this.retries.get(id)?.attempts ?? 0
+    const delay = retryDelays[attempts]
+    // A persistent offline refusal waits for the next connection instead of spinning.
+    if (!delay && !offline) return false
+    const retry: Retry = { attempts: attempts + 1, offline }
+    this.retries.set(id, retry)
+    if (delay)
+      retry.timer = setTimeout(() => {
+        delete retry.timer
+        this.pump()
+      }, delay)
+    return true
+  }
+
   private readonly pump = () => {
-    if (!this.store || this.active || this.problem || !this.live.online) return
+    if (!this.live.online) {
+      for (const [id, retry] of this.retries) if (retry.offline) this.cancelRetry(id)
+      return
+    }
+    if (!this.store || this.active || this.problem) return
     const seen = new Set<string>()
     for (const m of this.list) {
       const key = refKey(m)
@@ -194,10 +227,25 @@ export class Outbox {
         return
       }
       if (talk.phase !== 'live') continue
+      const retry = this.retries.get(m.clientId)
+      if (retry?.timer !== undefined || (retry && retry.attempts > retryDelays.length)) continue
       this.active = new AbortController()
       void this.deliver(m, this.store, this.active.signal)
       return
     }
+  }
+
+  private failure(id: string, posted: boolean, code: string, error: unknown): Letter['state'] {
+    if (!posted) {
+      if (error instanceof TemporaryUploadError && this.defer(id, false)) return 'waiting'
+      return 'upload'
+    }
+    if (code === 'offline') {
+      if (this.live.online) this.defer(id, true)
+      return 'waiting'
+    }
+    if (code === 'outcome_unknown') return 'unknown'
+    return ['not_found', 'request_gone', 'host_not_found'].includes(code) ? 'closed' : 'failed'
   }
 
   private async deliver(m: Letter, store: OutboxStore, signal: AbortSignal) {
@@ -229,17 +277,7 @@ export class Outbox {
     } catch (e) {
       if (signal.aborted) return
       const code = e instanceof LiveError ? e.code : 'outcome_unknown'
-      const state = !posted
-        ? this.live.online
-          ? 'upload'
-          : 'waiting'
-        : code === 'outcome_unknown'
-          ? 'unknown'
-          : ['not_found', 'request_gone', 'host_not_found'].includes(code)
-            ? 'closed'
-            : code === 'offline' && !this.live.online
-              ? 'waiting'
-              : 'failed'
+      const state = this.failure(m.clientId, posted, code, e)
       try {
         this.replace(m, { ...m, state })
       } catch {

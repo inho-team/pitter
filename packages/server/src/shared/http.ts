@@ -37,17 +37,15 @@ export function toApiError(e: unknown): { status: 400 | 403 | 404 | 502 | 500; b
   if (e instanceof ProjectAccessDenied) return { status: 403, body: { code: 'forbidden', message: e.message } }
   if (e instanceof HostNotFound) return { status: 404, body: { code: 'host_not_found', message: e.message } }
   if (e instanceof InvalidReply)
-    return { status: 502, body: { code: 'orca_unexpected_response', message: e.message, orcaMethod: e.method } }
+    return { status: 502, body: { code: 'device_unexpected_response', message: e.message } }
   if (missingGitTarget(e)) return { status: 404, body: missingWorktree }
-  if (e instanceof RpcFailure)
-    return { status: 502, body: { code: 'orca_error', message: e.message, orcaMethod: e.method } }
+  if (e instanceof RpcFailure) return { status: 502, body: { code: 'device_error', message: e.message } }
   if (e instanceof SendOutcomeUnknown)
     return {
       status: 502,
       body: {
         code: e.stage === 'terminal-submit' ? 'terminal_submit_unknown' : 'outcome_unknown',
         message: e.message,
-        orcaMethod: e.method,
       },
     }
   if (e instanceof QueuedChanged) return { status: 400, body: { code: 'conflict', message: e.message } }

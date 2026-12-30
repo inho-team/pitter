@@ -6,7 +6,6 @@ import { type ComputerGuard } from '../computer/computer-control.js'
 import type { SecretBox } from '../shared/secret-box.js'
 import { type MailOptions } from '../mail/mail.js'
 import { type OnRoutes } from './external.js'
-import { type OrcaDeps } from '../orca/orca-deps.js'
 import { type EngineSpawn } from '../video/video.js'
 import { type CaptureMenus } from '../capture/captures.js'
 import type { Awake } from '../agents/awake-routes.js'
@@ -28,8 +27,7 @@ export type PitterServerOptions = {
   webRoot?: string
   /** To allow another origin during development, such as Vite. */
   extraOrigins?: string[]
-  orca?: OrcaDeps
-  orcaEnabled?: boolean
+  firstPaint?: Promise<void>
   localProviders?: import('../agents/local-provider.js').LocalProvider[]
   approveLocalProject?(path: string): Promise<boolean>
   log?: (line: string) => void
@@ -41,6 +39,10 @@ export type PitterServerOptions = {
   cliPort?: number
   /** How often to retry when that door could not be opened (default 30 seconds). */
   cliRetryMs?: number
+  /** Local port where connected assistants come in (default 47804, 0 for a free port). */
+  assistantPort?: number
+  /** How often to retry when that door could not be opened (default 30 seconds). */
+  assistantRetryMs?: number
   /** Folder of the command bundle to install on other devices. Without it, installing is not possible. */
   cliBundle?: string
   game?: Pick<import('../game/service.js').GameService, 'run'> & {
@@ -97,8 +99,6 @@ export type PitterServerOptions = {
   /** Reports the assembled routes (for tests) to compare with the command table. */
   onRoutes?: OnRoutes
 }
-/** orca sees the Pitter server as one device (a desktop client). */
-export const PITTER_CLIENT_ID = 'krill-desktop'
 
 /** Phone-size setting (design 6.4). By default it is restored 5 minutes after the phone leaves. */
 export function phoneSettings(store: { getSetting<T>(k: string, f: T): T }) {

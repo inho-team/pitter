@@ -15,6 +15,7 @@ export function request(m: Extract<ClientMessage, { type: 'agent.create' | 'agen
   const create = m.type === 'agent.create'
   const key = 'local-chat.request.' + hash([m.hostId, m.type, create ? null : m.sessionId, m.reqId])
   const choices = create ? [m.agent, m.worktreeId, m.model, m.effort, m.memberId] : []
+  if (create && m.handoff) choices.push(JSON.stringify(m.handoff))
   return { key, digest: hash([m.text, m.files ?? [], ...choices]) }
 }
 

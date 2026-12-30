@@ -6,7 +6,7 @@ export function ticketSocket(c: Credentials, path: string) {
     c.origin,
     path,
     async () => {
-      const data = await call(fetch, c.origin, '/api/v1/ws-ticket', { method: 'POST', token: c.token })
+      const data = await call(fetch, c, '/api/v1/ws-ticket', { method: 'POST' })
       return (data as { ticket: string }).ticket
     },
     (e) => e instanceof RequestFailed && e.reason === 'revoked',

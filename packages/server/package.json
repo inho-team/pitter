@@ -6,7 +6,6 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "prepare:smoke": "pnpm --filter @pitter/orca-client bundle",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --dir test"
   },
@@ -20,7 +19,6 @@
     "@pitter/design": "workspace:*",
     "@pitter/game-unity": "workspace:*",
     "@pitter/mail": "workspace:*",
-    "@pitter/orca-client": "workspace:*",
     "@pitter/core-runtime": "workspace:*",
     "@pitter/protocol": "workspace:*",
     "@pitter/recovery": "workspace:*",
@@ -32,6 +30,7 @@
     "linkedom": "0.18.15",
     "pg": "^8.23.1",
     "saxes": "6.0.0",
+    "smol-toml": "1.9.1",
     "tldts": "7.6.10",
     "turndown": "7.2.5",
     "ws": "^8.23.2",

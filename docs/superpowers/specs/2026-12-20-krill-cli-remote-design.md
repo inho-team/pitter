@@ -51,7 +51,9 @@ A registered device is tied to itself at registration. The server decides which 
 | `browser` | Does not work | Does not work |
 
 - `terminal read` is limited because terminals on other devices may show secrets (implementation choice).
-- `session read` is allowed for every device because it is needed to read the answer to what was asked. So conversation content on other devices can be seen.
+- A registered CLI device can send to an existing chat, wait for the request and read the reply on its own device or another device. With the same session ID on two devices, specify the target with `--host`.
+- `session read` can return conversation history beyond the reply, even if the caller never sent a message. Turning off “Allow running on every device” still permits all three operations. Turning it on also permits `session start` on other devices.
+- [#707](https://github.com/inho-team/pitter/issues/707) tracks whether to narrow these defaults and how to preserve cross-device replies. The table describes current behavior pending that decision.
 - An agent on the local Mac that receives a message may run commands as asked. The heading states the sending device and session, as now, so that the text does not look like it was written by the user.
 - The stage 3 limits (no typing into the user's terminals or agents' terminals) apply on released devices as well.
 - A refusal gives the reason and says "this can be released in krill settings". The skill has the agent tell the user instead of working around it.

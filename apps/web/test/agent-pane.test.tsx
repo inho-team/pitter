@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, onTestFinished } from 'vitest'
 import { createPitterStore, usePitter, type AgentTab } from '../src/api/store.js'
 import { AgentItems } from '../src/agent/AgentItems.js'
-import { groupTools } from '../src/agent/ToolLines.js'
+import { groupTools, Reasoning } from '../src/agent/ToolLines.js'
 import { AgentPane } from '../src/agent/AgentPane.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
@@ -31,8 +31,8 @@ const items: AgentItem[] = [
   { id: 'x1', revision: 1, kind: 'unknown', label: 'orca-card' },
 ]
 
-async function setup(working = false, initialItems = items, agent = 'claude') {
-  const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+async function setup(working = false, initialItems = items, agent = 'claude', localChat?: true) {
+  const fake = fakeClient({ hosts: [connectedHost({ localChat })], trees: { h1: sampleTree } })
   const store = createPitterStore(fake.client)
   store.start()
   fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary({ agent })], available: ['claude'] })
@@ -311,8 +311,8 @@ test('chat handoff previews only messages, supports undo and keeps the original 
   expect(store.get().tabs[0]).toMatchObject({ sessionId: 's1' })
 })
 
-test('stop failures stay beside the composer and a force action requires explicit confirmation', async () => {
-  const { fake } = await setup(true, items.slice(0, 2))
+test.each([undefined, true] as const)('stop failure and explicit force confirmation (local %s)', async (localChat) => {
+  const { fake } = await setup(true, items.slice(0, 2), 'claude', localChat)
   const button = () => screen.getByRole('button', { name: 'Stop Claude Code' })
   fireEvent.click(button())
   const req = fake.sent.at(-1)
@@ -355,6 +355,7 @@ test('stop failures stay beside the composer and a force action requires explici
   const box = screen.getByRole('textbox')
   fireEvent.change(box, { target: { value: 'resume' } })
   fireEvent.keyDown(box, { key: 'Enter' })
+  await flush()
   expect(fake.sent.slice(-2).map((m) => m.type)).toEqual(['agent.attach', 'agent.send'])
 })
 
@@ -383,4 +384,29 @@ test('shows reset and retries just the failed turn without replaying user text',
   expect(request).not.toHaveProperty('text')
   if (request?.type === 'agent.retryLimit')
     await act(async () => fake.emit({ v: 1, type: 'agent.done', reqId: request.reqId }))
+})
+
+test('live reasoning follows new text until the reader scrolls up and resumes at the bottom', () => {
+  const view = (text: string, live = true) => (
+    <I18nProvider lang="en">
+      <Reasoning text={text} live={live} />
+    </I18nProvider>
+  )
+  const { container, rerender } = render(view('First'))
+  fireEvent.click(screen.getByRole('button'))
+  const box = container.querySelector<HTMLDivElement>('.reasoning-text')!
+  Object.defineProperties(box, { scrollHeight: { value: 800 }, clientHeight: { value: 200 } })
+  rerender(view('Next'))
+  expect(box.scrollTop).toBe(800)
+  box.scrollTop = 50
+  fireEvent.scroll(box)
+  rerender(view('More'))
+  expect(box.scrollTop).toBe(50)
+  box.scrollTop = 600
+  fireEvent.scroll(box)
+  rerender(view('Done', false))
+  expect(box.scrollTop).toBe(800)
+  fireEvent.click(screen.getByRole('button'))
+  fireEvent.click(screen.getByRole('button'))
+  expect(container.querySelector('.reasoning-text')!.scrollTop).toBe(0)
 })

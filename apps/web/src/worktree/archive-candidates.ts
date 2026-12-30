@@ -16,7 +16,7 @@ export function archiveCandidates(
   channels?: ChannelSnapshot,
 ) {
   const sources = new Map<string, Set<string>>()
-  const busy = new Set<string>()
+  const busy = activeWorkflowFolders(runs)
   function record(ref: ChannelRef, source: string, done: boolean) {
     const key = keyOf(ref)
     if (!done) {
@@ -50,6 +50,22 @@ export function archiveCandidates(
     }
   }
   return result
+}
+
+function activeWorkflowFolders(runs: PitterState['runs']) {
+  const busy = new Set<string>()
+  // Another workflow can reuse a completed request's folder without owning its ticket or thread.
+  for (const run of runs) {
+    if (run.status !== 'running' && run.status !== 'waiting') continue
+    if (run.space) busy.add(keyOf(run.space))
+    for (const session of run.sessions ?? []) busy.add(keyOf(session))
+    if (run.kind === 'dag') {
+      for (const { hostId, worktreeId } of run.tasks) {
+        if (hostId && worktreeId) busy.add(keyOf({ hostId, worktreeId }))
+      }
+    }
+  }
+  return busy
 }
 
 type RecordSource = (ref: ChannelRef, source: string, done: boolean) => void

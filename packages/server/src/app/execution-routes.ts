@@ -2,16 +2,17 @@ import { mountPeerTransport } from '../remote/peers.js'
 import type { Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
-import { ExecutionGrants } from '../remote/execution-grants.js'
+import { tunnelPorts } from '../remote/execution-grants.js'
 import { Execution, command } from './execution.js'
 import type { ServerServices } from './server-services.js'
-import type { SecretBox } from '../shared/secret-box.js'
+import type { ExecutionTunnels } from './execution-tunnels.js'
 
 const base = '/api/v1/execution'
 const maxBytes = 2 * 1024 * 1024
 const selection = z.strictObject({
   hostId: z.string(),
   worktreeId: z.string(),
+  ports: tunnelPorts.optional(),
   capabilities: z.array(z.enum(['terminal', 'chat'])),
 })
 const answer = z.union([
@@ -78,8 +79,8 @@ async function reply(c: Context, fn: () => unknown) {
     )
   }
 }
-export function executionRoutes({ store, hosts, terminals, peers }: ServerServices, box?: SecretBox) {
-  const grants = new ExecutionGrants(store, box)
+export function executionRoutes({ store, hosts, terminals, peers }: ServerServices, tunnels: ExecutionTunnels) {
+  const { grants } = tunnels
   const owner = new Execution(store, grants, hosts, terminals)
   const enabled = !!hosts.localSessions
   function transport(app: Hono) {
@@ -125,7 +126,8 @@ export function executionRoutes({ store, hosts, terminals, peers }: ServerServic
         const selected = (await owner.projects()).find((p) => p.hostId === s.hostId && p.worktreeId === s.worktreeId)
         const origin = await url()
         if (!selected || !origin) throw Error()
-        return grants.invite(origin, { ...selected, capabilities: s.capabilities })
+        if (s.ports?.some(tunnels.blocked)) throw Error()
+        return grants.invite(origin, { ...selected, ...s })
       }),
     )
     app.post(base + '/join', (c) =>
@@ -135,7 +137,7 @@ export function executionRoutes({ store, hosts, terminals, peers }: ServerServic
         return grants.save(input, await post(address, '/peer/claim', body))
       }),
     )
-    app.delete(base + '/:id', (c) => reply(c, () => ({ ok: grants.revoke(z.uuid().parse(c.req.param('id'))) })))
+    app.delete(base + '/:id', (c) => reply(c, () => ({ ok: tunnels.revoke(z.uuid().parse(c.req.param('id'))) })))
   }
-  return { transport, client, admin }
+  return { transport, client, admin, tunnelListener: enabled ? () => tunnels.listener(hosts) : undefined }
 }

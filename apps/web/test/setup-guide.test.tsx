@@ -38,10 +38,15 @@ function guide() {
 }
 
 test('local setup offers installation guidance without an agent and opens a detected assistant', async () => {
-  const { open, view } = guide()
+  const { open, view, section } = guide()
   const ui = render(view([], [], 'ko'))
-  expect(screen.getByText(/설치하고 Pitter를 다시 시작하세요/)).toBeTruthy()
+  expect(screen.getByText(/설치한 뒤 다시 확인하세요/)).toBeTruthy()
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '로컬 대화 시작' }).disabled).toBe(true)
+  expect(screen.getByRole('link', { name: 'Codex' }).getAttribute('href')).toBe(
+    'https://developers.openai.com/codex/cli/',
+  )
+  fireEvent.click(screen.getByRole('button', { name: '연결된 AI 열기' }))
+  expect(section).toHaveBeenCalledWith('ai')
   ui.rerender(view([], ['Codex'], 'ko'))
   expect(screen.getByText(/Codex로 대화를 시작할 폴더를 선택하세요/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '로컬 대화 시작' }))

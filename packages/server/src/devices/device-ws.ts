@@ -45,7 +45,7 @@ export function deviceSocket(
   }
   const id = sessionId
   // For an input error, leave the session state as is and report it with just a code.
-  // The text is fixed per code (raw orca and adb text may contain a serial).
+  // The text is fixed per code (raw device text may contain a serial).
   const complain = (code: 'bad_input' | 'input_failed') => {
     const st = devices.status(id)
     if (st) viewer.status({ ...st, code, message: clientMessage(code) })

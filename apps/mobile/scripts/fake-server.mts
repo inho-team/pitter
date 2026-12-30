@@ -1,26 +1,31 @@
-// The test server the app connects to when viewed in a simulator. Attaches a fake orca to the real pitter server code. It does not touch the real orca or its settings.
+// Mobile simulator fixtures use a disposable Pitter profile, project, and local providers.
 // Run: pnpm --filter @pitter/mobile fake-server
 // Control: curl -X POST http://127.0.0.1:47990/<code|revoke|need|calm|cut|join|ask|mute|viewonly|pushfail|pushok|conflict|flow|dmask|dmflow|approve|browse|handoff|login|keep|mytab|mypopup|myblock|sshsend|sshpause|sshedit|sshdrop|sshrekey>
 // To run it alongside another test server, change the ports with FAKE_APP_PORT and FAKE_CONTROL_PORT.
-// Channels are answered in front of the app port. The fake orca has no chat for a Bot to answer in, so progress and answers follow a fixed script (the rules come from protocol).
+// Channels are answered in front of the app port. Channel progress and replies follow the protocol examples.
 // Allowing one approval brings the next right away (to check double taps).
+import { randomUUID } from 'node:crypto'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, readFileSync } from 'node:fs'
 import { text as read } from 'node:stream/consumers'
 import { mockPrompt } from '@pitter/app-core/mock-prompt'
 import { createServer, request, type IncomingMessage } from 'node:http'
 import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AwakeSetting, DeviceSummary, Member, TeamsSnapshot, WorkflowsSnapshot } from '@pitter/protocol'
-import { SAFE_WRITE_CAPABILITY, type TerminalStreamSink } from '../../../packages/server/test/mobile-fixtures.js'
-import type { OrcaDeps } from '../../../packages/server/src/orca/orca-deps.js'
-import WebSocket from 'ws'
-import { startPitterServer } from '../../../packages/server/src/index.js'
-import { members, teams, tickets, trees } from '../test/fixture.js'
-import { agentActions, fake, ids, NAMES, publish, setNextSession } from './fake-agents.mjs'
+import type {
+  AwakeSetting,
+  HostSummary,
+  TreeRepo,
+  DeviceSummary,
+  TeamsSnapshot,
+  WorkflowsSnapshot,
+} from '@pitter/protocol'
+import { mobileServer, terminalBundle, seedLaptop } from '../../../packages/server/test/mobile-fixtures.js'
+import { members, teams, tickets } from '../test/fixture.js'
+import { seedAgents, localProviders } from './fake-agents.mjs'
 import { sampleChannels } from './fake-channels.mjs'
-import { attachSimulator, startScreenDaemon, toggleViewOnly } from './fake-screens.mjs'
+import { startScreenDaemon, toggleViewOnly } from './fake-screens.mjs'
 import { realBrowser, samplePages } from './fake-browser.mjs'
 import { fakeCalendar } from './fake-calendar.mjs'
 import { fakeSecrets, seedConnections } from './fake-connections.mjs'
@@ -38,10 +43,21 @@ const INNER_PORT = APP_PORT + 100
 const TOKEN = 'fake-server'
 
 /** Opens a real shell for each terminal. Python makes the pty. Settings in the real home folder are not read. */
-type Shell = { child: ChildProcess; past: string; sinks: Set<TerminalStreamSink>; size: Size; tty?: string }
+type Shell = { child: ChildProcess; size: Size; tty?: string }
 type Size = { cols: number; rows: number }
 const shells = new Map<string, Shell>()
-const shellHome = mkdtempSync(join(tmpdir(), 'pitter-shell-'))
+const startPitterServer = await mobileServer(new URL('./fake-screens.mts', import.meta.url))
+const base = realpathSync(mkdtempSync(join(tmpdir(), 'pitter-mobile-')))
+const shellHome = join(base, 'home')
+mkdirSync(shellHome)
+const dataDir = join(base, 'profile')
+mkdirSync(dataDir)
+seedLaptop(dataDir)
+const fileRoot = join(base, 'pitter')
+sampleFiles(fileRoot)
+const { paths, failPush, makeConflict } = sampleGit(fileRoot)
+console.log('test files: ' + fileRoot)
+
 const resize = (s: Shell, size: Size) => {
   s.size = size
   if (s.tty) execFile('stty', ['-f', s.tty, 'cols', String(size.cols), 'rows', String(size.rows)], () => undefined)
@@ -51,18 +67,9 @@ const shell = (id: string): Shell => {
   if (old) return old
   const env = { HOME: shellHome, PATH: process.env.PATH, TERM: 'xterm-256color', LANG: 'ko_KR.UTF-8', PS1: '%1~ %# ' }
   const child = spawn('python3', ['-c', 'import pty; pty.spawn(["/bin/zsh", "-f"])'], { cwd: shellHome, env })
-  const s: Shell = { child, past: '', sinks: new Set(), size: { cols: 80, rows: 24 } }
+  const s: Shell = { child, size: { cols: 80, rows: 24 } }
   shells.set(id, s)
-  const text = new TextDecoder()
-  child.stdout.on('data', (d: Buffer) => {
-    const data = text.decode(d, { stream: true })
-    s.past = (s.past + data).slice(-200_000)
-    for (const sink of s.sinks) sink.onData(data)
-  })
-  child.on('exit', () => {
-    shells.delete(id)
-    for (const sink of s.sinks) sink.onEnd({ reason: 'end' })
-  })
+  child.on('exit', () => shells.delete(id))
   setTimeout(() => {
     execFile('sh', ['-c', `ps -o tty= -p $(pgrep -P ${child.pid})`], (_e, out) => {
       if (!out.trim()) return
@@ -72,109 +79,13 @@ const shell = (id: string): Shell => {
   }, 300)
   return s
 }
-let nextTerminal = 0
-const extra: { handle: string; worktreeId: string; title: string; live: true }[] = []
-Object.assign(fake.deps, {
-  openTerminalStream: async (_c, handle, opts, sink) => {
-    const s = shell(handle)
-    s.sinks.add(sink)
-    setTimeout(() => sink.onSnapshot({ serialized: s.past, cols: opts.cols, rows: opts.rows }), 100)
-    return { close: () => s.sinks.delete(sink) } as never
-  },
-  sendInput: async (_c, handle, data) => {
-    console.log(`input ${handle} ${JSON.stringify(data)}`)
-    shell(handle).child.stdin!.write(data)
-  },
-  resizeForClient: async (_c, handle, _id, size) => {
-    const s = shell(handle)
-    if (size !== 'restore') resize(s, size)
-    return { mode: size === 'restore' ? 'desktop-fit' : 'mobile-fit', ...s.size } as never
-  },
-  createTerminal: async (_c, worktreeId) => {
-    const handle = `new-terminal-${++nextTerminal}`
-    extra.push({ handle, worktreeId, title: `zsh ${nextTerminal}`, live: true })
-    return { handle }
-  },
-  closeTerminal: async (_c, handle) => {
-    extra.splice(0, extra.length, ...extra.filter((x) => x.handle !== handle))
-    shells.get(handle)?.child.kill()
-  },
-} satisfies Partial<OrcaDeps>)
-
-// Tell devices apart by the address they connect from.
-fake.deps.pairFromCode = async (code) => ({
-  connection: { endpoint: `ws://${code.split('?')[1]}` } as never,
-  status: { runtimeId: 'r', appVersion: '1.4.310', runtimeProtocolVersion: 3 },
-})
-const nameOf = (conn: { endpoint: string }) => NAMES.find((n) => conn.endpoint === `ws://${n}`)!
-fake.deps.listRepos = async (conn) =>
-  trees[nameOf(conn)]!.map((r) => ({ id: r.id, name: r.name, path: `/p/${r.name}`, hidden: false }))
-fake.deps.listWorktrees = async (conn) => ({
-  truncated: false,
-  worktrees: trees[nameOf(conn)]!.flatMap((r) =>
-    r.worktrees.map((w) => ({ id: w.id, repoId: r.id, branch: w.branch, path: `/p/${w.id}`, isMain: w.isMain })),
-  ),
-})
-// Make created and deleted worktrees show in the list.
-fake.deps.createWorktree = async (conn, a) => {
-  const repo = trees[nameOf(conn)]!.find((r) => r.id === a.repoId)!
-  const had = repo.worktrees.some((w) => w.id === a.name)
-  if (!had) repo.worktrees.push({ id: a.name, branch: a.name, isMain: false, displayName: a.name, terminals: [] })
-  return { id: a.name, branch: a.name, path: `/p/${a.name}`, setupSkipped: false, baseChanged: false }
-}
-fake.deps.removeWorktree = async (conn, a) => {
-  for (const r of trees[nameOf(conn)]!) r.worktrees = r.worktrees.filter((w) => w.id !== a.worktreeId)
-  return { state: 'removed', branch: a.deleteBranch ? 'deleted' : 'kept', scriptSkipped: false }
-}
-fake.deps.listTerminals = async (conn) => [
-  ...trees[nameOf(conn)]!.flatMap((r) =>
-    r.worktrees.flatMap((w) =>
-      w.terminals.map((x) => ({ handle: x.id, worktreeId: w.id, title: x.title, live: true })),
-    ),
-  ),
-  ...(nameOf(conn) === 'laptop' ? extra : []),
-]
-
-// Every worktree shows the same test files.
-const { root: fileRoot, ...diskFiles } = sampleFiles()
-Object.assign(fake.deps.files, diskFiles)
-console.log(`test files: ${fileRoot}`)
-// Turn that folder into a repository and answer changes and commits with real git.
-const { failPush, makeConflict, ...diskGit } = sampleGit(fileRoot)
-// The app can edit files only if this looks like an orca that knows conditional saves.
-const connect = fake.deps.hostConnection
-fake.deps.hostConnection = (...args) => {
-  const conn = connect(...args)
-  const start = conn.start.bind(conn)
-  conn.start = () => {
-    start()
-    if (conn.state.kind === 'connected')
-      conn.state.capabilities = [
-        SAFE_WRITE_CAPABILITY,
-        'agent-session.queued-messages.v2',
-        'agent-session.queued-message-edit.v1',
-        'agent-session.queued-message-reorder.v1',
-        'agent-session.permission-modes.v1',
-        'agent-session.attachments.v1',
-      ]
-  }
-  return conn
-}
-fake.deps.localPairingCode = async () => 'orca://pair?laptop'
-Object.assign(fake.deps.git, diskGit)
-
-await attachSimulator(fake.deps)
-// A new worktree whose name starts with clean has no changes, so it can be deleted from the phone.
-fake.deps.git.status = async (conn, worktreeId) => {
-  const real = await diskGit.status(conn, worktreeId)
-  return worktreeId.startsWith('clean') ? { ...real, branch: worktreeId, changes: [] } : real
-}
-
 // Imitates the keep-awake that the desktop app passes in. It does not check whether agents are working.
 let awakeNow: AwakeSetting = { mode: 'agents', screen: false }
-const chrome = await realBrowser()
+process.env.TMPDIR = base
+const chrome = process.env.FAKE_BROWSER === '0' ? undefined : await realBrowser()
+process.env.HOME = shellHome
+process.env.ZDOTDIR = shellHome
 const site = await samplePages()
-const dataDir = mkdtempSync(join(tmpdir(), 'pitter-fake-'))
 fakePushKeys(dataDir)
 const server = await startPitterServer({
   ...(chrome ? { browser: chrome } : {}),
@@ -191,7 +102,10 @@ const server = await startPitterServer({
   cloudflarePort: 0,
   cliPort: 0,
   tailscale: null,
-  orca: fake.deps,
+  localProviders,
+  daemonFile: terminalBundle(),
+  botsDir: join(dataDir, 'bots'),
+  browsersHome: shellHome,
   calendar: fakeCalendar(),
   knowledge: fakeKnowledge(dataDir),
   secrets: fakeSecrets,
@@ -205,12 +119,13 @@ const call = async <T,>(method: string, path: string, body?: unknown): Promise<T
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${await r.text()}`)
   return (await r.json()) as T
 }
-await call('PATCH', '/remote', { enabled: true })
+const remote = await call<{ port: number }>('PATCH', '/remote', { enabled: true })
+if (remote.port !== INNER_PORT) throw Error('Test server port is already in use.')
 await seedKnowledge(call, async (name, bytes) => {
   const r = await fetch(`${server.url}/api/v1/files?name=${encodeURIComponent(name)}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${TOKEN}` },
-    body: bytes,
+    body: new Uint8Array(bytes),
   })
   return ((await r.json()) as { id: string }).id
 })
@@ -219,37 +134,31 @@ let sshShells = 0
 const ssh = await seedConnections(call, (stream, size) => {
   const s = shell(`ssh${++sshShells}`)
   resize(s, size)
-  const sink: TerminalStreamSink = {
-    onSnapshot: () => undefined,
-    onData: (d) => void stream.write(d),
-    onEnd: () => (stream.exit(0), stream.end()),
-  }
-  s.sinks.add(sink)
+  s.child.stdout?.pipe(stream, { end: false })
+  s.child.on('exit', () => {
+    stream.exit(0)
+    stream.end()
+  })
   stream.on('data', (d: Buffer) => s.child.stdin?.write(d))
-  stream.on('close', () => (s.sinks.delete(sink), s.child.kill()))
+  stream.on('close', () => s.child.kill())
   return (cols, rows) => resize(s, { cols, rows })
 })
 
-for (const [name, label] of [
-  ['laptop', 'Laptop'],
-  ['pc', 'Work PC'],
-])
-  // The laptop is this computer, where Pitter runs. Chats of browser spaces are looked up only on this computer.
-  ids[name!] = (
-    name === 'laptop'
-      ? await call<{ id: string }>('POST', '/hosts/local', { name: label })
-      : await call<{ id: string }>('POST', '/hosts', { name: label, pairingCode: `orca://pair?${name}` })
-  ).id
-
+for (const root of Object.values(paths)) await server.openLocalProject?.(root)
+const host = (await call<HostSummary[]>('GET', '/hosts')).find((h) => h.isLocal)
+if (!host) throw Error('No local test host')
+const hostId = host.id
+const tree = await call<TreeRepo[]>('GET', '/hosts/' + hostId + '/tree')
+const worktrees: Record<string, string> = {}
+for (const [id, path] of Object.entries(paths)) {
+  const wt = tree.flatMap((r) => r.worktrees).find((w) => w.rootPath === path)
+  if (!wt) throw Error('Missing test folder: ' + id)
+  worktrees[id] = wt.id
+}
 const screenDaemon = await startScreenDaemon()
-await call('PUT', `/hosts/${ids.pc}/daemon`, { code: screenDaemon.codeText() })
-
-/** Creates team members and binds them to sessions. Binding goes over WebSocket, as the screens do. */
-const { ticket } = await call<{ ticket: string }>('POST', '/ws-ticket')
-const ws = new WebSocket(`${server.url.replace('http', 'ws')}/api/v1/ws?ticket=${ticket}`)
-await new Promise((r) => ws.once('open', r))
+await call('POST', '/hosts/daemon', { name: 'Work PC', code: screenDaemon.codeText() })
+const bindings = new Map<string, string>()
 const made = new Map<string, string>()
-let people: Member[] = []
 /** Teams that can be called with @ in a channel. */
 let squads: TeamsSnapshot['teams'] = []
 for (const m of members) {
@@ -261,26 +170,12 @@ for (const m of members) {
     role: m.role,
   })
   const id = all.members.find((x) => x.name === m.name)!.id
-  people = all.members
   made.set(m.id, id)
-  if (!m.session) continue
-  setNextSession(m.session.sessionId)
-  const done = new Promise((r) => ws.on('message', (d) => String(d).includes('agent.created') && r(undefined)))
-  const { hostId, worktreeId } = m.session
-  ws.send(
-    JSON.stringify({
-      v: 1,
-      type: 'agent.create',
-      reqId: m.id,
-      hostId: ids[hostId],
-      worktreeId,
-      agent: 'claude',
-      text: 'Start',
-      memberId: id,
-    }),
-  )
-  await done
+  if (m.session) bindings.set(m.session.sessionId, id)
 }
+const { ticket } = await call<{ ticket: string }>('POST', '/ws-ticket')
+const agents = await seedAgents(server.url, ticket, hostId, worktrees, bindings)
+const people = (await call<TeamsSnapshot>('GET', '/teams')).members
 for (const x of teams) {
   const all = await call<TeamsSnapshot>('POST', '/teams', { name: x.name, color: x.color })
   const team = all.teams.find((v) => v.name === x.name)!
@@ -297,10 +192,7 @@ for (const x of tickets)
     assigneeId: x.assigneeId ? made.get(x.assigneeId) : null,
   })
 
-setNextSession('')
-publish()
-
-const channels = sampleChannels(ids, made, people, squads)
+const channels = sampleChannels(hostId, worktrees, agents.sessionIds, made, people, squads)
 
 /** Creates and runs a workflow that stops at a human check. The runner is the real server's. */
 const approve = async () => {
@@ -359,15 +251,45 @@ const lentTab = () => {
 }
 const browse = async () => {
   if (!chrome) throw new Error('chrome-headless-shell is missing. Run npx playwright install chromium-headless-shell')
-  const agents = server.browserAgents
-  lastSpace = agents.create({ name: 'Check order', me: 'release' }).id
-  const run = agents.start(lastSpace)
-  await agents.act(run.id, { open: site })
-  await agents.act(run.id, { page: 'p1', action: { do: 'snapshot' } })
+  const browserAgents = server.browserAgents
+  lastSpace = browserAgents.create({ name: 'Check order', me: agents.sessionIds.release! }).id
+  const run = browserAgents.start(lastSpace)
+  await browserAgents.act(run.id, { open: site })
+  await browserAgents.act(run.id, { page: 'p1', action: { do: 'snapshot' } })
   run.end()
   return { space: lastSpace, site }
 }
 
+const cliToken = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')).token
+const terminal = async (path: string, body: object) => {
+  const response = await fetch(server.url + '/cli/v1/terminals' + path, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + cliToken, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw Error('Terminal fixture failed: ' + (await response.text()))
+  return response.json()
+}
+const { made: initial } = await terminal('', {
+  requestId: randomUUID(),
+  worktreeId: worktrees.release,
+  host: hostId,
+  retry: false,
+})
+if (!initial?.id) throw Error('Failed to create a test terminal')
+let closing = false
+async function close() {
+  if (closing) return
+  closing = true
+  agents.close()
+  for (const s of shells.values()) s.child.kill()
+  await terminal('/' + encodeURIComponent(initial.id) + '/close', {}).catch(console.warn)
+  await server.close()
+  await screenDaemon.stop()
+  ssh.dispose()
+  rmSync(base, { force: true, recursive: true, maxRetries: 3 })
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void close().then(() => process.exit(0)))
 // Actions are chosen by a name from the address, so use a Map to allow only the fixed ones.
 const actions = new Map<string, () => unknown>(
   Object.entries({
@@ -381,7 +303,7 @@ const actions = new Map<string, () => unknown>(
     // The PIN for testing the admin lock. Use nopin to remove it.
     pin: () => call('PUT', '/admin-lock/pin', { pin: '246810' }),
     nopin: () => call('DELETE', '/admin-lock/pin'),
-    ...agentActions,
+    ...agents.actions,
     /** Makes screens view only, or undoes it. Takes effect when the screen is reopened. */
     viewonly: toggleViewOnly,
     /** Makes push get refused, or undoes it. */
@@ -405,7 +327,7 @@ const actions = new Map<string, () => unknown>(
     mypopup: () => chrome?.popup(lentTab(), `${site}next`),
     myblock: () => chrome?.block(lentTab(), 'https://ads.example/pop'),
     /** The test SSH server drops the connection or presents a different host key. */
-    ...ssh,
+    ...ssh.actions,
     /** Closes and reopens the port the app connects to. */
     cut: () => call('PATCH', '/remote', { enabled: false }),
     join: () => call('PATCH', '/remote', { enabled: true }),

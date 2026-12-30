@@ -9,14 +9,16 @@ import { createMockWork, seedWorkThread } from '../mock-work.js'
 import { demoSettings } from '../demo-settings.js'
 import { createMockConnections } from '../mock-connections.js'
 import { type PitterSettings, type ReviewNote, type WorkflowRun, type WorkflowsSnapshot } from '@pitter/protocol'
-import { sessions } from './fixtures.js'
+import { sessions as examples } from './fixtures.js'
 import { mockTickets, mockTeams, mockWorkflows } from './teams.js'
 import { createLaunch } from './launch.js'
 import { createSessions } from './sessions.js'
 
 function initialTeams() {
-  const teams = mockTeams()
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('soloChat'))
+  const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+  const lang = query.get('lang') === 'ko' ? 'ko' : 'en'
+  const teams = mockTeams(import.meta.env.VITE_PITTER_DEMO === '1' ? lang : undefined)
+  if (query.has('soloChat'))
     teams.members = teams.members.map((m) => {
       if (m.id !== 'm1') return m
       const copy = { ...m }
@@ -24,6 +26,18 @@ function initialTeams() {
       return copy
     })
   return teams
+}
+
+function sampleSessions(lang?: 'ko' | 'en') {
+  const sessions = lang ? structuredClone(examples) : examples
+  if (lang === 'ko') {
+    Object.assign(sessions[0]!, {
+      title: '0.3.1 변경 사항 정리',
+      lastMessage: '이전 버전과 변경 사항을 비교하고 있어요.',
+    })
+    Object.assign(sessions[1]!, { title: '업로드 검사 오류 수정', lastMessage: '업로드 검사를 실행할까요?' })
+  }
+  return sessions
 }
 
 export function createRuntime(
@@ -45,7 +59,9 @@ export function createRuntime(
     },
     teams.members,
   )
-  let tickets: ReturnType<typeof mockTickets> = mockTickets().map((t) => ({ ...t, roomId: channels.rooms[0]?.id }))
+  const lang = ctx.chat?.demo?.lang
+  const sessions = sampleSessions(lang)
+  let tickets: ReturnType<typeof mockTickets> = mockTickets(lang).map((t) => ({ ...t, roomId: channels.rooms[0]?.id }))
   let ticketNo = 47
   seedThreadPrompt(channels, teams)
   let notes: ReviewNote[] = []
@@ -54,8 +70,8 @@ export function createRuntime(
     emit({ v: 1, type: 'notes.changed', notes })
     return { notes }
   }
-  seedWorkThread(channels, tickets)
   let flows = mockWorkflows(teams.members)
+  seedWorkThread(channels, tickets, flows.workflows)
   if (ctx.chat?.demo?.key === 'empty-list') {
     teams = { ...teams, members: teams.members.filter((member) => member.id === teams.assistantBot?.id), teams: [] }
     channels = emptyChannels()
@@ -86,7 +102,7 @@ export function createRuntime(
     { id: 'd1', name: 'iPhone', createdAt: Date.now() - 86400000, lastSeenAt: Date.now() - 60000 },
   ]
   const emit = (m: ServerMessage) => setTimeout(() => ctx.listeners.forEach((l) => l(m)), 0)
-  const watchWork = createMockWork(emit, sessions)
+  const watchWork = createMockWork(emit, sessions, lang)
   const scenes = mockScenes(emit)
   let pushOn = false
   let adminLock: AdminLockStatus = { pinSet: true, devices: [] }
@@ -107,7 +123,7 @@ export function createRuntime(
   )
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('goneGit')) {
     files.git.status = async () => {
-      throw new ApiFailure({ code: 'orca_error', orcaMethod: 'git.status', message: 'git.status: selector_not_found' })
+      throw new ApiFailure({ code: 'device_error', message: 'git.status: selector_not_found' })
     }
   }
   if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('externalFile')) {
@@ -192,6 +208,7 @@ export function createRuntime(
       devices = value
     },
     emit,
+    sessions,
     watchWork,
     scenes,
     get pushOn() {

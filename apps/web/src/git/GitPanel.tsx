@@ -348,8 +348,8 @@ function commitHistory(model: GitPanelBodyModel) {
                 void run({ op: 'createBranch', name, startPoint: commit.id })
               }}
             />
-            <Chip label={t('git.tag')} tip={t('git.notInOrca')} />
-            <Chip label={t('git.reset')} tip={t('git.notInOrca')} />
+            <Chip label={t('git.tag')} tip={t('git.unavailable')} />
+            <Chip label={t('git.reset')} tip={t('git.unavailable')} />
           </div>
         )}
       </div>

@@ -40,6 +40,10 @@ export class Approvals {
     receive(this.pending())
     return () => this.listeners.delete(receive)
   }
+  isPending(id: string): boolean {
+    const entry = this.entries.get(id)
+    return !!entry && Date.now() < entry.request.expiresAt
+  }
   private pending() {
     return Array.from(this.entries.values(), (e) => e.request)
   }
@@ -76,6 +80,11 @@ export class Approvals {
         clearTimeout(timer)
         signal.removeEventListener('abort', abort)
         this.entries.delete(id)
+        // Computer previews can contain typed text and field values. Keep them only until the decision.
+        if (operation === 'computer.use') {
+          request.target = ''
+          request.impact = ''
+        }
         this.history.set(id, request)
         if (this.history.size > 100) this.history.delete(this.history.keys().next().value!)
         resolve(state)

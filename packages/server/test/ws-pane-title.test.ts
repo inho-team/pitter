@@ -1,48 +1,27 @@
 import { expect, test, vi } from 'vitest'
-import { screen, startTestServer } from './helpers.js'
-test('answers only with a pane title the host confirmed, and keeps it apart from the tab name in the list too', async () => {
-  let paneTitle = ''
-  const setPaneTitle = vi.fn(async (_conn: unknown, handle: string, title: string) => {
-    expect(handle).toBe('term-1')
-    paneTitle = title.trim()
-    return paneTitle || null
-  })
-  const { server, auth } = await startTestServer({
-    setPaneTitle,
-    listTerminals: async () => [
-      { handle: 'term-1', worktreeId: 'wt-1', title: 'shell', live: true, ...(paneTitle ? { paneTitle } : {}) },
-    ],
-  })
-  try {
-    const add = await fetch(server.url + '/api/v1/hosts', {
-      method: 'POST',
-      headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'mac', pairingCode: 'orca://pair?x' }),
-    })
-    const { id: hostId } = (await add.json()) as { id: string }
-    const client = await screen(server.url)
-    try {
-      const send = (reqId: string, title: string, terminalId = 'term-1') =>
-        client.send({ type: 'terminal.setPaneTitle', hostId, terminalId, title, reqId })
-      send('r', '  check  ')
-      await vi.waitFor(() =>
-        expect(client.ofType('terminal.paneTitle')).toMatchObject([
-          { reqId: 'r', title: 'check', terminalId: 'term-1', hostId },
-        ]),
-      )
-      const tree = await fetch(server.url + '/api/v1/hosts/' + hostId + '/tree', { headers: auth })
-      expect(await tree.json()).toMatchObject([
-        { worktrees: [{ terminals: [{ id: 'term-1', title: 'shell', paneTitle: 'check' }] }] },
-      ])
-      send('c', '')
-      await vi.waitFor(() => expect(client.ofType('terminal.paneTitle')[1]).toMatchObject({ reqId: 'c', title: null }))
-      send('d', 'wrong target', 'krill:s1')
-      await vi.waitFor(() => expect(client.ofType('error')).toContainEqual(expect.objectContaining({ reqId: 'd' })))
-      expect(setPaneTitle).toHaveBeenCalledTimes(2)
-    } finally {
-      client.ws.close()
-    }
-  } finally {
-    await server.close()
+import { terminalHost } from './local-host-fixture.js'
+
+test('a Pitter terminal keeps its own title and rejects pane title writes, including stale targets', async () => {
+  const { client, daemon, req, ref } = await terminalHost()
+  const read = async () => (await req('/api/v1/hosts/' + ref.hostId + '/tree')).json()
+  for (const [reqId, terminalId, title] of [
+    ['rename', ref.terminalId, 'private title'],
+    ['clear', ref.terminalId, ''],
+    ['unknown', 'term-1', 'wrong target'],
+  ] as const) {
+    client.send({ type: 'terminal.setPaneTitle', hostId: ref.hostId, terminalId, title, reqId })
+    await vi.waitFor(() =>
+      expect(client.ofType('error')).toContainEqual(expect.objectContaining({ reqId, code: 'bad_request' })),
+    )
   }
+  expect(client.ofType('terminal.paneTitle')).toEqual([])
+  expect(JSON.stringify(daemon.got)).not.toContain('private title')
+  daemon.state.sessions[0]!.title = 'new shell title'
+  daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
+  await vi.waitFor(async () =>
+    expect(await read()).toMatchObject([
+      { worktrees: [{ terminals: [{ id: ref.terminalId, title: 'new shell title' }] }] },
+    ]),
+  )
+  expect(JSON.stringify(await read())).not.toContain('paneTitle')
 })

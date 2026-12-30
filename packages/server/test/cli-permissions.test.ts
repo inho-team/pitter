@@ -10,7 +10,8 @@ import { TaskStore, taskView } from '../src/tasks/task-store.js'
 import { type SavedTask } from '../src/storage/records.js'
 import { TeamsService } from '../src/teams/teams.js'
 import { TicketsService } from '../src/teams/tickets.js'
-import { agent, from, rig, term, wt } from './cli-fixture.js'
+import { Drafts } from '../src/shared/terminal-draft.js'
+import { agent, from, rig, wt } from './cli-fixture.js'
 
 // The permission table of the design. Who (local, a blocked device, an allowed device) can do what on which device.
 const ID = '7d0e1c2a-0000-4000-8000-000000000001'
@@ -18,12 +19,11 @@ const on = (name: string) => ({
   name,
   worktrees: [wt(`/p/${name}`)],
   agents: [agent({ sessionId: `s-${name}`, worktreeId: `r1::/p/${name}` })],
-  terminals: [term(`t-${name}`, { worktreeId: `r1::/p/${name}` })],
 })
 
 const taskViewOf = (t: SavedTask) => taskView(t, 'x', 'ok')
 
-/** orca calls that change something or read a terminal. */
+let resetChats: () => void
 let finishTasks: () => void
 let touched: string[]
 let call: (
@@ -39,35 +39,70 @@ beforeEach(async () => {
   const mark =
     <T>(what: string, r: T) =>
     async () => (touched.push(what), r)
-  const t = await rig([{ ...on('mac'), local: true }, on('mini')], 2000, {
-    sendToAgent: async (_c, a) => (touched.push('send'), { sessionId: a.id, delivery: 'queued' as const }),
-    createEmptyAgentSession: mark('agent', undefined),
-    stopAgent: mark('stop', undefined),
-    closeAgentSession: mark('end', undefined),
-    createTerminalOnce: mark('terminal', { handle: 'made' }),
-    readTerminal: mark('read', { lines: [], limited: false, screenUnavailable: false }),
-    openTerminalStream: async (_conn, _id, _opts, sink) => {
+  const devices = [{ ...on('mac'), local: true }, on('mini')]
+  const t = await rig(devices, 2000, {
+    submitAutomation: async ({ sessionId }) => (touched.push('send'), { sessionId, status: 'queued' }),
+    ensureAutomation: async (a) => (touched.push('agent'), agent(a)),
+    stop: ({ hostId }) => {
+      touched.push('stop')
+      devices[ids.indexOf(hostId)]!.agents[0]!.status = 'idle'
+    },
+    close: ({ hostId }) => {
+      touched.push('end')
+      devices[ids.indexOf(hostId)]!.agents.length = 0
+    },
+    waitAutomation: async () => ({ status: 'done', sessionId: 's-mac' }),
+  })
+  const terminals = new CliTerminals(
+    t.hosts,
+    t.lookup,
+    {
+      drafts: new Drafts(),
+      sessions: async (hostId) => {
+        const { name } = devices[t.ids.indexOf(hostId)]!
+        return [
+          {
+            id: 't-' + name,
+            pid: 1,
+            cwd: '/p/' + name,
+            shell: 'zsh',
+            title: 'shell',
+            createdAt: '',
+            cols: 80,
+            rows: 24,
+            alive: true,
+            gap: false,
+            worktreeId: 'r1::/p/' + name,
+          },
+        ]
+      },
+      open: mark('terminal', 'krill:made'),
+      history: mark('read', { lines: [], limited: false }),
+      input: mark('input', undefined),
+      close: mark('close', undefined),
+    },
+    t.store,
+    () => {},
+    () => (sink) => {
       touched.push('wait')
       sink.onEnd({ reason: 'end' })
-      return { close: () => undefined }
+      return () => {}
     },
-    sendToTerminal: mark('input', undefined),
-    closeTerminalChecked: mark('close', true),
-    terminalOccupant: async () => 'none',
-    waitForAgent: async () => ({ status: 'done', outcome: 'success', shared: false }),
-    readAgent: async () => ({ kind: 'chat', entries: [], limited: false }),
-  })
+  )
+  resetChats = () => {
+    for (const d of devices) d.agents = on(d.name).agents
+  }
   ids = t.ids
   // The terminals of both devices count as made by Pitter, so that the reason for blocking is not "Pitter did not make it".
   for (const [i, n] of ['mac', 'mini'].entries())
-    t.store.cliTerminals.save(n, { requestId: n, hostId: ids[i]!, handle: `t-${n}`, digest: 'x' }, 1)
+    t.store.cliTerminals.save(n, { requestId: n, hostId: ids[i]!, handle: `krill:t-${n}`, digest: 'x' }, 1)
   const teams = new TeamsService(t.store)
   const callers: Record<string, CliCaller> = {
     local: t.lookup.local(),
     kept: from(ids[1]!),
     free: from(ids[1]!, true),
   }
-  const messages = new CliMessages(t.hosts, t.lookup, t.deps, () => undefined)
+  const messages = new CliMessages(t.hosts, t.lookup, () => undefined)
   const saved = new TaskStore(t.store)
   finishTasks = () => {
     for (const t of saved.all()) saved.update(t.id, { state: 'done' })
@@ -78,29 +113,11 @@ beforeEach(async () => {
     view: taskViewOf,
     wait: async () => ({ task: taskViewOf(saved.all()[0]!), timedOut: true }),
   }
-  const halts = new ChatHalt({
-    hosts: t.hosts,
-    // After a stop is sent it shows as idle.
-    watcher: {
-      find: (hostId, sessionId) => ({
-        hostId,
-        sessionId,
-        worktreeId: 'w',
-        agent: 'claude',
-        title: '',
-        updatedAt: 1,
-        status: touched.includes('stop') ? ('idle' as const) : ('working' as const),
-      }),
-      ready: () => true,
-    },
-    deps: t.deps,
-    note: () => undefined,
-  })
+  const halts = new ChatHalt({ hosts: t.hosts })
   const sessions = new CliSessions({
     hosts: t.hosts,
     lookup: t.lookup,
     messages,
-    deps: t.deps,
     halts,
     store: t.store,
     tasks: saved,
@@ -114,8 +131,8 @@ beforeEach(async () => {
       lookup: t.lookup,
       messages,
       sessions,
-      tasks: new CliTasks(t.hosts, t.lookup, messages, t.deps, saved, watch),
-      terminals: new CliTerminals(t.hosts, t.lookup, t.deps, t.store, () => undefined),
+      tasks: new CliTasks(t.hosts, t.lookup, messages, saved, watch),
+      terminals,
       browser: {} as never,
       computer: {} as never,
       video: {} as never,
@@ -152,6 +169,10 @@ const ANYWHERE: [string, string, object?][] = [
   ['GET', '/sessions/s-mac'],
   ['GET', '/sessions/s-mac/entries?limit=5'],
   ['GET', `/requests/${ID}/wait?timeoutMs=1000`],
+  ['GET', `/requests/${ID}/wait?timeoutMs=1000&host=mac`],
+  ['GET', '/sessions/s-mini/entries?limit=5&host=mini'],
+  ['GET', `/requests/${ID}/wait?timeoutMs=1000&host=mini`],
+  ['POST', '/sessions/s-mini/messages', { ...msg, host: 'mini' }],
   ['GET', '/terminals'],
   ['GET', '/tasks?all=1'],
   ['POST', '/sessions/s-mac/messages', msg],
@@ -171,10 +192,10 @@ const OWN = (n: string): [string, readonly [string, string, object?], string][] 
   ['stop a chat', ['POST', `/sessions/s-${n}/stop`, { from: { here } }], 'stop'],
   ['close a chat', ['POST', `/sessions/s-${n}/close`, { from: { here }, stop: true }], 'end'],
   ['create a terminal', create(n), 'terminal'],
-  ['read a terminal', ['GET', `/terminals/t-${n}/output?limit=5`], 'read'],
-  ['wait for a terminal', ['POST', `/terminals/t-${n}/wait`, { ended: true }], 'wait'],
-  ['type into a terminal', ['POST', `/terminals/t-${n}/input`, keys], 'input'],
-  ['close a terminal', ['POST', `/terminals/t-${n}/close`, {}], 'close'],
+  ['read a terminal', ['GET', `/terminals/krill:t-${n}/output?limit=5`], 'read'],
+  ['wait for a terminal', ['POST', `/terminals/krill:t-${n}/wait`, { ended: true }], 'wait'],
+  ['type into a terminal', ['POST', `/terminals/krill:t-${n}/input`, keys], 'input'],
+  ['close a terminal', ['POST', `/terminals/krill:t-${n}/close`, {}], 'close'],
 ]
 test.each(OWN('mini').map((own, i) => [own[0], own, OWN('mac')[i]!] as const))(
   'only on its own device: %s',
@@ -200,6 +221,7 @@ test.each(OWN('mini').map((own, i) => [own[0], own, OWN('mac')[i]!] as const))(
       expect((await call(by, method, path, b)).status, by).toBe(200)
       expect(touched.length, by).toBeGreaterThan(0)
       finishTasks()
+      resetChats()
     }
   },
 )

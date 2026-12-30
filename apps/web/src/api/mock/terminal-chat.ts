@@ -1,5 +1,5 @@
 import type { ClientMessage } from '@pitter/protocol'
-import { isOrcaTerminal } from '../terminal-id.js'
+import { isAgentTerminal } from '../terminal-id.js'
 import { type MockContext } from './context.js'
 
 export function terminalChat(ctx: MockContext, m: Extract<ClientMessage, { type: 'terminal.chat' }>) {
@@ -67,7 +67,7 @@ export function terminalChat(ctx: MockContext, m: Extract<ClientMessage, { type:
         terminalId,
         reqId,
         conversation:
-          ctx.chat && ctx.chat.terminalOutput === undefined && isOrcaTerminal(terminalId)
+          ctx.chat && ctx.chat.terminalOutput === undefined && isAgentTerminal(terminalId)
             ? {
                 sessionId: key,
                 incarnation: 'mock',

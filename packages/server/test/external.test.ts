@@ -5,8 +5,9 @@ import { connect as tcp, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LOCAL_PREFERENCES } from '@pitter/protocol'
-import { expect, test } from 'vitest'
-import { connect, pair, pushed, start } from './external-fixture.js'
+import { HostsService } from '../src/hosts/hosts-service.js'
+import { expect, test, vi, onTestFinished } from 'vitest'
+import { connect, pair, pushed, start, terminalDevice } from './external-fixture.js'
 import { TOKEN } from './helpers.js'
 
 test('enable runs tailscale serve on 47843 only and reports url', async () => {
@@ -90,9 +91,10 @@ test('claim sets httpOnly secure cookie and device can use api', async () => {
     appApi: 1,
   })
   expect(await (await t.local('/api/v1/whoami')).json()).toEqual({ kind: 'local' })
-  // A phone sees chat pictures too (404 because the device is unknown, but the route exists).
+  // The phone can request a visual, but an unknown chat has no document.
   const visual = await phoneFetch(`${ext}/api/v1/hosts/none/visual?session=s&file=a.html`, { headers: { cookie } })
-  expect(await visual.json()).toMatchObject({ code: 'host_not_found' })
+  expect(visual.status).toBe(200)
+  expect(await visual.json()).toEqual({ ok: false, reason: 'missing' })
   // Remote settings and device management need the extra lock to be opened (remote-admin.test.ts).
   expect((await phoneFetch(`${ext}/api/v1/devices`, { headers: { cookie } })).status).toBe(403)
 })
@@ -172,20 +174,17 @@ test('revoked device socket stops input and is dropped even if client ignores cl
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  const host = (await (
-    await t.local('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
+  const host = await terminalDevice(t.server.url)
   const { cookie } = await pair(t, ext)
   const raw = await rawWs(port!, ext, cookie)
   const [d] = (await (await t.local('/api/v1/devices')).json()) as { id: string }[]
   expect((await t.local(`/api/v1/devices/${d!.id}`, { method: 'DELETE' })).status).toBe(200)
   // The client sends input without answering the close.
-  raw.send(JSON.stringify({ v: 1, type: 'terminal.input', hostId: host.id, terminalId: 'term-1', data: 'rm -rf /\r' }))
+  raw.send(
+    JSON.stringify({ v: 1, type: 'terminal.input', hostId: host.id, terminalId: 'krill:term-1', data: 'blocked' }),
+  )
   await new Promise((r) => setTimeout(r, 100))
-  expect(t.fake.sent).toEqual([])
+  expect(host.daemon.got.filter((m) => m.type === 'input')).toEqual([])
   await Promise.race([raw.closed, new Promise((_, no) => setTimeout(() => no(new Error('not disconnected')), 3000))])
 })
 
@@ -195,10 +194,9 @@ test('device cannot add or remove hosts while locked', async () => {
   const ext = `http://127.0.0.1:${port}`
   const { cookie } = await pair(t, ext)
   const h = { cookie, 'content-type': 'application/json' }
-  const body = JSON.stringify({ name: 'x', pairingCode: 'orca://pair?x' })
-  expect((await phoneFetch(`${ext}/api/v1/hosts`, { method: 'POST', headers: h, body })).status).toBe(403)
-  expect((await phoneFetch(`${ext}/api/v1/hosts/local`, { method: 'POST', headers: h, body })).status).toBe(403)
-  expect((await phoneFetch(`${ext}/api/v1/hosts/abc`, { method: 'DELETE', headers: h })).status).toBe(403)
+  const body = JSON.stringify({ name: 'x', code: 'test' })
+  expect((await phoneFetch(`${ext}/api/v1/hosts/daemon`, { method: 'POST', headers: h, body })).status).toBe(403)
+  expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon`, { method: 'DELETE', headers: h })).status).toBe(403)
   expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon`, { method: 'PUT', headers: h, body })).status).toBe(403)
   expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon/update`, { method: 'POST', headers: h })).status).toBe(403)
   expect((await phoneFetch(`${ext}/api/v1/hosts/abc/daemon/screen`, { method: 'PUT', headers: h, body })).status).toBe(
@@ -211,39 +209,32 @@ test('device can commit from the phone changes screen', async () => {
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  const host = (await (
-    await t.local('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
+  const [host] = (await (await t.local('/api/v1/hosts')).json()) as [{ id: string }]
   const { cookie } = await pair(t, ext)
+  const act = vi.fn(async () => ({}))
+  const portSpy = vi
+    .spyOn(HostsService.prototype, 'gitFor')
+    .mockReturnValue({ git: { act } } as unknown as ReturnType<HostsService['gitFor']>)
+  onTestFinished(() => {
+    portSpy.mockRestore()
+  })
   const r = await phoneFetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
     method: 'POST',
     headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ worktree: 'wt-1', action: { op: 'commit', message: 'm' } }),
   })
   expect(r.status).toBe(200)
+  expect(act).toHaveBeenCalledWith('wt-1', { op: 'commit', message: 'm' })
 })
 
 test('device session always attaches terminals at phone size', async () => {
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  const host = (await (
-    await t.local('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
+  const host = await terminalDevice(t.server.url)
   const { cookie } = await pair(t, ext)
   const ok = await connect(await ticketUrl(`ws://127.0.0.1:${port}/api/v1/ws`, { cookie }), { origin: ext, cookie })
   if (ok.status !== 'open') throw new Error('did not open')
-  const viewports: unknown[] = []
-  t.fake.deps.updateViewport = async (...a: unknown[]) => {
-    viewports.push(a.slice(1))
-    return {}
-  }
   // A wide screen (a phone in landscape or a tablet) is fitted to the phone size even without the phone mark.
   ok.ws.send(
     JSON.stringify({
@@ -251,22 +242,16 @@ test('device session always attaches terminals at phone size', async () => {
       type: 'terminal.attach',
       reqId: 'r',
       hostId: host.id,
-      terminalId: 'term-1',
+      terminalId: 'krill:term-1',
       cols: 100,
       rows: 30,
     }),
   )
-  await new Promise((r) => setTimeout(r, 100))
+  await vi.waitFor(() => expect(host.daemon.state.sessions[0]).toMatchObject({ cols: 100, rows: 30 }))
   ok.ws.send(
-    JSON.stringify({ v: 1, type: 'terminal.resize', hostId: host.id, terminalId: 'term-1', cols: 110, rows: 30 }),
+    JSON.stringify({ v: 1, type: 'terminal.resize', hostId: host.id, terminalId: 'krill:term-1', cols: 110, rows: 30 }),
   )
-  await new Promise((r) => setTimeout(r, 100))
-  const fits = t.fake.agentCalls.filter((c) => c.method === 'resizeForClient').map((c) => c.args)
-  expect(fits).toEqual([
-    ['term-1', { cols: 100, rows: 30 }],
-    ['term-1', { cols: 110, rows: 30 }],
-  ])
-  expect(viewports).toEqual([])
+  await vi.waitFor(() => expect(host.daemon.state.sessions[0]).toMatchObject({ cols: 110, rows: 30 }))
   ok.ws.close()
 })
 
@@ -274,12 +259,7 @@ test('device can read and change shared settings and read usage', async () => {
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  const host = (await (
-    await t.local('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
+  const [host] = (await (await t.local('/api/v1/hosts')).json()) as [{ id: string }]
   const { cookie } = await pair(t, ext)
   const r = await phoneFetch(`${ext}/api/v1/settings`, {
     method: 'PATCH',
@@ -295,12 +275,7 @@ test('a phone has no device settings route and cannot change settings meant only
   const t = await start()
   const { port } = await t.enable()
   const ext = `http://127.0.0.1:${port}`
-  const { id } = (await (
-    await t.local('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
+  const [{ id }] = (await (await t.local('/api/v1/hosts')).json()) as [{ id: string }]
   const { cookie } = await pair(t, ext)
   const phone = (path: string, method = 'GET', body?: unknown) =>
     phoneFetch(`${ext}${path}`, {

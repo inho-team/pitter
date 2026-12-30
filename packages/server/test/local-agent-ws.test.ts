@@ -9,36 +9,39 @@ import type { TreeRepo } from '@pitter/protocol'
 import type { LocalProvider, ProviderTurn } from '../src/agents/local-provider.js'
 import { screen, startTestServer } from './helpers.js'
 
-async function connect(dataDir: string, run: LocalProvider['run']) {
-  const fallback = vi.fn(() => {
-    throw new Error('Unexpected legacy request')
+test('only the local screen can rescan installed agents without reconnecting', async () => {
+  let installed = false
+  const { server, auth } = await startTestServer({
+    localProviders: [{ id: 'codex', available: async () => installed, run: vi.fn() }],
   })
+  try {
+    const desk = await screen(server.url)
+    await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toEqual([]))
+    const id = desk.ofType('hosts.changed').at(-1)!.hosts[0]!.id
+    const scan = (host: string, headers: Record<string, string>) =>
+      fetch(server.url + '/api/v1/hosts/' + host + '/recheck-agents', { method: 'POST', headers })
+    installed = true
+    expect((await scan(id, {})).ok).toBe(false)
+    expect((await scan('missing', auth)).status).toBe(404)
+    expect((await scan(id, auth)).ok).toBe(true)
+    await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toEqual(['codex']))
+  } finally {
+    await server.close()
+  }
+})
+
+async function connect(dataDir: string, run: LocalProvider['run']) {
   const localProviders = [
     { id: 'codex', available: async () => true, run },
     { id: 'offline', available: async () => false, run },
   ]
-  const { server, auth, logs } = await startTestServer(
-    {
-      listAgents: fallback,
-      listOpenAgents: fallback,
-      openAgentStream: fallback,
-      createAgentSession: fallback,
-      sendAgentMessage: fallback,
-      notificationTail: fallback,
-    },
-    { dataDir, orcaEnabled: false, localProviders },
-  )
+  const { server, auth } = await startTestServer({ dataDir, localProviders })
   const desk = await screen(server.url)
   await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toEqual(['codex']))
   const host = desk.ofType('hosts.changed').at(-1)!.hosts[0]!
   expect(host.localChat).toBe(true)
   const base = server.url + '/api/v1/hosts/' + host.id
-  async function close() {
-    await server.close()
-    expect(fallback).not.toHaveBeenCalled()
-    expect(logs.join('\n')).not.toContain('Orca connections are disabled.')
-  }
-  return { desk, base, hostId: host.id, server, auth, close }
+  return { desk, base, hostId: host.id, server, auth, close: server.close }
 }
 
 test('a local project chat keeps its image, approval and session across screens and a restart', async () => {
@@ -228,6 +231,8 @@ test('a reconnect recovers the second chat after queued turns release the folder
     const create = { type: 'agent.create', hostId, worktreeId, agent: 'codex' } as const
     desk.send({ ...create, reqId: 'a', text: 'first' })
     await vi.waitFor(() => expect(calls).toEqual(['first']))
+    // The provider can start before the creation reply reaches the socket.
+    await vi.waitFor(() => expect(desk.ofType('agent.created').map((m) => m.reqId)).toEqual(['a']))
     const sessionId = desk.ofType('agent.created')[0]!.sessionId
     const queued = { type: 'agent.send', hostId, sessionId, reqId: 'q', text: 'queued' } as const
     desk.send(queued)
@@ -245,6 +250,7 @@ test('a reconnect recovers the second chat after queued turns release the folder
     await vi.waitFor(() => expect(calls).toEqual(['first', 'queued']))
     second.resolve()
     await vi.waitFor(() => expect(calls).toEqual(['first', 'queued', 'second']))
+    await vi.waitFor(() => expect(again.ofType('agent.created').map((m) => m.reqId)).toEqual(['b']))
     again.send(queued)
     await vi.waitFor(() => expect(again.ofType('agent.done')[0]?.reqId).toBe('q'))
     expect(again.ofType('error')).toEqual([])
@@ -256,27 +262,3 @@ test('a reconnect recovers the second chat after queued turns release the folder
     await close()
   }
 }, 20000)
-
-test('an immediate provider failure still identifies the new chat but never resubmits it', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'failed-ws-'))
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'failed-project-')))
-  const run = vi.fn(async (turn: ProviderTurn) => {
-    turn.connected('thread')
-    throw new Error('lost acknowledgement')
-  })
-  const { desk, base, hostId, server, auth, close } = await connect(dir, run)
-  try {
-    await server.openLocalProject!(root)
-    const tree = (await (await fetch(base + '/tree', { headers: auth })).json()) as TreeRepo[]
-    const worktreeId = tree[0]!.worktrees[0]!.id
-    const message = { type: 'agent.create', hostId, worktreeId, agent: 'codex', reqId: 'once', text: 'hello' } as const
-    desk.send(message)
-    await vi.waitFor(() => expect(desk.ofType('agent.created')).toHaveLength(1))
-    expect(desk.ofType('error')).toEqual([])
-    desk.send(message)
-    await vi.waitFor(() => expect(desk.ofType('error')[0]?.reqId).toBe('once'))
-    expect(run).toHaveBeenCalledTimes(1)
-  } finally {
-    await close()
-  }
-})

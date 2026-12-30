@@ -21,7 +21,7 @@ test('reads the catalog only on request, keeps filters and source, and reviews p
   await page.route('https://raw.githubusercontent.com/**', (route) => {
     const url = route.request().url()
     requests.push(url)
-    if (url.endsWith('/orca-catalog.json')) return route.fulfill({ status: 404 })
+    if (url.endsWith('/pitter-catalog.json')) return route.fulfill({ status: 404 })
     return route.fulfill({
       json: {
         ...base,
@@ -45,7 +45,7 @@ test('reads the catalog only on request, keeps filters and source, and reviews p
   await panel.getByRole('button', { name: 'GitHub에서 목록 불러오기' }).click()
   await expect(panel.getByText('플러그인 3개')).toBeVisible()
   expect(requests).toEqual(
-    ['orca-catalog.json', 'orca-marketplace.json'].map(
+    ['pitter-catalog.json', 'pitter-marketplace.json'].map(
       (f) => 'https://raw.githubusercontent.com/example/catalog/main/' + f,
     ),
   )
@@ -77,7 +77,7 @@ test('tells release information in catalog JSON from corrupted entries, and make
   const panel = d.locator('.plugin-browse')
   const load = (contents: unknown) =>
     panel.locator('input[type=file]').setInputFiles({
-      name: 'orca-catalog.json',
+      name: 'pitter-catalog.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(contents)),
     })
@@ -88,7 +88,7 @@ test('tells release information in catalog JSON from corrupted entries, and make
     releases: [
       {
         version: '1.2.3',
-        minimumOrca: '1.0.0',
+        minimumPitter: '1.0.0',
         commit: 'a'.repeat(40),
         contentHash: 'b'.repeat(64),
         execution: 'data',
@@ -98,7 +98,7 @@ test('tells release information in catalog JSON from corrupted entries, and make
   }
   await load({ ...base, catalogVersion: 2, plugins: [plugin, null, plugin] })
   await expect(panel.getByText('플러그인 1개')).toBeVisible()
-  await expect(panel.locator('.plugin-entry')).toContainText('1.2.3 · Orca ≥ 1.0.0')
+  await expect(panel.locator('.plugin-entry')).toContainText('1.2.3 · Pitter ≥ 1.0.0')
   expect(calls).toBe(0)
 })
 test('reviews the branch and tag when adding a plugin catalog', async ({ page }) => {
@@ -127,7 +127,7 @@ test('compares file extensions only on a device that loaded official recommendat
     releases: [
       {
         version: '1.0.0',
-        minimumOrca: '1.0.0',
+        minimumPitter: '1.0.0',
         commit: 'a'.repeat(40),
         contentHash: 'b'.repeat(64),
         execution: 'data',
@@ -147,12 +147,12 @@ test('compares file extensions only on a device that loaded official recommendat
       },
     })
   })
-  await page.route('https://orca.dev/plugins/kill-list.json', (r) => {
+  await page.route('https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json', (r) => {
     calls.push(r.request().url())
     return r.fulfill({
       json: {
         version: 1,
-        generatedAt: '2026-01-01T00:00:00Z',
+        generatedAt: new Date().toISOString(),
         plugins: [{ pluginKey: 'demo.blocked', reason: 'test' }],
       },
     })
@@ -173,7 +173,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await page.getByRole('tab', { name: '파일' }).click()
   for (const path of ['docs', 'docs/install', 'docs/install/mac-mini.md'])
     await page.locator('[data-file-row="' + path + '"]').click()
-  const offer = page.getByText(/Orca에서 .md 파일을 열려면 demo.viewer/)
+  const offer = page.getByText(/Pitter에서 .md 파일을 열려면 demo.viewer/)
   await expect(offer).toBeVisible()
   await page.getByRole('button', { name: '설치 정보 확인', exact: true }).click()
   await expect(d.getByLabel('플러그인 ID', { exact: true })).toHaveValue('demo.viewer')
@@ -189,7 +189,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await page.getByRole('button', { name: '지금은 건너뛰기' }).click()
   await expect(offer).toHaveCount(0)
   await settings()
-  const enabled = d.getByRole('checkbox', { name: '파일 형식에 맞는 Orca 플러그인 추천' })
+  const enabled = d.getByRole('checkbox', { name: '파일 형식에 맞는 Pitter 플러그인 추천' })
   await enabled.uncheck()
   await expect(load).toHaveCount(0)
   await page.reload()
@@ -199,7 +199,7 @@ test('compares file extensions only on a device that loaded official recommendat
   await expect(load).toBeVisible()
   await expect(d.getByText('이 창에서 플러그인 2개를 확인했어요.')).toHaveCount(0)
   expect(calls.sort()).toEqual([
-    'https://orca.dev/plugins/kill-list.json',
-    'https://raw.githubusercontent.com/example/catalog/main/orca-catalog.json',
+    'https://raw.githubusercontent.com/example/catalog/main/pitter-catalog.json',
+    'https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json',
   ])
 })

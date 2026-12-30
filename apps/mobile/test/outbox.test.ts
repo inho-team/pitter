@@ -1,7 +1,7 @@
 import { ATTACH_MAX_BYTES, ATTACH_MAX_TOTAL_BYTES, type ClientMessage } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
-import { Live } from '../src/state/live'
-import { Full, Outbox, type Letter, type OutboxStore } from '../src/state/outbox'
+import { Live, LiveError } from '../src/state/live'
+import { Full, Outbox, TemporaryUploadError, type Letter, type OutboxStore } from '../src/state/outbox'
 
 const ref = { hostId: 'host', sessionId: 's' }
 const file = (size = 3) => ({ name: 'paper', uri: 'file:///fake', key: 'f', size })
@@ -216,4 +216,97 @@ test('a disconnected host must supply a fresh snapshot before queued work can re
   t.done()
   await tick()
   release()
+})
+
+test('temporary upload errors back off independently, preserving order and stopping at three retries', async () => {
+  vi.useFakeTimers()
+  try {
+    const t = setup()
+    vi.mocked(t.store.upload).mockRejectedValue(new TemporaryUploadError())
+    const other = { ...ref, sessionId: 'other' }
+    t.box.add(ref, 'file', [file()])
+    t.box.add(ref, 'later', [])
+    t.box.add(other, 'other', [])
+    t.connect()
+    t.snapshot()
+    t.snapshot(other)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(t.store.upload).toHaveBeenCalledOnce()
+    expect(t.sent.map((m) => m.text)).toEqual(['other'])
+    t.done()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(t.store.upload).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(t.store.upload).toHaveBeenCalledTimes(4)
+    expect(t.box.list.map((m) => m.state)).toEqual(['upload', 'waiting'])
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(t.store.upload).toHaveBeenCalledTimes(4)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a definite offline refusal waits before trying the same id on a recovered connection', async () => {
+  vi.useFakeTimers()
+  try {
+    const t = setup()
+    const say = vi.spyOn(t.live, 'say').mockRejectedValueOnce(new LiveError('offline'))
+    t.box.add(ref, 'send once', [])
+    const id = t.box.list[0]!.clientId
+    t.connect()
+    t.snapshot()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.store.read()[0]?.state).toBe('waiting')
+    expect(say).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(t.sent.map((m) => m.reqId)).toEqual([id])
+    t.done()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.box.list).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('stopping a registration cancels delayed uploads', async () => {
+  vi.useFakeTimers()
+  try {
+    const t = setup()
+    vi.mocked(t.store.upload).mockRejectedValueOnce(new TemporaryUploadError())
+    t.box.add(ref, 'old', [file()])
+    t.connect()
+    t.snapshot()
+    await vi.advanceTimersByTimeAsync(0)
+    t.box.stop(true)
+    t.box.start(t.store)
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(t.store.upload).toHaveBeenCalledOnce()
+    expect(t.sent).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('repeated offline refusals wait for a new connection and never spin', async () => {
+  vi.useFakeTimers()
+  try {
+    const t = setup()
+    const say = vi.spyOn(t.live, 'say').mockRejectedValue(new LiveError('offline'))
+    t.box.add(ref, 'waiting', [])
+    t.connect()
+    t.snapshot()
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(say).toHaveBeenCalledTimes(4)
+    expect(t.box.list[0]?.state).toBe('waiting')
+    say.mockRestore()
+    t.live.closed()
+    t.connect()
+    t.snapshot()
+    expect(t.sent).toHaveLength(1)
+    t.done()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.box.list).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })

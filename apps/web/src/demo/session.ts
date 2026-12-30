@@ -34,6 +34,11 @@ if (demoFrame || demoShell) {
   }
   if (window.pitter || Reflect.get(window, 'krill')) throw new Error('Use a browser to open this demo.')
   if (demoFrame) {
+    if (query.get('device') === '1') void import('./mobile-demo.css')
+    if (query.get('scenario') === 'tour') {
+      document.documentElement.classList.add('tour-focus')
+      void import('./tour.css')
+    }
     window.open = () => null
     const keepInDemo = (event: Event) => {
       if (event.target instanceof Element && event.target.closest('a[href]')) event.preventDefault()

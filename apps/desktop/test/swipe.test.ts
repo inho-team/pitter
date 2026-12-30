@@ -1,4 +1,4 @@
-// Ported from history-swipe-gesture.test.ts in orca (MIT) (source: packages/orca-client/NOTICE.md).
+// Ported from history-swipe-gesture.test.ts in orca (MIT) (source: packages/core-runtime/PORTS.md).
 import { describe, expect, it } from 'vitest'
 import { SwipeGesture, readSwipeWheel, type SwipeUpdate } from '../src/swipe/gesture.js'
 

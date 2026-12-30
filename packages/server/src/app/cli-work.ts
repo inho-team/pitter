@@ -1,4 +1,4 @@
-import { localWork } from '../agents/local-work.js'
+import { requireLocalWork } from '../agents/local-work.js'
 import { randomUUID } from 'node:crypto'
 import { Kibitzer } from '../kibitzer/service.js'
 export { kibitzerEnabled } from '../kibitzer/service.js'
@@ -8,7 +8,6 @@ import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { CliLookup } from '../callers/cli-lookup.js'
 import type { ChannelService } from '../channels/channels.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { Store } from '../storage/store.js'
 import type { TaskStore } from '../tasks/task-store.js'
 import type { TeamsService } from '../teams/teams.js'
@@ -19,9 +18,9 @@ import { CliTasks } from '../tasks/cli-tasks.js'
 import { TaskWatch } from '../tasks/task-watch.js'
 
 type WorkOptions = {
+  terminals?: import('../cli/cli-terminals.js').CliTerminals
   hosts: HostsService
   lookup: CliLookup
-  deps: OrcaDeps
   log: (line: string) => void
   teams: TeamsService
   watcher: AgentStatusWatcher
@@ -30,35 +29,28 @@ type WorkOptions = {
   store: Store
 }
 
-export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved, channels, store }: WorkOptions) {
-  const messages = new CliMessages(hosts, lookup, deps, log, {
+export function createCliWork({ terminals, hosts, lookup, log, teams, watcher, saved, channels, store }: WorkOptions) {
+  const messages = new CliMessages(hosts, lookup, log, {
     teams,
     open: (hostId, sessionId) => !!watcher.find(hostId, sessionId),
   })
-  const taskWatch = new TaskWatch({ tasks: saved, hosts, watcher, deps, log })
+  const taskWatch = new TaskWatch({ tasks: saved, hosts, watcher, log })
   const tasks = new CliTasks(
     hosts,
     lookup,
     messages,
-    deps,
     saved,
     taskWatch,
     (owner, to, agent) => channels.worker(owner, to, agent),
     teams.profiles,
+    terminals,
   )
   taskWatch.schedule = () => tasks.schedule()
-  const halts = new ChatHalt({
-    hosts,
-    watcher,
-    deps,
-    note: (id, e) =>
-      log(`could not check the chat list: ${id.slice(0, 8)}: ${e instanceof Error ? e.constructor.name : typeof e}`),
-  })
+  const halts = new ChatHalt({ hosts })
   const sessions = new CliSessions({
     hosts,
     lookup,
     messages,
-    deps,
     halts,
     store,
     tasks: saved,
@@ -72,9 +64,7 @@ export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved,
     if (!caller.hostId) return undefined
     const direct = find(me)
     if (direct) return direct
-    const root = await (
-      localWork(hosts, caller.hostId)?.agentRoot(me) ?? deps.agentRoot(hosts.connection(caller.hostId), me)
-    ).catch(() => undefined)
+    const root = await hosts.agentRoot(caller.hostId, me).catch(() => undefined)
     return root && root !== me ? find(root) : undefined
   }
   const kibitzer = new Kibitzer({
@@ -100,7 +90,7 @@ export function createCliWork({ hosts, lookup, deps, log, teams, watcher, saved,
     },
     send: async (host, id, text) => {
       const args = { id, text, requestId: randomUUID() }
-      await (localWork(hosts, host)?.sendToAgent(args) ?? deps.sendToAgent(hosts.connection(host), args))
+      await requireLocalWork(hosts, host).sendToAgent(args)
     },
   })
   return { messaging: { messages, sessions }, tasks, taskWatch, botOf, kibitzer }

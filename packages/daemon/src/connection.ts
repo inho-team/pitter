@@ -1,4 +1,6 @@
 import type { WebSocket } from 'ws'
+import { isUpdateKey } from './install/update-signature.js'
+import type { RemoteInstall } from './install/remote-update.js'
 import { DaemonError } from './errors.js'
 import { ToDaemon, type FromDaemon, type ScreenInfo } from './protocol.js'
 import type { TerminalPort } from './no-terminals.js'
@@ -28,7 +30,7 @@ export class Connection {
     private readonly ws: WebSocket,
     private readonly manager: TerminalPort,
     private readonly shell: Shell | undefined,
-    self: { app?: string; build?: number } = {},
+    self: Partial<Omit<RemoteInstall, 'root'>> = {},
     duties: Duties = { terminals: true },
   ) {
     this.unix = !this.profiles && duties.terminals && !this.shell ? posixShells() : []
@@ -48,6 +50,7 @@ export class Connection {
       ...(this.unix.length ? { posixShells: this.unix } : {}),
       platform: process.platform,
       ...(self.app ? { app: self.app } : {}),
+      ...(isUpdateKey(self.trustedUpdateKey) ? { signedUpdates: true } : {}),
       ...(self.build ? { build: self.build } : {}),
       ...(duties.terminals ? {} : { terminals: false }),
       ...(duties.screen ? { screen: duties.screen } : {}),

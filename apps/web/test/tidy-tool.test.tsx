@@ -48,12 +48,13 @@ test('preselects only items with nothing to lose, and blocked ones cannot be sel
   const { fake } = await rig({
     safe: { unpushed: null, servers: 2 },
     env: { localOnly: { count: 1, samples: ['.env'], complete: true } },
-    dirty: { changes: 1 },
+    dirty: { changes: 1, servers: 2 },
   })
   click('Review')
   await waitFor(() => expect(box(/dirty/).labels![0]!.textContent).toContain('cannot be tidied'))
   expect([box(/safe/).checked, box(/env/).checked, box(/dirty/).disabled]).toEqual([true, false, true])
   expect(box(/safe/).labels![0]!.textContent).toContain('2 servers')
+  expect(box(/dirty/).labels![0]!.textContent).not.toContain('Closes')
   expect(box(/env/).labels![0]!.textContent).toContain('.env')
   fireEvent.click(box(/env/))
   click('Tidy up 2')

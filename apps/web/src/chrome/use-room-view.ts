@@ -16,7 +16,7 @@ export type Props = {
   ticketActions?: import('../ticket/room-tickets.js').MessageActions
   workflows: Workflow[]
   requestEdit?: (id: string, text: string) => void
-  openProcess: (id: string, runId?: string) => void
+  openProcess?: (id: string, runId?: string) => void
   store: PitterStore
   configureRoom: (id: string, locations?: boolean) => void
   teams: Team[]
@@ -40,7 +40,7 @@ export type Props = {
 }
 
 export type RoomViewProps = Props & {
-  firstUse?: { local?: boolean; connect(): void; ticket(): void; phone(): void } | undefined
+  firstUse?: { hasTicket: boolean; connect?: (() => void) | undefined; ticket(): void; phone(): void } | undefined
 }
 
 function useRoomMessages(p: RoomViewProps) {

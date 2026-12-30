@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 test('saves commands, reviews what will be sent in the current terminal, and verifies changes and deletion', async ({
@@ -114,7 +115,7 @@ test('reviews terminal dictation, edits or cancels it, and inserts automatically
   await dialog.getByRole('button', { name: '터미널에 입력' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(body).toHaveAttribute('data-sent', 'first line second line')
-  await expect(body).toHaveAttribute('data-target', 'mac/t1')
+  await expect(body).toHaveAttribute('data-target', 'mac/' + mockTerminalId(1))
   await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
   await open()
   await check.uncheck()

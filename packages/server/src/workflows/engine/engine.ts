@@ -115,8 +115,9 @@ export class WorkflowEngine extends WorkflowSteps {
       .list()
       .some((w) => w.on && w.nodes.some((n) => n.kind === 'trigger.ticket' && this.matches(w, n, ev)))
   }
-  onTicket(ev: TicketEvent): string | undefined {
-    let started: string | undefined
+  /** Return the last successful ID, null if all matches were busy or failed, undefined for no match. */
+  onTicket(ev: TicketEvent): string | null | undefined {
+    let started: string | null | undefined
     const by = ev.by ? this.workflowOfRun(ev.by) : undefined
     // Count the chain length so workflows do not trigger each other forever through ticket states.
     const chain = ev.by ? (this.chains.get(ev.by) ?? 0) + 1 : 0
@@ -127,7 +128,14 @@ export class WorkflowEngine extends WorkflowSteps {
     for (const wf of this.o.workflows.list()) {
       if (!wf.on || wf.id === by) continue
       const trig = wf.nodes.find((n) => n.kind === 'trigger.ticket' && this.matches(wf, n, ev))
-      if (trig) started = this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
+      if (!trig) continue
+      started ??= null
+      if (this.running(wf.id)) continue
+      try {
+        started = this.begin(wf, trig, ev.ticket.id, `${ticketKey(ev.ticket)} · ${ev.kind}`, chain)
+      } catch {
+        this.o.log(`Could not start workflow ${wf.id} for ${ticketKey(ev.ticket)}`)
+      }
     }
     return started
   }

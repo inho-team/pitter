@@ -86,3 +86,18 @@ it('leaves the route unregistered when the desktop does not provide a controller
   const app = localGameCli(undefined, 'local')
   expect((await app.request('/game', { method: 'POST', headers: { authorization: 'Bearer local' } })).status).toBe(404)
 })
+
+it('reads and patches a project asset only after validation and approval', async () => {
+  const { service, approve } = setup()
+  const asset = 'Assets/a.txt'
+  const read = { action: 'readAsset', path, asset }
+  const patch = { action: 'patchAsset', path, asset, patch: { before: '', after: 'updated' } }
+  await expect(service.run({ ...read, asset: 'Assets/../outside.txt' })).rejects.toThrow()
+  await expect(service.run({ ...patch, patch: { after: 'missing before' } })).rejects.toThrow()
+  expect(approve).not.toHaveBeenCalled()
+  expect(await service.run(patch)).toBeNull()
+  approve.mockResolvedValue(true)
+  expect((await service.run(patch))?.data).toContain('"changed":true')
+  expect((await service.run(read))?.data).toContain('<game-data>"updated"</game-data>')
+  await expect(service.run(patch)).rejects.toThrow(/failed/)
+})

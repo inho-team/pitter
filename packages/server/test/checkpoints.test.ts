@@ -1,9 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { Hono } from 'hono'
 import type { CheckpointResult } from '@pitter/protocol'
-import { fakeOrca } from './fake-orca.js'
 import { checkpointHosts, mountCheckpoints } from '../src/git/checkpoint-hosts.js'
-import { openStore } from '../src/storage/store.js'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -156,87 +154,61 @@ test('refuses unmerged paths and protects ignored destinations', async () => {
 
 test('captures the first and next messages before dispatch and refuses remote or busy restores', async () => {
   const { dir, root, put, read } = setup()
-  let sessionId = ''
-  let turnId = ''
+  const sessionId = 'chat'
   const sent: string[] = []
   let working = false
-  const { deps } = fakeOrca({
-    listWorktrees: async () => ({
+  const local = { id: 'local', isLocal: true },
+    remote = { id: 'remote', isLocal: false }
+  const hosts = {
+    summaries: () => [local, remote],
+    worktrees: async () => ({
       truncated: false,
-      worktrees: [{ id: 'tree', repoId: 'repo-1', branch: 'main', path: root, isMain: true }],
+      repos: [{ id: 'repo-1' }],
+      worktrees: [{ id: 'tree', repoId: 'repo-1', path: root }],
     }),
-    listOpenAgents: async () => ({
+    openAgents: async () => ({
       truncated: false,
-      agents: [
-        {
-          sessionId,
-          kind: 'chat',
-          worktreeId: 'tree',
-          agent: 'codex',
-          status: working ? 'working' : 'idle',
-          workspace: 'repo',
-          repo: 'repo',
-          title: null,
-          lastMessage: null,
-          updatedAt: 0,
-        },
-      ],
+      agents: [{ sessionId, worktreeId: 'tree', status: working ? 'working' : 'idle', updatedAt: 0 }],
     }),
-    createAgentSession: async (_conn, _args, turn) => {
-      sessionId = turn!.sessionId
-      turnId = turn!.turnId
-      put('a', 'first')
-      return { sessionId, fence: 1 }
-    },
-    sendAgentMessage: async (_conn, _id, _fence, _text, _images, _how, turn) => {
-      sent.push(_text)
-      turnId = turn!.turnId
-      put('a', 'second')
-      return { fence: 2 }
-    },
-  })
-  const store = openStore(dir)
-  const hosts = checkpointHosts(store, deps, () => {}, undefined, dir)
-  try {
-    const local = await hosts.addLocal('local')
-    const remote = await hosts.addFromCode('remote', 'fake')
-    const app = new Hono()
-    mountCheckpoints(app, hosts)
-    const post = async (body: object, host = local.id) =>
-      (await (
-        await app.request('/api/v1/hosts/' + host + '/git/checkpoints', {
-          method: 'POST',
-          body: JSON.stringify({ worktree: 'tree', ...body }),
-        })
-      ).json()) as CheckpointResult
-    expect((await post({ action: 'create' }, remote.id)).error).toBe('unsupported')
-    expect((await post({ action: 'create', worktree: root })).error).toBe('unsupported')
-    const conn = hosts.connection(local.id)
-    await deps.createAgentSession(conn, { worktreeId: 'tree', text: 'first', agent: 'codex' })
-    const first = await post({ action: 'preview', turnId, sessionId })
-    expect(first.files).toMatchObject([{ path: 'a', added: 1, removed: 1 }])
-    await deps.sendAgentMessage(conn, sessionId, 1, 'second')
-    const second = await post({ action: 'preview', turnId, sessionId })
-    expect(second.entries).toHaveLength(2)
-    expect(second.selected).not.toBe(first.selected)
-    const request = { action: 'restore', id: second.selected, token: second.token }
-    working = true
-    expect((await post(request)).error).toBe('busy')
-    expect(read('a')).toBe('second')
-    working = false
-    expect((await post({ ...request, mode: 'conversation' })).error).toBe('unsupported')
-    expect(read('a')).toBe('second')
-    expect((await post(request)).error).toBeUndefined()
-    expect(read('a')).toBe('first')
-    await deps.sendAgentMessage(conn, sessionId, 2, 'continue')
-    expect(sent[1]).toContain(new Date(second.entries[0]!.at).toISOString())
-    expect(sent[1]).toContain('continue')
-    await deps.sendAgentMessage(conn, sessionId, 3, 'again')
-    expect(sent[2]).toBe('again')
-  } finally {
-    hosts.stop()
-    store.close()
   }
+  const checkpoint = checkpointHosts(hosts, () => {}, dir)
+  const send = (turnId: string) =>
+    checkpoint({ hostId: local.id, worktreeId: 'tree', sessionId, turnId }, turnId, async (text) => {
+      if (turnId !== 'first') sent.push(text)
+      put('a', text)
+    })
+  const app = new Hono()
+  mountCheckpoints(app, hosts)
+  const post = async (body: object, host = local.id) =>
+    (await (
+      await app.request('/api/v1/hosts/' + host + '/git/checkpoints', {
+        method: 'POST',
+        body: JSON.stringify({ worktree: 'tree', ...body }),
+      })
+    ).json()) as CheckpointResult
+  expect((await post({ action: 'create' }, remote.id)).error).toBe('unsupported')
+  expect((await post({ action: 'create', worktree: root })).error).toBe('unsupported')
+  await send('first')
+  const first = await post({ action: 'preview', turnId: 'first', sessionId })
+  expect(first.files).toMatchObject([{ path: 'a', added: 1, removed: 1 }])
+  await send('second')
+  const second = await post({ action: 'preview', turnId: 'second', sessionId })
+  expect(second.entries).toHaveLength(2)
+  expect(second.selected).not.toBe(first.selected)
+  const request = { action: 'restore', id: second.selected, token: second.token }
+  working = true
+  expect((await post(request)).error).toBe('busy')
+  expect(read('a')).toBe('second')
+  working = false
+  expect((await post({ ...request, mode: 'conversation' })).error).toBe('unsupported')
+  expect(read('a')).toBe('second')
+  expect((await post(request)).error).toBeUndefined()
+  expect(read('a')).toBe('first')
+  await send('continue')
+  expect(sent[1]).toContain(new Date(second.entries[0]!.at).toISOString())
+  expect(sent[1]).toContain('continue')
+  await send('again')
+  expect(sent[2]).toBe('again')
 })
 
 test('rejects an agent starting during confirmation and concurrent requests', async () => {

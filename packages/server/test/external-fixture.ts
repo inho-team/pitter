@@ -3,10 +3,10 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RemoteStatus } from '@pitter/protocol'
-import { onTestFinished } from 'vitest'
+import { fakeDaemon, session } from './fake-daemon.js'
+import { onTestFinished, vi, expect } from 'vitest'
 import WebSocket from 'ws'
 import { startPitterServer } from '../src/index.js'
-import { fakeOrca } from './fake-orca.js'
 import { TOKEN } from './helpers.js'
 
 export const pushed: string[] = []
@@ -17,14 +17,13 @@ export async function start(
   dnsName = 'mac.tail1.ts.net.',
 ) {
   const runs: string[][] = []
-  const fake = fakeOrca()
   const server = await startPitterServer({
     dataDir: mkdtempSync(join(tmpdir(), 'krill-ext-')),
     sessionToken: TOKEN,
     port: 0,
     externalPort: 0,
     ...(webRoot ? { webRoot } : {}),
-    orca: fake.deps,
+    localProviders: [],
     pushFetch: (async (url: string) => {
       pushed.push(url)
       return new Response(null, { status: 201 })
@@ -52,7 +51,7 @@ export async function start(
     const r = await local('/api/v1/remote', { method: 'PATCH', body: JSON.stringify({ enabled: true }) })
     return (await r.json()) as RemoteStatus
   }
-  return { server, stop, runs, local, enable, fake }
+  return { server, stop, runs, local, enable }
 }
 
 export async function pair(t: Awaited<ReturnType<typeof start>>, ext: string, headers: Record<string, string> = {}) {
@@ -72,4 +71,24 @@ export function connect(url: string, headers: Record<string, string>) {
     ws.once('unexpected-response', (_q, res) => resolve({ status: res.statusCode ?? 0 }))
     ws.once('error', () => resolve({ status: -1 }))
   })
+}
+
+export async function terminalDevice(url: string) {
+  const daemon = await fakeDaemon()
+  onTestFinished(() => daemon.stop())
+  daemon.state.sessions = [session('term-1', { cols: 120, rows: 40 })]
+  const headers = { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }
+  const res = await fetch(url + '/api/v1/hosts/daemon', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ name: 'mini', code: daemon.codeText() }),
+  })
+  expect(res.status).toBe(200)
+  const { id } = (await res.json()) as { id: string }
+  await vi.waitFor(async () =>
+    expect(await (await fetch(url + '/api/v1/hosts', { headers })).json()).toContainEqual(
+      expect.objectContaining({ id, state: 'connected' }),
+    ),
+  )
+  return { id, daemon }
 }

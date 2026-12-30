@@ -22,7 +22,7 @@ const sigOf = (s: GitStatus) => [s.branch, s.head, s.ahead, s.behind, s.operatio
 function isMissing(e: unknown) {
   return (
     e instanceof ApiFailure &&
-    (e.error.code === 'worktree_gone' || (e.error.code === 'orca_error' && /\bselector_not_found\b/.test(e.message)))
+    (e.error.code === 'worktree_gone' || (e.error.code === 'device_error' && /\bselector_not_found\b/.test(e.message)))
   )
 }
 
@@ -60,7 +60,7 @@ function createGitWatcher(client: PitterClient, ref: WorktreeRef | undefined, op
     if (message !== lastError) {
       snap = {
         ...snap,
-        error: e instanceof ApiFailure && e.error.code === 'orca_error' ? uiText('error.orcaFailed') : message,
+        error: e instanceof ApiFailure && e.error.code === 'device_error' ? uiText('error.requestFailed') : message,
       }
       for (const l of listeners) l()
       lastError = message

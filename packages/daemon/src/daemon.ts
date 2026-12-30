@@ -8,7 +8,8 @@ import * as z from 'zod'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { Clients } from './clients.js'
 import { Connection } from './connection.js'
-import { applyUpdate, MAX_APP_BYTES } from './install/update.js'
+import { applyRemoteUpdate, type RemoteInstall } from './install/remote-update.js'
+import { MAX_APP_BYTES } from './install/update.js'
 import { noTerminals, type TerminalPort } from './no-terminals.js'
 import { CLOSE, type ScreenInfo } from './protocol.js'
 import { errorCode, ScreenHub, type ScreenLauncher } from './screen-module/hub.js'
@@ -43,7 +44,7 @@ export type DaemonOptions = {
   /** Interval for liveness checks. Used for both terminals and screens. Tests shorten it. */
   pingMs?: number
   /** Install folder and own version when started by the launcher. Needed to receive new versions. */
-  install?: { root: string; app: string; build?: number }
+  install?: RemoteInstall
   log(line: string): void
 }
 
@@ -104,8 +105,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ port: number; 
         hub,
         setting,
         started: () => started,
-        set: (on) => {
-          setting.set(on)
+        disable: () => {
+          setting.set(false)
           syncScreen()
         },
       }),
@@ -318,21 +319,14 @@ async function answer(
       if (!verify(clients, req)) return void reply(401)
       if (!install) return void reply(409)
       const data = await readBody(req, MAX_APP_BYTES)
-      const status = applyUpdate(install.root, install, data, String(req.headers['x-krill-sha256']))
+      const status = applyRemoteUpdate(install, data, req.headers)
       if (status === 202) log('Received a new version')
       if (status === 412) log('Refused a version older than the current one')
       return void reply(status)
     }
     if (req.method === 'PUT' && req.url === '/v1/screen') {
       if (!verify(clients, req)) return void reply(401)
-      if (!screen.hub) return void reply(404)
-      // The on/off state is not known yet during startup.
-      if (!screen.started()) return void reply(503)
-      const body = ScreenToggle.safeParse(JSON.parse(String(await readBody(req, MAX_BODY_BYTES))))
-      if (!body.success) return void reply(400)
-      screen.set(body.data.enabled)
-      const permission = screen.setting.permission()
-      return void reply(200, { enabled: body.data.enabled, ...(permission ? { permission } : {}) })
+      return await disableScreen(req, screen, reply)
     }
     await cacheRoute(req, clients, reply)
   } catch (e) {
@@ -345,8 +339,24 @@ async function answer(
   }
 }
 
-type ScreenRoute = { hub: ScreenHub | undefined; setting: ScreenSetting; started(): boolean; set(on: boolean): void }
+type ScreenRoute = { hub: ScreenHub | undefined; setting: ScreenSetting; started(): boolean; disable(): void }
 const ScreenToggle = z.object({ enabled: z.boolean() })
+
+async function disableScreen(
+  req: IncomingMessage,
+  screen: ScreenRoute,
+  reply: (status: number, body?: object) => void,
+): Promise<void> {
+  if (!screen.hub) return void reply(404)
+  // The on/off state is not known yet during startup.
+  if (!screen.started()) return void reply(503)
+  const body = ScreenToggle.safeParse(JSON.parse(String(await readBody(req, MAX_BODY_BYTES))))
+  if (!body.success) return void reply(400)
+  if (body.data.enabled) return void reply(403)
+  screen.disable()
+  const permission = screen.setting.permission()
+  return void reply(200, { enabled: false, ...(permission ? { permission } : {}) })
+}
 
 class TooLarge extends Error {}
 

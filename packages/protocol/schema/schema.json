@@ -93,6 +93,17 @@
     "type": "string",
     "pattern": "^[a-z0-9-]{1,40}$"
   },
+  "AgentProgram": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "agent": { "type": "string", "enum": ["claude", "codex", "antigravity"] },
+      "model": { "type": "string", "maxLength": 256, "pattern": "^[\\w][\\w.\\-:[\\]]*$" },
+      "effort": { "type": "string", "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
+    },
+    "required": ["agent"],
+    "additionalProperties": false
+  },
   "AgentState": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -206,6 +217,42 @@
       "text": { "type": "string", "minLength": 1, "maxLength": 400, "pattern": "^[^\\r\\n\\u2028\\u2029]+$" }
     },
     "required": ["hostId", "sessionId", "text"],
+    "additionalProperties": false
+  },
+  "AssistantAccessPatch": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "enabled": { "type": "boolean" } },
+    "required": ["enabled"],
+    "additionalProperties": false
+  },
+  "AssistantConnection": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+      "service": { "type": "string", "enum": ["pickle", "muse", "dots"] },
+      "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 2048 },
+      "createdAt": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+      "lastUsedAt": {
+        "anyOf": [{ "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }, { "type": "null" }]
+      }
+    },
+    "required": ["id", "service", "name", "hostId", "worktreeId", "createdAt", "lastUsedAt"],
+    "additionalProperties": false
+  },
+  "AssistantConnectionInput": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "service": { "type": "string", "enum": ["pickle", "muse", "dots"] },
+      "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 2048 }
+    },
+    "required": ["service", "name", "hostId", "worktreeId"],
     "additionalProperties": false
   },
   "AssistantPatch": {
@@ -1770,6 +1817,11 @@
     },
     "required": ["before", "mode", "confirmed"],
     "additionalProperties": false
+  },
+  "ChannelAccess": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["ask", "accept-edits", "auto"]
   },
   "ChannelAction": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4794,6 +4846,7 @@
       "worktreeId": { "type": "string", "minLength": 1 },
       "title": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\P{Cc}*$" },
       "command": { "type": "string", "minLength": 1, "maxLength": 10000, "pattern": "^\\P{Cc}*$" },
+      "agent": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^\\P{Cc}*$" },
       "host": { "type": "string", "minLength": 1 }
     },
     "required": ["requestId", "retry", "worktreeId"],
@@ -6168,6 +6221,11 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
     "enum": ["resolved", "keep", "delete"]
+  },
+  "ConnectableAssistant": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["pickle", "muse", "dots"]
   },
   "Connection": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8801,6 +8859,45 @@
       {
         "type": "object",
         "properties": {
+          "action": { "type": "string", "const": "readAsset" },
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^Assets\\/[^\\\\]+\\.(cs|json|asmdef|txt)$"
+          }
+        },
+        "required": ["action", "path", "asset"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "patchAsset" },
+          "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^Assets\\/[^\\\\]+\\.(cs|json|asmdef|txt)$"
+          },
+          "patch": {
+            "type": "object",
+            "properties": {
+              "before": { "type": "string", "maxLength": 262144 },
+              "after": { "type": "string", "maxLength": 262144 }
+            },
+            "required": ["before", "after"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["action", "path", "asset", "patch"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
           "action": { "type": "string", "enum": ["detect", "status", "compile", "console", "shot", "hierarchy"] },
           "path": { "type": "string", "minLength": 1, "maxLength": 1024 }
         },
@@ -9602,7 +9699,7 @@
           "op": { "type": "string", "const": "read" },
           "provider": { "type": "string", "enum": ["claude", "codex", "opencode", "muse"] },
           "range": { "type": "string", "enum": ["7d", "30d", "90d", "all"] },
-          "scope": { "type": "string", "enum": ["orca", "all"] }
+          "scope": { "type": "string", "enum": ["projects", "all", "orca"] }
         },
         "required": ["op", "provider", "range", "scope"],
         "additionalProperties": false
@@ -12551,6 +12648,23 @@
       { "type": "null" }
     ]
   },
+  "ProjectDefaults": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "leadId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "engine": { "type": "string", "enum": ["claude", "codex", "antigravity"] },
+      "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "effort": { "type": "string", "minLength": 1, "maxLength": 50 },
+      "access": { "type": "string", "enum": ["ask", "accept-edits", "auto"] },
+      "language": { "type": "string", "enum": ["en", "ko"] },
+      "instructions": { "type": "string", "maxLength": 16000 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 16 }
+    },
+    "additionalProperties": false
+  },
   "ProjectIcon": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -12632,6 +12746,16 @@
       "repo": { "type": "string", "minLength": 1, "maxLength": 1024 }
     },
     "required": ["owner", "repo"],
+    "additionalProperties": false
+  },
+  "ProjectScope": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "hostId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "projectId": { "type": "string", "minLength": 1, "maxLength": 256 }
+    },
+    "required": ["hostId", "projectId"],
     "additionalProperties": false
   },
   "ProjectSyncResult": {
@@ -13259,7 +13383,7 @@
       "issueNumber": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
       "issueUrl": {
         "type": "string",
-        "pattern": "^https:\\/\\/github\\.com\\/inho-team\\/pitter\\/issues\\/[1-9]\\d*$"
+        "pattern": "^https:\\/\\/github\\.com\\/inho-team\\/pitter(?:-releases)?\\/issues\\/[1-9]\\d*$"
       }
     },
     "required": ["issueNumber", "issueUrl"]
@@ -15803,6 +15927,77 @@
       ]
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+  },
+  "TerminalCommand": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "anyOf": [
+      {
+        "anyOf": [
+          {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "const": "claude" },
+              { "type": "string", "const": "--resume" },
+              { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "const": "codex" },
+              { "type": "string", "const": "resume" },
+              { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        ]
+      },
+      {
+        "type": "array",
+        "prefixItems": [
+          { "type": "string", "const": "claude" },
+          { "type": "string", "const": "--resume" },
+          { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          { "type": "string", "const": "--fork-session" }
+        ],
+        "items": false,
+        "minItems": 4,
+        "maxItems": 4
+      },
+      {
+        "type": "array",
+        "prefixItems": [
+          { "type": "string", "const": "codex" },
+          { "type": "string", "const": "fork" },
+          { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      {
+        "type": "array",
+        "prefixItems": [{ "type": "string", "enum": ["claude", "codex", "agy"] }],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      {
+        "type": "object",
+        "properties": {
+          "agent": { "type": "string", "enum": ["claude", "codex", "antigravity"] },
+          "model": { "type": "string", "maxLength": 256, "pattern": "^[\\w][\\w.\\-:[\\]]*$" },
+          "effort": { "type": "string", "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      }
+    ]
   },
   "TerminalQuickCommand": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import type { SshPrompt } from '@pitter/connections'
+import type { SshPrompt } from '@pitter/connections/ssh'
 import type { ConnectionPrompt, ConnectionResult, HostKey } from '@pitter/protocol'
 import { ConnectionRefused, type ConnectionsStore } from './connections-store.js'
 import { HostKeyUnknown, OpenFailed, SshLinks, type Held } from './ssh-links.js'
@@ -174,7 +174,7 @@ export class SshOpener extends EventEmitter<{ dropped: [connectionId: string] }>
     if (e instanceof OpenFailed)
       return { state: 'failed', connectionId: e.connectionId, failure: e.code, message: e.message }
     if (e instanceof ConnectionRefused) return { state: 'failed', connectionId, failure: 'key', message: e.message }
-    const { SshFailure } = await import('@pitter/connections')
+    const { SshFailure } = await import('@pitter/connections/ssh')
     if (e instanceof SshFailure) return { state: 'failed', connectionId, failure: e.code, message: e.message }
     // Write only the kind, so addresses and user names do not stay in the log.
     this.opts.log(`could not open the SSH connection: ${e instanceof Error ? e.name : 'unknown error'}`)

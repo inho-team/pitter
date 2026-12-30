@@ -1,165 +1,253 @@
 import { Hono } from 'hono'
-import { expect, test, vi } from 'vitest'
-import type { HistoryRow } from '../src/orca/client.js'
-import type { AgentSummary, PastSession } from '@pitter/protocol'
+import {
+  appendFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import type { Session } from '@pitter/daemon/protocol'
+import type { PastSession } from '@pitter/protocol'
+import { LocalHistory } from '../src/agents/local-session-history.js'
+import { LocalSessions } from '../src/agents/local-session.js'
 import { mountPastSessions } from '../src/app/past-sessions.js'
-import { fakeOrca } from './fake-orca.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import { openStore } from '../src/storage/store.js'
+import { session } from './fake-daemon.js'
 
-const row: HistoryRow = {
-  executionHostId: 'local',
-  agent: 'codex',
-  sessionId: 'provider-id',
-  title: 'Closed task',
-  cwd: '/p/krill',
-  filePath: '/private/transcript',
-  modifiedAt: '2026-01-01T00:00:00Z',
-  resumeCommand: 'cd /p/krill && codex resume provider-id',
-  messageCount: 2,
-  accountHome: null,
-}
-const scope = { hostId: 'h', worktreeId: 'wt-1' }
-function fixture(rows = [row]) {
+const providerId = '1a223344-aaaa-4444-8888-1234567890ab'
+const other = '1a223344-bbbb-4444-8888-1234567890ab'
+async function fixture(phase?: 'idle' | 'closed' | 'uncertain') {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'pt-past-')))
+  const cwd = join(home, 'project')
+  mkdirSync(cwd)
+  const store = openStore(join(home, 'data'))
+  const projects = new LocalProjects(store, () => {})
+  const { worktree: worktreeId } = await projects.register(cwd)
+  const scope = { hostId: 'local', worktreeId }
+  if (phase)
+    new LocalHistory(store).save(
+      {
+        cwd,
+        phase,
+        providerId,
+        startedAt: 1,
+        userId: 'u',
+        lastEvent: 0,
+        count: 0,
+        summary: { ...scope, sessionId: 'app', agent: 'codex', title: 'App session', status: 'idle', updatedAt: 1 },
+      },
+      [{ kind: 'user', id: 'u', text: 'Message', revision: 0 }],
+    )
+  const localSessions = new LocalSessions({ store, providers: [], resolve: () => cwd })
+  onTestFinished(() => {
+    localSessions.dispose()
+    store.close()
+    rmSync(home, { recursive: true, force: true })
+  })
+  const active: Session[] = []
+  const launch = vi.fn(async () => 'krill:new')
+  const sessions = vi.fn(async () => active)
+  const hosts = { localProjects: (id: string) => (id === 'local' ? projects : undefined), localSessions }
   const app = new Hono()
-  const { deps, agentCalls } = fakeOrca()
-  const state = { conn: {}, hidden: false, connected: true, chats: new Map<string, AgentSummary>() }
-  const api = {
-    listPastSessions: vi.fn(async () => rows),
-    deletePastSession: vi.fn(async () => true),
-    historyPanes: vi.fn(async (): Promise<{ key: string; agent: string; id: string }[]> => []),
-  }
-  const hosts = {
-    connection: () => state.conn,
-    capabilities: (id: string) => (state.connected && id === 'h' ? ['aiVault.v1', 'aiVault.delete-session.v1'] : []),
-    openAgents: () => deps.listOpenAgents(state.conn),
-    worktrees: async () => ({
-      ...(await deps.listWorktrees(state.conn)),
-      repos: (await deps.listRepos(state.conn)).map((r) => ({ ...r, hidden: state.hidden })),
-    }),
-  }
-  const watcher = {
-    reconcile: async () => {},
-    ready: () => true,
-    find: (_host: string, id: string) => state.chats.get(id),
-  }
-  mountPastSessions(app, { hosts, watcher, deps, terminals: { resume: { remember: vi.fn() } } }, api)
+  mountPastSessions(app, { hosts, store, terminals: { launch, sessions } }, home)
   const post = (body: object) =>
     app.request('/api/v1/past-sessions', { method: 'POST', body: JSON.stringify({ ...scope, ...body }) })
   const list = async () => {
     const response = await post({ action: 'list' })
     expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.status).toBe(200)
     return ((await response.json()) as { sessions: PastSession[] }).sessions
   }
-  return { state, post, list, api, agentCalls, deps }
+  function add(agent = 'codex', id = providerId, path = cwd, name = id) {
+    const file =
+      agent === 'codex'
+        ? join(home, '.codex', 'sessions', '2026', '01', '01', 'rollout-2026-01-01T01-00-00-' + name + '.jsonl')
+        : join(home, '.claude', 'projects', '-project', name + '.jsonl')
+    mkdirSync(dirname(file), { recursive: true })
+    const lines =
+      agent === 'codex'
+        ? [
+            { type: 'session_meta', payload: { id, cwd: path } },
+            { type: 'event_msg', payload: { type: 'user_message', message: 'First task' } },
+          ]
+        : [{ type: 'user', sessionId: id, cwd: path, message: { content: [{ type: 'text', text: 'Second task' }] } }]
+    writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n'))
+    return file
+  }
+  return { home, cwd, scope, store, post, list, add, active, launch, sessions, localSessions }
 }
 
-test('closed rows are scoped and omit commands, paths, and provider identifiers', async () => {
-  const f = fixture([
-    row,
-    { ...row, cwd: '/elsewhere' },
-    { ...row, sessionId: 'unsafe;quit' },
-    { ...row, resumeCommand: '', sessionId: 'no-command' },
-  ])
+test('CLI transcripts are scoped by the registered project and launch only fixed argument tuples', async () => {
+  const f = await fixture()
+  f.add()
+  f.add('claude', other)
+  f.add('codex', other, '/another')
   const rows = await f.list()
-  expect(rows.map((r) => r.action)).toEqual(['resume', 'unavailable', 'unavailable'])
-  expect(JSON.stringify(rows)).not.toMatch(/private|provider-id|krill|unsafe/)
-  expect((await f.post({ action: 'resume', id: rows[1]!.id })).status).toBe(403)
-  expect(f.agentCalls).toEqual([])
-  expect(await (await f.post({ action: 'resume', id: rows[0]!.id })).json()).toEqual({
+  expect(rows).toHaveLength(2)
+  expect(JSON.stringify(rows)).not.toContain(providerId)
+  expect(JSON.stringify(rows)).not.toContain(f.home)
+  for (const row of rows) {
+    expect(row.action).toBe('resume')
+    expect(await (await f.post({ action: 'resume', id: row.id })).json()).toEqual({
+      action: 'terminal',
+      terminalId: 'krill:new',
+    })
+  }
+  expect(f.launch).toHaveBeenCalledWith('local', f.scope.worktreeId, ['codex', 'resume', providerId])
+  expect(f.launch).toHaveBeenCalledWith('local', f.scope.worktreeId, ['claude', '--resume', other])
+})
+
+test('an open local chat takes precedence and its stale attach cannot start a new shell', async () => {
+  const f = await fixture('idle')
+  f.add()
+  const rows = await f.list()
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject({ action: 'attach', title: 'App session', deletable: false })
+  const id = rows[0]!.id
+  expect(await (await f.post({ action: 'attach', id })).json()).toEqual({ action: 'chat', sessionId: 'app' })
+  expect((await f.post({ action: 'delete', id, confirmed: true })).status).toBe(403)
+  f.localSessions.close({ v: 1, type: 'agent.close', hostId: 'local', sessionId: 'app' })
+  expect((await f.post({ action: 'attach', id })).status).toBe(403)
+  expect((await f.post({ action: 'resume', id })).status).toBe(403)
+  expect(f.launch).not.toHaveBeenCalled()
+  const [closed] = await f.list()
+  expect(closed).toMatchObject({ action: 'resume', deletable: false })
+  expect((await f.post({ action: 'resume', id: closed!.id })).status).toBe(200)
+})
+
+test('unknown state, a mismatched filename, or a command in an identifier never launches an agent', async () => {
+  const f = await fixture('uncertain')
+  f.add('codex', 'bad;quit', f.cwd, providerId)
+  f.add('claude', other, f.cwd, providerId)
+  const rows = await f.list()
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject({ action: 'unknown', deletable: false })
+  expect((await f.post({ action: 'resume', id: rows[0]!.id })).status).toBe(403)
+  expect(f.launch).not.toHaveBeenCalled()
+})
+
+test('a live terminal is identified by its resume tuple and never by its title', async () => {
+  const f = await fixture()
+  f.add()
+  const t = session('open', {
+    cwd: f.cwd,
+    worktreeId: f.scope.worktreeId,
+    agent: { app: 'codex', state: 'working', at: 1 },
+  })
+  f.active.push(t)
+  expect((await f.list())[0]).toMatchObject({ action: 'unknown', deletable: false })
+  t.resume = ['codex', 'resume', providerId]
+  const [row] = await f.list()
+  expect(row).toMatchObject({ action: 'attach', deletable: false })
+  expect(await (await f.post({ action: 'attach', id: row!.id })).json()).toEqual({
     action: 'terminal',
-    terminalId: 'term-new',
+    terminalId: 'krill:open',
   })
-  expect(f.agentCalls).toEqual([{ method: 'createTerminal', args: ['wt-1', 'codex', 'codex resume provider-id'] }])
+  expect(f.launch).not.toHaveBeenCalled()
 })
 
-test('a live chat attaches and closing it never turns the same click into a launch', async () => {
-  const f = fixture([{ ...row, structuredSession: { sessionId: 'chat', workspaceId: 'wt-1' } }])
-  f.state.chats.set('chat', {
-    ...scope,
-    sessionId: 'chat',
-    agent: 'codex',
-    title: 'Task',
-    status: 'idle',
-    updatedAt: 3,
+test('an approved local folder is required before and after the scan', async () => {
+  const f = await fixture()
+  f.add()
+  expect((await f.post({ action: 'list', hostId: 'remote' })).status).toBe(403)
+  expect((await f.post({ action: 'list', worktreeId: 'unknown' })).status).toBe(403)
+  expect(f.sessions).not.toHaveBeenCalled()
+  f.sessions.mockImplementationOnce(async () => {
+    renameSync(f.cwd, f.cwd + '-old')
+    mkdirSync(f.cwd)
+    return []
   })
-  const [item] = await f.list()
-  expect(item).toMatchObject({ action: 'attach', deletable: false })
-  const click = { action: 'attach', id: item!.id }
-  expect(await (await f.post(click)).json()).toEqual({ action: 'chat', sessionId: 'chat' })
-  f.state.chats.clear()
-  expect((await f.post(click)).status).toBe(403)
-  expect(f.agentCalls).toEqual([])
+  expect((await f.post({ action: 'list' })).status).toBe(403)
 })
 
-test('hidden, disconnected, other device and revoked mid-scan requests fail closed', async () => {
-  const f = fixture()
-  const list = { action: 'list' }
-  expect((await f.post({ ...list, hostId: 'other' })).status).toBe(403)
-  f.state.hidden = true
-  expect((await f.post(list)).status).toBe(403)
-  f.state.hidden = false
-  f.state.connected = false
-  expect((await f.post(list)).status).toBe(403)
-  expect(f.api.listPastSessions).not.toHaveBeenCalled()
-  f.state.connected = true
-  f.api.listPastSessions.mockImplementationOnce(async () => {
-    f.state.connected = false
-    return [row]
-  })
-  expect((await f.post(list)).status).toBe(403)
-})
-
-test('only confirmed deletion against the same pairing reaches the owning host', async () => {
-  const f = fixture()
-  const request = { action: 'delete', id: (await f.list())[0]!.id }
+test('deletion requires confirmation for this exact unchanged transcript', async () => {
+  const f = await fixture()
+  const file = f.add()
+  const [row] = await f.list()
+  expect(row?.deletable).toBe(true)
+  const request = { action: 'delete', id: row!.id }
   expect((await f.post(request)).status).toBe(400)
-  f.state.conn = {}
+  appendFileSync(file, '\n{}\n')
   expect((await f.post({ ...request, confirmed: true })).status).toBe(403)
-  expect(f.api.deletePastSession).not.toHaveBeenCalled()
-  expect((await f.post({ ...request, id: (await f.list())[0]!.id, confirmed: true })).status).toBe(200)
-  expect(f.api.deletePastSession).toHaveBeenCalledTimes(1)
-  expect(f.agentCalls).toEqual([])
+  expect(existsSync(file)).toBe(true)
+  const [updated] = await f.list()
+  expect(await (await f.post({ ...request, id: updated!.id, confirmed: true })).json()).toEqual({ action: 'deleted' })
+  expect(existsSync(file)).toBe(false)
 })
 
-test('a live terminal is identified by provider and pane, never by title', async () => {
-  const f = fixture()
-  f.deps.listOpenAgents = async () => ({
-    truncated: false,
-    agents: [
-      {
-        kind: 'terminal',
-        agent: 'codex',
-        sessionId: 'orca-id',
-        worktreeId: 'wt-1',
-        paneKey: 'tab:leaf',
-        workspace: 'test',
-        title: 'Unrelated title',
-        status: 'working',
-        repo: null,
-        lastMessage: null,
-        updatedAt: 1,
-      },
-    ],
-  })
-  f.deps.listTerminals = async () => [
-    { handle: 'open', live: true, worktreeId: 'wt-1', paneKey: 'tab:leaf', title: 'shell' },
-  ]
-  expect((await f.list())[0]?.action).toBe('unknown')
-  f.api.historyPanes.mockResolvedValue([{ key: 'tab:leaf', agent: 'codex', id: 'provider-id' }])
-  const [item] = await f.list()
-  expect(item).toMatchObject({ action: 'attach', deletable: false })
-  expect(await (await f.post({ action: 'attach', id: item!.id })).json()).toEqual({
-    action: 'terminal',
-    terminalId: 'open',
-  })
-  expect(f.agentCalls).toEqual([])
+test('links cannot grant access to other files', async () => {
+  const f = await fixture()
+  const file = f.add()
+  const outside = join(f.home, 'outside')
+  renameSync(file, outside)
+  symlinkSync(outside, file, 'file')
+  expect(await f.list()).toEqual([])
+  rmSync(file)
+  linkSync(outside, file)
+  expect(await f.list()).toEqual([])
+  expect(existsSync(outside)).toBe(true)
 })
 
-test('an override, mismatched ID or switched account cannot launch an agent', async () => {
-  const f = fixture([
-    { ...row, resumeCommand: 'codex resume other' },
-    { ...row, resumeCommand: 'custom' },
-    { ...row, accountHome: { id: 'other' } },
+test('an imported ID alone neither authorizes execution nor allows deletion of a matching local record', async () => {
+  const f = await fixture()
+  f.store.setSetting('archive.v1.chats', [
+    {
+      agent: 'codex',
+      hostId: 'old',
+      sessionId: 'old-chat',
+      providerId,
+      worktreeId: 'old-folder',
+      path: f.cwd,
+      branch: 'main',
+      kind: 'chat',
+    },
   ])
-  expect((await f.list()).map((r) => r.action)).toEqual(['unavailable', 'unavailable', 'unavailable'])
-  expect(f.agentCalls).toEqual([])
+  expect(await f.list()).toEqual([])
+  f.add()
+  const [row] = await f.list()
+  expect(row?.deletable).toBe(false)
+  expect((await f.post({ action: 'delete', id: row!.id, confirmed: true })).status).toBe(403)
+})
+
+test('a concurrent resume cannot launch a second copy', async () => {
+  const f = await fixture('closed')
+  const [row] = await f.list()
+  const request = { action: 'resume', id: row!.id }
+  const started = Promise.withResolvers<string>()
+  f.launch.mockReturnValueOnce(started.promise)
+  const first = f.post(request)
+  await vi.waitFor(() => expect(f.launch).toHaveBeenCalledOnce())
+  expect((await f.post(request)).status).toBe(409)
+  started.resolve('krill:new')
+  expect((await first).status).toBe(200)
+})
+
+test('a large tool event before a user message does not hide the session', async () => {
+  const f = await fixture()
+  const file = f.add()
+  const [header, message] = readFileSync(file, 'utf8').split('\n')
+  writeFileSync(file, [header, JSON.stringify({ tool: '정보'.repeat(100000) }), message].join('\n'))
+  expect(await f.list()).toMatchObject([{ title: 'First task', action: 'resume' }])
+})
+
+test('resume refuses a transcript changed while checking live terminals', async () => {
+  const f = await fixture()
+  const file = f.add()
+  const [row] = await f.list()
+  f.sessions.mockImplementationOnce(async () => {
+    appendFileSync(file, '\n{}')
+    return []
+  })
+  expect((await f.post({ action: 'resume', id: row!.id })).status).toBe(403)
+  expect(f.launch).not.toHaveBeenCalled()
 })

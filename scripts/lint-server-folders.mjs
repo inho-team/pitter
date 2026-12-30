@@ -6,14 +6,14 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Base folders used everywhere. They do not use each other. */
-const BASE = ['shared', 'storage', 'orca']
+const BASE = ['shared', 'storage']
 /** Folders each folder uses besides the base. */
 const ALLOWED = {
   live: [],
   projects: [],
-  hosts: ['live', 'projects'],
+  hosts: ['live', 'projects', 'knowledge'],
   goals: ['hosts'],
-  terminals: ['hosts'],
+  terminals: ['hosts', 'projects'],
   callers: ['hosts', 'agents'],
   agents: ['hosts', 'terminals'],
   git: ['projects', 'hosts', 'terminals', 'agents'],
@@ -33,12 +33,13 @@ const ALLOWED = {
   teams: ['goals', 'live'],
   kibitzer: ['teams', 'tasks', 'channels'],
   workflows: ['teams', 'projects'],
-  tasks: ['hosts', 'callers', 'agents', 'teams'],
-  'external-assistants': ['tasks', 'teams'],
+  tasks: ['projects', 'hosts', 'callers', 'agents', 'teams'],
+  'external-assistants': ['tasks', 'teams', 'remote'],
   channels: ['hosts', 'callers', 'tasks', 'workflows', 'teams', 'agents', 'projects'],
   schedule: ['hosts'],
   remote: [],
   cli: [
+    'terminals',
     'projects',
     'hosts',
     'callers',

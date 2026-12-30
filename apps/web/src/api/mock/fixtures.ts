@@ -1,3 +1,4 @@
+import { mockTerminalId } from './terminal-ids.js'
 import type { AgentItem, AgentSummary, HostSummary, TreeRepo } from '@pitter/protocol'
 import { type HostUsage } from '@pitter/protocol'
 
@@ -84,7 +85,7 @@ export const trees: Record<string, TreeRepo[]> = {
           branch: 'main',
           isMain: true,
           displayName: 'main',
-          terminals: [{ id: 't1', title: 'zsh · st' }],
+          terminals: [{ id: mockTerminalId(1), title: 'zsh · st' }],
         },
         {
           id: 'k-1',
@@ -99,7 +100,7 @@ export const trees: Record<string, TreeRepo[]> = {
           branch: 'feat/pitter-desktop-workspace',
           isMain: false,
           displayName: 'feat/pitter-desktop-workspace',
-          terminals: [{ id: 't2', title: 'cargo build' }],
+          terminals: [{ id: mockTerminalId(2), title: 'cargo build' }],
         },
         {
           id: 'k-3',

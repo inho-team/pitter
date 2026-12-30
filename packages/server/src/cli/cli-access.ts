@@ -451,6 +451,6 @@ const lookupCode = {
   403: 'forbidden',
   404: 'not_found',
   409: 'conflict',
-  502: 'orca_error',
+  502: 'device_error',
   504: 'outcome_unknown',
 } as const

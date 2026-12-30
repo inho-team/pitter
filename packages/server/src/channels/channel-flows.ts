@@ -4,7 +4,7 @@ import { preferences, resolveWorktree } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { written } from './bot-turn.js'
 import * as z from 'zod'
-import { WorkflowInput } from '@pitter/protocol'
+import { hasFinalReview, WorkflowInput } from '@pitter/protocol'
 import { candidates, classify, needsApproval } from './chat-routing.js'
 import type { WorkflowRun, Workflow } from '@pitter/protocol'
 import { botChat, botPick } from './usage.js'
@@ -15,7 +15,6 @@ import {
   ChannelAction,
   ChannelError,
   composeFirstMessage,
-  channelAccess,
   sameResource,
   type ChannelRun,
   type ChannelSnapshot,
@@ -180,8 +179,8 @@ export class ChannelFlows {
     const pick = botPick(this.o.hosts.router, hostId, m)
     const work = channelWork(this.o, hostId)
     const profile = this.data.profiles.find((p) => p.memberId === m.id)
-    const requestId = 'sessions' in work ? stepId : randomUUID()
-    const sessionId = 'pitter-' + ('sessions' in work ? sha256(JSON.stringify([m.id, requestId])) : randomUUID()),
+    const requestId = stepId
+    const sessionId = 'pitter-' + sha256(JSON.stringify([m.id, requestId])),
       marker = '[pitter:' + requestId + ']'
     signal.throwIfAborted()
     await work.createEmptyAgentSession({
@@ -189,7 +188,7 @@ export class ChannelFlows {
       agent: pick?.agent ?? m.engine,
       worktreeId,
       model: pick ? pick.model : m.model,
-      permissionMode: 'sessions' in work || pick ? 'ask' : (channelAccess(m.engine, profile?.access) ?? 'ask'),
+      permissionMode: 'ask',
       effort: pick || m.engine === 'antigravity' ? undefined : profile?.effort || m.effort,
     })
     this.o.hosts.router?.announce(hostId, pick)
@@ -214,7 +213,7 @@ export class ChannelFlows {
         ),
       })
       if (delivery.sessionId !== sessionId) throw new ChannelError("The run's session changed.")
-      return await waitForWorkflowReport(work, sessionId, requestId, marker, signal, update, settled)
+      return await waitForWorkflowReport(work, sessionId, requestId, signal, update, settled)
     } finally {
       signal.removeEventListener('abort', stop)
     }
@@ -276,11 +275,9 @@ export class ChannelFlows {
       const w = this.options(r.memberId).find((w) => w.id === input.workflowId)
       if (!w || !selected || w.updatedAt !== selected.updatedAt)
         throw new ChannelError('The procedure changed. Make the request again.')
-      if (r.recheck && (input.fresh || !r.ref || !input.workspace || !sameResource(r.ref, input.workspace)))
-        throw new ChannelError('A re-review can only run in the original worktree.')
-      let workspace = input.workspace
+      let workspace = confirmedFolder(r, input)
       if (selected.work) {
-        workspace = await this.workspace(r, w, msg, input)
+        workspace = await this.workspace(r, w, msg, { ...input, workspace })
         if (
           this.signal.aborted ||
           !this.options(r.memberId).some((x) => x.id === w.id && x.updatedAt === selected.updatedAt)
@@ -333,7 +330,7 @@ export class ChannelFlows {
         msg.text
       : msg.text
     const work = w.nodes.some((n) => n.kind.startsWith('agent.') && n.config.chatOnly !== true)
-    if (work && !workspace) throw new ChannelError('Choose a worktree to run in.')
+    if (work && !workspace) throw new ChannelError('Choose a project folder.')
     const id = this.o.runner.startChat(w.id, brief, workspace, r.recheck)
     if (work && workspace) r.ref = workspace
     const live = this.o.workflows.run(id)
@@ -434,17 +431,7 @@ export class ChannelFlows {
         (x) => x.messageId === msg.threadId && x.flow && x.memberId === m.id && x.ref,
       )
       const w = options.find((x) => x.id === original?.flow?.id)
-      if (
-        !original?.ref ||
-        !w ||
-        !['done', 'failed'].includes(original.state) ||
-        !w.nodes.some(
-          (n) =>
-            Array.isArray(n.config.reviewTargets) &&
-            n.config.reviewTargets.length &&
-            !w.edges.some((e) => e.from === n.id),
-        )
-      )
+      if (!original?.ref || !w || !['done', 'failed'].includes(original.state) || !hasFinalReview(w))
         throw new ChannelError('Make the request in the original thread of work that has a review step.')
       r.recheck = true
       r.ref = original.ref
@@ -486,4 +473,13 @@ export class ChannelFlows {
     }
     return true
   }
+}
+
+function confirmedFolder(run: ChannelRun, input: Extract<ChannelAction, { kind: 'choose' }>) {
+  if (!run.recheck) return input.workspace
+  // A phone can confirm without a picker. Treat the original folder as explicit so a stale
+  // reference never falls back to a different project or a team default.
+  if (input.fresh || !run.ref || (input.workspace && !sameResource(run.ref, input.workspace)))
+    throw new ChannelError('Check the original project folder and request the review again.')
+  return run.ref
 }

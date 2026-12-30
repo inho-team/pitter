@@ -9,23 +9,22 @@ export function ChannelHead({ model }: { model: AppModel }) {
   const {
     store,
     who,
-    hosts,
     rooms,
     setOverview,
     setRemoteOpen,
     activateTab,
+    members,
     tickets,
     setTicketAt,
     talking,
     headEnds,
     roomProps,
-    connectLocal,
   } = model
   const openFolder = window.pitter?.openLocalProject
   const firstFolder =
     openFolder &&
     !window.pitter?.remote &&
-    hosts.some((h) => h.isLocal && h.localChat && h.state === 'connected' && model.trees[h.id]?.length === 0)
+    model.hosts.some((h) => h.isLocal && h.localChat && h.state === 'connected' && model.trees[h.id]?.length === 0)
   return (
     <>
       <TabKeys
@@ -40,14 +39,10 @@ export function ChannelHead({ model }: { model: AppModel }) {
           {...roomProps}
           {...headEnds}
           firstUse={
-            who?.kind !== 'device' &&
-            (!hosts.length || firstFolder) &&
-            !tickets.length &&
-            rooms.loaded &&
-            !rooms.data.rooms.length
+            who?.kind !== 'device' && rooms.loaded && (!members.length || !rooms.data.messages.length)
               ? {
-                  local: !!firstFolder,
-                  connect: () => (firstFolder ? void openFolder().catch(store.notify) : void connectLocal()),
+                  hasTicket: tickets.length > 0,
+                  connect: firstFolder ? () => void openFolder().catch(store.notify) : undefined,
                   ticket: () => setTicketAt({}),
                   phone: () => setRemoteOpen(true),
                 }

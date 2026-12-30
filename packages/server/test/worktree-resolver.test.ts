@@ -35,20 +35,16 @@ test('one unambiguous repository creates an isolated tree without altering a dir
       'base',
     )
     writeFileSync(file, 'pending')
-    const { hosts, ids, deps } = await rig([{ name: 'test', repos: [repo({ path: dir })] }])
+    const { hosts, ids, projects } = await rig([{ name: 'test', repos: [repo({ path: dir })] }])
     const request = run()
     const save = vi.fn()
-    const inventory: Inventory = {
-      hosts,
-      base: deps.defaultBaseRef,
-      create: async (_, q) => {
-        expect(save).toHaveBeenCalledOnce()
-        expect(q.setup).toBe('skip')
-        const path = join(dir, 'linked')
-        git('worktree', 'add', '-b', q.name, path, q.baseBranch!)
-        return { path, id: 'new', branch: q.name, setupSkipped: true, baseChanged: false }
-      },
-    }
+    const inventory: Inventory = { hosts }
+    vi.spyOn(projects[0]!, 'create').mockImplementation(async (q) => {
+      expect(save).toHaveBeenCalledOnce()
+      const path = join(dir, 'linked')
+      git('worktree', 'add', '-b', q.name, path, q.baseBranch!)
+      return { worktreeId: 'new', branch: q.name, setupSkipped: true, baseChanged: false }
+    })
     expect(await resolveWorktree(inventory, request, undefined, true, save)).toEqual({
       hostId: ids[0],
       worktreeId: 'new',
@@ -60,18 +56,37 @@ test('one unambiguous repository creates an isolated tree without altering a dir
   }
 })
 test('an explicit tree is checked before dispatch and ambiguity never creates a tree', async () => {
-  const { hosts, ids, deps } = await rig([{ name: 'test', repos: [repo(), repo({ id: 'other' })] }])
-  const create = vi.fn(deps.createWorktree)
-  const inventory = { hosts, base: deps.defaultBaseRef, create }
+  const { hosts, ids, projects } = await rig([{ name: 'test', repos: [repo(), repo({ id: 'other' })] }])
+  const create = vi.spyOn(projects[0]!, 'create')
+  const inventory = { hosts }
   const ref = { hostId: ids[0]!, worktreeId: 'r1::/p/krill' }
   expect(await resolveWorktree(inventory, run(), ref, false, vi.fn())).toEqual(ref)
   for (const source of [undefined, { ...ref, worktreeId: 'missing' }])
-    await expect(resolveWorktree(inventory, run(), source, false, vi.fn())).rejects.toThrow(/Choose/)
+    await expect(resolveWorktree(inventory, run(), source, false, vi.fn())).rejects.toThrow('Choose a project folder.')
   const stale = { ...ref, worktreeId: 'missing' }
   expect(await resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).toEqual(ref)
-  await expect(resolveWorktree(inventory, run(), [stale, ref], true, vi.fn())).rejects.toThrow(/Choose/)
+  await expect(resolveWorktree(inventory, run(), [stale, ref], true, vi.fn())).rejects.toThrow(
+    'Choose a project folder.',
+  )
   const list = await hosts.worktrees(ref.hostId)
   vi.spyOn(hosts, 'worktrees').mockResolvedValue({ ...list, truncated: true })
-  await expect(resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).rejects.toThrow(/Choose/)
+  await expect(resolveWorktree(inventory, run(), [stale, ref], false, vi.fn())).rejects.toThrow(
+    'Choose a project folder.',
+  )
   expect(create).not.toHaveBeenCalled()
+})
+
+test('an uncertain folder creation keeps the same request and hides the underlying error', async () => {
+  const { hosts, projects } = await rig([{ name: 'test', repos: [repo({ worktreeBaseRef: 'main' })] }])
+  const create = vi.spyOn(projects[0]!, 'create').mockRejectedValue(new Error('selector_not_found'))
+  const request = run()
+  const inventory = { hosts }
+  for (const replay of [false, true]) {
+    await expect(resolveWorktree(inventory, request, undefined, true, vi.fn())).rejects.toThrow(
+      'Could not confirm whether the new folder was created. Check the project folders before trying again.',
+    )
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ replay, requestId: create.mock.calls[0]![0].requestId }),
+    )
+  }
 })

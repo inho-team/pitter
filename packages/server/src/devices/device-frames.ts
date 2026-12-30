@@ -14,13 +14,11 @@ const bytesOf = (q: Frame[]) => q.reduce((n, f) => n + f.bytes.length, 0)
 export function onJpeg(s: Session, gen: number, jpeg: Buffer): void {
   if (s.closed || gen !== s.gen) return
   const size = jpegSize(jpeg)
-  // When receiving both, report the H.264 size (if the two images differ in size, the state would keep flipping).
-  if (size && !s.video?.h264) resize(s, size)
+  if (size) resize(s, size)
   const f: Frame = { kind: 1, bytes: encodeDeviceFrame(1, size?.width ?? 0, size?.height ?? 0, Date.now(), jpeg) }
   s.lastJpeg = f
-  s.lastFrameAt = Date.now()
   for (const q of s.viewers) {
-    if (!q.jpeg && s.video?.h264Path) continue
+    if (!q.jpeg && s.config && s.gop.length) continue
     q.queue = [f]
     flush(q)
   }
@@ -68,7 +66,6 @@ export function pushH264(
       if (bytesOf(q.queue) > H264_QUEUE_LIMIT) {
         q.queue = q.queue.filter((x) => x.kind !== 4)
         q.dropping = true
-        s.video?.behind(q)
       }
     }
     flush(q)

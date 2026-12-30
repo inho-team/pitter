@@ -16,7 +16,8 @@ import { BrowserScreens } from '../src/browser/browser-screen.js'
 import WebSocket from 'ws'
 import { startPitterServer } from '../src/index.js'
 import { fakeBrowser } from './fake-browser.js'
-import { fakeOrca } from './fake-orca.js'
+import { screen } from './helpers.js'
+import type { LocalProvider } from '../src/agents/local-provider.js'
 import { TOKEN } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
@@ -25,7 +26,7 @@ afterEach(async () => {
   close = undefined
 })
 
-async function rig(withHost = true, orca = fakeOrca().deps) {
+async function rig(withHost = true, localProviders: LocalProvider[] = []) {
   const fake = fakeBrowser()
   const dataDir = mkdtempSync(join(tmpdir(), 'krill-browser-srv-'))
   const started = await startPitterServer({
@@ -34,7 +35,7 @@ async function rig(withHost = true, orca = fakeOrca().deps) {
     port: 0,
     externalPort: 0,
     tailscale: async (args) => (args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.tail1.ts.net.' } }) : ''),
-    orca,
+    localProviders,
     log: () => {},
     ...(withHost ? { browser: fake.host } : {}),
   })
@@ -420,37 +421,41 @@ test('only the local window and registered phones get the screen stream, and rev
 })
 
 test('sends a picked element to the chat exactly as the text seen on screen, with the picture', async () => {
-  const orca = fakeOrca()
-  const { call } = await rig(true, orca.deps)
-  const added = await call<{ id: string }>('POST', '/api/v1/hosts', {
-    name: 'Test device',
-    pairingCode: 'orca://pair?x',
-  })
-  const hostId = added.body.id
-  await expect.poll(() => orca.statusSubs.length).toBe(1)
-  orca.statusSubs[0]!.sink.onSnapshot([
-    { hostId, sessionId: 's1', agent: 'claude', title: 'Chat', status: 'idle', updatedAt: 1 } as never,
+  const received: { text: string; images: string[] }[] = []
+  const { call, server } = await rig(true, [
+    {
+      id: 'codex',
+      available: async () => true,
+      run: async (turn) => {
+        turn.connected('provider')
+        turn.started('turn-' + received.length)
+        received.push({ text: turn.text, images: turn.files.map((f) => readFileSync(f.path).toString('base64')) })
+        turn.item({ kind: 'assistant', id: 'reply-' + received.length, revision: 1, text: 'ok' })
+      },
+    },
   ])
-  const body = { hostId, sessionId: 's1', text: 'Please reduce the margin\n\nMaterial' }
+  await server.openLocalProject!(mkdtempSync(join(tmpdir(), 'browser-pick-')))
+  const desk = await screen(server.url)
+  await vi.waitFor(() => expect(desk.ofType('agents.changed').at(-1)?.available).toContain('codex'))
+  const hostId = desk.ofType('hosts.changed').at(-1)!.hosts[0]!.id
+  const trees = await call<import('@pitter/protocol').TreeRepo[]>('GET', '/api/v1/hosts/' + hostId + '/tree')
+  const worktreeId = trees.body[0]!.worktrees[0]!.id
+  desk.send({ type: 'agent.create', reqId: 'begin', hostId, worktreeId, agent: 'codex', text: 'begin' })
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  const sessionId = desk.ofType('agent.created')[0]!.sessionId
+  desk.ws.close()
+  const body = { hostId, sessionId, text: 'Please reduce the margin\n\nMaterial' }
   const send = (b: object) => call<{ code?: string }>('POST', '/api/v1/browser/send', b)
-  const did = () => orca.agentCalls.filter((c) => ['send', 'upload'].includes(c.method)).map((c) => c.args)
   expect((await send(body)).status).toBe(200)
-  expect(did()).toEqual([['s1', 0, body.text]])
-  // If orca cannot take a picture, the text is not sent either.
-  expect(await send({ ...body, images: ['AAAA'] })).toMatchObject({ status: 409, body: { code: 'no_images' } })
-  expect(did()).toHaveLength(1)
-  Object.assign(orca.conns[0]!.state, { capabilities: ['agent-session.attachments.v1'] })
-  await expect.poll(async () => (await send({ ...body, images: ['AAAA'] })).status).toBe(200)
-  expect(did().slice(1)).toEqual([
-    [{ sessionId: 's1', name: 'pitter-page-1.png', base64: 'AAAA' }],
-    ['s1', 5, body.text, ['/store/el.png']],
-  ])
+  await vi.waitFor(() => expect(received[1]).toEqual({ text: body.text, images: [] }))
+  expect((await send({ ...body, images: ['AAAA'] })).status).toBe(200)
+  await vi.waitFor(() => expect(received[2]).toEqual({ text: body.text, images: ['AAAA'] }))
   expect(await send({ ...body, sessionId: 'missing' })).toMatchObject({ status: 404, body: { code: 'session_gone' } })
   expect((await send({ ...body, extra: 1 })).status).toBe(400)
   // A registered phone sends the same way.
   const { ext, from } = await phone(call)
   expect((await from('POST', '/api/v1/browser/send', body)).status).toBe(200)
-  expect(did()).toHaveLength(4)
+  await vi.waitFor(() => expect(received).toHaveLength(4))
   expect((await call('POST', '/api/v1/browser/send', body, {}, ext)).status).toBe(401)
 })
 

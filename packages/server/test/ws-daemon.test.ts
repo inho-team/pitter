@@ -4,31 +4,32 @@ import { screen, startTestServer } from './helpers.js'
 
 test('a desktop and a phone share the same Pitter terminal, and the size returns when the phone leaves', async () => {
   const daemon = await fakeDaemon()
-  const { server, auth } = await startTestServer({
-    listWorktrees: async () => ({
-      truncated: false,
-      worktrees: [{ id: 'wt-1', repoId: 'repo-1', branch: 'main', path: 'C:\\p', isMain: true }],
-    }),
-  })
+  daemon.state.sessions = [session('seed', { cwd: 'C:\\p' })]
+  const { server, auth } = await startTestServer()
   onTestFinished(async () => {
     await server.close()
     await daemon.stop()
   })
   const api = async (path: string, method: string, body: object) =>
     (await fetch(`${server.url}/api/v1${path}`, { method, headers: auth, body: JSON.stringify(body) })).json()
-  const { id: hostId } = (await api('/hosts', 'POST', { name: 'win', pairingCode: 'x' })) as { id: string }
   const [desk, phone] = [await screen(server.url), await screen(server.url)]
-  await api(`/hosts/${hostId}/daemon`, 'PUT', { code: daemon.codeText() })
-  const hosts = () => desk.ofType('hosts.changed').at(-1)?.hosts[0]
+  const { id: hostId } = (await api('/hosts/daemon', 'POST', { name: 'win', code: daemon.codeText() })) as {
+    id: string
+  }
+  const hosts = () =>
+    desk
+      .ofType('hosts.changed')
+      .at(-1)
+      ?.hosts.find((h) => h.id === hostId)
   await vi.waitFor(() => expect(hosts()).toMatchObject({ daemon: { state: 'connected' } }))
 
-  desk.send({ type: 'terminal.open', reqId: 'r1', hostId, worktreeId: 'wt-1' })
+  desk.send({ type: 'terminal.open', reqId: 'r1', hostId, worktreeId: 'krill:C:\\p' })
   const { terminalId } = await vi.waitFor(() => {
     const [m] = desk.ofType('terminal.opened')
     if (!m) throw new Error('not yet')
     return m
   })
-  expect(terminalId).toBe('krill:s1')
+  expect(terminalId).toBe('krill:s2')
   const ref = { hostId, terminalId }
   desk.send({ type: 'terminal.attach', reqId: 'r2', ...ref, cols: 110, rows: 30 })
   await vi.waitFor(() => expect(desk.ofType('terminal.snapshot')).toHaveLength(1))
@@ -40,18 +41,18 @@ test('a desktop and a phone share the same Pitter terminal, and the size returns
   expect(desk.ofType('terminal.fit').at(-1)).toMatchObject({ mode: 'phone', cols: 40 })
 
   phone.send({ type: 'terminal.input', ...ref, data: 'é' })
-  await vi.waitFor(() => expect(daemon.got).toContainEqual({ type: 'input', id: 's1', data: 'é' }))
-  daemon.send({ type: 'data', id: 's1', data: 'output' })
+  await vi.waitFor(() => expect(daemon.got).toContainEqual({ type: 'input', id: 's2', data: 'é' }))
+  daemon.send({ type: 'data', id: 's2', data: 'output' })
   for (const s of [desk, phone]) await vi.waitFor(() => expect(s.ofType('terminal.data').at(-1)?.data).toBe('output'))
 
   phone.ws.close()
   desk.send({ type: 'terminal.restore', ...ref })
-  await vi.waitFor(() => expect(daemon.state.sessions[0]).toMatchObject({ cols: 110, rows: 30 }))
+  await vi.waitFor(() => expect(daemon.state.sessions[1]).toMatchObject({ cols: 110, rows: 30 }))
   // Both at the phone size and after returning, the desktop gets a size control.
   await vi.waitFor(() => expect(desk.ofType('terminal.size').map((m) => m.cols)).toEqual([40, 110]))
   desk.send({ type: 'terminal.close', reqId: 'r4', ...ref })
   await vi.waitFor(() => expect(desk.ofType('terminal.closed')).toMatchObject([{ reqId: 'r4' }]))
-  expect(daemon.state.sessions).toEqual([])
+  expect(daemon.state.sessions.map((s) => s.id)).toEqual(['seed'])
   expect(desk.ofType('error')).toEqual([])
 })
 
@@ -64,7 +65,6 @@ test('an agent in a daemon terminal reaches the screen and the alerts, and does 
   })
   const api = async (path: string, method: string, body: object) =>
     (await fetch(`${server.url}/api/v1${path}`, { method, headers: auth, body: JSON.stringify(body) })).json()
-  const { id: hostId } = (await api('/hosts', 'POST', { name: 'win', pairingCode: 'x' })) as { id: string }
   const desk = await screen(server.url)
   const show = (state: 'working' | 'blocked') => {
     daemon.state.sessions = [session('s1', { agent: { state, app: 'codex', at: 1 } })]
@@ -74,8 +74,11 @@ test('an agent in a daemon terminal reaches the screen and the alerts, and does 
     desk
       .ofType('agents.changed')
       .at(-1)
-      ?.sessions.map((s) => [s.terminalId, s.status])
-  await api(`/hosts/${hostId}/daemon`, 'PUT', { code: daemon.codeText() })
+      ?.sessions.filter((s) => s.hostId === hostId)
+      .map((s) => [s.terminalId, s.status])
+  const { id: hostId } = (await api('/hosts/daemon', 'POST', { name: 'win', code: daemon.codeText() })) as {
+    id: string
+  }
   await vi.waitFor(() => expect(daemon.sockets.size).toBe(1))
   show('working')
   await vi.waitFor(() => expect(agents()).toEqual([['krill:s1', 'working']]))

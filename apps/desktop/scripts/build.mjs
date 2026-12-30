@@ -1,6 +1,7 @@
-// Bundles main (ESM) and preload (CJS, required by the sandbox) with esbuild. The server and the orca connector go into the same file.
-import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+// Bundles main (ESM) and preload (CJS, required by the sandbox) with esbuild.
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
+import { chmodSync, cpSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import headers from 'node-api-headers'
@@ -72,8 +73,32 @@ if (process.platform === 'darwin') {
   execFileSync('clang', [...`${flags} ${defines}`.split(' '), ...files], { stdio: 'inherit' })
 }
 
-// Files to send when updating the Pitter daemon on a connected device.
-await bundleApp(resolve('out/daemon'))
+async function buildControl() {
+  if (process.platform !== 'darwin') return
+  // Only the shared key map is needed here. Keep the screen recorder out of the control helper.
+  const source = resolve('../../packages/screen-mac/Sources')
+  const control = resolve(source, 'pitter-control')
+  const filesForControl = readdirSync(control)
+    .filter((name) => name.endsWith('.swift'))
+    .map((name) => resolve(control, name))
+  await promisify(execFile)('swiftc', [
+    '-target',
+    (process.arch === 'arm64' ? 'arm64' : 'x86_64') + '-apple-macosx15.0',
+    '-O',
+    '-whole-module-optimization',
+    '-parse-as-library',
+    resolve(source, 'KrillScreenCore/Keys.swift'),
+    ...filesForControl,
+    '-o',
+    'out/native/pitter-control',
+  ])
+}
+
+// These bundles write to separate output directories.
+await Promise.all([buildControl(), bundleApp(resolve('out/daemon')), buildKit(resolve('out/scene'))])
+if (process.platform === 'win32')
+  execFileSync(process.execPath, ['scripts/windows.mjs', '--control-only'], { stdio: 'inherit' })
+
 // Development only. Native files here are excluded from the app archive.
 if (process.platform !== 'win32') {
   mkdirSync('out/native', { recursive: true })
@@ -107,5 +132,3 @@ const cleaning = await mail('clean-worker', { outfile: 'out/mail/clean-worker.mj
 // The reading part goes into main.mjs. It is resolved here only to collect the licenses of both parts.
 const reading = await mail('index', { outdir: 'out/mail', write: false, format: 'esm' })
 writeFileSync('out/mail/NOTICE.md', notices({ inputs: { ...cleaning.metafile.inputs, ...reading.metafile.inputs } }))
-// 3D scene kit and built-in places.
-await buildKit(resolve('out/scene'))

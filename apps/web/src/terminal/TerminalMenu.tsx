@@ -1,4 +1,4 @@
-import { isDaemonTerminal, isOrcaTerminal } from '../api/terminal-id.js'
+import { isDaemonTerminal, isLocalTerminal } from '../api/terminal-id.js'
 import {
   buildAgentSessionForkPrompt,
   buildBoundedSessionTranscript,
@@ -124,7 +124,6 @@ function useMenuActions({ point, term, tab, pane, chat, store, dismiss, fork }: 
       const host = store.get().hosts.find((h) => h.id === pane.hostId)?.terminalHost
       term.write(resetInputModes(host === 'windows' || host === 'cmd'))
     }
-    void store.changeBuffer(pane, action).catch(() => store.notify(t('term.bufferLocal')))
   }
   const context = (create: boolean) => {
     const capturedText = readTerminalContextText(term)
@@ -290,7 +289,7 @@ export function TerminalMenu(props: Props) {
         aria-haspopup="menu"
         aria-expanded={quick}
         tabIndex={-1}
-        disabled={chat.offline || !isOrcaTerminal(pane.terminalId)}
+        disabled={chat.offline || !isLocalTerminal(store.get().hosts, pane)}
         onPointerMove={(e) => {
           keepOpen()
           e.currentTarget.focus({ preventScroll: true })

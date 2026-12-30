@@ -1,15 +1,25 @@
 import { desktopKorean } from './desktop.js'
 import { koreanLookup, type Row } from './lookup.js'
-import { orcaKorean } from './orca.js'
+import { deviceKorean } from './device.js'
 import { protocolKorean } from './protocol.js'
+import { terminalFailures } from './server/connections.js'
 import { videoReview } from './server/tasks.js'
 import { serverKorean } from './server.js'
 import { videoEngineKorean } from './video-engine.js'
 
 /** Every message the server words in English, with its Korean. Korean screens look messages up here. */
-export const KOREAN_TEXT: Row[] = [...serverKorean, ...orcaKorean, ...desktopKorean, ...protocolKorean]
+export const KOREAN_TEXT: Row[] = [...serverKorean, ...deviceKorean, ...desktopKorean, ...protocolKorean]
 
 const lookup = koreanLookup(KOREAN_TEXT)
+// Match only the complete terminal failure, so other output after a colon stays intact.
+function terminalFailure(text: string) {
+  if (text.length > 4000 || !text.endsWith('.') || text.includes('\n')) return
+  const at = text.lastIndexOf(': ')
+  if (at <= 0) return
+  const reason = text.slice(at + 2, -1)
+  const row = terminalFailures.find(([en]) => en === reason)
+  if (row) return text.slice(0, at + 2) + row[1] + '.'
+}
 
 /** What the video engine says. Kept apart, because short ones such as `error: {0}` also fit other programs. */
 export const KOREAN_VIDEO_TEXT = videoEngineKorean
@@ -33,7 +43,8 @@ function byLine(text: string, find: (line: string) => string | undefined, sure: 
  * The Korean for a message the server worded in English. Names, paths and numbers in it stay as they are, and text
  * that is not a known message, such as output from another program, is returned unchanged.
  */
-export const koreanText = (text: string): string => lookup(text) ?? byLine(text, surelyEngine, true) ?? text
+export const koreanText = (text: string): string =>
+  lookup(text) ?? terminalFailure(text) ?? byLine(text, surelyEngine, true) ?? text
 
 /** The same for a place that only shows what the video engine or its server part said. */
 export const koreanVideoText = (text: string): string => lookup(text) ?? byLine(text, engine, false) ?? text

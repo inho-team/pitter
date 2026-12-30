@@ -51,7 +51,7 @@ type Props = {
   active: string | undefined
   onSelect: (ref: WorktreeRef, chat?: AgentSummary) => void
   add: () => void
-  addHost: () => void
+  addHost: (() => void) | undefined
   tickets: () => void
   work: () => void
   activity: () => void
@@ -188,10 +188,12 @@ export function Channels(p: Props) {
               {t('add.folder')}
             </button>
           )}
-          <button className="ch-add" onClick={p.addHost}>
-            <PlusIcon size={16} />
-            {t('add.title')}
-          </button>
+          {p.addHost && (
+            <button className="ch-add" onClick={p.addHost}>
+              <PlusIcon size={16} />
+              {t('add.title')}
+            </button>
+          )}
           {p.advanced && (
             <div className="workspace-heading">
               <h2>

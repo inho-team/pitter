@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { HostSummary } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { ApiFailure } from '../src/api/client.js'
+import { createMockClient } from '../src/api/mock/index.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { DaemonLink } from '../src/settings/DaemonLink.js'
 import { connectedHost } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
 
-function rig(daemon?: HostSummary['daemon'], lang: 'en' | 'ko' = 'en') {
+function rig(daemon?: HostSummary['daemon'], lang: 'en' | 'ko' = 'en', host: Partial<HostSummary> = {}) {
   const calls: string[] = []
   const state: { fail?: Error; hold?: Promise<void> } = {}
   const api = {
@@ -28,7 +29,7 @@ function rig(daemon?: HostSummary['daemon'], lang: 'en' | 'ko' = 'en') {
   }
   const view = (d?: HostSummary['daemon']) => (
     <I18nProvider lang={lang}>
-      <DaemonLink host={connectedHost(d ? { daemon: d } : {})} api={api} />
+      <DaemonLink host={connectedHost(d ? { ...host, daemon: d } : host)} api={api} />
     </I18nProvider>
   )
   const ui = render(view(daemon))
@@ -175,4 +176,28 @@ test.each([
   fireEvent.click(screen.getByRole('button', { name: '백그라운드 앱 업데이트' }))
   await flush()
   expect(screen.getByRole('alert').textContent).toBe(text)
+})
+
+test('disconnecting a remote computer names it and requires confirmation', async () => {
+  const { calls } = rig({ state: 'connected' }, 'en', { isLocal: false, id: 'studio', name: 'Studio PC' })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  click('Disconnect')
+  expect(screen.getByText(/Studio PC.*new pairing code/)).toBeTruthy()
+  click('Cancel')
+  expect(calls).toEqual([])
+  click('Disconnect')
+  click('Yes, disconnect')
+  await flush()
+  expect(calls).toEqual(['unlink:studio'])
+})
+
+test('a newly registered computer appears in the list until disconnected', async () => {
+  const client = createMockClient()
+  const before = await client.listHosts()
+  const host = await client.daemon.register('Studio PC', 'krill-daemon://x/y')
+  expect(host).toMatchObject({ name: 'Studio PC', isLocal: false })
+  expect(await client.listHosts()).toEqual([...before, host])
+  expect(await createMockClient().listHosts()).toEqual(before)
+  await client.daemon.unlink(host.id)
+  expect(await client.listHosts()).toEqual(before)
 })

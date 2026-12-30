@@ -43,7 +43,7 @@ export class EngineRouter extends UsageGate {
       throw new LookupError(400, 'The usage policy changed. Start a new task.')
     return pick
   }
-  // A follow-up can arrive before Orca publishes a newly created chat.
+  // A follow-up can arrive before the server publishes a newly created chat.
   private readonly started = new Map<string, string>()
   recordStart(host: string, session: string, agent: string, choice?: Switch) {
     const key = JSON.stringify([host, session])

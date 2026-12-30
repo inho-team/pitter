@@ -4,10 +4,9 @@ import type * as z from 'zod'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { toApiError } from '../shared/http.js'
 
-/** Voice input. Audio is only passed on to orca on that device; neither the audio nor the transcript is stored or logged. */
-export function mountSpeechRoutes(app: Hono, hosts: HostsService): void {
+/** Voice input. Audio stays on the selected device unless a cloud model was chosen. Do not log audio or transcripts. */
+export function mountSpeechRoutes(app: Hono, hosts: Pick<HostsService, 'speechFor'>): void {
   const path = (p: string) => `/api/v1/hosts/:id/speech${p}`
-  const lang = (c: Context) => (c.req.query('lang') === 'en' ? 'en' : 'ko')
   const reply = async (c: Context, fn: () => Promise<object | void>) => {
     c.header('cache-control', 'no-store')
     try {
@@ -18,7 +17,7 @@ export function mountSpeechRoutes(app: Hono, hosts: HostsService): void {
     }
   }
   type Speech = ReturnType<HostsService['speechFor']>
-  const on = <T>(p: string, schema: z.ZodType<T>, fn: (s: Speech, q: T, c: Context) => Promise<object | void>) =>
+  const on = <T>(p: string, schema: z.ZodType<T>, fn: (s: Speech, q: T) => Promise<object | void>) =>
     app.post(path(p), async (c) => {
       const q = schema.safeParse(await c.req.json().catch(() => null))
       if (!q.success)
@@ -26,19 +25,19 @@ export function mountSpeechRoutes(app: Hono, hosts: HostsService): void {
           { code: 'bad_request', message: 'The voice request has the wrong shape.' } satisfies ApiError,
           400,
         )
-      return reply(c, async () => fn(hosts.speechFor(c.req.param('id')!), q.data, c))
+      return reply(c, async () => fn(hosts.speechFor(c.req.param('id')!), q.data))
     })
 
   app.get(path(''), (c) =>
     reply(c, async () => {
-      const { conn, speech } = hosts.speechFor(c.req.param('id')!)
-      return speech.setup(conn, lang(c))
+      const { speech } = hosts.speechFor(c.req.param('id')!)
+      return speech.setup()
     }),
   )
-  on('/use', SpeechModelPick, ({ conn, speech }, q, c) => speech.use(conn, q.modelId, lang(c)))
-  on('/download', SpeechModelPick, ({ conn, speech }, q) => speech.download(conn, q.modelId))
-  on('/start', DictationStart, ({ conn, speech }, q) => speech.start(conn, q))
-  on('/chunk', DictationChunk, ({ conn, speech }, q) => speech.chunk(conn, q))
-  on('/finish', DictationHandle, ({ conn, speech }, q) => speech.finish(conn, q.id))
-  on('/cancel', DictationHandle, ({ conn, speech }, q) => speech.cancel(conn, q.id))
+  on('/use', SpeechModelPick, ({ speech }, q) => speech.use(q.modelId))
+  on('/download', SpeechModelPick, ({ speech }) => speech.download())
+  on('/start', DictationStart, ({ speech }, q) => speech.start(q))
+  on('/chunk', DictationChunk, ({ speech }, q) => speech.chunk(q))
+  on('/finish', DictationHandle, ({ speech }, q) => speech.finish(q.id))
+  on('/cancel', DictationHandle, ({ speech }, q) => speech.cancel(q.id))
 }

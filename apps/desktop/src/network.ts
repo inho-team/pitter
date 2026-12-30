@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-type Network = { electronHttp1CompatibilityMode: boolean; httpProxyUrl: string; httpProxyBypassRules: string }
+import type { NetworkState } from '@pitter/protocol'
+type Network = NetworkState['settings']
 const defaults: Network = { electronHttp1CompatibilityMode: false, httpProxyUrl: '', httpProxyBypassRules: '' }
 export function parseNetwork(value: unknown): Network | null {
   if (!value || typeof value !== 'object') return null
@@ -46,7 +47,7 @@ export function desktopNetwork(file: string, commandLine: { appendSwitch(name: s
       ['localhost', '127.0.0.1', '[::1]', initial.httpProxyBypassRules].filter(Boolean).join(';'),
     )
   }
-  const get = () => {
+  const get = (): NetworkState => {
     const settings = read()
     return { settings, restart: JSON.stringify(settings) !== JSON.stringify(initial) }
   }

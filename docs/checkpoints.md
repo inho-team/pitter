@@ -6,7 +6,7 @@ A checkpoint saves local file contents before a Pitter message. Restoring one le
 
 ## Capture files
 
-Orca has no snapshot RPC. Only the paired local host can use this feature. Resolve the root from the host's visible Git worktrees, never from a client path. Use local Git plumbing with optional locks, lazy fetching and external diff disabled. Read the HEAD tree and index separately and include non-ignored untracked paths. Store raw bytes in a private content-addressed SQLite database in the server data directory. This avoids clean filters, remote transfers, new refs, index writes and commits. The UI receives metadata and counts only.
+Only projects registered on this computer can use checkpoints. Resolve the root from the host's visible Git worktrees, never from a client path. Use local Git plumbing with optional locks, lazy fetching and external diff disabled. Read the HEAD tree and index separately and include non-ignored untracked paths. Store raw bytes in a private content-addressed SQLite database in the server data directory. This avoids clean filters, remote transfers, new refs, index writes and commits. The UI receives metadata and counts only.
 
 Capture before Pitter dispatches a message (before enqueue for queued messages). The first message of a workflow uses the same dispatch path. Messages sent outside Pitter have no dispatch hook. Capture failures must leave messaging available.
 

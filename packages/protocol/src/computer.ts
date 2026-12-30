@@ -186,7 +186,7 @@ export const CliComputerView = z.object({
   shown: z.number(),
   /** It was long, so the end was cut. */
   cut: z.boolean(),
-  /** orca did not read all elements of the window. */
+  /** The device did not read all elements of the window. */
   partial: z.boolean(),
   shot: z.object({ jpeg: z.string(), width: z.number(), height: z.number(), scale: z.number() }).nullable(),
   /** The requested capture could not be taken. */
@@ -200,7 +200,7 @@ export const CliComputerActed = z.discriminatedUnion('state', [
     state: z.literal('sent'),
     /** Read the value again and confirmed that it matches. */
     verified: z.boolean(),
-    /** Why it could not be confirmed (value given by orca). */
+    /** Why it could not be confirmed (reported by the device). */
     why: z.string().optional(),
     /** The app came to the front. */
     front: z.boolean(),
@@ -267,7 +267,7 @@ export type ComputerServerMessage = { v: 1; type: 'computer.changed' } & Compute
 export const ComputerAnswer = z.object({ allow: z.boolean() }).strict()
 export const ComputerStop = z.object({ hostId: z.string().min(1), sessionId: z.string().min(1) }).strict()
 
-/** Without a code, it is this computer. The whole JSON printed by orca pair can be pasted too. */
+/** Without a code, it is this computer. */
 export const HostComputerEnable = z.object({ code: z.string().min(1).max(20_000).optional() }).strict()
 
 /** Allow app control in the settings. */

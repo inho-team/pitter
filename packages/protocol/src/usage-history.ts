@@ -7,7 +7,12 @@ export type HistoryRange = (typeof historyRanges)[number]
 const provider = z.enum(historyProviders)
 export const HistoryQuery = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('stats') }),
-  z.strictObject({ op: z.literal('read'), provider, range: z.enum(historyRanges), scope: z.enum(['orca', 'all']) }),
+  z.strictObject({
+    op: z.literal('read'),
+    provider,
+    range: z.enum(historyRanges),
+    scope: z.enum(['projects', 'all', 'orca']).transform((scope) => (scope === 'orca' ? 'projects' : scope)),
+  }),
   z.strictObject({ op: z.literal('refresh'), provider }),
   z.strictObject({ op: z.literal('track'), provider, enabled: z.boolean() }),
 ])

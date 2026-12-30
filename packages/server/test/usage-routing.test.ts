@@ -2,85 +2,51 @@ import { phoneFetch } from './socket-ticket.js'
 import { ASSISTANT_RULES, DEFAULT_ASSISTANT, type EngineUsage, type HistorySnapshot } from '@pitter/protocol'
 import { workflowAgentPort } from '../src/app/workflow-agent-port.js'
 import { EngineRouter } from '../src/hosts/engine-router.js'
-import { fakeOrca } from './fake-orca.js'
-import { expect, test } from 'vitest'
-import { start as external, pair } from './external-fixture.js'
-import { rig } from './settings-rig.js'
-import { screen } from './helpers.js'
+import { LocalProjects } from '../src/projects/local-projects.js'
+import { expect, test, vi } from 'vitest'
 import { spending } from '../src/app/usage-spend.js'
+import { open, create } from './agent-socket.js'
 
-test('first sends honor explicit consent, approval support, pins and exhausted destinations', async () => {
-  const engines: EngineUsage[] = [
-    { engine: 'claude', status: 'ok', windows: [{ kind: 'session', usedPercent: 91 }] },
-    { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', usedPercent: 10 }] },
+function routing(consent = true) {
+  const notices: [string, boolean][] = []
+  const watcher = { available: () => ['claude', 'codex'], find: () => undefined }
+  const settings = {
+    alert80: false,
+    handoff: true,
+    stopAt50: false,
+    routing: { session: 90, weekly: 85, order: ['codex', 'claude'], consent, notify: true },
+  } satisfies import('@pitter/protocol').PitterSettings['usage']
+  const hosts = { summaries: () => [], capabilities: () => ['agent-session.permission-modes.v1'] }
+  const router = new EngineRouter(
+    hosts,
+    watcher,
+    () => settings,
+    () => {},
+    (line, enabled) => notices.push([line, enabled]),
+  )
+  const readings = (source: number, target: number): EngineUsage[] => [
+    { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'session', usedPercent: source }] },
+    { engine: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', usedPercent: target }] },
   ]
-  const t = await rig({ usage: { get: async () => engines, history: async () => ({ stats: null }) } })
-  const { id: hostId } = (await (
-    await t.req('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
-  const ui = await screen(t.server.url)
-  const routing = { session: 90, weekly: 85, order: ['claude', 'codex'], consent: false, notify: true }
-  const save = async () =>
-    expect(
-      (await t.req('/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ usage: { routing } }) })).status,
-    ).toBe(200)
-  const usage = async () => expect((await t.req('/api/v1/hosts/' + hostId + '/usage')).status).toBe(200)
-  const start = (reqId: string, pinned = false) =>
-    ui.send({
-      type: 'agent.create',
-      reqId,
-      hostId,
-      worktreeId: 'wt-1',
-      agent: 'claude',
-      model: 'large',
-      permissionMode: 'full-access',
-      text: 'private request',
-      pinned,
-    })
-  const rejected = async (id: string) => {
-    start(id, id === 'fixed')
-    await expect.poll(() => ui.ofType('error').some((e) => e.reqId === id)).toBe(true)
-  }
-  try {
-    await save()
-    await usage()
-    await rejected('consent')
-    routing.consent = true
-    routing.notify = false
-    await save()
-    await rejected('capability')
-    Object.assign(t.fake.conns[0]!.state, { capabilities: ['agent-session.permission-modes.v1'] })
-    await rejected('fixed')
-    expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(0)
-    start('switch')
-    await expect.poll(() => ui.ofType('agent.created')).toHaveLength(1)
-    expect(ui.ofType('workflow.notice')).toContainEqual(
-      expect.objectContaining({ text: expect.stringContaining('claude → codex') }),
-    )
-    expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args[0]).toEqual({
-      agent: 'codex',
-      permissionMode: 'ask',
-      text: expect.stringContaining('claude → codex · session 91%'),
-      worktreeId: 'wt-1',
-    })
-    engines[1]!.windows[0]!.usedPercent = 88
-    await usage()
-    await rejected('exhausted')
-    // The device has not published the new session in its status stream yet.
-    ui.send({ type: 'agent.send', hostId, sessionId: 'sess-new', text: 'again', reqId: 'followup' })
-    await expect
-      .poll(() => [...ui.ofType('error'), ...ui.ofType('agent.done')].find((e) => e.reqId === 'followup')?.type)
-      .toBe('error')
-    expect(t.fake.agentCalls.some((c) => c.method === 'send')).toBe(false)
-    expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(1)
-    expect(t.fake.agentCalls.some((c) => c.method === 'stop')).toBe(false)
-    expect(t.logs.join(' ')).not.toContain('private request')
-  } finally {
-    ui.ws.close()
-  }
+  return { router, settings, notices, watcher, readings }
+}
+
+test('first sends honor explicit consent, pins and exhausted destinations', async () => {
+  const { router, settings, readings, notices } = routing()
+  const { created, calls, watcher } = open(undefined, router)
+  const message = { ...create, agent: 'codex' }
+  router.set('h', readings(91, 10))
+  settings.routing.consent = false
+  await expect(created(message)).rejects.toThrow()
+  settings.routing.consent = true
+  await expect(created({ ...message, pinned: true })).rejects.toThrow()
+  expect(calls).not.toHaveBeenCalled()
+  const id = await created(message)
+  expect(watcher.find('h', id)?.agent).toBe('claude')
+  expect(notices).toEqual([['codex → claude · session 91%', true]])
+  router.set('h', readings(91, 88))
+  await expect(created({ ...message, reqId: 'next' })).rejects.toThrow()
+  expect(calls).toHaveBeenCalledTimes(1)
 })
 
 test('costs are allocated only against priced tokens and preserve partial results', () => {
@@ -103,23 +69,17 @@ test('costs are allocated only against priced tokens and preserve partial result
 })
 
 test('a paired phone can read the overview without granting cross-provider consent or enabling tracking', async () => {
-  const t = await external()
+  const { start, pair } = await import('./external-fixture.js')
+  const t = await start('ok', undefined, { localProviders: [] })
   const origin = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, origin)
-  const { id } = (await (
-    await t.local('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
+  const hosts = await (await t.local('/api/v1/hosts')).json()
+  const id = hosts[0].id
   const headers = { cookie, 'content-type': 'application/json' }
   const r = await phoneFetch(origin + '/api/v1/hosts/' + id + '/usage?overview=1', { headers })
   expect(r.status).toBe(200)
   expect(r.headers.get('cache-control')).toBe('no-store')
-  expect(await r.json()).toMatchObject({ hostId: id, engines: [], spend: expect.any(Array) })
-  const calls = t.fake.agentCalls.filter((c) => c.method === 'usage.history')
-  expect(calls).toHaveLength(6)
-  for (const call of calls) expect(call.args[0]).toMatchObject({ op: 'read', scope: 'orca' })
+  expect(await r.json()).toMatchObject({ hostId: id, engines: expect.any(Array), spend: expect.any(Array) })
   const routing = { session: 90, weekly: 85, order: ['claude', 'codex'], consent: true, notify: true }
   for (const usage of [{ routing }, { handoff: true }, { stopAt50: false }]) {
     const change = await phoneFetch(origin + '/api/v1/settings', {
@@ -132,141 +92,57 @@ test('a paired phone can read the overview without granting cross-provider conse
   expect(await (await t.local('/api/v1/settings')).json()).not.toHaveProperty('usage.routing')
 })
 
-test('a late device response cannot reopen a full destination after a manual refresh', async () => {
+test('a late quota response cannot reopen a full destination after a manual refresh', async () => {
+  const { router, readings } = routing()
   const slow = Promise.withResolvers<EngineUsage[]>()
-  const started = Promise.withResolvers<void>()
-  const readings = (pct: number): EngineUsage[] => [
-    { engine: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'session', usedPercent: 92 }] },
-    { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', usedPercent: pct }] },
-  ]
-  const old = readings(10)
-  let delay = false
-  const t = await rig({
-    usage: {
-      get: async (_, opts) => {
-        if (opts?.refresh) return readings(96)
-        if (!delay) return old
-        started.resolve()
-        return slow.promise
-      },
-      history: async () => ({ stats: null }),
-    },
-  })
-  const { id: hostId } = (await (
-    await t.req('/api/v1/hosts', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'test', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
-  Object.assign(t.fake.conns[0]!.state, { capabilities: ['agent-session.permission-modes.v1'] })
-  const routing = { session: 90, weekly: 85, order: ['claude', 'codex'], consent: true, notify: true }
-  expect(
-    (await t.req('/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ usage: { routing } }) })).status,
-  ).toBe(200)
-  const path = '/api/v1/hosts/' + hostId + '/usage'
-  delay = true
-  const pending = t.req(path)
-  await started.promise
-  expect((await t.req(path + '?refresh=1')).status).toBe(200)
+  const old = readings(92, 10)
+  const pending = router.read('h', slow.promise)
+  await router.read('h', Promise.resolve(readings(92, 96)))
   slow.resolve(old)
-  const late = await (await pending).json()
-  const ui = await screen(t.server.url)
-  try {
-    ui.send({
-      type: 'agent.create',
-      reqId: 'late',
-      hostId,
-      worktreeId: 'wt-1',
-      agent: 'claude',
-      permissionMode: 'ask',
-      text: 'test',
-    })
-    await expect.poll(() => ui.ofType('error').length + ui.ofType('agent.created').length).toBe(1)
-    expect(t.fake.agentCalls.filter((c) => c.method === 'create')).toHaveLength(0)
-    expect(ui.ofType('error')[0]?.reqId).toBe('late')
-    expect(late).toMatchObject({ engines: [{ engine: 'claude' }, { engine: 'codex', windows: [{ usedPercent: 96 }] }] })
-  } finally {
-    ui.ws.close()
-  }
+  expect(await pending).toMatchObject([{ engine: 'codex' }, { engine: 'claude', windows: [{ usedPercent: 96 }] }])
+  expect(() => router.pick('h', 'codex')).toThrow()
 })
 
-test('workflow follow-ups check the switched engine even before the first status update', async () => {
-  const fake = fakeOrca()
-  const notices: [string, boolean][] = []
-  const watcher = { available: () => ['claude', 'codex'], find: () => undefined }
-  const router = new EngineRouter(
-    { summaries: () => [], capabilities: () => ['agent-session.permission-modes.v1'] },
-    watcher,
-    () => ({
-      alert80: false,
-      handoff: true,
-      stopAt50: false,
-      routing: { session: 90, weekly: 85, order: ['codex', 'claude'], consent: true, notify: true },
-    }),
-    () => {},
-    (line, enabled) => notices.push([line, enabled]),
-  )
-  const update = (source: number, target: number) =>
-    router.set('h', [
-      { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'session', usedPercent: source }] },
-      { engine: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', usedPercent: target }] },
-    ])
-  const sent: string[] = []
+test('workflow follow-ups check the switched engine before the first status update', async () => {
+  const { router, readings, notices, watcher } = routing()
+  const { sessions, calls, options } = open()
+  const projects = new LocalProjects(options.store, () => {})
   const port = workflowAgentPort(
-    fake.deps,
-    { router, connection: () => ({ endpoint: 'ws://fake' }) },
-    {
-      setFence: () => {},
-      send: async (_, __, text) => {
-        sent.push(text)
-      },
-    },
+    { router, localSessions: sessions, localProjects: () => projects },
     { addWork: () => ({ members: [], teams: [] }) },
     watcher,
   )
-  update(91, 10)
-  const open = await port.dispatch(DEFAULT_ASSISTANT, { hostId: 'h', worktreeId: 'tree' }, 'start')
-  expect(fake.agentCalls[0]?.args[0]).toMatchObject({
-    agent: 'claude',
-    permissionMode: 'ask',
-    text: expect.stringContaining('codex → claude · session 91%'),
-  })
-  await port.dispatch(DEFAULT_ASSISTANT, null, 'continue', open)
-  update(10, 85)
-  await expect(port.dispatch(DEFAULT_ASSISTANT, null, 'hold', open)).rejects.toThrow(/weekly 85%/)
-  expect(sent).toEqual(['continue'])
+  router.set('h', readings(91, 10))
+  const task = await port.dispatch(DEFAULT_ASSISTANT, { hostId: 'h', worktreeId: 'tree' }, 'start', undefined, 'first')
+  expect(sessions.list('h')[0]?.agent).toBe('claude')
+  expect(calls.mock.calls[0]?.[0].text).toContain('codex → claude · session 91%')
+  await port.dispatch(DEFAULT_ASSISTANT, null, 'continue', task, 'next')
+  await vi.waitFor(() => expect(calls).toHaveBeenCalledTimes(2))
+  router.set('h', readings(10, 85))
+  await expect(port.dispatch(DEFAULT_ASSISTANT, null, 'hold', task, 'hold')).rejects.toThrow(/weekly 85%/)
+  expect(calls.mock.calls[1]?.[0].text).toBe('continue')
   expect(notices).toEqual([['codex → claude · session 91%', true]])
 })
 
-test('assistant switches in ask mode and keeps its instructions and the reviewed draft', async () => {
-  const engines: EngineUsage[] = [
-    { engine: 'codex', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'session', usedPercent: 92 }] },
-    { engine: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', usedPercent: 15 }] },
-  ]
-  const t = await rig({ usage: { get: async () => engines, history: async () => ({ stats: null }) } })
-  const { id: hostId } = (await (
-    await t.req('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name: 'local' }) })
-  ).json()) as { id: string }
-  Object.assign(t.fake.conns[0]!.state, { capabilities: ['agent-session.permission-modes.v1'] })
-  const routing = { session: 90, weekly: 85, order: ['codex', 'claude'], consent: true, notify: true }
-  expect(
-    (await t.req('/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ usage: { routing } }) })).status,
-  ).toBe(200)
-  expect((await t.req('/api/v1/hosts/' + hostId + '/usage')).status).toBe(200)
-  const ui = await screen(t.server.url)
-  try {
-    ui.send({ type: 'agent.assistant', hostId, reqId: 'review', text: 'Review the merge plan' })
-    await expect.poll(() => ui.ofType('agent.created')).toHaveLength(1)
-    const first = t.fake.agentCalls.find((c) => c.method === 'create')?.args[0]
-    expect(first).toMatchObject({
-      agent: 'claude',
-      permissionMode: 'ask',
-      text: expect.stringContaining('codex → claude · session 92%'),
-    })
-    expect(first).toMatchObject({ text: expect.stringContaining(ASSISTANT_RULES) })
-    expect(first).toMatchObject({ text: expect.stringContaining('Review the merge plan') })
-    expect(first).not.toHaveProperty('model')
-  } finally {
-    ui.ws.close()
-  }
+test('the assistant uses its own folder and keeps the reviewed draft after switching', async () => {
+  const { router, readings } = routing()
+  router.set('h', readings(92, 15))
+  const homes = { open: vi.fn(async () => ({ hostId: 'h', worktreeId: 'bot::assistant' })) }
+  const { send, calls, sessions, teams } = open(undefined, router, homes)
+  const msg = { v: 1, type: 'agent.assistant', hostId: 'h', reqId: 'assistant', text: 'Review the merge plan' } as const
+  await expect(send({ ...msg, permissionMode: 'full-access' })).rejects.toThrow()
+  expect(homes.open).not.toHaveBeenCalled()
+  await send(msg)
+  const session = teams.assistant.session
+  if (!session) throw Error('Missing assistant')
+  expect(sessions.list('h')[0]).toMatchObject({ agent: 'claude', worktreeId: 'bot::assistant' })
+  const first = calls.mock.calls[0]?.[0]
+  expect(first?.text).toContain(ASSISTANT_RULES)
+  expect(first?.text).toContain('codex → claude · session 92%')
+  expect(first?.text).toContain(msg.text)
+  expect(first?.model).toBeUndefined()
+  expect(sessions.snapshot('h', session.sessionId).items[0]?.text).toBe(msg.text)
+  await expect(send({ ...msg, reqId: 'duplicate' })).rejects.toThrow()
+  await expect(send({ v: 1, type: 'agent.close', hostId: 'h', sessionId: session.sessionId })).rejects.toThrow()
+  expect(calls).toHaveBeenCalledTimes(1)
 })

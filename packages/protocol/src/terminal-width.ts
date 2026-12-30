@@ -1,4 +1,4 @@
-// Ported from orca `src/shared/terminal/appearance/terminal-unicode-provider.ts` (MIT). See packages/orca-client/NOTICE.md for the notice.
+// Historical attribution in packages/core-runtime/PORTS.md.
 type Width = 0 | 1 | 2
 type Provider = {
   readonly version: string
@@ -9,33 +9,34 @@ type Terminal = {
   unicode: { register(p: Provider): void; readonly versions: readonly string[]; activeVersion: string }
 }
 
-const VERSION = 'pitter-11-zwj'
-const ZWJ = 0x200d
-const widthOf = (properties: number) => ((properties >> 1) & 3) as Width
-const join = (kind: number, width: Width) => ((kind & 0xffffff) << 3) | (width << 1) | 1
+const version = 'pitter-11-zwj'
 
-/**
- * Measures character width with Unicode 11 and counts emoji joined with ZWJ as one character. The default (6) measures recent emoji as one cell,
- * which does not match where programs draw. Widths are stored in the cells, so call this after attaching the unicode11 addon and before writing output.
- * The screen and the daemon must use the same widths for the cursor in snapshots to match.
- */
-export function measureWideEmoji(terminal: Terminal): void {
-  const { unicode } = terminal
-  const core = terminal as { _core?: { unicodeService?: { _providers?: Record<string, Provider> } } }
-  const base = core._core?.unicodeService?._providers?.['11']
-  if (!base) {
-    unicode.activeVersion = '11'
-    return
+// xterm stores the join flag in bit zero and the cell width in bits one and two.
+// Use the provider state above those bits to remember a pending joiner.
+function emojiWidths(base: Provider): Provider {
+  const pending = 1 << 3
+  return {
+    version,
+    wcwidth: base.wcwidth.bind(base),
+    charProperties(point, previous) {
+      const cells = previous & 6
+      if (cells && point === 0x200d) return pending | cells | 1
+      if (cells && previous >>> 3 === 1 && base.wcwidth(point)) return cells | 1
+      return base.charProperties(point, previous)
+    },
   }
-  if (!unicode.versions.includes(VERSION))
-    unicode.register({
-      version: VERSION,
-      wcwidth: (c) => base.wcwidth(c),
-      charProperties: (c, preceding) => {
-        const width = widthOf(preceding)
-        if (width > 0 && (c === ZWJ || (preceding >> 3 === ZWJ && base.wcwidth(c) > 0))) return join(c, width)
-        return base.charProperties(c, preceding)
-      },
-    })
-  unicode.activeVersion = VERSION
+}
+
+export function measureWideEmoji(terminal: Terminal) {
+  const registry = terminal.unicode
+  if (!registry.versions.includes(version)) {
+    const standard = (terminal as { _core?: { unicodeService?: { _providers?: Record<string, Provider> } } })._core
+      ?.unicodeService?._providers?.['11']
+    if (!standard) {
+      registry.activeVersion = '11'
+      return
+    }
+    registry.register(emojiWidths(standard))
+  }
+  registry.activeVersion = version
 }

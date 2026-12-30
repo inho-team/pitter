@@ -1,4 +1,4 @@
-import type { HostComputer as Status, HostComputerOff } from '@pitter/protocol'
+import type { HostComputer as Status } from '@pitter/protocol'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createUnlockGate, sendAdmin } from '../src/admin/unlock.js'
@@ -8,12 +8,8 @@ import { HostComputer } from '../src/settings/HostComputer.js'
 import { connectedHost } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
-const PAIR = 'orca pair --address 100.64.0.2 --grant-desktop-control --json'
 
-async function rig(
-  status: Status,
-  { isLocal = false, off = {} as HostComputerOff, unread = undefined as Error | undefined } = {},
-) {
+async function rig(status: Status, { isLocal = true, local = true, unread = undefined as Error | undefined } = {}) {
   const state: { status: Status; fail?: Error; unread?: Error } = { status, ...(unread ? { unread } : {}) }
   const calls: string[] = []
   const did = (s: string) => {
@@ -21,25 +17,25 @@ async function rig(
     if (state.fail) throw state.fail
   }
   const api = {
+    policies: async () => ({ apps: [], rules: [] }),
+    policy: async () => {},
     status: async () => {
       if (state.unread) throw state.unread
       return state.status
     },
-    enable: async (id: string, code?: string) => {
-      did(`on ${id} ${code ?? '-'}`)
+    enable: async (id: string) => {
+      did(`on ${id}`)
       return { on: true }
     },
-    disable: async (id: string) => (did(`off ${id}`), (state.status = { on: false, pair: PAIR }), off),
+    disable: async (id: string) => (did(`off ${id}`), (state.status = { on: false }), {}),
   }
-  const copied: string[] = []
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async (s: string) => void copied.push(s) } })
   render(
     <I18nProvider lang="ko">
-      <HostComputer host={connectedHost({ isLocal })} api={api} />
+      <HostComputer local={local} host={connectedHost({ isLocal })} api={api} />
     </I18nProvider>,
   )
   await flush()
-  return { state, calls, copied }
+  return { state, calls }
 }
 const box = () => screen.getByRole('checkbox', { name: '앱 조작 허용' }) as HTMLInputElement
 const press = async (el: HTMLElement) => {
@@ -54,45 +50,33 @@ test('this computer turns on and off with just the switch', async () => {
   expect(box().checked).toBe(true)
   await press(box())
   expect(box().checked).toBe(false)
-  expect(t.calls).toEqual(['on h1 -', 'off h1'])
+  expect(t.calls).toEqual(['on h1', 'off h1'])
 })
 
-test('another device shows one line and turns on after entering the code; turning off shows the revoke command', async () => {
-  const t = await rig({ on: false, pair: PAIR }, { off: { revoke: 'orca pair revoke dev1' } })
-  expect(screen.queryByText(PAIR)).toBeNull()
-  await press(box())
+test.each([{ isLocal: false }, { local: false }])('cannot grant control remotely %j', async (options) => {
+  const t = await rig({ on: false }, options)
+  expect(box().disabled).toBe(true)
+  expect(document.querySelector('input[type=password]')).toBeNull()
+  expect(screen.queryAllByRole('textbox').map((field) => field.getAttribute('aria-label'))).toEqual(
+    options.isLocal === false ? [] : ['앱 식별자'],
+  )
+  expect(screen.queryByText('앱 권한') !== null).toBe(options.isLocal !== false)
   expect(t.calls).toEqual([])
-  expect(box().checked).toBe(false)
-  expect(screen.getByText(PAIR)).toBeTruthy()
-  await press(screen.getByRole('button', { name: '복사' }))
-  expect(t.copied).toEqual([PAIR])
-  const connect = screen.getByRole('button', { name: '켜기' }) as HTMLButtonElement
-  expect(connect.disabled).toBe(true)
-  const code = screen.getByLabelText('페어링 코드') as HTMLInputElement
-  expect(code.type).toBe('password')
-  fireEvent.change(code, { target: { value: '{"code":"orca://pair?x"}' } })
-  await press(connect)
-  expect(t.calls).toEqual(['on h1 {"code":"orca://pair?x"}'])
-  expect(box().checked).toBe(true)
-  expect(screen.queryByLabelText('페어링 코드')).toBeNull()
-  await press(box())
-  expect(screen.getByText('orca pair revoke dev1')).toBeTruthy()
 })
 
-test('when it does not turn on, shows the reason in UI text and clears the code field', async () => {
-  const t = await rig({ on: false, pair: PAIR })
-  t.state.fail = new ApiFailure({ code: 'computer_wrong_host', message: 'x' })
+test('remote clients can stop control but cannot turn it back on', async () => {
+  const t = await rig({ on: true }, { local: false })
+  expect(screen.getByText('앱 권한')).toBeTruthy()
   await press(box())
-  fireEvent.change(screen.getByLabelText('페어링 코드'), { target: { value: 'orca://pair?x' } })
-  await press(screen.getByRole('button', { name: '켜기' }))
-  expect(screen.getByRole('alert').textContent).toContain('다른 기기')
-  expect((screen.getByLabelText('페어링 코드') as HTMLInputElement).value).toBe('')
+  expect(screen.getByText('앱 권한')).toBeTruthy()
   expect(box().checked).toBe(false)
+  expect(box().disabled).toBe(true)
+  expect(t.calls).toEqual(['off h1'])
 })
 
 test('says so when a permission is missing or it is unavailable', async () => {
   await rig({ on: true, missing: ['accessibility', 'screenshots'] })
-  expect(screen.getByText(/손쉬운 사용, 화면 기록/).textContent).toContain('orca computer permissions')
+  expect(screen.getByText(/손쉬운 사용, 화면 기록/).textContent).toContain('시스템 설정')
 })
 
 test('when it is on but unreachable, shows the reason', async () => {
@@ -128,7 +112,7 @@ test('cancelling the unlock shows no error, and pressing reads again', async () 
   expect(box().checked).toBe(true)
 })
 
-test('edit a temporary app permission and remove it', async () => {
+test.each([true, false])('edit and remove a temporary policy with app control off (local %s)', async (local) => {
   const policy = vi.fn(async () => {})
   const api = {
     policy,
@@ -136,15 +120,17 @@ test('edit a temporary app permission and remove it', async () => {
       apps: [],
       rules: [{ appId: 'com.example.app', mode: 'exec-allow' as const, until: Date.now() + 60000 }],
     }),
-    status: async () => ({ on: true }),
+    status: async () => ({ on: false }),
     enable: async () => ({ on: true }),
     disable: async () => ({}),
   }
   render(
     <I18nProvider lang="ko">
-      <HostComputer host={connectedHost()} api={api} />
+      <HostComputer local={local} host={connectedHost()} api={api} />
     </I18nProvider>,
   )
+  await flush()
+  expect(box().disabled).toBe(!local)
   await press(screen.getByText('앱 권한'))
   await press(await screen.findByText(/com.example.app/))
   await press(screen.getByText('권한 저장'))

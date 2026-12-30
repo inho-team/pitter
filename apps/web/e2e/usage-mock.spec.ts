@@ -7,12 +7,11 @@ for (const width of [820, 1440])
     await page.goto('/?mock=1&lang=ko')
     await page.getByRole('button', { name: /^Claude Code · / }).click()
     await page.setViewportSize({ width, height: 1000 })
+    const cards = page.locator('.usage-card:has(> .usage-slots)')
+    await expect(cards).toHaveCount(7)
     if (process.env.PITTER_E2E_SHOTS) {
-      await expect(page.locator('.usage-card:has(> .usage-slots)')).toHaveCount(8)
       await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/usage-${width}.png` })
     }
-    const cards = page.locator('.usage-card:has(> .usage-slots)')
-    await expect(cards).toHaveCount(8)
     const at = await cards.evaluateAll((list) =>
       list.map((c) => {
         const box = c.getBoundingClientRect()
@@ -34,11 +33,17 @@ for (const width of [820, 1440])
     expect(narrow[0]).toBeGreaterThan(at[0]!.height)
 
     for (const c of at) expect(c).toMatchObject({ height: at[0]!.height, left: at[0]!.left, top: at[0]!.top })
-    expect(at.slice(0, 5).map((c) => c.first.slice(0, 5))).toEqual(Array(5).fill('주간 한도'))
-    expect(at.slice(0, 4).map((c) => c.second.slice(0, 6))).toEqual(Array(4).fill('5시간 한도'))
-    // A plan without a 5-hour limit, and an engine that could not be read.
-    expect(at[4]!.second).toBe('')
-    expect(at[5]!.first).toBe('사용량 정보 없음')
+    // MacBook has three engines with both limits. Each other device has a weekly plan and a read error.
+    for (const card of at.slice(0, 3)) {
+      expect(card.first).toMatch(/^주간 한도/)
+      expect(card.second).toMatch(/^5시간 한도/)
+    }
+    for (const i of [3, 5]) {
+      expect(at[i]!.first).toMatch(/^주간 한도/)
+      expect(at[i]!.second).toBe('')
+      expect(at[i + 1]!.first).toBe('사용량 정보 없음')
+      expect(at[i + 1]!.second).toBe('')
+    }
   })
 
 test('picks a device and period in usage and cost, and manages records per provider', async ({ page }) => {

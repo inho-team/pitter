@@ -49,7 +49,7 @@ export function readTyped(text: string, engine: BrowserSearch): { url: string; s
 }
 
 /**
- * Completes the rest of the text being typed with visited addresses. The rules follow the address bar in orca (MIT) (source: packages/orca-client/NOTICE.md).
+ * Completes the rest of the text being typed with visited addresses. The rules follow the address bar in orca (MIT) (source: packages/core-runtime/PORTS.md).
  * While the host is being typed, only the host is completed. This avoids suddenly going to a deep page.
  */
 export function completeAddress(typed: string, visited: string): { text: string; url: string } | undefined {

@@ -1,6 +1,5 @@
 import { reviewKey as checkTarget } from '../shared/review-key.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { EventEmitter } from 'node:events'
 import type { TreeRepo, WatchedReview } from '@pitter/protocol'
 import { ReviewService } from './reviews.js'
@@ -12,8 +11,8 @@ type Notify = (
   failed: boolean,
 ) => void
 
-export function watchReviews(hosts: HostsService, deps: OrcaDeps, notify: Notify) {
-  const watch = new PrWatchService(new ReviewService(hosts, deps), notify)
+export function watchReviews(hosts: HostsService, notify: Notify) {
+  const watch = new PrWatchService(new ReviewService(hosts), notify)
   const observe = watch.observe.bind(watch)
   const keep = () => watch.keep(new Set(hosts.summaries().map((h) => h.id)))
   hosts.on('observed', observe)
@@ -39,7 +38,7 @@ type Job = {
 const idle = 300000
 const running = 45000
 
-/** Uses existing tree scans for discovery. Bound concurrent RPCs across all devices. */
+/** Uses existing tree scans for discovery. Limit concurrent GitHub requests. */
 export class PrWatchService extends EventEmitter {
   private jobs = new Map<string, Job>()
   private active = 0
@@ -146,23 +145,18 @@ export class PrWatchService extends EventEmitter {
   private async read(target: string, j: Job) {
     const { hostId, worktreeId } = j
     try {
-      const status = await this.reviews.status(hostId, worktreeId, true, j.repoId)
+      const status = await this.reviews.status(hostId, worktreeId)
       if (this.jobs.get(target) !== j) return
       const pr = status.pr
       if (lookupFailed(status)) throw new Error('PR lookup unavailable')
       const open = pr && isOpen(pr.state)
       const checks = open
-        ? await this.reviews.checks(
-            hostId,
-            {
-              worktree: worktreeId,
-              number: pr.number,
-              ...(pr.repo ? { repo: pr.repo } : {}),
-              ...(pr.head ? { head: pr.head } : {}),
-            },
-            true,
-            j.repoId,
-          )
+        ? await this.reviews.checks(hostId, {
+            worktree: worktreeId,
+            number: pr.number,
+            ...(pr.repo ? { repo: pr.repo } : {}),
+            ...(pr.head ? { head: pr.head } : {}),
+          })
         : []
       if (this.jobs.get(target) !== j) return
       const current = checks.filter((c) => !c.stale)

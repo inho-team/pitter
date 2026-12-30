@@ -1,4 +1,4 @@
-import { DaemonFailure, type WindowsShell, type PosixProfile } from '@pitter/protocol'
+import { DaemonFailure, type TerminalCommand, type WindowsShell, type PosixProfile } from '@pitter/protocol'
 import { EventEmitter } from 'node:events'
 import { CLOSE, FromDaemon, type ScreenInfo, type Session, type ToDaemon } from '@pitter/daemon/protocol'
 import type { TerminalEnd, TerminalSnapshot } from '@pitter/core-runtime/terminal-stream'
@@ -54,6 +54,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
   app: string | undefined
   /** Number of the daemon file running now (buildOf). Missing on versions from before the number was added. */
   build: number | undefined
+  signedUpdates = false
   /** Keeps the last list even when disconnected. */
   sessions: Session[] = []
   /** false means the daemon handles only the screen. Until hello says so, the saved value is used. */
@@ -96,7 +97,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
   }
 
   async create(opts: {
-    command?: Session['resume']
+    command?: TerminalCommand
     posix?: PosixProfile
     wslDistro?: string
     windowsShell?: WindowsShell
@@ -229,6 +230,39 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
     this.emit('state')
   }
 
+  private reply(m: Reply) {
+    const r = this.requests.get(m.reqId)
+    const made = m.session
+    // The answer may come before the list. Add the created terminal to the list so it can be used right away.
+    if (made && !this.sessions.some((s) => s.id === made.id)) {
+      this.sessions = [...this.sessions, made]
+      this.emit('sessions')
+    }
+    if (m.ok) r?.ok(m)
+    else {
+      // Daemons from before the reason was added send only a message.
+      const failure = DaemonFailure.safeParse(m.failure).data ?? 'failed'
+      r?.fail(new DaemonRequestFailed(failure, m.message ?? 'unknown error'))
+    }
+  }
+
+  private hello(m: Extract<FromDaemon, { type: 'hello' }>) {
+    this.failures = 0
+    this.posixShells = m.posixShells ?? []
+    this.supportsWslDistro = m.supportsWslDistro ?? false
+    this.windowsShells = m.windowsShells ?? []
+    this.platform = m.platform
+    this.app = m.app
+    this.build = m.build
+    this.signedUpdates = m.signedUpdates === true
+    this.terminals = m.terminals !== false
+    this.screen = m.screen
+    this.sessions = m.sessions
+    this.setState('connected')
+    this.emit('sessions')
+    for (const id of this.streams.keys()) this.attach(id)
+  }
+
   private receive(text: string): void {
     const raw = JSON.parse(text) as { type?: unknown }
     const parsed = FromDaemon.safeParse(raw)
@@ -236,20 +270,7 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
     const m = parsed.data
     switch (m.type) {
       case 'hello':
-        this.failures = 0
-        this.posixShells = m.posixShells ?? []
-        this.supportsWslDistro = m.supportsWslDistro ?? false
-        this.windowsShells = m.windowsShells ?? []
-        this.platform = m.platform
-        this.app = m.app
-        this.build = m.build
-        this.terminals = m.terminals !== false
-        this.screen = m.screen
-        this.sessions = m.sessions
-        this.setState('connected')
-        this.emit('sessions')
-        for (const id of this.streams.keys()) this.attach(id)
-        return
+        return this.hello(m)
       case 'sessions':
         this.sessions = m.sessions
         this.emit('sessions')
@@ -259,22 +280,8 @@ export class DaemonConnection extends EventEmitter<{ state: []; sessions: [] }> 
         this.screen = m.screen
         this.emit('state')
         return
-      case 'reply': {
-        const r = this.requests.get(m.reqId)
-        const made = m.session
-        // The answer may come before the list. Add the created terminal to the list so it can be used right away.
-        if (made && !this.sessions.some((s) => s.id === made.id)) {
-          this.sessions = [...this.sessions, made]
-          this.emit('sessions')
-        }
-        if (m.ok) r?.ok(m)
-        else {
-          // Daemons from before the reason was added send only a message.
-          const failure = DaemonFailure.safeParse(m.failure).data ?? 'failed'
-          r?.fail(new DaemonRequestFailed(failure, m.message ?? 'unknown error'))
-        }
-        return
-      }
+      case 'reply':
+        return this.reply(m)
       case 'snapshot': {
         const { serialized, cols, rows, gap } = m
         this.waiting.delete(m.id)

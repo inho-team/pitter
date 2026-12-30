@@ -7,9 +7,10 @@ import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 
 export type RemotePanelProps = {
-  client: Pick<PitterClient, 'remote' | 'adminLock'>
+  client: Pick<PitterClient, 'remote' | 'adminLock'> & Partial<Pick<PitterClient, 'onMessage' | 'onReconnect'>>
   /** 맥 창. PIN을 정하는 칸은 여기에만 있다. */
   local: boolean
+  computersFirst?: boolean
   settingsPage?: boolean
   cloudflarePollMs?: number
 }
@@ -32,13 +33,99 @@ function useNow(expiresAt?: number) {
   }, [expiresAt])
   return now
 }
+
+function useDeviceList(remote: PitterClient['remote'], enabled: boolean, setError: (value?: string) => void) {
+  const [devices, setDevices] = useState<DeviceSummary[]>([])
+  const revisionRef = useRef(0)
+  const pending = useRef(0)
+
+  const load = useCallback(
+    (live: () => boolean, initial = false) => {
+      if (!initial && (document.hidden || pending.current === revisionRef.current)) return
+      const request = ++revisionRef.current
+      pending.current = request
+      void remote
+        .devices()
+        .then(
+          (list) => {
+            if (live() && request === revisionRef.current) setDevices(list)
+          },
+          (e) => {
+            if (initial && live() && request === revisionRef.current) setError(msg(e))
+          },
+        )
+        .finally(() => {
+          if (pending.current === request) pending.current = 0
+        })
+    },
+    [remote, setError],
+  )
+
+  useEffect(() => {
+    let live = true
+    load(() => live, true)
+    return () => {
+      live = false
+    }
+  }, [load])
+
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    const resume = () => load(() => live)
+    window.addEventListener('focus', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      live = false
+      window.removeEventListener('focus', resume)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [enabled, load])
+
+  return { devices, setDevices, revisionRef }
+}
+
+function usePairingPoll(
+  remote: PitterClient['remote'],
+  watching: boolean,
+  refreshing: boolean,
+  revisionRef: { current: number },
+  receive: (list: DeviceSummary[], poll: boolean) => void,
+) {
+  useEffect(() => {
+    if (!watching || refreshing) return
+    let live = true
+    let pending = false
+    const timer = setInterval(() => {
+      if (document.hidden || pending) return
+      pending = true
+      const request = revisionRef.current
+      void remote
+        .devices()
+        .then(
+          (list) => {
+            if (!live || request !== revisionRef.current) return
+            receive(list, true)
+          },
+          () => {},
+        )
+        .finally(() => {
+          pending = false
+        })
+    }, 3000)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [watching, refreshing, remote, receive, revisionRef])
+}
+
 export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }: RemotePanelProps) {
   const setupHint = useId()
   const { remote } = client
   const { t, lang } = useI18n()
   const [status, setStatus] = useState<RemoteStatus>()
   const [cf, setCf] = useState<CloudflareStatus>()
-  const [devices, setDevices] = useState<DeviceSummary[]>([])
   const [code, setCode] = useState<PairCode & { qr?: string; shownAt: number }>()
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -47,7 +134,11 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
   const [paired, setPaired] = useState(false)
   const [creating, create] = useState(false)
   const [refreshing, refresh] = useState(false)
-  const revision = useRef(0)
+  const { devices, setDevices, revisionRef } = useDeviceList(
+    remote,
+    local && ![code, creating, busy, refreshing].some(Boolean),
+    setError,
+  )
   const now = useNow(code?.expiresAt)
   const issuance = useRef(0)
   const receive = useCallback(
@@ -59,7 +150,7 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
       }
       if (!poll || added) setDevices(list)
     },
-    [devices, code],
+    [devices, code, setDevices],
   )
 
   useEffect(() => {
@@ -67,10 +158,6 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
     // 하나가 실패해도 나머지 칸은 보이게 따로 받는다.
     const failed = (e: unknown) => live && setError(msg(e))
     remote.status().then((s) => live && setStatus(s), failed)
-    const request = ++revision.current
-    remote.devices().then((list) => {
-      if (live && request === revision.current) setDevices(list)
-    }, failed)
     remote
       .cloudflare()
       .then((c) => live && setCf(c))
@@ -133,7 +220,7 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
   const revoke = (d: DeviceSummary) => {
     if (busy || !window.confirm(t('remote.confirmRemove', { name: d.name }))) return
     setBusy(true)
-    revision.current++
+    revisionRef.current++
     refresh(false)
     return remote
       .revoke(d.id)
@@ -141,54 +228,29 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
       .catch((e: unknown) => setError(msg(e)))
       .finally(() => setBusy(false))
   }
-  function refreshDevices() {
-    const request = ++revision.current
+  const refreshDevices = useCallback(() => {
+    const request = ++revisionRef.current
     refresh(true)
     setError(undefined)
     void remote
       .devices()
       .then(
         (list) => {
-          if (request === revision.current) receive(list)
+          if (request === revisionRef.current) receive(list)
         },
         (e) => {
-          if (request === revision.current) setError(msg(e))
+          if (request === revisionRef.current) setError(msg(e))
         },
       )
       .finally(() => {
-        if (request === revision.current) refresh(false)
+        if (request === revisionRef.current) refresh(false)
       })
-  }
+  }, [remote, receive, revisionRef])
   // 폰은 Tailscale이나 Cloudflare 중 하나가 켜져 있으면 더할 수 있다.
   const canAdd = !!status?.enabled || !!cf?.enabled
   const left = code ? Math.max(0, Math.floor((code.expiresAt - Math.max(now, code.shownAt)) / 1000)) : 0
   const watching = local && !!code && left > 0
-  useEffect(() => {
-    if (!watching || refreshing) return
-    let live = true
-    const request = revision.current
-    let pending = false
-    const timer = setInterval(() => {
-      if (document.hidden || pending) return
-      pending = true
-      void remote
-        .devices()
-        .then(
-          (list) => {
-            if (!live || request !== revision.current) return
-            receive(list, true)
-          },
-          () => {},
-        )
-        .finally(() => {
-          pending = false
-        })
-    }, 3000)
-    return () => {
-      live = false
-      clearInterval(timer)
-    }
-  }, [watching, refreshing, remote, receive])
+  usePairingPoll(remote, watching, refreshing, revisionRef, receive)
   async function copyPairing(value: PairCode) {
     if (value.expiresAt <= Date.now()) return
     try {
@@ -198,6 +260,21 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
       feedback('remote.copyFailed')
     }
   }
+  useEffect(() => {
+    const off = client.onMessage?.((message) => {
+      if (message.type !== 'devices.changed') return
+      if (!local) return refreshDevices()
+      revisionRef.current++
+      refresh(false)
+      receive(message.devices)
+    })
+    const reconnect = client.onReconnect?.(refreshDevices)
+    return () => {
+      off?.()
+      reconnect?.()
+    }
+  }, [client, local, receive, refreshDevices, revisionRef])
+
   const label = { fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
   const row = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 36 } as const
 

@@ -1,3 +1,4 @@
+import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
 import { expectValue, pickValue, select } from './pick.js'
 import { test, expect } from '@playwright/test'
 test('saves where the floating workspace starts and where its button is, and reuses tabs', async ({ page }) => {
@@ -178,7 +179,7 @@ test('changes the order and visibility of the new tab menu from settings and tab
   page,
 }) => {
   await page.goto('/?mock=1&lang=ko')
-  await page.locator('[data-terminal-id="t1"]').click()
+  await page.locator(`[data-terminal-id="${mockTerminalId(1)}"]`).click()
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
   const search = d.getByRole('searchbox').first()

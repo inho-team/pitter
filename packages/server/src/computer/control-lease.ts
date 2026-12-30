@@ -21,7 +21,7 @@ export class ControlLease {
     private release: (host: string) => void,
     private interrupt: (host: string) => void,
   ) {}
-  guard(grant: { intervention?: symbol }) {
+  guard(grant: { intervention: AbortController }) {
     const before = grant.intervention
     return () => {
       if (before !== grant.intervention) throw conflict()

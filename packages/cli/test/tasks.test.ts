@@ -58,7 +58,7 @@ test.each([
   [{ left: null }, '! Could not check whether there are uncommitted changes.\n'],
   [
     { setupSkipped: true },
-    '! The setup script was not run. It may be turned off in the repository settings or need approval in orca.\n',
+    '! The setup script was not run. It may be turned off in the repository settings or need approval in Pitter.\n',
   ],
   [{ baseChanged: true }, '! It branched from a different base than requested. Check the branch.\n'],
 ])('start: what to know about the new worktree %j', async (extra, text) => {
@@ -232,7 +232,7 @@ test('when it is unknown whether it was handled, tells the caller to run again w
 
 test('when the server answers a repeated start, shows only that message', async () => {
   const message =
-    'It is unknown whether the worktree was created, and orca has no record. Hand it out as a new request without --retry.'
+    'It is unknown whether the worktree was created, and Pitter has no record. Hand it out as a new request without --retry.'
   const r = rig({ stdin: 'a', status: 404, reply: { code: 'not_found', message } })
   expect(await run([...start, '--new', 'a', '--retry', OTHER], r.io)).toBe(1)
   expect(r.err()).toBe(`${message}\n`)

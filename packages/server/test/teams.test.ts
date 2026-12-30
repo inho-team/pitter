@@ -10,7 +10,7 @@ import {
 import { afterEach, expect, test } from 'vitest'
 import WebSocket from 'ws'
 import { TeamsService } from '../src/teams/teams.js'
-import { startTestServer } from './helpers.js'
+import { workflowServer } from './local-workflow-fixture.js'
 import { tempStore } from './temp-store.js'
 
 let close: (() => Promise<void>) | undefined
@@ -20,7 +20,7 @@ afterEach(async () => {
 })
 
 async function rig() {
-  const t = await startTestServer()
+  const t = await workflowServer(true)
   close = t.server.close
   const req = async (method: string, path: string, body?: unknown) => {
     const r = await fetch(`${t.server.url}${path}`, {
@@ -89,13 +89,6 @@ test('bad input is 400 and unknown ids are 404', async () => {
 
 test('starting a member session prepends instructions, binds it and tells every screen', async () => {
   const t = await rig()
-  const host = (await (
-    await fetch(`${t.server.url}/api/v1/hosts`, {
-      method: 'POST',
-      headers: { ...t.auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'mini', pairingCode: 'orca://pair?x' }),
-    })
-  ).json()) as { id: string }
   const m = (
     await t.req('POST', '/api/v1/members', { name: 'Seoha', engine: 'claude', instructions: 'You are Seoha.' })
   ).body.members[0]!
@@ -110,8 +103,8 @@ test('starting a member session prepends instructions, binds it and tells every 
       v: 1,
       type: 'agent.create',
       reqId: 'r1',
-      hostId: host.id,
-      worktreeId: 'wt-1',
+      hostId: t.hostId,
+      worktreeId: t.worktreeId,
       agent: 'claude',
       text: 'go ahead',
       memberId: m.id,
@@ -120,20 +113,20 @@ test('starting a member session prepends instructions, binds it and tells every 
   // Waits for the notice after the session was tied, not for the snapshot that comes on connecting.
   const bound = (x: ServerMessage) => x.type === 'teams.changed' && !!x.members[0]?.session
   for (let i = 0; i < 100 && !got.some(bound); i++) await new Promise((r) => setTimeout(r, 10))
-  expect(t.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual([
-    {
-      worktreeId: 'wt-1',
-      agent: 'claude',
-      text: profileSection(new PromptProfiles().get('claude')) + '\n\n' + composeFirstMessage(m, 'go ahead'),
-    },
-  ])
+  await expect.poll(() => t.turns.length).toBe(1)
+  expect(t.create.mock.calls[0]?.[0]).toMatchObject({ agent: 'claude', worktreeId: t.worktreeId })
+  expect(t.turns[0]).toMatchObject({
+    cwd: t.roots[0]!.path,
+    text: profileSection(new PromptProfiles().get('claude')) + '\n\n' + composeFirstMessage(m, 'go ahead'),
+  })
+  const sessionId = t.turns[0]!.sessionId
   const changed = got.find(bound)
   expect(changed && 'members' in changed && changed.members[0]!.session).toEqual({
-    hostId: host.id,
-    worktreeId: 'wt-1',
-    sessionId: 'sess-new',
+    hostId: t.hostId,
+    worktreeId: t.worktreeId,
+    sessionId: sessionId,
   })
-  expect((await t.req('GET', '/api/v1/teams')).body.members[0]!.session?.sessionId).toBe('sess-new')
+  expect((await t.req('GET', '/api/v1/teams')).body.members[0]!.session?.sessionId).toBe(sessionId)
   ws.close()
 })
 

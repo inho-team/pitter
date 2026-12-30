@@ -24,7 +24,7 @@ export async function sameOwner(socket: Socket) {
 }
 
 type Options = {
-  remote(id: string): boolean
+  remote(id: string, port?: number): boolean
   open(id: string): Promise<Tunnel>
   blocked(port: number): boolean
   owner?(socket: Socket): Promise<boolean>
@@ -38,7 +38,7 @@ export class Forwards {
     return [...this.active.keys()]
   }
   revoke() {
-    for (const [entry, stop] of this.active) if (!this.opts.remote(entry.host)) void stop()
+    for (const [entry, stop] of this.active) if (!this.opts.remote(entry.host, entry.port)) void stop()
   }
   async close() {
     this.stopped = true
@@ -46,7 +46,7 @@ export class Forwards {
   }
   async start(input: CliForwardRequest) {
     const { host, port, local, minutes } = CliForwardRequest.parse(input)
-    const allowed = () => !this.stopped && this.opts.remote(host) && !this.opts.blocked(port)
+    const allowed = () => !this.stopped && this.opts.remote(host, port) && !this.opts.blocked(port)
     if (!allowed() || (local && this.opts.blocked(local))) throw new Error('Invalid device or reserved port.')
     const entry: CliForward = { host, port, local: 0, requests: 0, log: [], expiresAt: Date.now() + minutes * 60000 }
     const live = () => this.active.has(entry) && allowed() && Date.now() < entry.expiresAt

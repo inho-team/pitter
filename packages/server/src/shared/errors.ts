@@ -1,4 +1,3 @@
-import { RpcFailure, SendOutcomeUnknown, InvalidReply } from '@pitter/core-runtime/errors'
 import type { DaemonFailure } from '@pitter/protocol'
 
 export class ProjectAccessDenied extends Error {}
@@ -20,26 +19,8 @@ export class LookupError extends Error {
   }
 }
 
-/** Codes orca answers with when it may already have been processed. */
-const MAYBE_DONE = new Set([
-  'agent_session_operation_unknown',
-  'agent_session_ownership_unknown',
-  'agent_session_journal_unreadable',
-  'agent_session_owner_restart_failed',
-])
-
-/** Errors from calls that change something. If it may have been processed, turn it into SendOutcomeUnknown (unknown response shapes too). */
-export function settled(method: string, e: unknown): unknown {
-  const maybe = e instanceof InvalidReply || (e instanceof RpcFailure && MAYBE_DONE.has(e.code))
-  return maybe ? new SendOutcomeUnknown(method, e) : e
-}
-
-/** The reason shown to the command. Raw text that may contain addresses is not given out. */
-export function reason(e: unknown): string {
-  if (e instanceof RpcFailure && e.code === 'method_not_found')
-    return 'orca does not know this command. Update orca on that device.'
-  if (e instanceof RpcFailure || e instanceof InvalidReply) return e.message
-  return 'Could not connect.'
+export function reason(e: unknown) {
+  return e instanceof LookupError ? e.message : 'Could not connect.'
 }
 
 /** A daemon request that failed. toApiError passes the reason on to the screens. */

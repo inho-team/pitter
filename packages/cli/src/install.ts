@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   chmod,
   lstat,
@@ -11,10 +12,12 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { CliBundle, CliClaimed } from '@pitter/protocol'
+import { createConnectionFile } from '../../server/src/cli/connection-file.js'
 import { args, required, text, UsageError } from './args.js'
-import { CliError, remote, request } from './client.js'
+import { appData, CliError, remote, request } from './client.js'
 import { isMarked, launchers, MARK } from './launchers.js'
 import type { Io } from './io.js'
 
@@ -33,11 +36,18 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? 'unknown err
 
 export type InstallPaths = { dir: string; connection: string; bin: string; agents: string; claude: string }
 
+function installDirectory(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string) {
+  if (platform === 'win32') return join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'krill', 'cli')
+  const legacy = join(home, 'Library', 'Application Support', 'krill-cli')
+  if (platform === 'darwin') return legacy
+  const support = appData(platform, env, home)
+  const dir = join(support, 'pitter-cli')
+  // Older Linux launchers still read their connection from the original directory.
+  return [dir, join(support, 'krill-cli'), legacy].find((path) => existsSync(join(path, 'connection.json'))) ?? dir
+}
+
 export function installPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): InstallPaths {
-  const dir =
-    platform === 'win32'
-      ? join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'krill', 'cli')
-      : join(home, 'Library', 'Application Support', 'krill-cli')
+  const dir = installDirectory(platform, env, home)
   return {
     dir,
     connection: join(dir, 'connection.json'),
@@ -115,10 +125,15 @@ async function checked(io: Io, b: CliBundle): Promise<Plan> {
 /** Writes the whole file next to the target and then swaps it in. If it fails midway, the previous file remains. */
 async function put(path: string, body: string, mode = 0o644): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
-  const next = `${path}.${process.pid}.tmp`
+  const privateFile = mode === 0o600
+  const next = `${path}.${privateFile ? randomUUID() : process.pid}.tmp`
   try {
-    await writeFile(next, body, { mode })
-    await chmod(next, mode)
+    if (privateFile) {
+      createConnectionFile(next, body)
+    } else {
+      await writeFile(next, body, { mode })
+      await chmod(next, mode)
+    }
     await rename(next, path)
   } catch (e) {
     await unlink(next).catch(() => undefined)
@@ -200,10 +215,8 @@ export async function install(argv: string[], io: Io): Promise<0> {
   const { token } = await request(io, url, 'POST', '/claim', CliClaimed, { code })
   try {
     await place(io, b, p, `${JSON.stringify({ v: 1, url, token })}\n`)
-  } catch (e) {
-    throw new CliError(
-      `Registered, but could not install (${codeOf(e)}). Install again with a new code from the Pitter settings.`,
-    )
+  } catch {
+    throw new CliError('Registered, but could not install. Install again with a new code from the Pitter settings.')
   }
   io.out(`Installed: the pitter command and ${p.skills.length} skills.\n`)
   if (!(io.env.PATH ?? io.env.Path ?? '').split(delimiter).includes(p.paths.bin))

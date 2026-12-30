@@ -34,6 +34,7 @@ export async function fakeDaemon(
     holdList: false,
     app: undefined as string | undefined,
     build: undefined as number | undefined,
+    signedUpdates: false,
     updateStatus: 202,
     /** The screen state sent with hello. Without it, it is a daemon without the screen module. */
     screen: over.screen,
@@ -43,7 +44,7 @@ export async function fakeDaemon(
     terminals: over.terminals,
   }
   const screenPuts: { enabled: boolean }[] = []
-  const updates: { body: string; sha256: string }[] = []
+  const updates: { body: string; sha256: string; signature: string }[] = []
   const sockets = new Set<WebSocket>()
   let tries = 0
   const send = (m: FromDaemon, to: Iterable<WebSocket> = sockets) => {
@@ -58,7 +59,11 @@ export async function fakeDaemon(
     }
     if (req.method === 'POST' && req.url === '/v1/update') {
       if (req.headers.authorization !== `Bearer ${state.token}`) return void res.writeHead(401).end('{}')
-      updates.push({ body, sha256: String(req.headers['x-krill-sha256']) })
+      updates.push({
+        body,
+        sha256: String(req.headers['x-krill-sha256']),
+        signature: String(req.headers['x-krill-signature']),
+      })
       return void res.writeHead(state.updateStatus).end('{}')
     }
     if (req.method === 'PUT' && req.url === '/v1/screen') {
@@ -120,6 +125,7 @@ export async function fakeDaemon(
       const app = { ...(state.app ? { app: state.app } : {}), ...(state.build ? { build: state.build } : {}) }
       const hello = {
         ...state.shells,
+        ...(state.signedUpdates ? { signedUpdates: true } : {}),
         ...(state.terminals === false ? { terminals: false } : {}),
         ...(state.screen ? { screen: state.screen } : {}),
       }

@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url'
 const FOLDERS = {
   shared: 'access-jwt one-time-codes',
   storage: 'store',
-  orca: 'local-pairing orca-deps',
   hosts: 'daemon-connection daemon-links daemon-routes hosts-service machine-routes settings-routes',
   terminals:
     'input-queue phone-fit terminal-agents terminal-chat terminal-files terminal-images terminal-live terminal-relay terminals',

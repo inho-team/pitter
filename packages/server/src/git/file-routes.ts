@@ -1,4 +1,3 @@
-import { SAFE_WRITE_CAPABILITY } from '../orca/client.js'
 import {
   CreateFileRequest,
   CreateFolderRequest,
@@ -14,7 +13,6 @@ import {
 } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
 import type * as z from 'zod'
-import { settled } from '../shared/errors.js'
 import { fileBytes } from './file-preview.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { toApiError } from '../shared/http.js'
@@ -23,7 +21,7 @@ type Host = ReturnType<HostsService['gitFor']>
 const BASE = '/api/v1/hosts/:id/files'
 
 /** REST for worktree files. Only listings may use the empty root path. */
-export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
+export function mountWorktreeFileRoutes(app: Hono, hosts: Pick<HostsService, 'gitFor'>): void {
   const bad = (c: Context, message: string) => c.json({ code: 'bad_request', message } satisfies ApiError, 400)
   const missing = (c: Context) =>
     c.json({ code: 'not_found', message: 'That file does not exist.' } satisfies ApiError, 404)
@@ -36,16 +34,11 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
       return c.json(body, status)
     }
   }
-  /** Requests that change something. If it is unknown whether it was processed, answers outcome_unknown and does not resend. */
-  const change = <T>(name: string, method: string, schema: z.ZodType<T>, run: (h: Host, a: T) => Promise<object>) =>
+  const change = <T>(name: string, schema: z.ZodType<T>, run: (h: Host, a: T) => Promise<object>) =>
     app.post(`${BASE}/${name}`, async (c) => {
       const body = schema.safeParse(await c.req.json().catch(() => null))
       if (!body.success) return bad(c, body.error.issues[0]?.message ?? 'The file request is not in the right format.')
-      return answer(c, () =>
-        run(hosts.gitFor(c.req.param('id')!), body.data).catch((e: unknown) => {
-          throw settled(method, e)
-        }),
-      )
+      return answer(c, () => run(hosts.gitFor(c.req.param('id')!), body.data))
     })
 
   app.get(`${BASE}/list`, (c) => {
@@ -56,7 +49,7 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
       return bad(c, 'worktree and a path inside the worktree are required.')
     return answer(c, () => {
       const h = hosts.gitFor(c.req.param('id'))
-      return h.files.list(h.conn, worktree, path)
+      return h.files.list(worktree, path)
     })
   })
   app.get(`${BASE}/read`, (c) => {
@@ -65,16 +58,10 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
     if (!FilePath.safeParse(path).success) return bad(c, 'worktree and a path inside the worktree are required.')
     return answer(c, async (): Promise<FileContent> => {
       const h = hosts.gitFor(id)
-      const { version, ...file } = await h.files.read(h.conn, worktree, path)
-      if (version === undefined) return file
-      return hosts.capabilities(id).includes(SAFE_WRITE_CAPABILITY)
-        ? { ...file, version }
-        : { ...file, locked: 'update' }
+      return h.files.read(worktree, path)
     })
   })
-  change('format', 'files.formatText', FormatFileRequest, (h, { worktree, ...a }) =>
-    h.files.format(h.conn, worktree, a),
-  )
+  change('format', FormatFileRequest, (h, { worktree, ...a }) => h.files.format(worktree, a))
   // Give it in pages so that even long text can be read to the end.
   app.get(`${BASE}/text`, (c) => {
     const [worktree, path, offset] = [
@@ -87,7 +74,7 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
     return answer(c, async (): Promise<TextPage> => {
       const h = hosts.gitFor(c.req.param('id'))
       const a = { path: path.data, offset, length: TEXT_PAGE_BYTES }
-      const got = await h.files.chunk(h.conn, worktree, a, c.req.raw.signal)
+      const got = await h.files.chunk(worktree, a, c.req.raw.signal)
       if (!got) throw new FileMissing()
       return textPage(got.bytes, offset, got.size)
     })
@@ -98,25 +85,23 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
     if (!worktree || !path.success) return bad(c, 'worktree and a path inside the worktree are required.')
     return fileBytes(c, hosts, { id: c.req.param('id'), path: path.data, worktree }, c.req.query('download') === '1')
   })
-  change('write', 'files.writeIfUnchanged', WriteFileRequest, (h, { worktree, ...a }) =>
-    h.files.write(h.conn, worktree, a),
-  )
-  change('create', 'files.createFile', CreateFileRequest, (h, a) => h.files.create(h.conn, a.worktree, a.path))
-  change('createDir', 'files.createDir', CreateFolderRequest, (h, a) => h.files.createDir(h.conn, a.worktree, a.path))
-  change('rename', 'files.rename', RenameFileRequest, (h, { worktree, ...a }) => h.files.rename(h.conn, worktree, a))
-  change('delete', 'files.delete', DeleteFileRequest, async (h, { worktree, ...a }) => {
-    await h.files.remove(h.conn, worktree, a)
+  change('write', WriteFileRequest, (h, { worktree, ...a }) => h.files.write(worktree, a))
+  change('create', CreateFileRequest, (h, a) => h.files.create(a.worktree, a.path))
+  change('createDir', CreateFolderRequest, (h, a) => h.files.createDir(a.worktree, a.path))
+  change('rename', RenameFileRequest, (h, { worktree, ...a }) => h.files.rename(worktree, a))
+  change('delete', DeleteFileRequest, async (h, { worktree, ...a }) => {
+    await h.files.remove(worktree, a)
     return { state: 'done' }
   })
 
-  // If the screen aborts the request because of new typing, orca's search stops too.
+  // If the screen aborts the request because of new typing, the search stops too.
   app.get(`${BASE}/find`, (c) => {
     const [worktree, query] = [c.req.query('worktree'), c.req.query('query') ?? '']
     if (!worktree || query.length > 256)
       return bad(c, 'worktree is required, and the name to find can be up to 256 characters.')
     return answer(c, () => {
       const h = hosts.gitFor(c.req.param('id'))
-      return h.files.find(h.conn, worktree, query, c.req.raw.signal)
+      return h.files.find(worktree, query, c.req.raw.signal)
     })
   })
   app.post(`${BASE}/search`, async (c) => {
@@ -125,14 +110,14 @@ export function mountWorktreeFileRoutes(app: Hono, hosts: HostsService): void {
     const { worktree, ...a } = body.data
     return answer(c, () => {
       const h = hosts.gitFor(c.req.param('id'))
-      return h.files.search(h.conn, worktree, a, c.req.raw.signal)
+      return h.files.search(worktree, a, c.req.raw.signal)
     })
   })
 }
 
 class FileMissing extends Error {}
 
-/** Bytes in one page of text. Less than what orca gives at a time. */
+/** Bytes in one page of text. Keep room for a partial UTF-8 character. */
 const TEXT_PAGE_BYTES = 256 * 1024
 
 /** Makes one page of text from the bytes read. If more follows, cuts at a line end, or between characters if there is no line. */

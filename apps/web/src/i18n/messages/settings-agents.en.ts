@@ -14,7 +14,7 @@ export const settingsAgents = {
   'usage.job': 'Recent sessions',
   'usage.countTokens': 'Tokens',
   'usage.costHint':
-    'Orca history in USD. Today and recent sessions use token shares of period or model costs. A dash means no price or data.',
+    'Pitter history in USD. Today and recent sessions use token shares of period or model costs. A dash means no price or data.',
   'usage.policy': 'Switch before the limit',
   'usage.order': 'Engine order',
   'usage.consent':
@@ -57,7 +57,7 @@ export const settingsAgents = {
   'settings.nativeChatContinueInTerminalButton': 'Show the button to fork a chat in a terminal',
   'settings.rememberCodexChatPicks': 'Remember Codex model and effort',
   'settings.rememberCodexHint':
-    'Saves your choices in regular chats to Orca on the connected device. A configured launch model takes priority. Turning this off stops future saves.',
+    'Saves your choices in regular chats to Pitter on the connected device. A configured launch model takes priority. Turning this off stops future saves.',
   'settings.nativeChatPromptSuggestions': 'Suggested prompts',
   'settings.promptHint':
     'Each suggestion uses an extra Claude or Codex request. Press Tab or Right Arrow in an empty composer to insert it.',
@@ -65,7 +65,7 @@ export const settingsAgents = {
   'settings.linkPreviewHint':
     'Hover over a link or focus it with the keyboard to preview it. The site can see the request from the chat host.',
   'settings.nativeChatInlineVisuals': 'Show inline visuals',
-  'settings.hostOptions': 'Orca device settings',
+  'settings.hostOptions': 'Device settings',
   'settings.openSettings': 'Open settings',
   'settings.newMenu': 'New tab menu',
   'settings.newSimulator': 'Choose simulator',
@@ -98,7 +98,7 @@ export const settingsAgents = {
   'settings.general': 'General',
   'settings.history': 'Usage and cost',
   'settings.historyHint':
-    'Read Orca records on the selected device. Activity is all-time. Filters apply only to usage.',
+    'Read Pitter records on the selected device. Activity is all-time. Filters apply only to usage.',
   'settings.historyProvider': 'AI provider',
   'settings.historyRange': 'Date range',
   'settings.historyScope': 'Usage scope',
@@ -108,7 +108,7 @@ export const settingsAgents = {
   'settings.historyImageDone': 'Image copied.',
   'settings.historyTrack': 'Usage tracking',
   'settings.historyEnable':
-    'Enable {name} usage tracking on the selected device? Orca will scan local conversation logs for usage.',
+    'Enable {name} usage tracking on the selected device? Pitter will scan local conversation logs for usage.',
   'settings.historyDisable': 'Disable {name} tracking on the selected device? Existing records will remain.',
   'settings.historyDaily': 'Daily tokens',
   'settings.historyCost': 'Estimated cost (USD)',
@@ -117,7 +117,7 @@ export const settingsAgents = {
   'settings.historyProject': 'Usage by project',
   'settings.historyTokens': 'Total tokens',
   'settings.historyOverview': 'All providers',
-  'settings.historyOrca': 'Orca worktrees only',
+  'settings.historyProjects': 'Pitter worktrees only',
   'settings.historyAll': 'All sessions on device',
   'settings.historyDays': 'Last {n} days',
   'settings.historyAlways': 'All time',
@@ -129,11 +129,11 @@ export const settingsAgents = {
   'settings.historyRefresh': 'Rescan usage',
   'settings.historyRefreshAll': 'Rescan enabled providers',
   'settings.historyScan': 'Scanning usage logs…',
-  'settings.historyFailed': 'Could not read usage. Check the connection and Orca version.',
+  'settings.historyFailed': 'Could not read usage. Check the connection and Pitter version.',
   'settings.historyScanError': 'The last scan failed. Results may be stale.',
   'settings.historyUnknown': 'Unavailable',
   'settings.historyMissing': 'The total excludes models or providers with unknown costs.',
-  'settings.historyPriced': 'Orca estimates API-equivalent costs. Actual charges may differ.',
+  'settings.historyPriced': 'Pitter estimates API-equivalent costs. Actual charges may differ.',
   'settings.historyOpenCode': 'OpenCode may record zero cost for models without known prices.',
   'settings.historyNoCost': 'Muse does not provide cost information.',
   'settings.historyInferred': 'Inferred pricing',
@@ -201,7 +201,7 @@ export const settingsAgents = {
   'settings.alert80': 'Notify at 80% of a limit',
   'settings.handoff': 'Apply usage limits and approved switches',
   'settings.autoResume':
-    'Automatically continue once after a usage reset on supported hosts when Orca is not handling it. This may incur charges.',
+    'Continue once after a usage reset if the device hasn’t already resumed work. This may incur charges.',
   'settings.stopAt50': 'Stop assigning new work when 50% of the weekly limit is left',
   'settings.usageNote':
     'Only new tasks can switch once. Existing chats keep their engine. At the threshold, choose another engine or wait if no approved destination is available.',

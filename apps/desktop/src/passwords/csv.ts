@@ -1,93 +1,71 @@
-// Reads CSV exported by other password managers. Ported and shortened from orca's browser-password-csv-import.ts.
 import { PASSWORD_CSV_BYTES, type PasswordRow } from '@pitter/protocol'
-import { VaultError, webOrigin } from './vault.js'
+import { VaultError } from './vault.js'
 
-const MAX_ROWS = 3000
-const MAX_URL = 2048
-const MAX_TEXT = 1000
-/** Column names of Chrome, Edge, Firefox, Safari, 1Password, Bitwarden, LastPass, Dashlane, and Proton Pass. Earlier ones win. */
-const NAMES = {
-  url: ['url', 'website', 'origin', 'hostname', 'login_uri', 'login url'],
-  username: ['username', 'user', 'login', 'account', 'login_username', 'email'],
-  password: ['password', 'login_password'],
-  note: ['note', 'notes', 'comment', 'comments', 'extra'],
-}
-
-/** A line with text after a closing quote is null. If line boundaries cannot be determined, everything is discarded. */
-function records(text: string): (string[] | null)[] {
-  const out: (string[] | null)[] = []
-  let row: string[] = []
-  let cell = ''
-  let bad = false
-  const endRow = () => {
-    row.push(cell)
-    if (bad || row.length > 1 || row[0] !== '') out.push(bad ? null : row)
-    row = []
-    cell = ''
-    bad = false
-  }
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!
-    if (c === '"' && cell === '') {
-      let end = i + 1
-      for (; ; end += 2) {
-        end = text.indexOf('"', end)
-        if (end < 0) throw new VaultError('csv_broken')
-        if (text[end + 1] !== '"') break
+function* records(input: string) {
+  let pos = 0
+  while (pos < input.length) {
+    const cells: string[] = []
+    let ok = true
+    for (;;) {
+      let cell = ''
+      if (input[pos] === '"') {
+        pos++
+        for (;;) {
+          const end = input.indexOf('"', pos)
+          if (end < 0) throw new VaultError('csv_broken')
+          cell += input.slice(pos, end)
+          pos = end + 1
+          if (input[pos] !== '"') break
+          cell += '"'
+          pos++
+        }
+        if (pos < input.length && !/[,\r\n]/.test(input[pos]!)) ok = false
       }
-      cell = text.slice(i + 1, end).replaceAll('""', '"')
-      i = end
-      while (text[i + 1] === ' ' || text[i + 1] === '\t') i++
-      if (i + 1 < text.length && !',\r\n'.includes(text[i + 1]!)) {
-        if (/[\r\n]/.test(cell)) throw new VaultError('csv_broken')
-        bad = true
-      }
-    } else if (c === ',') {
-      row.push(cell)
-      cell = ''
-    } else if (c === '\n' || c === '\r') {
-      endRow()
-      if (c === '\r' && text[i + 1] === '\n') i++
-    } else cell += c
+      const start = pos
+      while (pos < input.length && !/[,\r\n]/.test(input[pos]!)) pos++
+      const tail = input.slice(start, pos)
+      if (tail.includes('"')) ok = false
+      cells.push(cell + tail)
+      const sep = input[pos++]
+      if (sep === ',') continue
+      if (sep === '\r' && input[pos] === '\n') pos++
+      break
+    }
+    if (cells.length > 1 || cells[0]?.trim()) yield { cells, ok }
   }
-  if (cell || row.length || bad) endRow()
-  return out
 }
-
-/** Bitwarden and Proton Pass join several addresses with commas. Uses only the first complete web address and discards ambiguous ones. */
-function firstUrl(cell: string): string {
-  if (!cell.includes(',')) return cell
-  for (const part of cell.split(/,(?=\s*[a-z][a-z\d+.-]*:)|,\s+/i)) {
-    const url = part.trim().replace(/,+$/, '')
-    // A comma in the path is fine, but in or before the host it is unclear which site it is.
-    const host = /^https?:\/\/([^/?#\\]*)/i.exec(url)?.[1]
-    if (host && !/[,@%]/.test(host) && webOrigin(url)) return url
-  }
-  return ''
-}
-
-export function parseCsv(raw: string): { rows: PasswordRow[]; invalid: number } {
+export function parseCsv(raw: string) {
   if (Buffer.byteLength(raw) > PASSWORD_CSV_BYTES) throw new VaultError('csv_large')
-  const [head, ...body] = records(raw.replace(/^\uFEFF/, ''))
-  const names = (head ?? []).map((h) => h.trim().toLowerCase())
-  const at = (all: string[]) => names.indexOf(all.find((n) => names.includes(n)) ?? '\0')
-  const [url, username, password, note] = [at(NAMES.url), at(NAMES.username), at(NAMES.password), at(NAMES.note)]
-  if (url < 0 || username < 0 || password < 0) throw new VaultError('csv_columns')
-  if (body.length > MAX_ROWS) throw new VaultError('csv_rows')
-  // Proton Pass leaves the username empty when login uses only an email.
-  const email = names.indexOf('email')
+  const data = records(raw.replace(/^\uFEFF/, ''))
+  const header = data.next().value
+  if (!header?.ok) throw new VaultError('csv_columns')
+  const labels = header.cells.map((s) => s.toLowerCase().replace(/[\s_-]/g, ''))
+  const index = (...names: string[]) => names.map((n) => labels.indexOf(n)).find((n) => n >= 0) ?? -1
+  const url = index('url', 'loginuri', 'website', 'uri', 'loginurl', 'address'),
+    name = index('username', 'loginusername', 'login', 'user'),
+    email = index('email', 'emailaddress'),
+    pw = index('password', 'loginpassword'),
+    note = index('note', 'notes', 'extra')
+  if (url < 0 || pw < 0 || Math.max(name, email) < 0) throw new VaultError('csv_columns')
   const rows: PasswordRow[] = []
   let invalid = 0
-  for (const r of body) {
-    const row = r && {
-      url: firstUrl((r[url] ?? '').trim()),
-      username: r[username] || r[email] || '',
-      password: r[password] ?? '',
-      note: r[note] ?? '',
-    }
-    if (!row || row.url.length > MAX_URL || [row.username, row.password, row.note].some((t) => t.length > MAX_TEXT))
+  for (const { cells, ok } of data) {
+    if (rows.length + invalid >= 3000) throw new VaultError('csv_rows')
+    if (!ok || cells.length !== labels.length) {
       invalid++
-    else rows.push(row)
+      continue
+    }
+    const address =
+      cells[url]!.split(/,\s*(?=[a-z][\w+.-]*:)/i)
+        .map((s) => s.trim())
+        .find((s) => /^https?:\/\//i.test(s)) ?? ''
+    const parsed = URL.parse(address)
+    rows.push({
+      url: parsed && !parsed.username && !parsed.password ? address : '',
+      username: cells[name] || cells[email] || '',
+      password: cells[pw]!,
+      ...(note >= 0 ? { note: cells[note]! } : {}),
+    })
   }
   return { rows, invalid }
 }

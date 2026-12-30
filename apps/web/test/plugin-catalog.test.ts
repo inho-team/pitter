@@ -16,7 +16,7 @@ test('reads the public GitHub list without credentials and does not follow to ot
   vi.stubGlobal('fetch', get)
   await expect(fetchListings(source, new AbortController().signal)).resolves.toEqual([])
   expect(get).toHaveBeenCalledWith(
-    'https://raw.githubusercontent.com/demo/catalog/release/v1/orca-catalog.json',
+    'https://raw.githubusercontent.com/demo/catalog/release/v1/pitter-catalog.json',
     expect.objectContaining({ redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer' }),
   )
   for (const url of [

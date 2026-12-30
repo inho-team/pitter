@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,8 +19,9 @@ test.beforeAll(async () => {
   test.setTimeout(120_000)
   dir = mkdtempSync(join(tmpdir(), 'krill-passkey-e2e-'))
   const web = join(dir, 'web')
-  execFileSync('pnpm', ['exec', 'vite', 'build', '--outDir', web], { stdio: 'ignore' })
-  server = spawn('../../node_modules/.bin/tsx', ['e2e/fake-server.ts', join(dir, 'data'), web], {
+  const { build } = await import('vite')
+  await build({ build: { outDir: web }, logLevel: 'error' })
+  server = spawn(process.execPath, ['--import', 'tsx', 'e2e/fake-server.ts', join(dir, 'data'), web], {
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   const [line] = (await once(createInterface(server.stdout!), 'line')) as [string]

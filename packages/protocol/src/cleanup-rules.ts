@@ -53,4 +53,8 @@ export const CleanupReport = z.object({
 })
 export type CleanupReport = z.infer<typeof CleanupReport>
 export type CleanupDraft = z.infer<typeof CleanupDraft>
-export type CleanupPreview = { kept: number; remove: { project: string; workspace: string }[] }
+export type CleanupPreview = {
+  archive?: { project: string; workspace: string }[]
+  kept: number
+  remove: { project: string; workspace: string }[]
+}

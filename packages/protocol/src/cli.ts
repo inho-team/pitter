@@ -307,9 +307,11 @@ export const CliTerminalCreate = z
     worktreeId: z.string().min(1),
     title: oneLine(200).optional(),
     command: oneLine(10_000).optional(),
+    agent: oneLine(64).optional(),
     host: z.string().min(1).optional(),
   })
   .strict()
+  .refine((q) => !q.command || !q.agent, 'Use --agent without --command.')
 export type CliTerminalCreate = z.infer<typeof CliTerminalCreate>
 
 export const CliTerminalMade = z.object({

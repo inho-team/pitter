@@ -41,12 +41,18 @@ export function RoomView(props: RoomViewProps) {
                   <span>{t('room.startBot')}</span>
                 </>
               )}
-              <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
-              <span>{t('room.startTicket')}</span>
-              <button onClick={p.firstUse.connect}>
-                {t(p.firstUse.local ? 'add.folder' : 'empty.connectThisMac')}
-              </button>
-              <span>{t(p.firstUse.local ? 'settings.firstFolder' : 'room.startMac')}</span>
+              {!p.firstUse.hasTicket && (
+                <>
+                  <button onClick={p.firstUse.ticket}>{t('ticket.new')}</button>
+                  <span>{t('room.startTicket')}</span>
+                </>
+              )}
+              {p.firstUse.connect && (
+                <>
+                  <button onClick={p.firstUse.connect}>{t('add.folder')}</button>
+                  <span>{t('settings.firstFolder')}</span>
+                </>
+              )}
               <button onClick={p.firstUse.phone}>{t('remote.title')}</button>
               <span>{t('room.startPhone')}</span>
             </div>

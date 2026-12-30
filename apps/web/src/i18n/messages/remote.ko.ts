@@ -1,4 +1,8 @@
 export const remote = {
+  'execution.ports': '공유할 포트',
+  'execution.sharePorts':
+    '상대 컴퓨터에서 이 포트로 실행 중인 서비스에 접속할 수 있어요. 신뢰하는 컴퓨터에만 공유하세요.',
+  'execution.invalidPorts': '1부터 65535 사이의 서로 다른 포트 번호를 쉼표로 구분해 최대 16개까지 입력하세요.',
   'execution.title': '원격 실행',
   'execution.refresh': '연결 목록 새로 고침',
   'execution.warning':
@@ -108,8 +112,7 @@ export const remote = {
   'device.pick.title': '기기 고르기',
   'device.pick.loading': '기기 목록을 읽는 중…',
   'device.pick.empty': '기기가 없어요',
-  'device.pick.noHosts':
-    'Pitter를 켠 컴퓨터의 orca가 연결되어 있지 않아요. 왼쪽 스페이스에서 이 컴퓨터를 연결해 주세요.',
+  'device.pick.noHosts': '서버 컴퓨터에 연결하지 못했어요. 해당 컴퓨터에서 Pitter가 실행 중인지 확인해 주세요.',
   'device.cancel': '취소',
   'device.ios': 'iOS',
   'device.android': 'Android',
@@ -127,8 +130,8 @@ export const remote = {
   'device.badge.disconnected': '끊김',
   'device.badge.error': '오류',
   'device.reopen': '다시 열기',
-  'device.error.android_boot_refused': '그 기기의 orca에서 에뮬레이터를 켜 주세요',
-  'device.error.adb_not_running': '그 기기의 orca에서 에뮬레이터를 켜 주세요',
+  'device.error.android_boot_refused': '그 컴퓨터에서 에뮬레이터를 켜 주세요.',
+  'device.error.adb_not_running': '그 컴퓨터에서 에뮬레이터를 켜 주세요.',
   'device.error.open_failed': '기기를 열지 못했어요',
   'device.error.boot_timeout': '에뮬레이터가 켜지기를 기다리다 시간이 지났어요',
   'device.error.decode_failed': '기기 화면을 그리지 못했어요',
@@ -159,7 +162,7 @@ export const remote = {
   'device.shutdown': '끄기',
   'device.shutdownNow': '지금 끄기',
   'device.more': '더보기',
-  'device.shutdownWarn': '기기 자체를 꺼요. 이 기기를 쓰는 orca 칸과 에이전트도 끊겨요.',
+  'device.shutdownWarn': '기기 자체를 꺼요. 이 기기를 사용하는 세션과 에이전트의 연결도 끊겨요.',
   'pair.pc.title': '이 컴퓨터 등록',
   'pair.pc.name': '이 컴퓨터 이름',
   'pair.pc.namePlaceholder': 'Windows PC',

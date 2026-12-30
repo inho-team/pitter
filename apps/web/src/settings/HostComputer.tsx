@@ -1,38 +1,20 @@
-import { ActionButton } from '../theme/ActionButton.js'
 import { AppPolicies } from './AppPolicies.js'
-import { errorMessage } from '../api/api-failure.js'
 import type { HostComputer as Status, HostSummary } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
-import { ApiFailure, type PitterClient } from '../api/client.js'
+import type { PitterClient } from '../api/client.js'
 import { useI18n, serverText } from '../i18n/index.js'
 
-const REASONS = {
-  computer_bad_code: 'hostComputer.badCode',
-  computer_wrong_host: 'hostComputer.wrongHost',
-  computer_no_control: 'hostComputer.noControl',
-  computer_pair_failed: 'hostComputer.pairFailed',
-} as const
+type ComputerApi = Pick<PitterClient['computer'], 'status' | 'enable' | 'disable' | 'policy' | 'policies'>
+const supportsPolicies = (host: HostSummary, api: ComputerApi) => host.isLocal && !!api.policy && !!api.policies
 
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
-const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const
 
-/** A device row in settings: turns app control on or off for that device. Other devices are turned on with a pairing code. */
-export function HostComputer({
-  host,
-  api,
-}: {
-  host: HostSummary
-  api: Pick<PitterClient['computer'], 'status' | 'enable' | 'disable' | 'policy' | 'policies'>
-}) {
+export function HostComputer({ host, local, api }: { host: HostSummary; local: boolean; api: ComputerApi }) {
   const { t } = useI18n()
+  const canEnable = local && host.isLocal
   const [status, setStatus] = useState<Status>()
-  const [pairing, setPairing] = useState(false)
-  const [code, setCode] = useState('')
-  /** The revoke command to run on that device after turning it off. */
-  const [revoke, setRevoke] = useState<string>()
   const [busy, setBusy] = useState(true)
-  const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string>()
 
   useEffect(() => {
@@ -42,7 +24,7 @@ export function HostComputer({
       .status(host.id)
       .then(
         (s) => live && setStatus(s),
-        (e: unknown) => live && !isDeclined(e) && setError(errorMessage(e)),
+        (e: unknown) => live && !isDeclined(e) && setError(t('hostComputer.failed')),
       )
       .finally(() => {
         if (live) setBusy(false)
@@ -50,61 +32,23 @@ export function HostComputer({
     return () => {
       live = false
     }
-  }, [api, host.id])
+  }, [api, host.id, t])
 
-  const run = async (work: () => Promise<void>) => {
+  const toggle = async (on: boolean) => {
     setBusy(true)
     setError(undefined)
-    setCopied(false)
     try {
-      await work()
+      if (!status) setStatus(await api.status(host.id))
+      else if (!on) {
+        await api.disable(host.id)
+        setStatus({ on: false })
+      } else if (canEnable) setStatus(await api.enable(host.id))
     } catch (e) {
-      if (isDeclined(e)) return
-      const key = e instanceof ApiFailure ? REASONS[e.error.code as keyof typeof REASONS] : undefined
-      setError(key ? t(key) : errorMessage(e))
+      if (!isDeclined(e)) setError(t('hostComputer.failed'))
     } finally {
       setBusy(false)
     }
   }
-  const enable = (given?: string) =>
-    run(async () => {
-      // The code is single-use. Not left on screen even after a failure.
-      setCode('')
-      setStatus(await api.enable(host.id, given))
-      setPairing(false)
-      setRevoke(undefined)
-    })
-  const disable = () =>
-    run(async () => {
-      const r = await api.disable(host.id)
-      setRevoke(r.revoke)
-      setStatus(await api.status(host.id))
-    })
-  const copy = (text: string) =>
-    run(async () => {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-    })
-  const toggle = (on: boolean) => {
-    setRevoke(undefined)
-    if (!status) return void run(async () => setStatus(await api.status(host.id)))
-    if (!on) return void disable()
-    if (host.isLocal) return void enable()
-    setPairing((p) => !p)
-  }
-  const command = (text: string) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <code
-        className="mono"
-        style={{ flex: 1, minWidth: 0, fontSize: 12, overflowWrap: 'anywhere', userSelect: 'all' }}
-      >
-        {text}
-      </code>
-      <ActionButton size="small" onClick={() => void copy(text)}>
-        {t(copied ? 'cliDevice.copied' : 'cliDevice.copy')}
-      </ActionButton>
-    </div>
-  )
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -112,49 +56,23 @@ export function HostComputer({
         <input
           type="checkbox"
           checked={status?.on ?? false}
-          disabled={busy}
-          onChange={(e) => toggle(e.target.checked)}
+          disabled={busy || (!!status && !status.on && !canEnable)}
+          onChange={(e) => void toggle(e.target.checked)}
         />
         <span>{t('hostComputer.allow')}</span>
       </label>
       <span style={note}>{t('hostComputer.meaning')}</span>
-      {api.policy && api.policies && <AppPolicies key={host.id} host={host.id} api={api} />}
-      {pairing && status?.pair && (
-        <>
-          <span style={note}>{t('hostComputer.help')}</span>
-          {command(status.pair)}
-          <div style={row}>
-            <input
-              type="password"
-              autoComplete="off"
-              aria-label={t('hostComputer.code')}
-              placeholder={t('hostComputer.code')}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="ui-input small"
-              style={{ flex: '1 1 160px' }}
-            />
-            <ActionButton size="small" disabled={busy || !code.trim()} onClick={() => void enable(code)}>
-              {t('hostComputer.connect')}
-            </ActionButton>
-          </div>
-        </>
-      )}
-      {status?.on && status.missing && (
+      {!canEnable && !status?.on && <span style={note}>{t('hostComputer.localOnly')}</span>}
+      {supportsPolicies(host, api) && <AppPolicies key={host.id} host={host.id} api={api} />}
+      {status?.on && status.missing?.length ? (
         <span style={{ ...note, color: 'var(--redtext)' }}>
           {t('hostComputer.missing', {
             what: status.missing.map((m) => t(`hostComputer.${m}`)).join(', '),
           })}
         </span>
-      )}
+      ) : null}
       {status?.on && status.error && (
         <span style={{ ...note, color: 'var(--redtext)' }}>{serverText(status.error)}</span>
-      )}
-      {revoke && (
-        <>
-          <span style={note}>{t('hostComputer.revoke')}</span>
-          {command(revoke)}
-        </>
       )}
       {error && (
         <span role="alert" style={{ ...note, color: 'var(--redtext)' }}>

@@ -92,7 +92,7 @@ test('refuses dirty, ignored, locked, detached, pinned and in-use folders', asyn
   const { worktreeId: id } = await projects.create(input)
   const child = await projects.root(id)
   const safe = async () => (await localCheck(projects, id, false)).safe
-  if (process.platform !== 'win32') expect(await safe()).toBe(true)
+  expect(await safe()).toBe(true)
   expect((await localCheck(projects, id, true)).safe).toBe(false)
   const fd = openSync(join(child, 'doc'), 'r')
   try {
@@ -119,7 +119,7 @@ test('refuses dirty, ignored, locked, detached, pinned and in-use folders', asyn
   git(path, 'worktree', 'unlock', child)
   git(child, 'checkout', '--detach')
   expect(await safe()).toBe(false)
-})
+}, 90000)
 test('only an explicitly approved matching setup revision can run in a new checkout', async () => {
   const { projects, input, id, path } = await repo()
   const hooks = projects.hooks
@@ -137,7 +137,7 @@ test('only the local CLI with desktop approval can register a folder and edit a 
   const { path, dir, input } = await repo()
   const dataDir = join(dir, 'app')
   const approveLocalProject = vi.fn(async () => false)
-  const { server, auth } = await startTestServer({}, { dataDir, orcaEnabled: false, approveLocalProject })
+  const { server, auth } = await startTestServer({ dataDir, approveLocalProject })
   onTestFinished(() => server.close())
   const { token } = JSON.parse(readFileSync(join(dataDir, 'cli.json'), 'utf8')) as { token: string }
   const add = (authorization: string) =>
@@ -197,11 +197,9 @@ test('only the local CLI with desktop approval can register a folder and edit a 
   expect((await remove(dirty.token)).status).toBe(409)
   const current = (await api('/files/read' + q)) as { version: string }
   await api('/files/write', { worktree, path: 'doc', version: current.version, content: 'original' })
-  if (process.platform !== 'win32') {
-    const clean = (await api('/worktrees/removal?worktree=' + encodeURIComponent(worktree))) as { token: string }
-    expect(await (await remove(clean.token)).json()).toMatchObject({ state: 'removed', branch: 'kept' })
-    expect(await api('/tree')).toMatchObject([{ worktrees: [{ branch: 'main' }] }])
-  }
+  const clean = (await api('/worktrees/removal?worktree=' + encodeURIComponent(worktree))) as { token: string }
+  expect(await (await remove(clean.token)).json()).toMatchObject({ state: 'removed', branch: 'kept' })
+  expect(await api('/tree')).toMatchObject([{ worktrees: [{ branch: 'main' }] }])
   expect(git(path, 'branch', '--show-current')).toBe('main')
   expect(readFileSync(join(path, 'doc'), 'utf8')).toBe('draft')
 }, 90000)

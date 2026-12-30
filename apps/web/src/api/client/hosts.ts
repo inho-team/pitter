@@ -9,26 +9,24 @@ export function hosts(
   PitterClient,
   | 'listHosts'
   | 'tree'
-  | 'addHost'
-  | 'addLocalHost'
-  | 'removeHost'
+  | 'recheckAgents'
   | 'daemon'
   | 'adminLock'
   | 'unlock'
   | 'cliDevices'
+  | 'assistants'
   | 'computer'
   | 'worktrees'
 > {
   return {
     listHosts: () => ctx.call('/api/v1/hosts'),
     tree: (id) => ctx.call(`/api/v1/hosts/${encodeURIComponent(id)}/tree`),
-    addHost: (name, pairingCode) =>
-      ctx.admin('/api/v1/hosts', { method: 'POST', body: JSON.stringify({ name, pairingCode }) }),
-    addLocalHost: (name) => ctx.admin('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name }) }),
-    removeHost: async (id) => {
-      await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    recheckAgents: async (id) => {
+      await ctx.admin(ctx.host(id) + '/recheck-agents', { method: 'POST' })
     },
     daemon: {
+      register: (name, code) =>
+        ctx.admin('/api/v1/hosts/daemon', { method: 'POST', body: JSON.stringify({ name, code }) }),
       link: async (id, code) => {
         await ctx.admin(`/api/v1/hosts/${encodeURIComponent(id)}/daemon`, {
           method: 'PUT',
@@ -86,6 +84,16 @@ export function hosts(
         await ctx.admin(`${ctx.host(id)}/cli`, { method: 'DELETE' })
       },
     },
+    assistants: {
+      status: (o) => ctx.admin('/api/v1/assistant-connections', {}, o),
+      enable: (enabled) =>
+        ctx.admin('/api/v1/assistant-connections', { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+      connect: (input) => ctx.admin('/api/v1/assistant-connections', { method: 'POST', body: JSON.stringify(input) }),
+      code: (id) => ctx.admin(`/api/v1/assistant-connections/${encodeURIComponent(id)}/code`, { method: 'POST' }),
+      disconnect: async (id) => {
+        await ctx.admin(`/api/v1/assistant-connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      },
+    },
     computer: {
       policies: (id) => ctx.admin(`${ctx.host(id)}/computer/policies`),
       policy: (id, rule) =>
@@ -111,10 +119,10 @@ export function hosts(
       stop: ({ hostId, sessionId }) =>
         ctx.call('/api/v1/computer/stop', { method: 'POST', body: JSON.stringify({ hostId, sessionId }) }),
       status: (id) => ctx.admin(`${ctx.host(id)}/computer`),
-      enable: (id, code) =>
+      enable: (id) =>
         ctx.admin(`${ctx.host(id)}/computer`, {
           method: 'POST',
-          body: JSON.stringify(code === undefined ? {} : { code }),
+          body: '{}',
         }),
       disable: (id) => ctx.admin(`${ctx.host(id)}/computer`, { method: 'DELETE' }),
     },

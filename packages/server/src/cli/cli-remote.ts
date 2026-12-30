@@ -77,7 +77,7 @@ export class CliRemote {
   async install(hostId: string): Promise<CliInstall> {
     this.load()
     await this.run(() => this.start(true))
-    const { code, expiresAt } = this.o.devices.createCode(hostId)
+    const { code, expiresAt } = this.issue(hostId)
     clearTimeout(this.expiry)
     this.expiry = setTimeout(() => void this.sync(), expiresAt - Date.now() + 1000)
     this.expiry.unref()
@@ -87,6 +87,15 @@ export class CliRemote {
       expiresAt,
       mac: `curl -fsS ${url}/install.sh | sh -s -- ${code}`,
       windows: `& ([scriptblock]::Create((irm ${url}/install.ps1))) ${code}`,
+    }
+  }
+
+  private issue(hostId: string) {
+    try {
+      return this.o.devices.createCode(hostId)
+    } catch (e) {
+      void this.sync()
+      throw e
     }
   }
 
@@ -203,6 +212,10 @@ export class CliRemote {
     text('/install.ps1', files.ps1.replaceAll('__PITTER_URL__', url))
     text('/pitter.mjs', files.bundle.files['krill.mjs']!)
     app.get('/bundle', (c) => c.json(files.bundle))
+    app.use('*', async (c, next) => {
+      await next()
+      c.header('Cache-Control', 'no-store')
+    })
     app.post('/claim', async (c) => {
       const body = z.object({ code: z.string() }).safeParse(await c.req.json().catch(() => null))
       if (!body.success) return c.json({ code: 'bad_request', message: 'A code is required.' } satisfies ApiError, 400)
@@ -246,7 +259,7 @@ export function mountCliDeviceRoutes(app: Hono, hosts: HostsService, devices: Cl
   app.post(path, async (c) => {
     const id = c.req.param('id')
     try {
-      hosts.connection(id)
+      hosts.requireHost(id)
       if (hosts.summaries().find((h) => h.id === id)?.isLocal)
         return c.json({ code: 'bad_request', message: 'This computer already has it.' } satisfies ApiError, 400)
       return c.json(await remote.install(id))

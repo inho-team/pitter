@@ -1,4 +1,8 @@
 export const remote = {
+  'execution.ports': 'Shared ports',
+  'execution.sharePorts':
+    'The other computer can access services on these ports. Share only with a computer you trust.',
+  'execution.invalidPorts': 'Enter up to 16 different port numbers from 1 to 65535, separated by commas.',
   'execution.title': 'Remote execution',
   'execution.refresh': 'Refresh connections',
   'execution.warning':
@@ -110,7 +114,7 @@ export const remote = {
   'device.pick.title': 'Choose a device',
   'device.pick.loading': 'Reading devices…',
   'device.pick.empty': 'No devices',
-  'device.pick.noHosts': 'Orca on the computer running Pitter is not connected. Connect it from Spaces.',
+  'device.pick.noHosts': 'The server computer is not connected. Check that Pitter is running there.',
   'device.cancel': 'Cancel',
   'device.ios': 'iOS',
   'device.android': 'Android',
@@ -128,8 +132,8 @@ export const remote = {
   'device.badge.disconnected': 'Not connected',
   'device.badge.error': 'Error',
   'device.reopen': 'Reopen',
-  'device.error.android_boot_refused': 'Turn on the emulator in orca on that computer',
-  'device.error.adb_not_running': 'Turn on the emulator in orca on that computer',
+  'device.error.android_boot_refused': 'Start the emulator on that computer.',
+  'device.error.adb_not_running': 'Start the emulator on that computer.',
   'device.error.open_failed': "Couldn't open the device",
   'device.error.boot_timeout': 'Timed out waiting for the emulator to start',
   'device.error.decode_failed': "Couldn't draw the device screen",
@@ -160,7 +164,7 @@ export const remote = {
   'device.shutdown': 'Shut down',
   'device.shutdownNow': 'Shut down now',
   'device.more': 'More',
-  'device.shutdownWarn': 'This turns off the device itself. orca panes and agents using it will disconnect too.',
+  'device.shutdownWarn': 'This turns off the device. Sessions and agents using it will disconnect too.',
   'pair.pc.title': 'Add this computer',
   'pair.pc.name': 'Name of this computer',
   'pair.pc.namePlaceholder': 'Windows PC',

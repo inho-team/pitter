@@ -1,71 +1,42 @@
+import { reconnectScreen } from './device-reconnect.js'
+import { HostNotFound } from '../shared/errors.js'
 import { randomUUID } from 'node:crypto'
-import { OrcaRpcError } from '../orca/client.js'
 import type { DeviceInput, DeviceListResponse, DeviceStatus } from '@pitter/protocol'
-import { androidInput, findSerial, isEmulator, startAndroid } from './device-android.js'
-import {
-  adbError,
-  clientMessage,
-  DeviceError,
-  DeviceNotRunning,
-  DeviceSessionNotFound,
-  errorKind,
-  parseDeviceId,
-} from './device-errors.js'
+import { clientMessage, DeviceError, DeviceSessionNotFound, errorKind, parseDeviceId } from './device-errors.js'
 import { flush } from './device-frames.js'
-import { checkBlocked, iosInput, startIos } from './device-ios.js'
-import { listDevices } from './device-list.js'
+import { listLocal, shutdownLocal } from './local-devices.js'
+import { startLocal } from './local-screen.js'
 import {
   setState,
   Stale,
   type DeviceServiceOptions,
-  type DeviceStart,
   type DeviceViewer,
   type Session,
   type ViewerQueue,
 } from './device-session.js'
-import { DeviceTunnels } from './device-tunnels.js'
-import { refresh, syncVideo, want } from './device-video.js'
 
 /** From the last screen leaving to closing the session (ms). */
 export const IDLE_CLOSE_MS = 60_000
-/** How long to keep trying to reattach after a disconnect (ms). */
-export const RECONNECT_LIMIT_MS = 30_000
-const RECONNECT_FIRST_MS = 500
-const RECONNECT_MAX_STEP_MS = 5_000
-
-/**
- * List, screen sessions and input for the device pane (iOS simulators and Android emulators).
- * Screens share one session per device, and sessions share one orca tunnel per host.
- */
 export class DeviceService {
   private readonly sessions = new Map<string, Session>()
   private readonly byDevice = new Map<string, Session>()
-  private readonly tunnels: DeviceTunnels
+  constructor(private readonly opts: DeviceServiceOptions) {}
 
-  constructor(private readonly opts: DeviceServiceOptions) {
-    this.tunnels = new DeviceTunnels({
-      deps: opts.deps,
-      connection: opts.connection,
-      onLost: (tunnel) => {
-        for (const s of this.sessions.values()) if (s.tunnel === tunnel && !s.closed) this.lost(s, s.gen)
-      },
-    })
-  }
-
-  private get deps() {
-    return this.opts.deps
+  private requireLocal(hostId: string) {
+    if (!this.opts.local(hostId)) throw new HostNotFound(hostId)
   }
 
   async list(hostId: string): Promise<DeviceListResponse> {
-    return await listDevices(hostId, this.opts.connection(hostId), this.deps, this.tunnels)
+    this.requireLocal(hostId)
+    return listLocal(hostId)
   }
 
   // ── Sessions ──
 
   /** Opens a device screen session (or returns the existing one). The start continues in the background, and the state is reported to the screens. */
   async open(hostId: string, deviceId: string, phone: boolean): Promise<string> {
-    const { platform, orcaId } = parseDeviceId(deviceId)
-    this.opts.connection(hostId)
+    const { platform, targetId } = parseDeviceId(deviceId)
+    this.requireLocal(hostId)
     const key = `${hostId}\u0000${deviceId}`
     const cur = this.byDevice.get(key)
     if (cur && !cur.closed) {
@@ -77,34 +48,24 @@ export class DeviceService {
       hostId,
       deviceId,
       platform,
-      orcaId,
+      targetId,
       phone,
       state: { type: 'status', state: 'starting' },
       viewers: new Set(),
       gen: 0,
       closers: [],
-      tunnel: undefined,
-      ios: undefined,
-      video: undefined,
-      android: undefined,
       rotation: 0,
       closed: false,
       idleTimer: undefined,
       retryTimer: undefined,
       limitTimer: undefined,
       lastJpeg: undefined,
-      lastFrameAt: 0,
       config: undefined,
       gop: [],
       gopBroken: false,
       size: undefined,
-      inputWarned: undefined,
       inputChain: Promise.resolve(),
-      typing: undefined,
-      orientation: undefined,
       physical: false,
-      blocked: false,
-      blockedAt: 0,
       touching: undefined,
     }
     this.sessions.set(s.id, s)
@@ -119,39 +80,54 @@ export class DeviceService {
   attachViewer(sessionId: string, viewer: DeviceViewer): () => void {
     const s = this.sessions.get(sessionId)
     if (!s || s.closed) throw new DeviceSessionNotFound()
-    const jpeg = s.platform === 'ios' && !viewer.h264
-    const q: ViewerQueue = { v: viewer, queue: [], dropping: false, jpeg, asks: [], timer: undefined }
+    const q: ViewerQueue = {
+      v: viewer,
+      jpeg: s.platform === 'ios' && !viewer.h264,
+      asks: [],
+      queue: [],
+      dropping: false,
+      timer: undefined,
+    }
     s.viewers.add(q)
     clearTimeout(s.idleTimer)
     s.idleTimer = undefined
     viewer.status(s.state)
-    if (s.platform === 'ios' && (jpeg || !s.video?.h264Path)) {
+    if (s.platform === 'ios' && (q.jpeg || !s.config)) {
       if (s.lastJpeg) q.queue.push(s.lastJpeg)
     } else {
-      // On a still screen, keyframes are seconds apart (up to a minute on iOS), so give a new screen the last config, keyframe and deltas right away.
+      // On a still screen, keyframes are seconds apart, so give a new screen the last config, keyframe and deltas right away.
       if (s.config) q.queue.push(s.config)
       q.queue.push(...s.gop)
       q.dropping = s.gopBroken
-      if (s.gopBroken) refresh(s)
+      if (q.dropping) s.localVideo?.refresh()
     }
     flush(q)
-    syncVideo(s)
     return () => {
       if (!s.viewers.delete(q)) return
       clearTimeout(q.timer)
       if (s.closed) return
-      if (s.viewers.size > 0) return syncVideo(s)
+      if (s.viewers.size > 0) return
       // If the tab closes mid-drag, the finger would stay pressed on the device.
       if (s.touching) void this.input(s.id, { ...s.touching, phase: 'end' }).catch(() => undefined)
       this.armIdle(s)
     }
   }
 
-  /** The screen asks for pieces to draw again, or for JPEG. */
-  want(sessionId: string, viewer: DeviceViewer, what: 'key' | 'jpeg'): void {
-    const s = this.sessions.get(sessionId)
-    const q = s && [...s.viewers].find((x) => x.v === viewer)
-    if (s && q) want(s, q, what)
+  want(id: string, viewer: DeviceViewer, what: 'key' | 'jpeg') {
+    const s = this.sessions.get(id)
+    if (!s || s.platform !== 'ios') return
+    const q = [...s.viewers].find((q) => q.v === viewer)
+    if (!q || q.jpeg) return
+    if (what === 'key') {
+      const now = Date.now()
+      q.asks = q.asks.filter((at) => now - at < 10000)
+      q.asks.push(now)
+      if (q.asks.length <= 3) return s.localVideo?.refresh()
+    }
+    q.jpeg = true
+    q.dropping = false
+    q.queue = s.lastJpeg ? [s.lastJpeg] : []
+    flush(q)
   }
 
   /** The session's current state (undefined if none). */
@@ -166,66 +142,19 @@ export class DeviceService {
     // Input while attaching or disconnected is dropped (so it does not press the wrong place after reattaching).
     if (s.state.state !== 'live') return
     if (m.type === 'touch') s.touching = m.phase === 'end' ? undefined : m
-    if (s.ios) {
-      // Send in the order received (measured: "7", "8", backspace became "78").
-      const ios = s.ios
-      if (m.type === 'touch' && m.phase === 'begin') void checkBlocked(s, ios.udid, this.opts)
-      const typed = m.type === 'text' && !m.paste ? m : undefined
-      // Calling orca per character delays Korean by seconds. Gather text typed while the previous text is being sent.
-      if (typed && s.typing) {
-        s.typing.text += typed.text
-        return await s.typing.done
-      }
-      const item = typed ? { text: typed.text, done: Promise.resolve() } : undefined
-      s.typing = item
-      const run = s.inputChain.then(() => {
-        if (!item) return iosInput(s, ios, m, this.opts)
-        if (s.typing === item) s.typing = undefined
-        return iosInput(s, ios, { type: 'text', text: item.text }, this.opts)
-      })
-      if (item) item.done = run
-      s.inputChain = run.catch(() => undefined)
-      return await run
-    }
-    if (s.android) return await androidInput(s, s.android, m)
+    if (s.localInput) return s.localInput(m)
   }
 
-  /**
-   * Turns off the device itself. Both use orca emulator.shutdown (for Android, `adb emu kill` on that device).
-   * For Android, if orca refuses (for example that orca cannot find the SDK), turns it off with adb `reboot -p` over the tunnel. emulator.kill is not called.
-   */
   async shutdown(hostId: string, deviceId: string): Promise<void> {
-    const { platform, orcaId } = parseDeviceId(deviceId)
-    const conn = this.opts.connection(hostId)
+    this.requireLocal(hostId)
+    const { platform, targetId } = parseDeviceId(deviceId)
     const cur = this.byDevice.get(`${hostId}\u0000${deviceId}`)
-    if (platform === 'ios') await this.deps.emulator.shutdown(conn, orcaId)
-    else
-      try {
-        // Measured: with `reboot -p`, quickboot saved the screen while shutting down and the next boot stuck at adb offline.
-        await this.deps.emulator.shutdown(conn, orcaId)
-      } catch (e) {
-        if (!(e instanceof OrcaRpcError)) throw e
-        this.opts.log(`Android off: orca refused (${errorKind(e)}), turned off with adb over the tunnel`)
-        await this.tunnels.withAdb(hostId, async (adb) => {
-          const serial = await findSerial(adb, orcaId).catch((err: unknown) => {
-            throw adbError(err)
-          })
-          // Pretending it was turned off (204) when it was not found would make the screen believe the device is off.
-          if (!serial) throw new DeviceNotRunning()
-          // One reason orca refuses is that it is a real phone. A phone turned off cannot be turned on again from here.
-          if (!(await isEmulator(adb, serial))) throw new DeviceError('physical_device')
-          await adb.shell(serial, 'reboot -p')
-        })
-      }
-    if (cur && !cur.closed) {
-      this.closeSession(cur)
-    }
+    await shutdownLocal(platform, targetId)
+    if (cur) this.closeSession(cur)
   }
 
-  /** Server shutdown: closes all sessions and tunnels. */
   closeAll(): void {
     for (const s of this.sessions.values()) this.closeSession(s)
-    this.tunnels.closeAll()
   }
 
   // ── State and timers ──
@@ -239,9 +168,9 @@ export class DeviceService {
   private closeSession(s: Session): void {
     if (s.closed) return
     s.closed = true
-    clearTimeout(s.idleTimer)
     clearTimeout(s.retryTimer)
     clearTimeout(s.limitTimer)
+    clearTimeout(s.idleTimer)
     this.teardown(s)
     this.sessions.delete(s.id)
     const key = `${s.hostId}\u0000${s.deviceId}`
@@ -260,13 +189,9 @@ export class DeviceService {
         // Already closed
       }
     }
-    s.ios = undefined
-    s.video = undefined
-    s.blocked = false
-    s.blockedAt = 0
-    s.android = undefined
+    s.localVideo = undefined
+    s.localInput = undefined
     s.touching = undefined
-    s.tunnel = undefined
     s.lastJpeg = undefined
     s.config = undefined
     s.gop = []
@@ -276,59 +201,26 @@ export class DeviceService {
       q.queue = []
       q.dropping = false
     }
-    this.tunnels.release(s.hostId, s)
   }
 
-  /** The stream ended. Reattaches if the tunnel died; otherwise (such as the device being turned off) disconnected. */
   private lost(s: Session, gen: number): void {
     if (s.closed || gen !== s.gen) return
-    const viaTunnel = s.tunnel?.closed === true
     this.teardown(s)
-    if (viaTunnel) this.reconnect(s)
-    else {
-      this.opts.log(`device screen ended: ${s.platform}`)
-      setState(s, { state: 'disconnected' })
-    }
+    if (s.platform === 'ios' && s.state.state === 'live')
+      return reconnectScreen(
+        s,
+        () => this.start(s),
+        () => this.teardown(s),
+        this.opts.log,
+      )
+    this.opts.log(`device screen ended: ${s.platform}`)
+    setState(s, { state: 'disconnected' })
   }
 
-  private reconnect(s: Session): void {
-    this.opts.log(`device screen reconnecting: ${s.platform}`)
-    setState(s, { state: 'reconnecting' })
-    clearTimeout(s.limitTimer)
-    clearTimeout(s.retryTimer)
-    const deadline = Date.now() + RECONNECT_LIMIT_MS
-    s.limitTimer = setTimeout(() => {
-      s.limitTimer = undefined
-      if (s.closed || s.state.state !== 'reconnecting') return
-      clearTimeout(s.retryTimer)
-      this.teardown(s)
-      setState(s, { state: 'disconnected' })
-    }, RECONNECT_LIMIT_MS)
-    s.limitTimer.unref?.()
-    let step = 0
-    const attempt = async () => {
-      s.retryTimer = undefined
-      if (s.closed || s.state.state !== 'reconnecting') return
-      try {
-        await this.start(s)
-        clearTimeout(s.limitTimer)
-        s.limitTimer = undefined
-      } catch (e) {
-        if (e instanceof Stale || s.closed || s.state.state !== 'reconnecting') return
-        this.teardown(s)
-        const delay = Math.min(1000 * 2 ** step++, RECONNECT_MAX_STEP_MS)
-        if (Date.now() + delay >= deadline) return
-        clearTimeout(s.retryTimer)
-        s.retryTimer = setTimeout(() => void attempt(), delay)
-        s.retryTimer.unref?.()
-      }
-    }
-    clearTimeout(s.retryTimer)
-    s.retryTimer = setTimeout(() => void attempt(), RECONNECT_FIRST_MS)
-    s.retryTimer.unref?.()
+  private start(s: Session) {
+    const gen = s.gen
+    return startLocal(s, () => this.lost(s, gen), this.opts.scrcpyJarPath)
   }
-
-  // ── Start ──
 
   private async begin(s: Session): Promise<void> {
     try {
@@ -339,59 +231,6 @@ export class DeviceService {
       const code = e instanceof DeviceError ? e.code : 'open_failed'
       this.opts.log(`could not open device screen: ${s.platform} ${code} (${errorKind(e)})`)
       setState(s, { state: 'error', code, message: clientMessage(code) })
-    }
-  }
-
-  /** Takes the tunnel and opens the device screen. On success, live. Resources created along the way go in s.closers. */
-  private async start(s: Session): Promise<void> {
-    const gen = s.gen
-    /** Called after an await. If cleaned up meanwhile, closes what was just created and gives up. */
-    const keep = <T>(thing: T, close: (t: T) => void): T => {
-      if (s.closed || s.gen !== gen) {
-        try {
-          close(thing)
-        } catch {
-          // Already closed
-        }
-        throw new Stale()
-      }
-      s.closers.push(() => close(thing))
-      return thing
-    }
-    const conn = this.opts.connection(s.hostId)
-    const tunnel = await this.tunnels.acquire(s.hostId, s)
-    if (s.closed || s.gen !== gen) throw new Stale()
-    s.tunnel = tunnel
-    try {
-      const start: DeviceStart = {
-        s,
-        gen,
-        conn,
-        tunnel,
-        keep,
-        opts: this.opts,
-        lost: () => this.lost(s, gen),
-        stop: () => {
-          this.teardown(s)
-          setState(s, { state: 'disconnected' })
-        },
-      }
-      if (s.platform === 'ios') await startIos(start)
-      else await startAndroid(start)
-    } catch (e) {
-      // If it was cleaned up during the start (tunnel dropped → reconnecting is already running), drop this failure.
-      if (e instanceof Stale || s.closed || s.gen !== gen) throw new Stale()
-      // If the tunnel died but lost has not run yet, hand over to reconnecting here.
-      if (tunnel.closed) {
-        this.lost(s, gen)
-        throw new Stale()
-      }
-      throw e
-    }
-    // If the tunnel died while starting, reattach right away.
-    if (tunnel.closed) {
-      this.lost(s, gen)
-      throw new Stale()
     }
   }
 }

@@ -1,6 +1,10 @@
 import type { DeviceHandlers, DeviceConnection, ScreenHandlers, ScreenConnection } from '@pitter/app-core/streams'
 import type {
   AdminLockStatus,
+  AssistantAccess,
+  AssistantApprovalCode,
+  AssistantConnectionAdded,
+  AssistantConnectionInput,
   CliDevice,
   CliInstall,
   CliUpdates,
@@ -52,11 +56,10 @@ export interface HostsClient {
   dispose?(): void
   listHosts(): Promise<HostSummary[]>
   tree(hostId: string): Promise<TreeRepo[]>
-  addHost(name: string, pairingCode: string): Promise<HostSummary>
-  addLocalHost(name: string): Promise<HostSummary>
-  removeHost(id: string): Promise<void>
+  recheckAgents?(id: string): Promise<void>
   /** Attaches and detaches the Pitter daemon on a device. */
   daemon: {
+    register(name: string, code: string): Promise<HostSummary>
     link(hostId: string, code: string): Promise<void>
     unlink(hostId: string): Promise<void>
     /** Switches to the version bundled with this app and waits until it reconnects. */
@@ -92,6 +95,15 @@ export interface HostsClient {
     setEverywhere(hostId: string, on: boolean): Promise<void>
     revoke(hostId: string): Promise<void>
   }
+  /** Assistants such as Pickle that hand work to bots from outside. */
+  assistants: {
+    status(opts?: { quiet?: boolean }): Promise<AssistantAccess>
+    enable(on: boolean): Promise<AssistantAccess>
+    connect(input: AssistantConnectionInput): Promise<AssistantConnectionAdded>
+    /** The code to type on the approval page of an assistant that signs in without a key. */
+    code(id: string): Promise<AssistantApprovalCode>
+    disconnect(id: string): Promise<void>
+  }
   /** App control: answers cards and stops. The changed list arrives as computer.changed. The admin lock applies to per-device settings. */
   computer: {
     policies?(hostId: string): Promise<import('@pitter/protocol').ComputerPolicies>
@@ -112,8 +124,7 @@ export interface HostsClient {
     /** Ends all permissions and requests of that chat. */
     stop(chat: { hostId: string; sessionId: string }): Promise<void>
     status(hostId: string): Promise<HostComputer>
-    /** Without a code, it means this computer. */
-    enable(hostId: string, code?: string): Promise<HostComputer>
+    enable(hostId: string): Promise<HostComputer>
     disable(hostId: string): Promise<HostComputerOff>
   }
   send(message: ClientMessage): void

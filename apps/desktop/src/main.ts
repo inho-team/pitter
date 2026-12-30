@@ -12,7 +12,7 @@ import { desktopNetwork } from './network.js'
 import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
-import { prepareDesktopProcess } from './prepare-process.js'
+import { configureControlHelper, prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
 import {
   app,
   dialog,
@@ -71,6 +71,7 @@ import { keyName } from './old-key.js'
 import { desktopOwner } from './passwords/owner.js'
 import { listenDesktop, listenRemoteUpdates, remoteTrack } from './desktop-ipc.js'
 import { startUpdates } from './updates.js'
+import { askRecovery, boundedQuit, watchWindow } from './window-recovery.js'
 import { guardLeave } from './leave.js'
 import { APP_TITLE, buildMenu } from './menu.js'
 import { captureMenus } from './menu-list.js'
@@ -122,8 +123,7 @@ if (!ownData) {
 }
 
 // On Windows quit can race with whenReady. A second server would replace the first instance's cli.json.
-const primary = app.requestSingleInstanceLock()
-if (!primary) app.quit()
+if (!app.requestSingleInstanceLock()) process.exit(0)
 
 // Can be registered only before the app is ready. Files can be read only in the preview session.
 protocol.registerSchemesAsPrivileged([
@@ -182,8 +182,7 @@ const cipher: Cipher | undefined = keychain && {
   seal: (text) => ask(keychain.seal(text)),
   open: (data) => ask(keychain.open(data)),
 }
-if (primary && !remote)
-  watchTrackpad(join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'))
+if (!remote) watchTrackpad(join(app.isPackaged ? process.resourcesPath : join(here, 'native'), 'trackpad.node'))
 const browser = remote
   ? undefined
   : createBrowserHost({
@@ -279,6 +278,12 @@ function showWindow(checksTarget?: string, query?: string): void {
   win = w
   voice?.bind(w)
   browser?.windowMade(w)
+  watchWindow(w, {
+    quitting: () => quitting,
+    quit: () => app.quit(),
+    warn: (message) => console.warn('[pitter]', message),
+    ask: (crashed, signal) => askRecovery(dialog, w, ko(), crashed, signal),
+  })
   // Never navigate away from the Pitter screen. Outside links open in the default browser.
   w.webContents.on('will-navigate', (e, url) => {
     if (new URL(url).origin !== origin()) e.preventDefault()
@@ -355,17 +360,20 @@ app.on('window-all-closed', () => {})
 app.on('before-quit', () => {
   quitting = true
 })
-app.on('will-quit', (e) => {
-  if (!server) return
-  e.preventDefault()
-  const s = server
-  server = undefined
-  // If the server closes right away, Electron is still handling the first quit and ignores the second call. Delay it by one step.
-  // Save my logins before closing the pages.
-  void Promise.resolve(browser?.flush())
-    .catch(() => {})
-    .then(() => s.close())
-    .finally(() => setTimeout(() => app.quit(), 0))
+const finishQuit = boundedQuit({
+  flush: () => browser?.flush(),
+  close: async () => {
+    await server?.close()
+  },
+  warn: (message) => console.warn('[pitter]', message),
+  finish: (forced) => {
+    server = undefined
+    if (forced) app.exit(0)
+    else app.quit()
+  },
+})
+app.on('will-quit', (event) => {
+  if (server) finishQuit(event)
 })
 
 // Electron keeps the process until keychain operations end. All cleanup is done by now, so exit without waiting for an answer.
@@ -373,11 +381,10 @@ app.on('quit', () => {
   if (asking) process.kill(process.pid, 'SIGKILL')
 })
 
-if (primary)
-  void app
-    .whenReady()
-    .then(startDesktop)
-    .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
+void app
+  .whenReady()
+  .then(startDesktop)
+  .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
 
 async function startDesktop() {
   installMainPermissions(session.defaultSession, () => win?.webContents, origin)
@@ -391,7 +398,10 @@ async function startDesktop() {
   })
   const unity = desktopUnity(ko(), () => win)
   const projects = projectDialogs(() => win, ko)
+  configureControlHelper(here, app.isPackaged)
+  const painted = firstWindowPaint()
   server = await startPitterServer({
+    firstPaint: painted.promise,
     approveLocalProject: projects.approveLocalProject,
     game: unity,
     ...computerStop(here, hidden),
@@ -485,6 +495,7 @@ async function startDesktop() {
   syncTray()
   listenDesktop(desktop, update, fromPitter, syncTray, server.localPreviewPath)
   showWindow()
+  painted.observe(win)
   if (update) win?.webContents.once('did-finish-load', update.confirm)
 }
 

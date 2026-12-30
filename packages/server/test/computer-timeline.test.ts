@@ -53,6 +53,7 @@ test('stops, refusals, unanswered requests, handovers, secure input and partial 
   const n = on('Numbers')
   const page = () => c.timeline.page({ hostId: mac, sessionId: 's1' }).events
   await c.open(n, me)
+  await c.read({ ...n, shot: false }, me)
   await c.handover({ ...n, reason: 'Please confirm' }, me)
   const viewer = Symbol()
   expect(c.control.take(mac, viewer)).toBe(true)
@@ -65,6 +66,7 @@ test('stops, refusals, unanswered requests, handovers, secure input and partial 
   }
   await expect(c.act({ ...n, action: { kind: 'type', text: 'abc' } }, me, signal)).rejects.toThrow()
   world.act = undefined
+  await c.read({ ...n, shot: false }, me)
   await c.act(
     { ...n, action: { kind: 'click', at: { x: 20, y: 3 } }, front: { reason: 'focus', timeoutMs: 5 } },
     me,
@@ -81,6 +83,7 @@ test('stops, refusals, unanswered requests, handovers, secure input and partial 
 test('operator-only timeline API enforces scoped deletion and excludes agent routes', async () => {
   const { c, me, on, mac, signal, allowed } = await control()
   await allowed()
+  await c.read({ ...on('Numbers'), shot: false }, me)
   await c.act({ ...on('Numbers'), action: { kind: 'key', key: 'cmd+c' } }, me, signal)
   const cli = new Hono(),
     screen = new Hono(),
@@ -161,6 +164,8 @@ test('unsolicited adapter screenshots cannot enter action responses, history, lo
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
   const { c, world, me, on, mac, signal, allowed, logs } = await control({ dataDir: dir })
   await allowed()
+  await c.read({ ...on('Numbers'), shot: false }, me)
+  world.reads.length = 0
   world.act = async () => ({
     state: {
       app: world.apps[0],

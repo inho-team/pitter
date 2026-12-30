@@ -1,9 +1,9 @@
 import { useDraftCarry } from './composer-draft-read.js'
-import { isOrcaTerminal } from '../api/terminal-id.js'
+import { isAgentTerminal, isLocalTerminal } from '../api/terminal-id.js'
 import { useComposerDraft } from '../agent/Composer.js'
 import type { TerminalConversation } from '@pitter/protocol'
 import { useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type Pane, type PitterStore } from '../api/store.js'
+import { usePitter, type Pane, type PitterStore } from '../api/store.js'
 import { sameTerminal as same, mergeTerminalPage } from './terminal-history.js'
 import { deliveryRows } from './terminal-delivery.js'
 
@@ -211,6 +211,7 @@ function useLiveChat(
 
 export function useChatFeed(store: PitterStore, pane: Pane, active: boolean, offline: boolean) {
   const session = useChatSession(store, pane)
+  const eligible = usePitter(store, (s) => isAgentTerminal(pane.terminalId) && isLocalTerminal(s.hosts, pane))
   const {
     target,
     setTarget,
@@ -230,9 +231,9 @@ export function useChatFeed(store: PitterStore, pane: Pane, active: boolean, off
   const { setPrompt, setFiles, setReply } = draft
   const source = view?.source
   const requireNative = !!source
-  const { live, received } = useLiveChat(store, pane, active, offline, session)
+  const { live, received } = useLiveChat(store, pane, active && eligible, offline, session)
   useEffect(() => {
-    if (offline || !active || !isOrcaTerminal(terminalId)) return
+    if (offline || !active || !eligible) return
     let cancelled = false
     let recent = ''
     let timer: ReturnType<typeof setTimeout>
@@ -323,6 +324,7 @@ export function useChatFeed(store: PitterStore, pane: Pane, active: boolean, off
     }
   }, [
     active,
+    eligible,
     offline,
     store,
     hostId,

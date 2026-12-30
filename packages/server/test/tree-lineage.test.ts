@@ -1,84 +1,74 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { HostsService } from '../src/hosts/hosts-service.js'
 import { openStore } from '../src/storage/store.js'
-import { fakeOrca } from './fake-orca.js'
+import { localProfile, register } from './local-workflow-fixture.js'
 
-const repo = (id: string, over = {}) => ({ id, name: id, path: `/p/${id}`, hidden: false, ...over })
-const wt = (id: string, repoId: string, over = {}) => ({
-  id,
-  repoId,
-  branch: id,
-  path: `/p/${id}`,
-  isMain: false,
-  ...over,
-})
-
-async function treeOf(over: Partial<OrcaDeps>) {
-  const fake = fakeOrca({ listTerminals: async () => [], ...over })
-  const store = openStore(mkdtempSync(join(tmpdir(), 'pitter-tree-')))
-  const hosts = new HostsService(store, fake.deps, () => undefined, 60_000)
+async function treeOf() {
+  const dir = localProfile()
+  const { hostId, roots } = await register(
+    dir,
+    ['a', 'b', 'c'].map((name) => join(dir, name)),
+  )
+  const store = openStore(dir)
+  const hosts = new HostsService(store, () => {}, 60000)
+  hosts.start()
   onTestFinished(() => {
     hosts.stop()
     store.close()
   })
-  const { id } = await hosts.addFromCode('m', 'code')
-  return await hosts.tree(id)
+  return { hosts, hostId, roots, projects: hosts.localProjects(hostId)!, tree: () => hosts.tree(hostId) }
 }
 
 test('tree: carries parents, favorites and the names of repository groups', async () => {
-  const tree = await treeOf({
-    listRepos: async () => [repo('a', { groupId: 'g2' }), repo('b', { groupId: 'gone' }), repo('c')],
-    listProjectGroups: async () => [
-      { id: 'g1', name: 'Work' },
-      { id: 'g2', name: 'Web', parentId: 'g1' },
-    ],
-    listWorktrees: async () => ({
-      truncated: false,
-      worktrees: [wt('a1', 'a'), wt('b1', 'b', { parentId: 'a1', pinned: true })],
-    }),
-  })
-  expect(tree.map((r) => r.group)).toEqual([{ id: 'g2', name: 'Work / Web' }, undefined, undefined])
-  expect(tree[0]!.worktrees[0]).not.toHaveProperty('parentId')
-  expect(tree[1]!.worktrees[0]).toMatchObject({ id: 'b1', parentId: 'a1', pinned: true })
+  const { roots, projects, tree } = await treeOf()
+  const a = roots[0]!,
+    b = roots[1]!
+  projects.setGroups([
+    { id: 'g1', name: 'Work' },
+    { id: 'g2', name: 'Web', parentId: 'g1' },
+    { id: 'gone', name: 'Old' },
+  ])
+  projects.setGroup(a.id, 'g2')
+  projects.setGroup(b.id, 'gone')
+  projects.setGroups([
+    { id: 'g1', name: 'Work' },
+    { id: 'g2', name: 'Web', parentId: 'g1' },
+  ])
+  projects.setParent(b.worktree, a.worktree)
+  projects.pin(b.worktree, true)
+  const snapshot = await tree()
+  expect(snapshot.map((r) => r.group)).toEqual([{ id: 'g2', name: 'Work / Web' }, undefined, undefined])
+  expect(snapshot[0]!.worktrees[0]).not.toHaveProperty('parentId')
+  expect(snapshot[1]!.worktrees[0]).toMatchObject({ id: b.worktree, parentId: a.worktree, pinned: true })
 })
 
-test('tree: does not ask for the group list when no repository is in a group', async () => {
-  const listProjectGroups = vi.fn(async () => [])
-  await treeOf({ listRepos: async () => [repo('a')], listProjectGroups })
-  expect(listProjectGroups).not.toHaveBeenCalled()
+test('ungrouped local projects have no group label', async () => {
+  const { tree } = await treeOf()
+  expect((await tree()).map((r) => r.group)).toEqual([undefined, undefined, undefined])
 })
-
 test('shows an ordinary folder in the tree', async () => {
-  const tree = await treeOf({ listRepos: async () => [repo('folder', { folderOnly: true })] })
-  expect(tree[0]?.folderOnly).toBe(true)
+  const { tree, roots } = await treeOf()
+  const first = (await tree())[0]
+  expect(first?.folderOnly).toBe(true)
+  expect(first?.worktrees[0]?.rootPath).toBe(roots[0]!.path)
 })
-
-test('knows the repositories hidden in orca, and tells only when that changes', async () => {
-  let hidden = true
-  const fake = fakeOrca({
-    listTerminals: async () => [],
-    listRepos: async () => [repo('a'), repo('b', { hidden })],
-  })
-  const store = openStore(mkdtempSync(join(tmpdir(), 'pitter-tree-')))
-  const hosts = new HostsService(store, fake.deps, () => undefined, 60_000)
-  onTestFinished(() => {
-    hosts.stop()
-    store.close()
-  })
-  const { id } = await hosts.addFromCode('m', 'code')
+test('hidden repositories stay registered and are omitted from the tree until restored', async () => {
+  const { hosts, hostId, roots, projects, tree } = await treeOf()
   const told = vi.fn()
-  hosts.on('hidden', told)
-  expect(hosts.isHidden(id, 'b::/p/b')).toBe(false)
-  await hosts.tree(id)
-  await hosts.tree(id)
-  expect(told.mock.calls).toEqual([[id]])
-  expect([hosts.isHidden(id, 'b::/p/b'), hosts.isHidden(id, 'a::/p/a')]).toEqual([true, false])
-  hidden = false
-  await hosts.tree(id)
-  expect(told).toHaveBeenCalledTimes(2)
-  expect(hosts.isHidden(id, 'b::/p/b')).toBe(false)
+  hosts.on('tree', told)
+  const b = roots[1]!
+  expect(projects.isHidden(b.worktree)).toBe(false)
+  projects.setHidden(b.id, true)
+  expect(told).toHaveBeenCalledWith(hostId)
+  projects.setHidden(b.id, true)
+  expect(told).toHaveBeenCalledTimes(1)
+  expect(projects.isHidden(b.worktree)).toBe(true)
+  expect(projects.isHidden(roots[0]!.worktree)).toBe(false)
+  expect((await projects.list()).repos.find((r) => r.id === b.id)?.hidden).toBe(true)
+  expect((await tree()).map((r) => r.id)).not.toContain(b.id)
+  told.mockClear()
+  projects.setHidden(b.id, false)
+  expect(told).toHaveBeenCalledWith(hostId)
+  expect((await tree()).map((r) => r.id)).toContain(b.id)
 })

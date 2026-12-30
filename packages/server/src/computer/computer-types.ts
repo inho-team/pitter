@@ -1,6 +1,6 @@
 import type { ComputerAppRef, ComputerAsk } from '@pitter/protocol'
 import type { At } from '../callers/cli-caller.js'
-import type { OrcaConnection, OrcaComputer } from './computer-target.js'
+import type { NativeControl } from './local-computer.js'
 import type { CliLookup } from '../callers/cli-lookup.js'
 import type { ComputerLinks } from './computer-links.js'
 import type { Grant, ReviewAction } from './computer-approval.js'
@@ -19,7 +19,7 @@ export type Pending = {
 export type Denied = Pick<Grant, 'access' | 'id' | 'key' | 'chat' | 'at' | 'app' | 'launch'>
 /** The pids if the app is running, or the value to launch it with if not. */
 export type Found = { app: ComputerAppRef; pids: number[]; launch?: string }
-export type Work = { chat: Chat; at: At; conn: OrcaConnection; platform: string; found: Found; key: string }
+export type Work = { chat: Chat; at: At; platform: string; found: Found; key: string }
 
 export type ComputerGuard = {
   confirm?(action: 'stop' | 'resume'): Promise<boolean>
@@ -31,7 +31,7 @@ export type ComputerControlOptions = {
   guard?: ComputerGuard | undefined
   links: ComputerLinks
   lookup: Pick<CliLookup, 'pick'>
-  computer: OrcaComputer
+  computer: NativeControl
   /** Session ID sent by the command → the ID shown in the list. */
   root(hostId: string, me: string): Promise<string>
   chats: { has(hostId: string, sessionId: string): boolean; ready(hostId: string): boolean }

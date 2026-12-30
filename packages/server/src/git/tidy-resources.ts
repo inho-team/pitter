@@ -3,8 +3,18 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { TidyResource, type MachinePort } from '@pitter/protocol'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import type { RemovedBranch } from './removed-branches.js'
+
+export type TidyHosts = Pick<HostsService, 'worktrees' | 'tree' | 'summaries'> & {
+  openAgents(host: string): Promise<{ agents: { worktreeId: string }[]; truncated: boolean }>
+  localTerminals?(host: string): Promise<{ worktreeId?: string; alive: boolean; recoveryError?: string }[]>
+  machineFor(host: string): {
+    machine: {
+      ports(): Promise<{ ports: MachinePort[]; unavailable?: string }>
+      stopPort(target: { pid: number; port: number }): Promise<{ state: string }>
+    }
+  }
+}
 
 type Settings = Pick<Store, 'getSetting' | 'setSetting'>
 const key = 'tidy.mergedBranches'
@@ -41,8 +51,7 @@ export class TidyResources {
   private readonly since = new Map<string, number>()
   private readonly evidence = new Map<string, RemovedBranch>()
   constructor(
-    private readonly hosts: HostsService,
-    private readonly deps: OrcaDeps,
+    private readonly hosts: TidyHosts,
     private readonly record: (b: RemovedBranch) => Promise<void>,
     private readonly now = Date.now,
     private readonly run = git,
@@ -80,12 +89,12 @@ export class TidyResources {
     return result
   }
   private async servers(host: string) {
-    const conn = this.hosts.connection(host)
-    const [ports, agents, trees, page] = await Promise.all([
-      this.deps.machine.ports(conn),
+    const { machine } = this.hosts.machineFor(host)
+    const [ports, agents, trees, terminals] = await Promise.all([
+      machine.ports(),
       this.hosts.openAgents(host),
       this.hosts.tree(host),
-      this.deps.listTerminalsPage(conn),
+      this.hosts.localTerminals?.(host) ?? [],
     ])
     const idle = new Set(
       trees.flatMap((r) => r.worktrees.filter((w) => !w.terminals.some((t) => !t.ended)).map((w) => w.id)),
@@ -95,14 +104,14 @@ export class TidyResources {
     const prefix = JSON.stringify(host) + ':'
     const daemon = this.hosts.summaries().find((h) => h.id === host)?.daemon
     const known = !daemon || daemon.terminals === false || daemon.state === 'connected'
-    if (known && !ports.unavailable && !agents.truncated && !page.truncated) {
+    if (known && !ports.unavailable && !agents.truncated) {
       for (const p of ports.ports) {
         const row = server(p)
         if (
           !row ||
           !idle.has(row.worktree) ||
           agents.agents.some((a) => a.worktreeId === row.worktree) ||
-          page.terminals.some((t) => t.live && t.worktreeId === row.worktree)
+          terminals.some((t) => (t.alive || t.recoveryError) && t.worktreeId === row.worktree)
         )
           continue
         if (ports.ports.some((x) => x.pid === p.pid && (x.owner?.worktreeId !== row.worktree || x.port === 47800)))
@@ -123,7 +132,7 @@ export class TidyResources {
     if (item.kind === 'server') {
       const found = (await this.servers(host)).some((x) => same(x, item))
       if (!found) return false
-      const r = await this.deps.machine.stopPort(this.hosts.connection(host), { pid: item.pid, port: item.port })
+      const r = await this.hosts.machineFor(host).machine.stopPort({ pid: item.pid, port: item.port })
       return r.state === 'stopped'
     }
     const row = (await this.branches(host)).find((x) => same(x.item, item))

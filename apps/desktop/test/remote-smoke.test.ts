@@ -5,10 +5,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startPitterServer, type PitterServer } from '@pitter/server'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { fakeOrca } from '../../../packages/server/test/fake-orca.js'
 import { expectNoTitleBar } from './title-bar.js'
 
-// Launches remote mode (the Windows app) on a Mac with PITTER_REMOTE=1 and connects it to a Pitter server (fake orca) started in the test.
+// Launches remote mode (the Windows app) on a Mac with PITTER_REMOTE=1 and connects it to a Pitter server started in the test.
 const main = fileURLToPath(new URL('../out/main.mjs', import.meta.url))
 const TOKEN = 'remote-smoke-token-0000000000000000000000000000000000'
 let server: PitterServer
@@ -16,7 +15,6 @@ let ext: string
 let code: string
 let userData: string
 let dataDir: string
-const fake = fakeOrca()
 let app: ElectronApplication | undefined
 
 const local = (p: string, init: RequestInit = {}) =>
@@ -34,12 +32,10 @@ beforeAll(async () => {
     port: 0,
     externalPort: 0,
     webRoot: fileURLToPath(new URL('../../web/dist', import.meta.url)),
-    orca: fake.deps,
     log: () => {},
     tailscale: async (args) =>
       args[0] === 'status' ? JSON.stringify({ Self: { DNSName: 'mac.example.ts.net.' } }) : '',
   })
-  await local('/api/v1/hosts/local', { method: 'POST', body: JSON.stringify({ name: 'Mac' }) })
   const st = (await local('/api/v1/remote', { method: 'PATCH', body: JSON.stringify({ enabled: true }) })) as {
     port: number
   }
@@ -126,22 +122,21 @@ test('remote mode: shows server notifications as OS notifications', async () => 
       g.shown.push(`${this.title}|${this.body}`)
     }
   })
-  await expect.poll(() => fake.statusSubs.length).toBeGreaterThan(0)
-  const sink = fake.statusSubs.at(-1)!
-  const s = (status: 'working' | 'attention') => ({
-    hostId: sink.hostId,
-    sessionId: 's1',
-    worktreeId: 'wt',
-    agent: 'claude',
-    status,
-    title: 'Fix login',
-    updatedAt: 1,
-  })
-  sink.sink.onSnapshot([s('working')])
-  sink.sink.onStatus(s('attention'))
-  await expect
-    .poll(() => app!.evaluate(() => (globalThis as unknown as { shown: string[] }).shown), { timeout: 10_000 })
-    .toEqual(['[Fix login] ❓ Needs answer|claude · Open Pitter to answer.'])
+  await local('/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ notify: { bell: true } }) })
+  const { ticket } = (await local('/api/v1/ws-ticket', { method: 'POST' })) as { ticket: string }
+  const socket = new WebSocket(server.url.replace(/^http/, 'ws') + '/api/v1/ws?ticket=' + encodeURIComponent(ticket))
+  try {
+    await new Promise<void>((resolve, reject) => {
+      socket.onopen = () => resolve()
+      socket.onerror = () => reject(new Error('Could not open the local notification fixture.'))
+    })
+    socket.send(JSON.stringify({ v: 1, type: 'terminal.bell', hostId: 'local', terminalId: 'test-terminal' }))
+    await expect
+      .poll(() => app!.evaluate(() => (globalThis as unknown as { shown: string[] }).shown), { timeout: 10_000 })
+      .toEqual(['Terminal bell|A terminal wants your attention.'])
+  } finally {
+    socket.close()
+  }
 })
 
 test('remote mode: closing the window hides it, and relaunching connects to the saved address', async () => {

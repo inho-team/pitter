@@ -229,7 +229,8 @@ test.skipIf(win)(
   async ({ onTestFinished }) => {
     const { manager, create } = await open(onTestFinished)
     const s = await create()
-    manager.write(s.id, `printf '\\033[3;5H\\033[6n'; IFS= read -r -d R p; echo "got\${p#??}."\n`)
+    // The response ends in R. Debian's /bin/sh does not support read -d.
+    manager.write(s.id, `bash -c 'printf "\\033[3;5H\\033[6n"; IFS= read -r -d R p; echo "got\${p#??}."'\n`)
     const v = viewer()
     await waitFor(async () => {
       await (

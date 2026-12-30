@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { ConnectionState } from '@pitter/protocol'
-import { SshFailure, SshLink, type SshAuth, type SshOptions, type SshShell } from '../src/index.js'
+import { SshFailure, SshLink, type SshAuth, type SshOptions, type SshShell } from '../src/ssh-link.js'
 import { newKey, startFakeSshd, type FakeSshd, type FakeSshdOptions } from './fake-sshd.js'
 
 const cleanup: (() => unknown)[] = []

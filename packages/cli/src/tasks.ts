@@ -1,6 +1,7 @@
 import { CLI_WAIT_SLICE_MS, CliTask, CliTaskStarted, CliTaskStopped, type CliTaskState } from '@pitter/protocol'
 import * as z from 'zod'
 import {
+  agentId,
   args,
   bodyText,
   filled,
@@ -151,7 +152,7 @@ async function start(argv: string[], io: Io): Promise<0> {
     },
     0,
   )
-  const agent = required('agent', values.agent)
+  const agent = agentId(required('agent', values.agent))
   const title = required('title', values.title)
   const worktreeId = filled('worktree', values.worktree)
   const name = filled('new', values.new)
@@ -209,7 +210,7 @@ function startedText({ task: t, tell, left, setupSkipped, baseChanged }: CliTask
         ? `! The new worktree does not have ${left} uncommitted change(s).\n`
         : '') +
     (setupSkipped
-      ? '! The setup script was not run. It may be turned off in the repository settings or need approval in orca.\n'
+      ? '! The setup script was not run. It may be turned off in the repository settings or need approval in Pitter.\n'
       : '') +
     (baseChanged ? '! It branched from a different base than requested. Check the branch.\n' : '')
   )
@@ -361,7 +362,7 @@ async function retry(argv: string[], io: Io): Promise<0> {
   const input = {
     requestId: values.retry === undefined ? io.uuid() : requestId(values.retry),
     ...(file === undefined ? {} : { body: await bodyText(file, io, 'The body is empty, so nothing was handed out.') }),
-    ...(agent === undefined ? {} : { agent }),
+    ...(agent === undefined ? {} : { agent: agentId(agent) }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
     from: { ...(session ? { me: session } : {}), here: await here(io.cwd) },

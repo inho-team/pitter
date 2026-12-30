@@ -2,7 +2,7 @@ import { free } from './computer-reservation.js'
 import { type Grant } from './computer-approval.js'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { OrcaRpcError, type OrcaApp, type OrcaConnection } from '../orca/client.js'
+import type { RunningApp } from './local-computer.js'
 import {
   flat,
   type CliComputerAct,
@@ -73,6 +73,7 @@ export abstract class ComputerPermissions extends EventEmitter {
     this.changed()
   }
   private readonly disabled = (hostId: string) => {
+    this.generation++
     this.syncGuard()
     this.end((x) => x.at.hostId === hostId)
   }
@@ -341,7 +342,9 @@ export abstract class ComputerPermissions extends EventEmitter {
   protected interruptActions(host: string) {
     for (const g of this.grants.values()) {
       if (g.at.hostId !== host) continue
-      g.intervention = Symbol()
+      const previous = g.intervention
+      g.intervention = new AbortController()
+      previous.abort()
       g.fronts.clear()
     }
     for (const p of this.asks.values()) if (p.front && p.ask.hostId === host) this.settle(p, 'gone')
@@ -350,6 +353,7 @@ export abstract class ComputerPermissions extends EventEmitter {
   protected drop(g: Grant): void {
     g.live = false
     this.grants.delete(g.key)
+    g.intervention.abort()
     for (const p of this.asks.values()) if (p.front?.grant === g) this.settle(p, 'gone')
   }
 
@@ -376,6 +380,7 @@ export abstract class ComputerPermissions extends EventEmitter {
       used: this.now(),
       busy: 0,
       live: true,
+      intervention: new AbortController(),
       seen: new Map(),
       mustFront: new Set(),
       fronts: new Map(),
@@ -441,8 +446,8 @@ export abstract class ComputerPermissions extends EventEmitter {
   protected async work(q: { me: string; host?: string | undefined; app: string }, caller: CliCaller): Promise<Work> {
     if (this.paused) throw refuse(STOPPED)
     const generation = this.generation
-    const { chat, at, conn, platform } = await this.place(q, caller)
-    const found = find(await this.list(at, conn), q.app, platform, (a) =>
+    const { chat, at, platform } = await this.place(q, caller)
+    const found = find(await this.list(at), q.app, platform, (a) =>
       [...this.grants.values()].find(
         (g) =>
           chatKey(g.chat) === chatKey(chat) &&
@@ -458,20 +463,19 @@ export abstract class ComputerPermissions extends EventEmitter {
     const key = `${chatKey(chat)}\0${at.hostId}\0${found.app.id.toLowerCase()}`
     clearTimeout(this.telling.get(key))
     this.telling.delete(key)
-    return { chat, at, conn, platform, found, key }
+    return { chat, at, platform, found, key }
   }
 
   private async chat(me: string, caller: CliCaller): Promise<Chat> {
-    const no = () => refuse('App control is available only to an agent running in an open chat in Pitter or orca.')
+    const no = () => refuse('App control is available only to an agent running in an open chat in Pitter.')
     const { hostId } = caller
     if (!hostId) throw no()
     const known = `${hostId}\0${me}`
     let sessionId = this.roots.get(known)
     if (sessionId === undefined) {
       sessionId = await this.o.root(hostId, me).catch((e: unknown) => {
-        if (e instanceof OrcaRpcError && e.code === 'agent_unknown') throw no()
         this.note(hostId, 'chat check', e)
-        throw new LookupError(502, 'Could not confirm which chat this is. Run it again.')
+        throw no()
       })
       this.roots.set(known, sessionId)
       if (this.roots.size > ROOTS_MAX) this.roots.delete(this.roots.keys().next().value!)
@@ -480,12 +484,12 @@ export abstract class ComputerPermissions extends EventEmitter {
     return { hostId, sessionId }
   }
 
-  protected async list(at: At, conn: OrcaConnection): Promise<OrcaApp[]> {
+  protected async list(at: At): Promise<RunningApp[]> {
     try {
-      return await this.o.computer.apps(conn)
+      return await this.o.computer.apps()
     } catch (e) {
       this.note(at.hostId, 'app list', e)
-      throw computerFailure(at, 'app list', e)
+      throw computerFailure(at, e)
     }
   }
 
@@ -541,9 +545,8 @@ export abstract class ComputerPermissions extends EventEmitter {
   }
   /** Raw text that may contain screen text is not kept. */
   private note(hostId: string, what: string, e: unknown): void {
-    const code = e instanceof OrcaRpcError ? ` ${e.method} ${e.code}` : ''
     this.o.log(
-      `app control failed: ${hostId.slice(0, 8)}: ${what}: ${e instanceof Error ? e.constructor.name : typeof e}${code} ${this.time()}`,
+      `app control failed: ${hostId.slice(0, 8)}: ${what}: ${e instanceof Error ? e.constructor.name : typeof e} ${this.time()}`,
     )
   }
 

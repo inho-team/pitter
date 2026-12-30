@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { CLI_VERSION_HEADER, CliConnection } from '@pitter/protocol'
 import * as z from 'zod'
 import type { Io } from './io.js'
@@ -68,30 +68,35 @@ export const connectionFile = (io: Io) => io.env.PITTER_CONNECTION || io.env.KRI
 const halfRenamed = (io: Io) => !io.env.PITTER_CONNECTION && !existsSync(join(io.home, '.local', 'bin', 'pitter'))
 
 /** Connection info of a command installed on another device. The launcher passes the file location. undefined for the Pitter app's own command. */
-export function remote(io: Io): (CliConnection & { version: string }) | undefined {
+export function remote(io: Io): (CliConnection & { version?: string }) | undefined {
   const file = connectionFile(io)
   if (!file) return undefined
   let saved: unknown
-  let version = ''
+  let version: string | undefined
   try {
     saved = json(readFileSync(file, 'utf8'))
-    version = readFileSync(join(dirname(file), 'current'), 'utf8')
+    version = readFileSync(join(dirname(file), 'current'), 'utf8').trim()
   } catch (e) {
     if (blocked(codeOf(e))) throw new CliError(SANDBOX)
   }
   const parsed = CliConnection.safeParse(saved)
   if (!parsed.success || new URL(parsed.data.url).protocol !== 'https:') throw new CliError(NO_REMOTE)
-  return { ...parsed.data, version }
+  return version ? { ...parsed.data, version } : parsed.data
+}
+
+// The desktop server writes cli.json under Electron's appData directory.
+export function appData(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string) {
+  if (platform === 'win32') return env.APPDATA || join(home, 'AppData', 'Roaming')
+  if (platform === 'darwin') return join(home, 'Library', 'Application Support')
+  const config = env.XDG_CONFIG_HOME
+  return config && isAbsolute(config) ? config : join(home, '.config')
 }
 
 /** Reads the connection info written by the app. File contents are not put in errors (they hold a token). */
 export function connection(io: Io): Target {
   const far = remote(io)
   if (far) return { ...far, away: true }
-  const support =
-    io.platform === 'win32'
-      ? io.env.APPDATA || join(io.home, 'AppData', 'Roaming')
-      : join(io.home, 'Library/Application Support')
+  const support = appData(io.platform, io.env, io.home)
   // If the app has not been updated yet, the connection info is only in the old folder.
   const dir =
     io.env.PITTER_USER_DATA ||
@@ -288,4 +293,26 @@ export async function downloadChats(io: Io) {
   if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('application/x-ndjson'))
     throw new CliError('Could not read chats. Check that Pitter is up to date and try again.')
   return response.body
+}
+
+export async function archiveRequest(
+  io: Io,
+  operation: 'import' | 'list' | 'read' | 'link',
+  body?: string | Blob,
+): Promise<unknown> {
+  if (connectionFile(io)) throw new CliError('Open the archive on the computer running Pitter.')
+  const { url, token } = connection(io)
+  const response = await io.fetch(url + '/cli/v1/archive/' + operation, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      authorization: 'Bearer ' + token,
+      'content-type': operation === 'import' ? 'application/x-ndjson' : 'application/json',
+    },
+    ...(body ? { body } : {}),
+    redirect: 'error',
+    signal: AbortSignal.timeout(300000),
+  })
+  if (!response.ok)
+    throw new CliError('Check the archive and your local project. If you started a chat, check it before trying again.')
+  return response.json()
 }

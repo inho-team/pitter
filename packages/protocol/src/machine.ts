@@ -28,7 +28,7 @@ export type MachineResources = {
   memory: { used: number; total: number; percent: number }
   cores: number
   /** Everything used by orca and the terminals and agents in it. */
-  orca: Use
+  pitter: Use
   worktrees: (Use & { worktreeId: string; name: string; repo: string; terminals: number; agents: number })[]
 }
 
@@ -39,7 +39,7 @@ export type CliUpdate = {
   latest: string
   how: { kind: 'run' | 'command' | 'page' | 'note'; text: string }
 }
-/** With supported false, orca on that device does not know this feature. */
+/** With supported false, the device does not know this feature. */
 export type CliUpdates = { supported: boolean; updates: CliUpdate[] }
 export const RunCliUpdateRequest = z
   .object({

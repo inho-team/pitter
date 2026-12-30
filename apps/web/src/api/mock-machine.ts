@@ -57,7 +57,7 @@ export function mockMachine(): PitterClient['machine'] {
   const resources = (hostId: string): MachineResources => ({
     memory: { used: (hostId === 'mac' ? 12.4 : 10.2) * GB, total: 16 * GB, percent: hostId === 'mac' ? 78 : 64 },
     cores: 8,
-    orca: { memory: 3.1 * GB, cpu: 96 },
+    pitter: { memory: 3.1 * GB, cpu: 96 },
     worktrees: hostId === 'mac' ? [worktree('k-1', 'docs', 0.6, 20), worktree('k-2', 'desktop', 1.4, 48)] : [],
   })
   return {

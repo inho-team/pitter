@@ -1,4 +1,5 @@
 import { trends } from './trends.js'
+import { archive } from './archive.js'
 import { reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
@@ -49,6 +50,10 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
   Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  pitter archive import <file>
+  pitter archive list
+  pitter archive read <source-host> <source-session>
+  pitter archive link <source-host> <source-session> <local-worktree> <agent> <new-message>
   pitter export chats <new-file>
   pitter export verify <file>
   pitter batch --json [--file plan.json|-]
@@ -85,7 +90,7 @@ export const USAGE = `Usage:
   pitter plan run <slug> [--ticket PIT-12] [--new name | --worktree path] [--make-pr | --ship [--approve-merge SHA]] [--json]
   pitter session list [--host device] [--worktree ID] [--status ${CLI_SESSION_STATUSES.join('|')}] [--json]
   pitter session show <session ID> [--host device] [--json]
-  pitter session start (--agent claude | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
+  pitter session start (--agent claude|codex|agy | --member memberID) --worktree ID --body-file file|- [--host device] [--retry requestID] [--json]
   pitter session send <session ID> --body-file file|- [--host device] [--retry requestID] [--json]
   pitter session wait <request ID> [--timeout seconds] [--host device] [--json]
   pitter session read <session ID> [--limit count] [--host device] [--json]
@@ -176,6 +181,8 @@ export const USAGE = `Usage:
   pitter video show <job ID> [--json]
   pitter video wait <job ID> [--timeout seconds] [--json]
   pitter video cancel <job ID> [--json]
+  pitter game readAsset <project> <asset>
+  pitter game patchAsset <project> <asset> <before> <after>
   pitter game inspect|detect|status|compile|console|shot|hierarchy <project>
   pitter game create <project> <actor> <shape> <name> <x,y,z>
   pitter game delete <project> <actor> <id> <stamp>
@@ -398,6 +405,7 @@ const actions = new Map<string, (command: string | undefined, rest: string[], io
   Object.entries({
     task,
     drive,
+    archive,
     knowledge: async (command, rest, io) => {
       await knowledge(command, rest, io)
       return 0
@@ -457,8 +465,7 @@ function handleError(e: unknown, io: Io, group?: string) {
     return 0
   }
   if (e instanceof UsageError) {
-    if (!group) io.err(USAGE)
-    else reportUsage(e, io)
+    reportUsage(e, io, group ? undefined : USAGE)
     return 2
   }
   if (e instanceof CliError) {

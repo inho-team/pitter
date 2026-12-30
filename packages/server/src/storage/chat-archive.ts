@@ -31,7 +31,7 @@ type Reader = {
     providerId?: string | undefined
     incomplete: boolean
   }>
-  image(host: string, tree: string, item: AgentItem, index: number): Promise<string | undefined>
+  image(host: string, session: string, item: AgentItem, index: number): Promise<string | undefined>
   terminal(
     host: string,
     id: string,
@@ -108,7 +108,7 @@ async function* attachments(chat: Chat, item: AgentItem, reader: Reader, signal:
     const source = { hostId, sessionId, itemId: item.id, index, name: names[index] ?? 'image' }
     const data =
       worktreeId && index < (item.images ?? 0)
-        ? await reader.image(hostId, worktreeId, item, index).catch(() => undefined)
+        ? await reader.image(hostId, sessionId, item, index).catch(() => undefined)
         : undefined
     if (!data || Buffer.from(data, 'base64').toString('base64') !== data) yield gap('attachment', source)
     else

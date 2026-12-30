@@ -48,6 +48,8 @@ test.each([primary, escape])(
     const { c, allowed, world, me, on, signal } = await windows()
     await allowed('Notepad')
     await allowed('Paint', 's2')
+    await c.read({ ...on('Notepad'), shot: false }, me)
+    await c.read({ ...on('Paint', 's2'), shot: false }, me)
     const type = (name: string, who: string) =>
       c.act({ ...on(name, who), action: { kind: 'type', text: 'AB' } }, me, signal)
     const started = Promise.withResolvers<void>()
@@ -109,10 +111,10 @@ test('Windows shortcut conflict and registration loss block execution but leave 
 })
 
 test('Windows read permission rejects every action during an upgrade and stop invalidates the pending card', async () => {
-  const { c, world, me, on, signal, use, card, deps } = await windows()
+  const { c, world, me, on, signal, use, card, links } = await windows()
   const target = on('Notepad')
-  const read = vi.spyOn(deps.computer, 'read')
-  const act = vi.spyOn(deps.computer, 'act')
+  const read = vi.spyOn(links.computer, 'read')
+  const act = vi.spyOn(links.computer, 'act')
   await c.use({ ...target, reason: 'inspect', timeoutMs: 1 }, me, signal)
   c.answer((await card()).id, true)
   await c.windows(target, me)
@@ -152,6 +154,7 @@ test('Windows resume does not restore a previously approved foreground action or
   await expect(use('Paint', 's1-cleared')).rejects.toThrow('another app')
   const front = () =>
     c.act({ ...on('Notepad'), action: { kind: 'key', key: 'A' }, front: { reason: 'focus', timeoutMs: 1 } }, me, signal)
+  await c.read({ ...on('Notepad'), shot: false }, me)
   expect(await front()).toMatchObject({ state: 'waiting' })
   const first = c.snapshot().asks[0]!
   c.answer(first.id, true)
@@ -159,6 +162,7 @@ test('Windows resume does not restore a previously approved foreground action or
   dialog.mockResolvedValueOnce({ response: 1 })
   await c.request('resume', me)
   await allowed('Notepad')
+  await c.read({ ...on('Notepad'), shot: false }, me)
   expect(await front()).toMatchObject({ state: 'waiting' })
   const next = c.snapshot().asks[0]!
   expect(next.id).not.toBe(first.id)

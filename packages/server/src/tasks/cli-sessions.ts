@@ -1,6 +1,5 @@
-import { localWork } from '../agents/local-work.js'
+import { requireLocalWork } from '../agents/local-work.js'
 import { randomUUID } from 'node:crypto'
-import type { AgentLoad } from '../orca/client.js'
 import {
   sessionMarkLine,
   type AssistantBinding,
@@ -11,7 +10,6 @@ import {
   type CliSessionStop,
 } from '@pitter/protocol'
 import type { HostsService } from '../hosts/hosts-service.js'
-import type { OrcaDeps } from '../orca/orca-deps.js'
 import { LookupError } from '../shared/errors.js'
 import type { SavedSessionMark } from '../storage/records.js'
 import type { Store } from '../storage/store.js'
@@ -23,7 +21,7 @@ import { senderName, type CliMessages } from '../callers/cli-messages.js'
 
 /** How long to check that it closed after sending the close. */
 const CLOSE_MS = 5_000
-/** How long to wait after a stop for orca to empty the background work list. It empties a little later than the stop (checked for real). */
+/** How long to wait after a stop for background work to finish. */
 const SETTLE_MS = 3_000
 /** Number of records kept. */
 const MARKS_MAX = 500
@@ -39,7 +37,6 @@ export class CliSessions {
       hosts: HostsService
       lookup: CliLookup
       messages: CliMessages
-      deps: OrcaDeps
       halts: ChatHalt
       store: Pick<Store, 'sessionMarks' | 'transaction'>
       tasks: TaskStore
@@ -111,7 +108,7 @@ export class CliSessions {
     return new LookupError(404, `${e.message}. Last record: ${sessionMarkLine(last)}`)
   }
 
-  /** Finds the target and refuses everything that must not be done. Nothing has been sent to orca yet. */
+  /** Finds the target and refuses everything that must not be done. */
   private async admit(
     id: string,
     q: { host?: string | undefined; from: CliSender },
@@ -189,31 +186,25 @@ export class CliSessions {
 
   /** Text and background work left over. Unknown if it cannot be read. This must not prevent the stop. */
   private async left(to: Target): Promise<Left> {
-    const { hosts, deps } = this.opts
-    const load: Partial<AgentLoad> = await (
-      localWork(hosts, to.hostId)?.agentLoad(to.sessionId) ?? deps.agentLoad(hosts.connection(to.hostId), to.sessionId)
-    ).catch(() => ({}))
-    return { queued: load.queued ?? null, background: load.background ?? null }
+    const load = await requireLocalWork(this.opts.hosts, to.hostId)
+      .agentLoad(to.sessionId)
+      .catch(() => undefined)
+    return { queued: load?.queued ?? null, background: load?.background ?? null }
   }
 
-  /** The device of a chat that orca knows but that is not open anywhere. */
+  /** The device of a chat with a confirmed close. */
   private async closedAt(id: string, host: string | undefined): Promise<At | undefined> {
-    const { hosts, lookup, deps } = this.opts
+    const { hosts, lookup } = this.opts
     const asks = lookup
       .pick(host)
       .filter((h) => h.state === 'connected')
       .map(async (h) => {
-        const local = localWork(hosts, h.id)
-        if (local) {
-          const closed = this.opts.store.sessionMarks
-            .list()
-            .some((m) => m.hostId === h.id && m.sessionId === id && m.act === 'close' && m.done)
-          if (!closed || (await local.agentPlaces(id))) throw new Error('No confirmed close')
-        } else {
-          const conn = hosts.connection(h.id)
-          await deps.agentRoot(conn, id)
-          if ((await deps.agentPlaces(conn, id)) !== 0) throw new Error('still open')
-        }
+        const local = requireLocalWork(hosts, h.id)
+
+        const closed = this.opts.store.sessionMarks
+          .list()
+          .some((m) => m.hostId === h.id && m.sessionId === id && m.act === 'close' && m.done)
+        if (!closed || (await local.agentPlaces(id))) throw new Error('No confirmed close')
         return { hostId: h.id, host: h.name }
       })
     return await Promise.any(asks).catch(() => undefined)

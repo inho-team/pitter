@@ -4,9 +4,8 @@ import { call, type Credentials, type Fetch } from './api'
 export function approvalApi(send: Fetch, c: Credentials, id: string) {
   const path = '/api/v1/approvals/' + encodeURIComponent(id)
   return {
-    preview: async () => (await call(send, c.origin, path, { token: c.token })) as ApprovalPreview,
-    decide: (body: ApprovalDecision) =>
-      call(send, c.origin, path + '/decision', { method: 'POST', token: c.token, body }),
+    preview: async () => (await call(send, c, path)) as ApprovalPreview,
+    decide: (body: ApprovalDecision) => call(send, c, path + '/decision', { method: 'POST', body }),
   }
 }
 

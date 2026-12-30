@@ -20,9 +20,8 @@ export function notificationReply(
         typeof choice === 'string'
           ? { type: 'agent.approve', optionId: choice }
           : { type: 'agent.answer', answers: choice }
-      const result = await call(doFetch, c.origin, '/api/v1/push/app/reply', {
+      const result = await call(doFetch, c, '/api/v1/push/app/reply', {
         method: 'POST',
-        token: c.token,
         body: { v: 1, reqId: 'notification', hostId, sessionId, itemId: item.id, revision: item.revision, ...action },
       })
       return result && typeof result === 'object' && 'ok' in result && result.ok === true ? 'sent' : 'unknown'

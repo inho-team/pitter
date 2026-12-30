@@ -25,6 +25,7 @@ export type SessionInfo = {
 }
 /** session.json. It is the same session only if the host PID, ptyId and shell PID all match. */
 export type SavedSession = Omit<SessionInfo, 'title' | 'agent'> & {
+  managedProfile?: { engine: 'codex' | 'claude'; id: string; stamp: string }
   shellPath?: string
   recoverUntil?: number
   resumeKey?: string

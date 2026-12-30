@@ -11,7 +11,8 @@ export type Props = {
   onSection(s: SettingsSection): void
   onClose(): void
   /** The Mac window (true) or a registered phone (false). A phone must unlock to manage devices and access. */
-  firstChat?: { checking?: boolean; agents: string[]; open(): void } | undefined
+  firstChat?:
+    { checking?: boolean; hasFolder?: boolean; refresh?(): Promise<void>; agents: string[]; open(): void } | undefined
   local: boolean
   version: string
   hosts: HostSummary[]
@@ -26,6 +27,8 @@ export type Props = {
     | 'devices'
     | 'daemon'
     | 'cliDevices'
+    | 'assistants'
+    | 'tree'
     | 'unlock'
     | 'computer'
     | 'speech'

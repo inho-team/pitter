@@ -64,6 +64,8 @@ export function registerTerminalActionsTests() {
     await page.goto('/?mock=1&lang=en&chat=terminal-echo')
     await page.locator('[data-kind=terminal]').first().click()
     const term = page.locator('[data-terminal]').first()
+    // Resolving the terminal's chat target dismisses any menu opened before it was ready.
+    await expect(page.getByRole('button', { name: 'Switch to chat' })).toBeVisible()
     const open = async () => {
       await term.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Quick Commands' }).click()

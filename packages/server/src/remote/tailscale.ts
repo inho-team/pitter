@@ -1,6 +1,7 @@
-import { windowsExecutable } from '../orca/windows-executable.js'
+import { windowsExecutable } from './windows-executable.js'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import * as z from 'zod'
 
 /** The https port only for Pitter. Other serve entries (such as 443) are left alone. */
 export const TAILSCALE_HTTPS_PORT = 47843
@@ -64,6 +65,58 @@ export function createTailscale(exec: TailscaleExec | null, httpsPort = TAILSCAL
     },
     unserve: async () => {
       await need()(['serve', `--https=${httpsPort}`, 'off'])
+    },
+  }
+}
+
+/** Funnel publishes only on 443, 8443 and 10000. The first two are often in use already. */
+export const FUNNEL_HTTPS_PORT = 10000
+
+const ServeConfig = z.object({
+  TCP: z.record(z.string(), z.object({ HTTPS: z.boolean().optional() })).nullish(),
+  Web: z.record(z.string(), z.object({ Handlers: z.record(z.string(), z.record(z.string(), z.unknown())) })).nullish(),
+  AllowFunnel: z.record(z.string(), z.boolean()).nullish(),
+})
+type ServeConfig = z.infer<typeof ServeConfig>
+const ServeStatus = ServeConfig.extend({ Foreground: z.record(z.string(), ServeConfig).nullish() })
+
+/** `other` is anything but one plain proxy at the root, so nobody mistakes it for an entry Pitter made. */
+export type FunnelEntry = { target: string; public: boolean } | 'other'
+export type Funnel = {
+  /** What holds the port now. undefined when it is free. Only reads. */
+  entry(): Promise<FunnelEntry | undefined>
+  open(localPort: number): Promise<void>
+  close(): Promise<void>
+}
+
+export const funnelTarget = (localPort: number) => `http://127.0.0.1:${localPort}`
+
+export function createFunnel(exec: TailscaleExec | null): Funnel {
+  const run = async (args: string[]) => {
+    if (!exec) throw new Error('Could not find the tailscale CLI. Install the Tailscale app and sign in.')
+    return exec(args)
+  }
+  const mine = (key: string) => key.endsWith(`:${FUNNEL_HTTPS_PORT}`)
+  const holds = (c: ServeConfig) =>
+    c.TCP?.[FUNNEL_HTTPS_PORT] !== undefined || Object.keys({ ...c.Web, ...c.AllowFunnel }).some(mine)
+  return {
+    entry: async () => {
+      // `serve status` lists serve and funnel entries together. An answer in another shape is an error, never "free".
+      const status = ServeStatus.parse(JSON.parse(await run(['serve', 'status', '--json'])) ?? {})
+      if (Object.values(status.Foreground ?? {}).some(holds)) return 'other'
+      if (!holds(status)) return undefined
+      const sites = Object.entries(status.Web ?? {}).filter(([key]) => mine(key))
+      const [host, handlers] = [sites[0]?.[0], Object.entries(sites[0]?.[1].Handlers ?? {})]
+      const [path, handler] = handlers[0] ?? []
+      const target = handler?.Proxy
+      if (sites.length !== 1 || handlers.length !== 1 || path !== '/' || typeof target !== 'string') return 'other'
+      return { target, public: status.AllowFunnel?.[host!] === true }
+    },
+    open: async (localPort) => {
+      await run(['funnel', '--bg', `--https=${FUNNEL_HTTPS_PORT}`, funnelTarget(localPort)])
+    },
+    close: async () => {
+      await run(['funnel', `--https=${FUNNEL_HTTPS_PORT}`, 'off'])
     },
   }
 }

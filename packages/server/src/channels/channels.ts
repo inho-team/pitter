@@ -19,7 +19,6 @@ import {
   enqueue,
   mentions,
   channelTeams,
-  channelAccess,
   sameResource,
   type ChannelRun,
   type ChannelSnapshot,
@@ -27,11 +26,10 @@ import {
   type ChannelMessage,
   type ChannelRef,
   type ChannelSession,
-  type ChannelWorker,
 } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
 import type { SavedTask } from '../storage/records.js'
-import { answerTo, hear, homeGuide, pending, unheard, workersOf, written } from './bot-turn.js'
+import { hear, homeGuide, pending, unheard, workersOf, written } from './bot-turn.js'
 
 import { type Options, active, VISUAL_GUIDE, ANSWER_LANGUAGE } from './channel-context.js'
 import { ChannelFlows } from './channel-flows.js'
@@ -144,8 +142,7 @@ export class ChannelService {
     // Pass the permission the user gave the bot only to the linked worktree.
     const ref = this.data.runs.findLast((r) => r.sessionId === s.sessionId)?.ref
     if (!engine || !ref || !sameResource(ref, to)) return undefined
-    if (this.o.hosts.localProjects?.(to.hostId)) return 'ask'
-    return channelAccess(engine, this.data.profiles.find((p) => p.memberId === s.memberId)?.access)
+    return 'ask' as const
   }
   private pump() {
     if (this.stopped) return
@@ -219,7 +216,7 @@ export class ChannelService {
     }
     const lease = new WorktreeLease(this.o.store, run.ref, this.abort.signal)
     if (!lease.held) {
-      run.reason = 'Another task is using this worktree. Waiting for its turn.'
+      run.reason = 'Another task is using this folder. Your request is queued.'
       this.save()
       await lease.ready
       delete run.reason
@@ -281,7 +278,7 @@ export class ChannelService {
   private async location(run: ChannelRun, m: Member, resume: boolean) {
     const session = resume ? this.data.sessions.find((x) => x.sessionId === run.sessionId) : undefined
     if (session && isRetiredAgent(session.agent)) throw new ChannelError('Start a new conversation with this bot.')
-    const home = resume ? session?.home : await this.o.homes?.open(m, run.ref ? [run.ref] : [])
+    const home = resume ? session?.home : await this.o.homes?.open(m)
     if (run.ticketId && !home) throw new ChannelError('Connect the bot folder to delegate this ticket.')
     return { session, home, lease: this.stopped ? undefined : await this.acquire(run, !!home) }
   }
@@ -338,7 +335,7 @@ export class ChannelService {
           run.state = 'done'
           return
         }
-        session = await this.openSession(run, msg, m, place, !!home)
+        session = await this.openSession(msg, m, place, !!home)
         if (!session) return
         if (lease) lease.sessionId = session.sessionId
         run.sessionId = session.sessionId
@@ -354,7 +351,7 @@ export class ChannelService {
       const at = this.resumedSession(run, ref, session)
       if (lease) lease.sessionId = at.sessionId
       if (!run.phase) {
-        const said = await this.turn(run, at, run.id, marker, false, () => {
+        const said = await this.turn(run, at, run.id, () => {
           settled = true
         })
         if (!said) return
@@ -374,7 +371,6 @@ export class ChannelService {
   }
   /** Finds the session this thread was using or opens a new one. Undefined if the server stops. */
   private async openSession(
-    run: ChannelRun,
     msg: ChannelMessage,
     m: Member,
     place: ChannelRef,
@@ -391,7 +387,7 @@ export class ChannelService {
       return known
     }
     const profile = s.profiles.find((p) => p.memberId === m.id)
-    const session = await openBot(this.o, m, place, home, msg, run, profile)
+    const session = await openBot(this.o, m, place, home, msg, profile)
     if (this.stopped) return undefined
     s.sessions.push(session)
     return session
@@ -401,8 +397,6 @@ export class ChannelService {
     run: ChannelRun,
     at: Pick<ChannelSession, 'hostId' | 'sessionId'>,
     requestId: string,
-    marker: string,
-    news = false,
     settled?: () => void,
   ) {
     const work = channelWork(this.o, at.hostId)
@@ -413,19 +407,12 @@ export class ChannelService {
         this.show(run, result.blockedOn ? 'waiting' : 'running')
         continue
       }
-      if (result.status === 'done' || result.status === 'refused') settled?.()
-      // A report can be merged into one turn with other queued messages.
-      if (result.status !== 'done' || (result.shared && !news)) throw new Error()
+      if (result.status !== 'done') throw new Error()
+      settled?.()
       if (result.outcome !== 'success') throw new ChannelError('The run was canceled or failed. Check the run history.')
-      if ('sessions' in work) {
-        if (!result.answer?.trim()) throw new Error()
-        return { answer: result.answer.slice(0, 24000), shortened: result.answer.length > 24000 }
-      }
-      const { entries } = await work.readAgent({ id: at.sessionId, limit: 80 })
-      if (this.stopped) return undefined
-      const said = answerTo(entries, marker)
-      if (!said) throw new Error()
-      return said
+
+      if (!result.answer?.trim()) throw new Error()
+      return { answer: result.answer.slice(0, 24000), shortened: result.answer.length > 24000 }
     }
     return undefined
   }
@@ -454,21 +441,15 @@ export class ChannelService {
     const phase = news ? 'review' : 'worker'
     const state = !news && workers.some((w) => w.asks) ? 'waiting' : 'running'
     if (!same || run.phase !== phase || run.state !== state) {
-      if (!same) this.showWork(run, workers)
       Object.assign(run, { workers, phase, state })
       this.save()
       queueMicrotask(() => this.pump())
     }
     return { news }
   }
-  /** Lets the bot see a new worker's result. If this fails, the bot asks the user for approval. */
-  private showWork(run: ChannelRun, workers: ChannelWorker[]) {
-    const refs = workers.flatMap(({ hostId, worktreeId }) => (worktreeId ? [{ hostId, worktreeId }] : []))
-    void this.o.homes?.reach({ id: run.memberId }, refs).catch(() => undefined)
-  }
   /** Posts the bot's answer to a worker report in the thread. */
   private async hearNews(run: ChannelRun, msg: ChannelMessage, m: Member, session: ChannelSession, t: SavedTask) {
-    const said = await this.turn(run, session, t.news!.requestId, `작업: ${t.id} `, true)
+    const said = await this.turn(run, session, t.news!.requestId)
     if (!said) return
     // Reports merged into one turn share one answer.
     const last = this.data.messages.findLast((x) => x.runId === run.id)

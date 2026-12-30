@@ -141,6 +141,7 @@ export const settingsProjects = {
   'settings.cleanupIgnored':
     'This excludes finished bot workspaces, node_modules and build output. Deleted .env files cannot be recovered.',
   'settings.cleanupDays': 'Days since last activity',
+  'settings.cleanupArchiveCount': '{n} will be hidden from the list. Their folders and branches will stay on disk.',
   'settings.cleanupCount': '{n} workspaces would be deleted and {kept} kept.',
   'settings.cleanupSchedule':
     'Rules apply to scheduled cleanup. Results may change with activity and project overrides.',
@@ -156,12 +157,13 @@ export const settingsProjects = {
   'settings.invalidGitModel': 'Enter a model ID starting with a letter or number.',
   'settings.gitDefaults': 'Device Git action defaults',
   'settings.gitDefaultsHelp':
-    'View the five repair and review actions reported by this device. Change device defaults in Orca.',
+    'View the five repair and review actions reported by this device. Change device defaults in Pitter.',
   'settings.gitNotReported': 'Not reported by this device',
   'settings.openProjectActions': 'Open project Git action settings',
   'settings.gitAction': 'AI settings by Git action',
   'settings.pickAction': 'Choose an action',
-  'settings.actionHelp': 'Orca applies these settings to this project. Unspecified options follow the device settings.',
+  'settings.actionHelp':
+    'Pitter applies these settings to this project. Unspecified options follow the device settings.',
   'settings.commitMessage': 'Generate commit message',
   'settings.pullRequest': 'Generate pull request details',
   'settings.branchName': 'Generate branch name',
@@ -172,12 +174,12 @@ export const settingsProjects = {
   'settings.resolveComments': 'Resolve review comments',
   'settings.globalAction': 'Use device settings',
   'settings.autoAction': 'Choose automatically',
-  'settings.boundAction': 'Use Orca to change agents with bound models or permissions and structured arguments.',
+  'settings.boundAction': 'Use Pitter to change agents with bound models or permissions and structured arguments.',
   'settings.actionSurface': 'Launch in',
   'settings.useActionTemplate': 'Override the prompt for this project',
   'settings.actionTemplate': 'Action prompt',
   'settings.variableHint':
-    'Select a variable to insert it at the cursor. The first variable includes the built-in Orca prompt.',
+    'Select a variable to insert it at the cursor. The first variable includes the built-in Pitter prompt.',
   'settings.actionArguments': 'Agent arguments',
   'settings.noArguments': 'Run without arguments',
   'settings.customArguments': 'Custom arguments',
@@ -196,7 +198,7 @@ export const settingsProjects = {
   'settings.reviewOn': 'On',
   'settings.reviewOff': 'Off',
   'settings.browserProfileId': 'Project browser profile',
-  'settings.profileScope': 'Applies to new Orca browser tabs in this project.',
+  'settings.profileScope': 'Applies to new Pitter browser tabs in this project.',
   'settings.profileUnavailable': 'Profile unavailable on this device.',
   'settings.cleanupScope': 'Rule scope',
   'settings.cleanupGlobal': 'Device defaults',
@@ -232,7 +234,7 @@ export const settingsProjects = {
   'settings.cleanupWaiting': 'Waiting for the device…',
   'settings.launch': 'Agent launch',
   'settings.launchScope':
-    'Pitter saves the cache timer and launch surfaces for new tabs. Other settings are saved in Orca on the selected device.',
+    'The cache timer and launch surfaces apply to new tabs. Other settings are saved on the selected device.',
   'settings.agentDefaultSurface': 'Default surface for new tabs',
   'settings.nativeChatProviders': 'Agent launch surface',
   'settings.surfaceHint':
@@ -264,7 +266,7 @@ export const settingsProjects = {
   'settings.confirmLaunch':
     'Apply “{label}” on this device? Commands and variables can change what runs. Full access may allow commands without approval.',
   'settings.launchFailed':
-    'Could not verify launch settings. Reload to check whether Orca applied or normalized the changes.',
+    'Could not verify launch settings. Reload to check whether Pitter applied or normalized the changes.',
   'settings.launchSaved': 'Launch settings saved.',
   'settings.invalidLaunch':
     'Check the input. Use letters, digits and underscores for variable names and do not start with a digit.',

@@ -1,6 +1,5 @@
 import { useLineReader } from './composer-draft-read.js'
 import { usePaneViewing } from '../api/use-viewing.js'
-import { isOrcaTerminal } from '../api/terminal-id.js'
 import { useWebLink } from '../browser/link-context.js'
 import { baseFont } from './PaneActions.js'
 import { usePanePreferences, terminalOptions, attachPreferences } from './pane-preferences.js'
@@ -293,7 +292,7 @@ function attachTerminal({
     allowProposedApi: true,
     macOptionClickForcesSelection: true,
     // Pitter answers queries for daemon and SSH terminals, and does not know this method yet.
-    vtExtensions: { colorSchemeQuery: false, kittyKeyboard: !mobile && isOrcaTerminal(terminalId) },
+    vtExtensions: { colorSchemeQuery: false, kittyKeyboard: false },
     ...(!mobile ? { scrollbar: { width: 7 } } : {}),
     theme: renderTheme(el, optionsRef.current.palette),
   })

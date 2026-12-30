@@ -1,6 +1,5 @@
 import { realpath } from 'node:fs'
 import { promisify } from 'node:util'
-import { OrcaRpcError, UnexpectedOrcaResponse, type OpenAgent } from '../orca/client.js'
 import {
   CLI_SESSION_STATUSES,
   type CliHere,
@@ -13,7 +12,7 @@ import {
 } from '@pitter/protocol'
 import type { CliCaller } from './cli-caller.js'
 import { contains, depthBelow } from './cli-paths.js'
-import type { HostsService } from '../hosts/hosts-service.js'
+import type { HostsService, OpenAgent } from '../hosts/hosts-service.js'
 import { LookupError } from '../shared/errors.js'
 import { type At } from './cli-caller.js'
 
@@ -95,9 +94,7 @@ export class CliLookup {
     if (!mine.length)
       throw new LookupError(
         404,
-        caller.local
-          ? 'orca on this computer is not connected to Pitter.'
-          : 'This device is not registered with Pitter.',
+        caller.local ? 'Open Pitter on this computer and try again.' : 'This device is not registered with Pitter.',
       )
     const { rows, hosts } = await this.readAll(mine, (h) => this.worktreesOf(h))
     const all = await Promise.all(
@@ -112,7 +109,7 @@ export class CliLookup {
     const longest = Math.max(...around.map((w) => w.root.length))
     const deepest = around.filter((w) => w.root.length === longest)
     const found = deepest.map((w) => w.worktree)
-    // orca hides some worktrees from the list. When called inside one, do not answer with the outer worktree as the current location.
+    // When called inside an unlisted worktree, do not answer with the outer worktree as the current location.
     const top = deepest[0]
     const unlisted =
       top && here.linked !== undefined && depthBelow(here.linked, here.real) < depthBelow(top.root, top.inside)
@@ -128,8 +125,8 @@ export class CliLookup {
       throw new LookupError(
         404,
         unlisted
-          ? `The worktree of the current folder is not in orca's list (it may be hidden): ${unlisted}`
-          : 'The current folder is not a worktree managed by orca.',
+          ? `Open this folder in Pitter and try again: ${unlisted}`
+          : 'Open the current folder in Pitter and try again.',
       )
     }
     if (found.length > 1)
@@ -288,9 +285,6 @@ export class CliLookup {
   private why(h: HostSummary, e: unknown): string {
     this.log(`lookup failed: ${h.id.slice(0, 8)}: ${e instanceof Error ? e.constructor.name : typeof e}`)
     if (e instanceof Timeout) return `Did not answer within ${this.timeoutMs / 1000} seconds.`
-    if (e instanceof OrcaRpcError && e.code === 'method_not_found')
-      return 'orca does not know this lookup. Update orca on that device.'
-    if (e instanceof OrcaRpcError || e instanceof UnexpectedOrcaResponse) return e.message
     return 'Could not be read.'
   }
 }
@@ -301,11 +295,11 @@ const detail = (h: HostSummary, a: OpenAgent): CliSessionDetail => ({
   id: a.sessionId,
   kind: a.kind,
   agent: a.agent,
-  status: a.status,
+  status: a.status === 'unknown' ? 'attention' : a.status,
   repo: a.repo,
   workspace: a.workspace,
   worktreeId: a.worktreeId,
   title: a.title,
   updatedAt: a.updatedAt,
-  lastMessage: a.lastMessage,
+  lastMessage: a.lastMessage ?? null,
 })

@@ -1,23 +1,24 @@
-import { OrcaRpcError, type ComputerTarget, type OrcaApp, type OrcaComputerState } from '../src/orca/client.js'
+import type { WindowTarget, RunningApp, WindowState, NativeControl } from '../src/computer/local-computer.js'
 import type { ComputerAction } from '@pitter/protocol'
 import { vi } from 'vitest'
 import type { CliCaller } from '../src/callers/cli-caller.js'
+import type { ReviewAction } from '../src/computer/computer-approval.js'
 import type { ComputerGuard } from '../src/computer/computer-permissions.js'
 import { ComputerControl } from '../src/computer/computer-control.js'
 import { ComputerLinks } from '../src/computer/computer-links.js'
-import type { OrcaDeps } from '../src/orca/orca-deps.js'
 import { cleanup, rig } from './cli-fixture.js'
 
-export const app = (id: string, pid: number, name = id.split('.').at(-1)!): OrcaApp => ({ id, pid, name })
+export const app = (id: string, pid: number, name = id.split('.').at(-1)!): RunningApp => ({ id, pid, name })
 export const TREE = '0 window Table\n\t1 button Save\n\t2 text area secret text'
 
 /** Two Macs and fake apps that can be controlled. Chats s1 and s2 are on mac, s3 is on mini. */
 export async function control(
   over: {
     dataDir?: string
+    platform?: 'win32' | 'darwin'
     guard?: ComputerGuard
     approveAction?: boolean
-    platform?: string
+    approvals?: ReviewAction
     confirm?: (action: 'stop' | 'resume') => Promise<boolean>
   } = {},
 ) {
@@ -26,13 +27,14 @@ export async function control(
     stop: () => {},
     apps: [app('com.apple.Numbers', 10), app('com.apple.mail', 11), app('com.apple.Terminal', 12)],
     /** The app that appears in the response. Without it, it is looked up by pid. */
-    answers: undefined as OrcaApp | undefined,
+    answers: undefined as RunningApp | undefined,
     tree: TREE,
+    disabled: [] as number[],
     window: 1,
-    sent: [] as { host: string; target: ComputerTarget; action: ComputerAction }[],
-    reads: [] as ComputerTarget[],
+    sent: [] as { host: string; target: WindowTarget; action: ComputerAction }[],
+    reads: [] as WindowTarget[],
     launched: [] as string[],
-    launch: undefined as OrcaApp | undefined,
+    launch: undefined as RunningApp | undefined,
     /** What happens just before sending. */
     before: undefined as (() => Promise<void>) | undefined,
     act: undefined as (() => Promise<object | void>) | undefined,
@@ -41,59 +43,49 @@ export async function control(
     told: [] as { to: string; text: string }[],
   }
   const byPid = (t: string) => world.answers ?? world.apps.find((a) => `pid:${a.pid}` === t)!
-  const state = (t: string): OrcaComputerState => ({
+  const state = (t: string): WindowState => ({
     app: byPid(t),
-    window: { id: world.window, title: 'secret title', width: 800, height: 600 },
+    window: { id: world.window, title: 'secret title', width: 800, height: 600, main: true, minimized: false },
     treeText: world.tree,
-    disabled: [],
+    disabled: world.disabled,
     partial: false,
     shot: null,
   })
-  const nameOf = (conn: unknown) => ((conn as { endpoint: string }).endpoint.endsWith('0') ? 'mac' : 'mini')
-  const t = await rig([{ name: 'mac', local: true }, { name: 'mini' }], undefined, {
-    pairFromCode: async (code) =>
-      ({
-        connection: { endpoint: `ws://x/${code.at(-1)}`, hostPublicKeyB64: `k${code.at(-1)}`, pairedDeviceId: 'd' },
-        status: {},
-      }) as never,
-    localControlPairing: async () => ({ code: 'orca://pair?0', deviceId: 'd' }),
-    computer: {
-      info: async () => ({ platform: over.platform ?? 'darwin', missing: [], locked: false }),
-      apps: async () => world.apps,
-      tellsDisabled: async () => true,
-      windows: async (_c: unknown, a: string) => ({
-        app: byPid(a),
-        windows: [{ id: 1, title: 'secret title', width: 800, height: 600, main: true, minimized: false }],
-      }),
-      read: async (_c: unknown, target: ComputerTarget) => {
-        world.reads.push(target)
-        await world.read?.()
-        return state(target.app)
-      },
-      act: async (c: unknown, target: ComputerTarget, action: ComputerAction, ready: () => void) => {
-        await world.before?.()
-        ready()
-        world.sent.push({ host: nameOf(c), target, action })
-        const more = await world.act?.()
-        return { state: state(target.app), verified: true, front: target.front === true, ...more }
-      },
-      launch: async (_c: unknown, a: string) => {
-        world.launched.push(a)
-        const made = world.launch ?? app(a, 50)
-        world.apps = [...world.apps, made]
-        return { app: made, launched: true, front: false }
-      },
-    } as OrcaDeps['computer'],
-  })
+  const t = await rig([{ name: 'mac', local: true }, { name: 'mini' }])
+  const computer: NativeControl = {
+    info: async () => ({ platform: over.platform ?? 'darwin', missing: [], locked: false }),
+    apps: async () => world.apps,
+    windows: async (_c: unknown, a: string) => ({
+      app: byPid(a),
+      windows: [{ id: 1, title: 'secret title', width: 800, height: 600, main: true, minimized: false }],
+    }),
+    read: async (_c: unknown, target: WindowTarget) => {
+      world.reads.push(target)
+      await world.read?.()
+      return state(target.app)
+    },
+    act: async (_c: unknown, target: WindowTarget, action: ComputerAction, ready: () => void) => {
+      await world.before?.()
+      ready()
+      world.sent.push({ host: 'mac', target, action })
+      const more = await world.act?.()
+      return { state: state(target.app), verified: true, front: target.front === true, ...more }
+    },
+    launch: async (_c: unknown, a: string) => {
+      world.launched.push(a)
+      const made = world.launch ?? app(a, 50)
+      world.apps = [...world.apps, made]
+      return { app: made, launched: true, front: false }
+    },
+  }
   const [mac, mini] = t.ids as [string, string]
   const hostName = (id: string) => (id === mac ? 'mac' : 'mini')
-  const links = new ComputerLinks(t.store, t.hosts, t.deps, (l) => t.logs.push(l))
+  const links = new ComputerLinks(t.store, t.hosts, (l) => t.logs.push(l), computer)
   await links.enable(mac)
-  await links.enable(mini, 'orca://pair?1')
   const make = () => {
     const c = new ComputerControl({
       ...(over.dataDir ? { dataDir: over.dataDir } : {}),
-      approvals: { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
+      approvals: over.approvals ?? { wait: async () => (over.approveAction === false ? 'denied' : 'approved') },
       links,
       guard: over.guard ?? {
         ...(over.confirm ? { confirm: over.confirm } : {}),
@@ -104,9 +96,9 @@ export async function control(
         },
       },
       lookup: t.lookup,
-      computer: t.deps.computer,
+      computer,
       root: async (_h, me) => {
-        if (me === 'nobody') throw new OrcaRpcError('agent.show', 'agent_unknown', 'x')
+        if (me === 'nobody') throw new Error('Chat closed')
         return me.replace(/-cleared$/, '')
       },
       chats: {

@@ -33,12 +33,20 @@ export class AssistantStore {
         adapter TEXT NOT NULL, task TEXT NOT NULL, id TEXT NOT NULL, expires INTEGER,
         answered INTEGER, PRIMARY KEY(adapter, task, id)
       );
+      CREATE TABLE IF NOT EXISTS external_reads(
+        digest BLOB PRIMARY KEY, expires INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS expired_reads ON external_reads(expires);
       CREATE INDEX IF NOT EXISTS pending_tasks ON external_tasks(adapter, active);
       CREATE INDEX IF NOT EXISTS pending_events ON external_events(adapter, delivered, cursor);
     `)
     db.prepare('INSERT OR IGNORE INTO external_assistants(adapter,scope) VALUES(?,?)').run(id, scope)
     if (db.prepare('SELECT scope FROM external_assistants WHERE adapter=?').get(id)?.scope !== scope)
       throw new Error('Use a different adapter ID for this target.')
+  }
+  claimRead(digest: Buffer, expires: number, now: number) {
+    this.db.prepare('DELETE FROM external_reads WHERE expires<?').run(now)
+    return this.db.prepare('INSERT OR IGNORE INTO external_reads VALUES(?,?)').run(digest, expires).changes === 1
   }
   reserve(q: TaskRequest) {
     return (
@@ -101,5 +109,10 @@ export class AssistantStore {
         )
         .run(now, this.id, task, question, now).changes === 1
     )
+  }
+  release(task: string, question: string) {
+    this.db
+      .prepare('UPDATE external_questions SET answered=NULL WHERE adapter=? AND task=? AND id=?')
+      .run(this.id, task, question)
   }
 }

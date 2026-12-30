@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { RemoteAccess } from '../src/remote/remote.js'
+import { RemoteAccess, watchDevices } from '../src/remote/remote.js'
 import { openStore } from '../src/storage/store.js'
 
 const make = () => {
@@ -72,12 +72,46 @@ test('an unused ticket expires after 45 seconds', () => {
 test('legacy registration binds on first proof and expires after 30 days without activity', () => {
   const { remote, store } = make()
   const { token } = remote.claim(remote.createCode().code, 'legacy')
-  vi.setSystemTime(Date.now() + 40 * 86400000)
+  vi.setSystemTime(Date.now() + 30 * 86400000 - 1)
   expect(remote.verify(token, 'key')).toBeDefined()
   const reopened = new RemoteAccess(store)
   expect(reopened.verify(token)).toBeUndefined()
   expect(reopened.verify(token, 'other')).toBeUndefined()
   vi.setSystemTime(Date.now() + 30 * 86400000)
   expect(reopened.verify(token, 'key')).toBeUndefined()
+  store.close()
+})
+
+test('an inactive legacy registration expires before binding and leaves other devices alone', () => {
+  const { remote, store } = make()
+  const stale = remote.claim(remote.createCode().code, 'stale')
+  const active = remote.claim(remote.createCode().code, 'active')
+  const revoked = vi.fn()
+  remote.on('revoked', revoked)
+  store.touchDevice(active.device.id, Date.now() + 86400000)
+  vi.advanceTimersByTime(30 * 86400000)
+  expect(remote.verify(stale.token, 'first')).toBeUndefined()
+  expect(remote.verify(stale.token, 'second')).toBeUndefined()
+  expect(revoked).toHaveBeenCalledExactlyOnceWith(stale.device.id)
+  expect(remote.verify(active.token, 'first')?.id).toBe(active.device.id)
+  expect(remote.verify(active.token, 'second')).toBeUndefined()
+  store.close()
+})
+
+test('claim and revoke update local sockets without exposing the list to phones', () => {
+  const { remote, store } = make()
+  const local = vi.fn()
+  const phone = vi.fn()
+  const stopLocal = watchDevices(remote, false, local)
+  const stopPhone = watchDevices(remote, true, phone)
+  const { device } = remote.claim(remote.createCode().code, 'Phone')
+  expect(local).toHaveBeenCalledWith({ v: 1, type: 'devices.changed', devices: remote.list() })
+  expect(phone).toHaveBeenCalledWith({ v: 1, type: 'devices.changed', devices: [] })
+  stopPhone()
+  remote.revoke(device.id)
+  expect(local).toHaveBeenLastCalledWith({ v: 1, type: 'devices.changed', devices: [] })
+  expect(phone).toHaveBeenCalledOnce()
+  stopLocal()
+  expect(remote.listenerCount('changed')).toBe(0)
   store.close()
 })

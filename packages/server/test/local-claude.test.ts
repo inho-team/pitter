@@ -27,6 +27,13 @@ if (args[0] === '--version') {
     } else if (value.type==='user') {
       const text = value.message.content.at(-1).text
       emit({type:'system',subtype:'init',permissionMode:'default',session_id:text==='stale'?'another':session_id})
+      if (text==='question')return emit({type:'control_request',request_id:'pick',request:{subtype:'can_use_tool',
+        tool_name:'AskUserQuestion',input:{questions:[{header:'Plan',question:'Which?',options:[{label:'First'},{label:'Next'}],multiSelect:false}]}}})
+      if (text==='limited') {
+        emit({type:'rate_limit_event',session_id,rate_limit_info:{rateLimitType:'five_hour',utilization:1,resetsAt:2000000000}})
+        emit({type:'assistant',error:'rate_limit',session_id,message:{id:'msg',content:[]}})
+        return emit({type:'result',session_id,subtype:'success',is_error:true})
+      }
       if (text==='crash') process.exit(1)
       emit({type:'control_request',request_id:'ask',request:{subtype:'can_use_tool',input:{file_path:'demo'},tool_name:text==='other'?'Bash':'Write'}})
     } else {
@@ -35,6 +42,7 @@ if (args[0] === '--version') {
       emit(delta)
       emit(delta)
       emit({type:'assistant',session_id,message:{id:'msg',content:[{type:'text',text:'ok'}]}})
+      emit({type:'rate_limit_event',session_id,rate_limit_info:{rateLimitType:'seven_day',utilization:0.84,resetsAt:2000000000}})
       emit({type:'result',session_id,subtype:'success',is_error:false,usage:{input_tokens:4,output_tokens:2}})
     }
   })
@@ -62,6 +70,7 @@ function setup(text = 'hello') {
     started: vi.fn(),
     item: vi.fn(),
     approve: vi.fn(async () => 'decline'),
+    quota: vi.fn(),
     usage: vi.fn(),
     signal: controller.signal,
   } satisfies ProviderTurn
@@ -74,6 +83,25 @@ function setup(text = 'hello') {
 }
 
 describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
+  it('returns answers to AskUserQuestion without approving a file operation', async () => {
+    const { turn, provider, received } = setup('question')
+    const question = vi.fn(async () => [{ questionId: '0', optionIds: ['1'] }])
+    await provider.run({ ...turn, question })
+    expect(question).toHaveBeenCalledWith('pick', [expect.objectContaining({ text: 'Which?' })])
+    expect(received().at(-1)).toMatchObject({
+      type: 'control_response',
+      response: {
+        request_id: 'pick',
+        response: { behavior: 'allow', updatedInput: { answers: { 'Which?': 'Next' } } },
+      },
+    })
+    expect(turn.approve).not.toHaveBeenCalled()
+  })
+  it('reports a structured limit error with the provider reset window', async () => {
+    const { provider, turn } = setup('limited')
+    await expect(provider.run(turn)).rejects.toThrow('usage limit')
+    expect(turn.quota).toHaveBeenCalledWith([{ kind: 'session', usedPercent: 100, resetsAt: 2000000000000 }])
+  })
   it('requires credentials and a qualified executable', async () => {
     expect(await setup().provider.available()).toBe(false)
     expect(await claudeProvider(process.execPath).available()).toBe(false)
@@ -103,6 +131,7 @@ describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
       ['msg:0', 1, 'o'],
       ['msg:0', 2, 'ok'],
     ])
+    expect(turn.quota).toHaveBeenCalledWith([{ kind: 'weekly', usedPercent: 84, resetsAt: 2000000000000 }])
     expect(turn.usage).toHaveBeenCalledWith({ input: 4, output: 2 })
     turn.approve.mockResolvedValue('accept')
     await provider.run({ ...turn, providerId: id })
@@ -131,4 +160,13 @@ describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
     await expect(provider.run(turn)).rejects.toMatchObject({ name: 'AbortError' })
     expect(received().at(-1).type).toBe('user')
   })
+})
+
+it.skipIf(process.platform === 'win32')('limits Claude to the chat MCP endpoints', async () => {
+  const { provider, turn, received } = setup()
+  const url = 'http://127.0.0.1:1234/demo'
+  await provider.run({ ...turn, mcpServers: [{ name: 'docs', url }] })
+  const args = received()[0]
+  expect(args).toContain('--strict-mcp-config')
+  expect(JSON.parse(args[args.indexOf('--mcp-config') + 1])).toEqual({ mcpServers: { docs: { type: 'http', url } } })
 })

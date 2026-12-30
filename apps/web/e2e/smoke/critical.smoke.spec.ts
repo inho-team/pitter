@@ -6,44 +6,45 @@ test('a new session streams a reply and returns to idle', async ({ page, app }) 
   const box = await openChat(page, app)
   await box.fill('hello')
   await box.press('Enter')
-  await expect.poll(() => app.fake.agentStreams.length).toBeGreaterThan(0)
-  const stream = app.fake.agentStreams.at(-1)!
-  expect(app.fake.agentCalls.find((c) => c.method === 'create')?.args).toEqual(
-    expect.arrayContaining([expect.objectContaining({ text: 'hello' })]),
-  )
-  stream.sink.onPage({ fence: 1, working: true, items: [{ id: 'q', revision: 0, kind: 'user', text: 'hello' }] })
+  await expect.poll(() => app.requests).toEqual(['hello'])
   await expect(page.getByRole('button', { name: 'Stop Claude Code', exact: true })).toBeVisible()
-  stream.sink.onBatch({
-    items: [{ id: 'a', revision: 0, kind: 'assistant', text: 'Smoke response' }],
-    removed: [],
-    working: false,
-  })
+  app.respond()
   await expect(page.locator('[data-item="answer"]')).toContainText('Smoke response')
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
 })
 
 test('voice inserts at the caret and cancellation leaves the draft intact', async ({ page, app }) => {
+  const calls: string[] = []
+  await page.route(/\/api\/v1\/hosts\/[^/]+\/speech(?:[/?]|$)/, (route) => {
+    const op = new URL(route.request().url()).pathname.split('/speech')[1]
+    if (op) calls.push(op)
+    return route.fulfill({
+      json: !op
+        ? {
+            enabled: true,
+            modelId: 'tiny',
+            models: [{ id: 'tiny', label: 'Tiny', where: 'device', recommended: false, state: 'ready' }],
+          }
+        : op === '/finish'
+          ? { text: 'hello there' }
+          : { ok: true },
+    })
+  })
   const box = await openChat(page, app)
   await box.fill('before  after')
   await box.evaluate((node) => (node as HTMLTextAreaElement).setSelectionRange(7, 7))
   const composer = page.locator('[data-composer]')
   const mic = composer.getByRole('button', { name: 'Voice input', exact: true })
   await mic.click()
-  await expect.poll(() => app.fake.agentCalls.filter((c) => c.method === 'speech.chunk').length).toBeGreaterThan(0)
+  await expect.poll(() => calls.filter((op) => op === '/chunk').length).toBeGreaterThan(0)
   await composer.getByRole('button', { name: 'Finish voice input' }).click()
   await expect(box).toHaveValue('before hello there after')
   await mic.click()
-  await expect.poll(() => app.fake.agentCalls.filter((c) => c.method === 'speech.start').length).toBe(2)
+  await expect.poll(() => calls.filter((op) => op === '/start').length).toBe(2)
   await composer.getByRole('button', { name: 'Cancel voice input' }).click()
   await expect(box).toHaveValue('before hello there after')
-  await expect
-    .poll(() =>
-      app.fake.agentCalls
-        .map((c) => c.method)
-        .filter((m) => ['speech.start', 'speech.finish', 'speech.cancel'].includes(m)),
-    )
-    .toEqual(['speech.start', 'speech.finish', 'speech.start', 'speech.cancel'])
-  expect(app.fake.agentCalls.some((c) => ['send', 'create'].includes(c.method))).toBe(false)
+  await expect.poll(() => calls.filter((op) => op !== '/chunk')).toEqual(['/start', '/finish', '/start', '/cancel'])
+  expect(app.requests).toHaveLength(0)
 })
 
 test('mail blocks tracking until requested', async ({ page, app }) => {
@@ -100,92 +101,48 @@ test('a paired phone keeps its cookie until revocation closes the socket', async
 })
 
 test('approval resolves across desktop and phone widths and rejects replay', async ({ page, app }) => {
+  let original: Record<string, unknown> | undefined
+  page.on('websocket', (ws) =>
+    ws.on('framesent', ({ payload }) => {
+      if (typeof payload === 'string' && payload.includes('"agent.approve"')) original = JSON.parse(payload)
+    }),
+  )
   const box = await openChat(page, app)
-  await box.fill('approval')
+  await box.fill('Smoke approval')
   await box.press('Enter')
-  await expect.poll(() => app.fake.agentStreams.length).toBeGreaterThan(0)
-  const stream = app.fake.agentStreams.at(-1)!
-  const review = page.getByText(/Review skills, templates and bot instructions/)
-  await expect(review).toBeVisible()
-  const status = app.fake.statusSubs[0]!
-  status.sink.onSnapshot([
-    {
-      hostId: status.hostId,
-      sessionId: stream.sessionId,
-      agent: 'claude',
-      worktreeId: 'wt-1',
-      title: 'Smoke approval',
-      updatedAt: Date.now(),
-      status: 'attention',
-    },
-  ])
-  const approval = { title: 'Review smoke change', options: [{ id: 'ok', label: 'Allow', intent: 'allow' }] }
-  const pending = () =>
-    app.fake.agentStreams.at(-1)!.sink.onPage({
-      items: [{ id: 'approval', revision: 1, kind: 'approval', approval: { ...approval, state: 'pending' } }],
-      fence: 1,
-      working: true,
-    })
-  pending()
-  const card = page.getByRole('group', { name: approval.title })
+  const card = page.getByRole('group', { name: 'Review smoke change' })
   await expect(card.getByRole('button', { name: 'Allow' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(review).toBeHidden()
   await page.getByRole('button', { name: 'Spaces' }).click()
   await page
     .locator('section')
     .filter({ has: page.getByText('Needs you · 1', { exact: true }) })
     .getByRole('button', { name: /Smoke approval/ })
     .click()
-  await expect.poll(() => app.fake.agentStreams.filter((s) => !s.closed).length).toBeGreaterThan(0)
-  pending()
   await expect(card).toHaveAttribute('data-mobile', 'true')
   await card.getByRole('button', { name: 'Allow' }).click()
-  const called = () => app.fake.agentCalls.filter((c) => c.method === 'approve')
-  await expect.poll(() => called().length).toBe(1)
-  app.fake.agentStreams.at(-1)!.sink.onBatch({
-    items: [
-      { id: 'approval', revision: 2, kind: 'approval', approval: { ...approval, state: 'resolved', selected: 'ok' } },
-    ],
-    removed: [],
-    working: false,
-  })
+  await expect.poll(() => app.decisions).toEqual(['ok'])
   await expect(card.locator('.approval-answer')).toContainText('Allow')
-  const hostId = app.fake.statusSubs[0]!.hostId
-  const reply = await page.evaluate(
-    async ({ hostId, sessionId }) => {
-      const { ticket } = await (
-        await fetch('/api/v1/ws-ticket', {
-          method: 'POST',
-          headers: { authorization: 'Bearer ' + window.pitter!.sessionToken },
-        })
-      ).json()
-      const ws = new WebSocket('ws://' + location.host + '/api/v1/ws?ticket=' + ticket)
-      return new Promise<string>((resolve) => {
-        ws.onopen = () =>
-          ws.send(
-            JSON.stringify({
-              v: 1,
-              type: 'agent.approve',
-              hostId,
-              sessionId,
-              itemId: 'approval',
-              revision: 1,
-              optionId: 'ok',
-              reqId: 'replay',
-            }),
-          )
-        ws.onmessage = (e) => {
-          const data = JSON.parse(e.data)
-          if (data.reqId === 'replay') {
-            ws.close()
-            resolve(data.code)
-          }
-        }
+  expect(original).toBeDefined()
+  const reply = await page.evaluate(async (original) => {
+    const { ticket } = await (
+      await fetch('/api/v1/ws-ticket', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + window.pitter!.sessionToken },
       })
-    },
-    { hostId, sessionId: stream.sessionId },
-  )
+    ).json()
+    const ws = new WebSocket('ws://' + location.host + '/api/v1/ws?ticket=' + ticket)
+    return new Promise<string>((resolve) => {
+      ws.onopen = () => ws.send(JSON.stringify({ ...original, reqId: 'replay' }))
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data)
+        if (data.reqId === 'replay') {
+          ws.close()
+          resolve(data.code)
+        }
+      }
+    })
+  }, original)
   expect(reply).toBe('request_gone')
-  expect(called()).toHaveLength(1)
+  expect(app.decisions).toHaveLength(1)
 })

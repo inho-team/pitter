@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { E2E_URL } from './real-env.js'
 
-// A real server and the orca on a conformance test device. Usage is only read (values differ per account, so they are not checked).
+// A Pitter server with a temporary local project. Usage is only read (values differ per account, so they are not checked).
 test.skip(!process.env.PITTER_E2E_HOST, 'Skipped without PITTER_E2E_HOST')
 
 test('status bar shows usage chips and Connected AI groups the connected device', async ({ page }) => {
   await page.goto(E2E_URL)
+  test.skip(process.env.PITTER_E2E_AGENT !== '1', 'Usage requires a signed-in provider.')
   const chip = page.getByRole('button', { name: /^(Claude Code|Codex|Antigravity) · / }).first()
   await expect(chip).toBeVisible({ timeout: 30_000 })
   await chip.click()

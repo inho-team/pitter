@@ -35,6 +35,8 @@ The default timeout is 60 seconds and the longest is 600. Keep it below the time
 
 Copy the whole worktree ID from `pitter worktree list` and quote it. The worktree must already exist; the `pitter-team` guide can make a new one for a task. The agent opens as a chat with that device's default model.
 
+Use `--agent agy` for Antigravity on a device where it is installed.
+
 ```bash
 pitter session start --agent claude --worktree "r1::/path/to/worktree" --body-file /path/to/body.md
 ```
@@ -74,7 +76,7 @@ Exit code 0 means that Pitter saw the result: `Stopped`, `No turn to stop`, `Cha
 
 Lines that start with `!` say what was left: a question that waited for a person, messages in line, or background work that still runs or that ended with the turn. `It is unknown` means that Pitter could not find out, not that there is nothing.
 
-Pitter refuses your own session, the main chat of the user's assistant, and agents in terminals. Do not work around a refusal with Orca, a signal to a process, or another agent. Tell the user the reason.
+Pitter refuses your own session, the main chat of the user's assistant, and agents in terminals. Do not work around a refusal with a signal to a process, or another agent. Tell the user the reason.
 
 Then tell the user which session you stopped or closed, what it was doing, which changes are not committed, and every line that started with `!`. Pitter keeps a record of who did it. `pitter session show` prints it, also with the ID of a chat that is closed. If your own turn was cut off and you do not know why, look at your own session this way.
 
@@ -127,7 +129,7 @@ Exit code 1 means that the command failed or that there is no answer yet, and 2 
 - `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
 - `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
-- `only on the device itself`: from this device you may start, stop and close agents only on this device itself. Do not work around it with Orca, SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
+- `only on the device itself`: from this device you may start, stop and close agents only on this device itself. Do not work around it with SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.
 - `the body or the sender differs from the first time`: a `--retry` must repeat the first message exactly, from the same branch. Nothing was sent this time. Read the session to see whether the first one arrived.
 - Any other error: report it as it is.
 
@@ -137,10 +139,10 @@ Send up to 32 read-only queries to `pitter batch --json` on standard input or us
 
 ## Check usage on this computer
 
-Use `pitter usage report --period day --json` to see request counts, input text bytes and failures grouped by bot and project. Use `--period month` for a calendar month and `--date YYYY-MM-DD` to select an earlier UTC date. A missing bot or project means no binding was known at dispatch. A missing cost or token count means the provider did not supply a per-request reading. Do not treat it as zero.
+Use `pitter usage report --period day --json` to see request counts, input text bytes and failures grouped by bot and project. Use `--period month` for a calendar month and `--date YYYY-MM-DD` to select an earlier UTC date. A missing bot or project means no binding was known at dispatch. Do not treat a missing cost or token count as zero. The provider may not supply a reading. When provider history is off, requests still count toward the budget, but Pitter does not retain token totals.
 
 Only change a budget when the user asks. For example, `pitter usage budget --period day --estimate-cents 20 --warn-cents 400 --limit-cents 500` counts each attempt as 20 US cents, warns on reaching $4 and stops new requests above $5. Either threshold can be omitted. The user must approve every replacement or `pitter usage disable`. A setting applies to all tracked requests on this server. The current estimate applies to the entire selected period, including attempts before the change. It is a planning allowance. Provider bills can be higher or lower.
 
 Each dispatch counts before it is sent. A local agent that fails the availability check never starts and uses no allowance. A launch that fails after dispatch counts. Retrying with a new request ID counts again. Repeated delivery or completion events for the same device and request ID count once. Confirmed send errors and observed unsuccessful turns count as failures. Cancellations are separate. Unconfirmed outcomes, including accepted messages without a final receipt, stay unknown. Input bytes exclude image payloads. No prompt text or file contents are saved by these counters.
 
-The limit resets at the start of each UTC day or month. Running work continues. Local queued messages are checked at dispatch and stay paused if blocked. When blocked, wait for the reset or ask the user to approve a different limit. This covers Pitter's Orca chat starts, messages, task requests, channel bot conversations and local turns from the window, CLI or delegated workflows. Local turns count message bytes and use the project and bot when known. The token total includes only measured requests. Check `missingTokenCounts` for the number without a reading. Terminal commands, unrelated background helpers and work started outside these paths are excluded. Reports and budgets stay on this server and remain available offline.
+The limit resets at the start of each UTC day or month. Running work continues. Local queued messages are checked at dispatch and stay paused if blocked. When blocked, wait for the reset or ask the user to approve a different limit. The budget covers local turns from the Pitter window, CLI, channel bots and delegated workflows. Local turns count message bytes and use the project and bot when known. The token total includes only measured requests. Check `missingTokenCounts` for the number without a reading. Terminal commands, unrelated background helpers and work started outside these paths are excluded. Reports and budgets stay on this server and remain available offline.

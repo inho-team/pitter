@@ -27,7 +27,7 @@ export const HostSummary = z.object({
        * app_older means the daemon in this app is older than the one running, so the app has to be upgraded first.
        */
       update: z.enum(['available', 'updating', 'manual', 'app_older']).optional(),
-      /** `false` for a screen-only daemon that does not handle terminals. orca creates new terminals on that device. */
+      /** `false` for a screen-only daemon that does not handle terminals. */
       terminals: z.literal(false).optional(),
       windows: z.literal(true).optional(),
       /** State of a daemon that has the screen module. Whether it is on is shown only from the value the daemon reported. */
@@ -42,5 +42,6 @@ export const HostSummary = z.object({
 })
 export type HostSummary = z.infer<typeof HostSummary>
 
+/** Decode-only contract for released clients. No route exchanges these codes. */
 export const AddHostRequest = z.object({ name: z.string().trim().min(1).max(64), pairingCode: z.string().min(1) })
 export type AddHostRequest = z.infer<typeof AddHostRequest>

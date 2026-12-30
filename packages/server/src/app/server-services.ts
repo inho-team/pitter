@@ -1,3 +1,5 @@
+import { retireAccess } from '../storage/upgrade-owner.js'
+import { configureMcp } from '../hosts/local-mcp.js'
 import { AgentUsage } from '../hosts/agent-usage.js'
 import { resolveBotRoot } from '../channels/bot-home.js'
 import { LocalSessions } from '../agents/local-session.js'
@@ -10,7 +12,6 @@ import { createTeamRuntime } from './team-runtime.js'
 import { Peers } from '../remote/peers.js'
 import { createServerLogger, installProcessErrorLogging } from '../shared/process-errors.js'
 import { BotTools } from '../channels/bot-tools.js'
-import { join } from 'node:path'
 import { AgentStatusWatcher } from '../agents/agent-status.js'
 import { terminalAgents } from '../terminals/terminal-agents.js'
 import { DaemonLinks } from '../hosts/daemon-links.js'
@@ -21,7 +22,7 @@ import { RemoteSessions } from '../connections/remote-sessions.js'
 import { Transfers } from '../connections/transfers.js'
 import { MailService } from '../mail/mail.js'
 import { checkpointHosts } from '../git/checkpoint-hosts.js'
-import { serverAdapter } from '../orca/adapter.js'
+import { HostsService } from '../hosts/hosts-service.js'
 import { openStore } from '../storage/store.js'
 import { NotesService } from '../git/notes.js'
 import { TicketsService } from '../teams/tickets.js'
@@ -30,27 +31,29 @@ import { usageSpend } from './usage-spend.js'
 import { EngineRouter } from '../hosts/engine-router.js'
 import { type HostSummary } from '@pitter/protocol'
 import { TerminalRelay } from '../terminals/terminal-relay.js'
+import { AgentTerminals } from '../terminals/agent-terminals.js'
 import { Terminals } from '../terminals/terminals.js'
-import { LogError, LogService } from '../devices/logs.js'
+import { localLogcat } from '../devices/local-devices.js'
+import { LogService } from '../devices/logs.js'
 import { branchRecorder } from '../git/removed-branches.js'
 import { WorktreeService } from '../git/worktree-service.js'
 import { readSettings } from '../hosts/settings-routes.js'
-import { type PitterServerOptions, PITTER_CLIENT_ID } from './server-options.js'
+import { type PitterServerOptions } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
 export function createServerServices(opts: PitterServerOptions) {
   installProcessErrorLogging()
-  const deps = serverAdapter(opts, join(opts.dataDir, 'orca-client'))
-  const logs = new LogService({
-    logcat: (device, lines) => {
-      const local = hosts.summaries().find((h) => h.isLocal)
-      if (!local) throw new LogError('Not connected to orca on this computer.')
-      return deps.emulator.logcat(hosts.connection(local.id), device, lines)
-    },
-  })
+  const logs = new LogService({ logcat: localLogcat })
   const log = createServerLogger(logs, opts.log)
   const store = openStore(opts.dataDir)
+  try {
+    retireAccess(store)
+  } catch (error) {
+    store.close()
+    throw error
+  }
   const daemons = new DaemonLinks(store, log, opts.daemonFile)
-  const hosts = checkpointHosts(store, deps, log, daemons, opts.dataDir)
+  const hosts = new HostsService(store, log, undefined, daemons)
+  const checkpoint = checkpointHosts(hosts, log, opts.dataDir)
   const { teams, live } = createTeamRuntime(store, hosts, opts)
   const tickets = new TicketsService(store, teams)
   const notes = new NotesService(store)
@@ -84,13 +87,10 @@ export function createServerServices(opts: PitterServerOptions) {
   const fileServices = { opener: ssh.opener, sessions: remoteFiles, transfers }
   const mail = opts.mail && new MailService({ ...opts.mail, store, box: opts.secrets, dataDir: opts.dataDir, log })
   const terminals = new Terminals({
-    store,
-    deps,
     hosts,
     daemons,
     ssh,
-    clientId: PITTER_CLIENT_ID,
-    ...(deps.disabled && opts.daemonFile
+    ...(opts.daemonFile
       ? {
           local: {
             dataDir: opts.dataDir,
@@ -102,56 +102,58 @@ export function createServerServices(opts: PitterServerOptions) {
   })
   const worktrees = new WorktreeService(
     hosts,
-    deps,
-    terminals,
     notes,
     branchRecorder(opts.dataDir),
     store,
     () => workflows.snapshot().runs,
   )
+  hosts.cleanupRuns = () => workflows.snapshot().runs
+  hosts.onCleanupRemoved = (host, id) => notes.dropWorktree(host, id)
   const relay = new TerminalRelay({
-    deps,
-    connection: (id) => hosts.connection(id),
-    clientId: PITTER_CLIENT_ID,
     openStream: (...args) => terminals.openStream(...args),
     onStreamEnd: (hostId, why) => {
-      if (why.reason !== 'end' && !isSshHost(hostId))
-        hosts.reportFailure(hostId, why.error ?? why.reason ?? 'stream closed')
+      if (why.reason !== 'end' && !isSshHost(hostId)) log('Terminal stream disconnected.')
     },
   })
-  const sessions = deps.disabled
-    ? new LocalSessions({
-        dataDir: opts.dataDir,
-        store,
-        providers: opts.localProviders ?? [codexProvider(), claudeProvider(), antigravityProvider()],
-        resolve: (hostId, worktreeId) => {
-          const projects = hosts.localProjects(hostId)
-          if (!projects) throw new Error('Choose the project folder again.')
-          if (opts.botsDir && worktreeId.startsWith('bot::')) return resolveBotRoot(opts.botsDir, worktreeId)
-          return projects.root(worktreeId)
-        },
-      })
-    : undefined
-  if (sessions) hosts.localSessions = sessions
+  configureMcp(store, opts.secrets)
+  const sessions = new LocalSessions({
+    checkpoint,
+    providerBusy: (host, agent, id) => terminals.providerBusy(host, agent, id),
+    onQuota: (host, readings) => hosts.router?.set(host, readings),
+    dataDir: opts.dataDir,
+    store,
+    providers: opts.localProviders ?? [codexProvider(), claudeProvider(), antigravityProvider()],
+    resolve: (hostId, worktreeId) => {
+      const projects = hosts.localProjects(hostId)
+      if (!projects) throw new Error('Choose the project folder again.')
+      if (opts.botsDir && worktreeId.startsWith('bot::')) return resolveBotRoot(opts.botsDir, worktreeId)
+      return projects.root(worktreeId)
+    },
+  })
+  hosts.localSessions = sessions
+  terminals.agents = new AgentTerminals(hosts, sessions, store)
   const watcher = new AgentStatusWatcher({
-    ...(sessions ? { local: sessions } : {}),
-    deps,
-    connection: (id) => hosts.connection(id),
-    log,
-    // State from while it was disconnected is stale, so it is not shown.
+    ...(opts.firstPaint ? { firstPaint: opts.firstPaint } : {}),
+    local: sessions,
+    hidden: (s) => hosts.isHidden(s.hostId, s.worktreeId) && !teams.assistant.matches(s.hostId, s.sessionId),
     terminals: (id) => {
       const daemon = daemons.get(id)
       return daemon?.state === 'connected' ? terminalAgents(id, daemon.sessions) : []
     },
-    // The assistant's own repository is always hidden, but the assistant must be visible.
-    hidden: (s) => hosts.isHidden(s.hostId, s.worktreeId) && !teams.assistant.matches(s.hostId, s.sessionId),
   })
   daemons.on('state', (id) => watcher.refresh(id))
   daemons.on('sessions', (id) => watcher.refresh(id))
   hosts.on('hosts', (list) => watcher.sync(list))
   hosts.on('hidden', (id: string) => watcher.rehide(id))
-  const views = createAgentViews({ sessions, store, teams, deps, hosts, watcher, log, clientId: PITTER_CLIENT_ID })
-  const { agents, suggestions, asks, saved, work, chatImage } = views
+  const views = createAgentViews({
+    sessions,
+    store,
+    teams,
+    watcher,
+    log,
+    checkUsage: (h, s) => hosts.router?.check(h, s),
+  })
+  const { agents, asks, saved, work, chatImage } = views
   saved.onTicketState = (task) => {
     const ticket = task.ticket && tickets.findKey(task.ticket)
     if (!ticket) return
@@ -174,9 +176,8 @@ export function createServerServices(opts: PitterServerOptions) {
   )
   usage.ledger = new AgentUsage(store, (line) => workflows.emit('notice', line, false))
   hosts.router = usage
-  hosts.spend = usageSpend(hosts, watcher, deps, saved, teams, workflows)
+  hosts.spend = usageSpend(hosts)
   return {
-    deps,
     logs,
     log,
     store,
@@ -200,7 +201,6 @@ export function createServerServices(opts: PitterServerOptions) {
     relay,
     watcher,
     agents,
-    suggestions,
     asks,
     saved,
     work,

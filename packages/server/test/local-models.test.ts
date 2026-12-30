@@ -75,16 +75,16 @@ describe.skipIf(process.platform === 'win32')('local model catalogs', () => {
     executable(
       'agy',
       `
-      if(process.argv[2]==='--version') console.log(process.env.TEST_AGY_VERSION)
+      if(process.argv[2]==='--version') console.log(require('node:fs').readFileSync(require('node:path').join(__dirname,'version'),'utf8'))
       else if(process.argv[2]==='models') console.log('example-high\\tExample (High)')
       else process.exit(1)
     `,
     )
-    vi.stubEnv('TEST_AGY_VERSION', '1.6.4')
+    writeFileSync(join(bin, 'version'), '1.6.4')
     expect(await antigravityProvider().models?.()).toEqual([
       { id: 'example-high', label: 'Example (High)', isDefault: false, efforts: [] },
     ])
-    vi.stubEnv('TEST_AGY_VERSION', '1.6.3')
+    writeFileSync(join(bin, 'version'), '1.6.3')
     expect(await antigravityProvider().models?.()).toEqual([])
   })
 

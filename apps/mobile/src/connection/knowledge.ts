@@ -25,7 +25,7 @@ const SLOW_MS = 60_000
  */
 export function knowledge(doFetch: Fetch, c: Credentials) {
   const send = async <T>(path: string, key: string, init: Parameters<typeof call>[3] = {}): Promise<T> => {
-    const v = await call(doFetch, c.origin, `/api/v1/knowledge${path}`, { token: c.token, ...init })
+    const v = await call(doFetch, c, `/api/v1/knowledge${path}`, init)
     if (typeof v !== 'object' || v === null || !(key in v)) throw new RequestFailed('refused')
     return v as T
   }
@@ -65,7 +65,7 @@ export function knowledge(doFetch: Fetch, c: Credentials) {
       (await send<{ answers: KnowledgeAnswer[] }>(`${topicAt(topic)}/answers`, 'answers')).answers,
     cancel: async (id: string) =>
       void (await send(`/answers/${encodeURIComponent(id)}/cancel`, 'answer', { method: 'POST' })),
-    reindex: async () => void (await send('/reindex', 'ok', { method: 'POST', timeoutMs: SLOW_MS })),
+    reindex: async () => void (await send('/reindex', 'ok', { method: 'POST', timeoutMs: 10 * 60_000 })),
   }
 }
 export type Knowledge = ReturnType<typeof knowledge>
