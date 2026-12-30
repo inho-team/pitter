@@ -356,15 +356,17 @@ test.skipIf(win)('if the screen socket cannot be opened, releases the port and f
   await (await startDaemon({ dir, port, log: () => undefined })).close()
 })
 
-test('hello reports the screen state, and turning it on remotely notifies every connection', async () => {
+test('hello reports the screen state, and turning it on locally notifies every connection', async () => {
   const { put, link, setting, launcher } = await start({ hello: { screen: true, input: true } })
   const [a, b] = [await link(), await link()]
   const screens = (got: Record<string, unknown>[]) => got.filter((m) => m.type === 'screen')
   expect(a[0]).toMatchObject({ type: 'hello', screen: { enabled: false } })
   expect(a[0]).toMatchObject({ terminals: false }) // the daemon in this test is screen only
   const res = await put({ enabled: true })
-  expect(res.status).toBe(200)
-  expect(await res.json()).toEqual({ enabled: true })
+  expect(res.status).toBe(403)
+  expect(setting.get()).toBe(false)
+  expect(launcher.starts).toBe(0)
+  setting.set(true)
   expect(setting.get()).toBe(true)
   // Notified right after turning on, and once more when the app reports its permissions.
   await until(() => screens(a).length === 2 && screens(b).length === 2)
@@ -372,8 +374,8 @@ test('hello reports the screen state, and turning it on remotely notifies every 
     expect(screens(got)[0]).toEqual({ type: 'screen', screen: { enabled: true } })
     expect(screens(got)[1]).toMatchObject({ screen: { enabled: true, permission: { screen: true, input: true } } })
   }
-  // Sending the same value again also gives 200, without a notice.
-  expect((await put({ enabled: true })).status).toBe(200)
+  // A remote request cannot grant control even while sharing.
+  expect((await put({ enabled: true })).status).toBe(403)
   await new Promise((r) => setTimeout(r, 200))
   expect(screens(a)).toHaveLength(2)
   expect(launcher.starts).toBe(1)

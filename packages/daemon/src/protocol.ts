@@ -101,6 +101,8 @@ export const FromDaemon = z.discriminatedUnion('type', [
     platform: z.string(),
     /** The version running now (appId). Sent only by daemons that can be updated remotely. */
     app: z.string().optional(),
+    /** Advertised only when the daemon has a trusted Ed25519 key. */
+    signedUpdates: z.boolean().optional(),
     /** The number of the file running now (buildOf). Not sent if the file has no number. */
     build: z.number().optional(),
     /** `false` is sent only when terminals are not handled. */

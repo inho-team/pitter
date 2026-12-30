@@ -137,7 +137,8 @@ export async function keepServing(
 /** Longer than the 5 seconds spent waiting for the host's reply, shorter than the 10 seconds before the launcher kills it. */
 const CLOSE_MS = 9000
 
-export async function main(argv: string[]): Promise<void> {
+// Only a key pinned by the entry point may enable remote updates.
+export async function main(argv: string[], trustedUpdateKey?: import('node:crypto').KeyObject): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -195,7 +196,14 @@ export async function main(argv: string[]): Promise<void> {
         log,
         // The launcher starts <install folder>\\app\\<version>\\daemon.mjs.
         ...(process.send
-          ? { install: { root: dirname(dirname(here)), app: basename(here), ...(build ? { build } : {}) } }
+          ? {
+              install: {
+                root: dirname(dirname(here)),
+                app: basename(here),
+                trustedUpdateKey,
+                ...(build ? { build } : {}),
+              },
+            }
           : {}),
       })
       log(`Accepting connections on 127.0.0.1:${daemon.port}`)
