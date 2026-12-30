@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -37,6 +38,26 @@ test('closes the public address on shutdown and opens it again with the same con
   expect(t.ts.config).toEqual({})
   const again = await start({ tailscale: t.ts, dataDir: t.dataDir })
   expect((await again.call('/v1/tasks', {}, key)).status).toBe(200)
+})
+
+test.each(['switched off', 'disconnected'])('stays closed after a restart once %s', async (how) => {
+  const t = await start()
+  await t.enable()
+  const { connection, key } = await t.add()
+  const local = t.base()
+  if (how === 'disconnected') await t.ui('DELETE', `${API}/${connection.id}`)
+  else await t.enable(false)
+  await t.stop()
+  t.ts.changes.length = 0
+  const again = await start({ tailscale: t.ts, dataDir: t.dataDir, port: Number(new URL(local).port) })
+  const off = how === 'switched off'
+  expect(await again.access()).toEqual({ enabled: !off, connections: off ? [connection] : [] })
+  expect([t.ts.changes, t.ts.config]).toEqual([[], {}])
+  await expect(fetch(local)).rejects.toThrow()
+  // Opening it for another assistant does not bring a disconnected key back.
+  await again.enable()
+  await again.add('muse')
+  expect((await again.call('/v1/tasks', {}, key)).status).toBe(off ? 200 : 401)
 })
 
 test('takes back its own entry after a crash, even when the local port changed', async () => {
@@ -159,6 +180,30 @@ test('refuses a missing, wrong or disconnected key, and slows down guessing with
   await t.ui('DELETE', `${API}/${connection.id}`)
   expect((await t.call('/v1/tasks', {}, key)).status).not.toBe(200)
   expect(t.logs.join('\n')).not.toContain('pitter_key_')
+})
+
+test('counts wrong keys for each sender behind the proxy, whatever address the sender claims', async () => {
+  const t = await start()
+  await t.enable()
+  const { key } = await t.add()
+  let sender = '192.0.2.1'
+  // Like Tailscale, it replaces X-Forwarded-For with the address it saw.
+  const front = createHttpServer(async (req, res) => {
+    const { authorization = '' } = req.headers
+    const r = await fetch(t.base() + req.url, { headers: { authorization, 'x-forwarded-for': sender } })
+    res.writeHead(r.status).end(await r.text())
+  })
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r))
+  cleanup.push(() => new Promise((r) => front.close(r)))
+  const url = `http://127.0.0.1:${(front.address() as AddressInfo).port}/v1/tasks`
+  const send = async (token: string, claimed: string) =>
+    (await fetch(url, { headers: { authorization: `Bearer ${token}`, 'x-forwarded-for': claimed } })).status
+  const wrong = () => `pitter_key_${randomBytes(32).toString('base64url')}`
+  for (let i = 0; i < 20; i++) expect(await send(wrong(), `198.51.100.${i}`)).toBe(401)
+  expect(await send(wrong(), '198.51.100.99')).toBe(429)
+  expect(await send(key!, '198.51.100.99')).toBe(200)
+  sender = '192.0.2.2'
+  expect(await send(wrong(), '192.0.2.1')).toBe(401)
 })
 
 test('limits the body and explains a bad request', async () => {
