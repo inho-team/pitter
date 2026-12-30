@@ -3,7 +3,7 @@ import { redact, type Counts, type Category } from './redact.js'
 export const titleLimit = 120
 export const descriptionLimit = 12000
 export const markdownLimit = 16000
-export const reportRepository = 'inho-team/pitter'
+export const reportRepository = 'inho-team/pitter-releases'
 const base = `https://github.com/${reportRepository}/issues/new?template=bug_report.yml&title=`
 
 export function reportPreview(title: string, markdown: string) {

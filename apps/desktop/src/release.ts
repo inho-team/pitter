@@ -3,7 +3,8 @@ import { releaseText } from './update-signature.js'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 
-const updateRepository = 'inho-team/pitter'
+// Public distribution repository. It stays readable without signing in when the source repository is private.
+const updateRepository = 'inho-team/pitter-releases'
 export const releases = `https://github.com/${updateRepository}/releases`
 type Track = DesktopOptions['updateTrack']
 export const feed = `https://api.github.com/repos/${updateRepository}/releases?per_page=100`

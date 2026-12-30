@@ -18,7 +18,7 @@ test('only the confirmed, rescanned preview leaves the error screen', () => {
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Crash ghp_example' } })
   fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'See a@example.com' } })
   fireEvent.click(screen.getByText('Preview'))
-  expect(screen.getByText(/inho-team\/pitter is public/)).toBeTruthy()
+  expect(screen.getByText(/inho-team\/pitter-releases is public/)).toBeTruthy()
   expect(screen.getByText(/Tokens × 1, Emails × 1/)).toBeTruthy()
   expect(screen.queryByText(/a@example.com/)).toBeNull()
   const consent = screen.getByRole('checkbox')
@@ -34,7 +34,7 @@ test('only the confirmed, rescanned preview leaves the error screen', () => {
   fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(submit)
   const url = new URL(String(open.mock.calls[0]?.[0]))
-  expect(url.origin + url.pathname).toBe('https://github.com/inho-team/pitter/issues/new')
+  expect(url.origin + url.pathname).toBe('https://github.com/inho-team/pitter-releases/issues/new')
   expect(url.searchParams.get('template')).toBe('bug_report.yml')
   expect(url.searchParams.get('title')).toBe('Crash <redacted:token>')
   expect(url.searchParams.get('body')).toBe(screen.getByText('Edited <redacted:header>').textContent)
@@ -210,7 +210,7 @@ test('keeps form fields in the public bug template when text contains query deli
   const title = 'A&B #1'
   const body = 'a+b&template=other.yml#details'
   const url = new URL(reportPreview(title, body).url)
-  expect(url.origin + url.pathname).toBe('https://github.com/inho-team/pitter/issues/new')
+  expect(url.origin + url.pathname).toBe('https://github.com/inho-team/pitter-releases/issues/new')
   expect([...url.searchParams]).toEqual([
     ['template', 'bug_report.yml'],
     ['title', title],
