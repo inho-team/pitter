@@ -287,6 +287,27 @@ for (const viewport of ['desktop', 'mobile'] as const) {
   })
 }
 
+test('mobile draft actions share the toolbar with send', async ({ page }) => {
+  await open(page, byKey('changes'), 'mobile')
+  const app = frame(page)
+  const bar = app.locator('.composer-toolbar')
+  const stash = bar.getByRole('button', { name: 'Draft stash' })
+  const handoff = bar.getByRole('button', { name: 'Hand off to agent' })
+  await expect(stash.locator('svg')).toBeVisible()
+  await expect(handoff.locator('svg')).toBeVisible()
+  await expect(bar).not.toContainText('Draft stash', { useInnerText: true })
+  const send = bar.locator('[data-composer-action]')
+  for (const action of [stash, handoff]) {
+    const box = await action.boundingBox()
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+    expect(box?.y).toBeCloseTo((await send.boundingBox())!.y, 0)
+  }
+  await stash.click()
+  await expect(bar.getByRole('textbox')).toBeVisible()
+  await stash.click()
+  await expect(bar.getByRole('textbox')).toBeHidden()
+})
+
 test('answer both questions in the sample conversation', async ({ page }) => {
   await open(page, byKey('questions'))
   const app = frame(page)

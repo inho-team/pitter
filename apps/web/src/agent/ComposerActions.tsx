@@ -40,11 +40,11 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
     : Settings2
   const permissionLabel = mode ? [t('agent.permissions'), t(`perm.${mode}`)].join(' ') : t('agent.permissions')
   const modelLabel = p.modelLabel ?? t('agent.modelDefault')
-  const size = p.compact ? 36 : 32
+  const size = p.compact ? 44 : 32
   const iconBtn = {
     width: size,
     height: size,
-    flex: 'none',
+    flex: p.compact ? undefined : 'none',
     borderRadius: 8,
     display: 'flex',
     alignItems: 'center',
@@ -78,8 +78,7 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
     <div
       style={{
         position: p.terminalDraft ? 'static' : 'relative',
-        minWidth: p.compact ? 34 : 0,
-        marginRight: p.compact ? 4 : 0,
+        minWidth: 0,
       }}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -179,16 +178,14 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
           title={t('agent.attachFiles')}
           disabled={sending}
           onClick={attach}
-          style={{ ...iconBtn, marginLeft: p.compact ? -8 : 0 }}
+          style={iconBtn}
         >
           <Plus size={16} />
         </button>
       }
       permission={permissionAction()}
       model={modelAction()}
-      context={
-        p.contextPercent !== undefined && <ContextRing percent={p.contextPercent} size={p.compact ? size : 28} />
-      }
+      context={p.contextPercent !== undefined && <ContextRing percent={p.contextPercent} size={p.compact ? 22 : 28} />}
       voice={voiceAction()}
       primary={
         <ComposerPrimary p={p} sending={sending} ready={ready} hasDraft={hasDraft} controls={controls} size={size} />

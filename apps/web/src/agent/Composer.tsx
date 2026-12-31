@@ -87,7 +87,6 @@ export function Composer(props: ComposerProps) {
             }}
           />
         )}
-        {p.compact && <DraftTools model={model} />}
         {promptField(model)}
         {composerControls(model)}
       </div>
@@ -312,7 +311,7 @@ function composerControls(model: ComposerModel) {
         }}
       />
       <ComposerActions
-        tools={!p.compact && <DraftTools model={model} />}
+        tools={<DraftTools model={model} />}
         p={p}
         hasDraft={hasDraft}
         ready={ready}
