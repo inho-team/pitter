@@ -454,6 +454,9 @@ impl Drop for Cache {
 }
 
 #[cfg(test)]
+mod resume;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

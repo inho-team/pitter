@@ -441,7 +441,11 @@ fn contiguous_audio(filter: &str) -> String {
     // Dynamic loudnorm can advance the flush PTS to the next 100 ms boundary.
     // Keep every sample and timestamp the continuous mix at the encoder rate.
     let rate = vengine_audio::wav::SAMPLE_RATE_HZ;
-    format!("{filter},aresample={rate},asettb=1/{rate},asetpts=N")
+    // Specify a layout before timestamp filters. Some FFmpeg builds cannot
+    // negotiate one between dynamic loudnorm and asettb on their own.
+    format!(
+        "{filter},aresample={rate},aformat=channel_layouts=mono|stereo,asettb=1/{rate},asetpts=N"
+    )
 }
 
 /// Applies the loudness correction for audio and the shared output options to the FFmpeg command.
