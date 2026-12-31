@@ -34,7 +34,7 @@ contextBridge.executeInMainWorld({
     chrome.runtime.onInstalled = event('installed')
     Object.assign(chrome.tabs, methods('tabs', ['query', 'create', 'remove', 'get']))
     chrome.cookies = methods('cookies', ['get', 'getAll', 'set', 'remove'])
-    chrome.action = {
+    const action = {
       ...methods('action', [
         'setBadgeText',
         'setTitle',
@@ -47,6 +47,10 @@ contextBridge.executeInMainWorld({
       ]),
       onClicked: event('action'),
     }
+    // Loading any extension makes Chromium put its own chrome.action back in running workers. Its methods succeed
+    // without doing anything, so change that object instead of replacing it.
+    if (chrome.action) Object.defineProperties(chrome.action, Object.getOwnPropertyDescriptors(action))
+    else chrome.action = action
     chrome.contextMenus = {
       ...methods('menu', ['update', 'remove', 'removeAll']),
       create: (item, cb) => {
