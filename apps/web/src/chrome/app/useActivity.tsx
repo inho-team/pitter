@@ -45,12 +45,8 @@ export function useActivity(model: ShortcutsModel) {
   const workflows = usePitter(store, (s) => s.workflows)
   const runs = usePitter(store, (s) => s.runs)
   const pending = pendingRequests(model.rooms.data, approvals, runs)
-  const needsYou =
-    pendingSessions.length +
-    waiting.length +
-    pending.requests.length +
-    pending.decisions.length +
-    pending.threads.length
+  const needsYou = pendingSessions.length + waiting.length
+  const inboxCount = needsYou + pending.requests.length + pending.decisions.length + pending.threads.length
   const editor = usePitter(store, (s) => s.editor)
   const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
   /** 티켓 대화상자: 티켓 id, 또는 새 티켓의 처음 상태. */
@@ -81,6 +77,7 @@ export function useActivity(model: ShortcutsModel) {
     browserPages,
     browserSpaces,
     pending,
+    inboxCount,
     pendingSessions,
     waiting,
     needsYou,

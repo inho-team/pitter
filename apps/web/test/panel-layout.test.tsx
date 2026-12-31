@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from '../src/App.js'
 import { createPitterStore } from '../src/api/store.js'
+import { mockTeams, mockWorkflows } from '../src/api/mock/teams.js'
 import { useCovered } from '../src/browser/cover.js'
 import { panelLayoutFor } from '../src/chrome/panel-layout.js'
 import { I18nProvider } from '../src/i18n/index.js'
@@ -350,6 +351,25 @@ test('optional tools appear immediately and survive reopening the app', async ()
   fireEvent.click(rail().getByRole('button', { name: 'SFTP' }))
   expect(screen.getByRole('heading', { name: /SFTP/ })).toBeTruthy()
   expect(rail().queryByRole('button', { name: 'SSH' })).toBeNull()
+})
+
+test('a workflow decision appears in the inbox without changing the session and browser badge', async () => {
+  const { fake } = await rig(1440)
+  act(() => {
+    fake.emit({
+      v: 1,
+      type: 'agents.changed',
+      hostId: 'h1',
+      sessions: [summary({ status: 'attention' })],
+      available: [],
+    })
+    fake.emit({ v: 1, type: 'workflows.changed', ...mockWorkflows(mockTeams().members) })
+  })
+  expect(document.querySelector('.rail-badge')?.textContent).toBe('1')
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Needs you 2' }))
+  expect(screen.getByText('Approve the release?')).toBeTruthy()
+  expect(screen.getByText('Fix the build')).toBeTruthy()
 })
 
 test('marking all activity as read keeps the timeline and pending work', async () => {

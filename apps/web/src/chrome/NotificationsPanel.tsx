@@ -225,7 +225,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
           { id: 'unread', label: t('rail.unread') },
           {
             id: 'pending',
-            label: model.needsYou ? t('header.needsYou', { count: model.needsYou }) : t('rail.pending'),
+            label: model.inboxCount ? t('header.needsYou', { count: model.inboxCount }) : t('rail.pending'),
           },
         ]}
         active={filter}
@@ -237,7 +237,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
       <div className="activity-scroll">
         {filter !== 'unread' && (
           <>
-            {!model.needsYou && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
+            {!model.inboxCount && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
             {model.pending.requests.map((request) => (
               <Row
                 key={'approval-' + request.id}
