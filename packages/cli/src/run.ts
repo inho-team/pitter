@@ -1,6 +1,6 @@
 import { trends } from './trends.js'
 import { archive } from './archive.js'
-import { reportUsage, withCorrection } from './correction.js'
+import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
 import { agentUsage } from './agent-usage.js'
@@ -18,7 +18,7 @@ import {
 import * as z from 'zod'
 import { args, key, bodyText, flat, HelpAsked, json, text, UsageError } from './args.js'
 import { browser } from './browser.js'
-import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
+import { call, CliError, teamEnabled, connectionFile } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
 import { drive } from './drive.js'
@@ -50,6 +50,7 @@ const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
   Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  With --json, a command that fails prints {"ok":false,"error":{"code","message","nextSteps"}}.
   pitter archive import <file>
   pitter archive list
   pitter archive read <source-host> <source-session>
@@ -468,8 +469,7 @@ function handleError(e: unknown, io: Io, group?: string) {
     return 2
   }
   if (e instanceof CliError) {
-    io.err(`${flat(e.message)}\n`)
-    return isWaiting(e.code) ? 3 : 1
+    return reportFailure(e, io)
   }
   throw e
 }
