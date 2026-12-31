@@ -177,6 +177,7 @@ export const agent = {
   'talk.running': 'Running',
   'talk.toolFailed': 'Failed',
   'talk.diff': 'Changed file {path}',
+  'talk.diffFull': 'Show full diff',
   'talk.turn': 'The work did not finish ({state}).',
   'talk.unknownItem': 'This app can’t show this item ({kind}).',
   'talk.queued': 'Queued',

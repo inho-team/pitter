@@ -1,0 +1,70 @@
+.chat-diff {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 12px;
+  overflow: hidden;
+}
+.chat-diff-head {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.chat-diff-head .mono {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chat-diff-head svg {
+  flex-shrink: 0;
+}
+.chat-diff button {
+  padding: 6px;
+  color: var(--muted);
+  font-size: inherit;
+}
+.chat-diff button:hover {
+  color: var(--accent);
+}
+.chat-diff [aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+pre.chat-patch {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.6;
+  tab-size: 4;
+}
+.chat-patch > span {
+  display: table-row;
+}
+.chat-patch > span > span {
+  display: table-cell;
+  padding: 0 6px;
+}
+.chat-patch [aria-hidden] {
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.chat-patch > span > span:last-child {
+  width: 100%;
+}
+.chat-patch [data-tone='add'] {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.chat-patch [data-tone='remove'] {
+  background: color-mix(in srgb, var(--redtext) 14%, transparent);
+}
+.chat-patch [data-tone='hunk'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}

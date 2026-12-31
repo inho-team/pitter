@@ -178,6 +178,7 @@ export const agent = {
   'talk.running': '실행 중',
   'talk.toolFailed': '실패',
   'talk.diff': '바뀐 파일 {path}',
+  'talk.diffFull': '변경 내용 전체 보기',
   'talk.turn': '일이 끝까지 가지 못했어요({state}).',
   'talk.unknownItem': '이 앱이 모르는 내용이에요({kind}).',
   'talk.queued': '전송 대기',
