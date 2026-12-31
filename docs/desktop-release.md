@@ -71,7 +71,14 @@ Before a release, upgrade from the previous signed build on Apple Silicon and In
 Both options are off by default and are on the update page of the settings.
 
 - **Install when idle** installs a downloaded update after 10 minutes without keyboard or mouse input. It waits while an agent, task, workflow, SSH terminal, file transfer, video job or browser download is active, while audio plays, and while a page or an editor holds unsaved text. On Windows, open local terminals also delay it because the installer replaces the program that runs them. Pitter checks again after preparing the new version. It tries each version once and shows no window if that fails, so the update stays available to install by hand. If macOS cannot replace the app, it does not open the disk image.
+  With the same option, Pitter also looks for a new version each time it starts and installs it before the window opens. The start window shows the download and has a button to open Pitter without waiting. Pitter opens normally if no answer arrives within 2.5 seconds, if the download stands still for 15 seconds, or if that version was already tried. On Windows it does not install at startup while terminals from an earlier run are still open.
 - **Update linked computers** sends the daemon inside the app to a linked computer whose daemon is older, one computer at a time. It skips a computer while its agents work, while its screen is open in Pitter, and when either build number is unknown. After a failure it does not try the same daemon again. The update button in the settings still works.
+
+## Startup
+
+The start window (`apps/desktop/assets/splash.html`) opens before the server starts and closes when the main window is ready. Its picture is `splash.webp` in the same folder, 1200×675. Replace that file to change the picture for a release. Nothing is loaded from the network.
+
+Pitter keeps the times of the last 20 starts in `startup-times.json` in the data folder, in milliseconds since the process was created. `splash` is when the start window appeared, `server` when the local server was ready and `painted` when the main window appeared. The file holds no paths or names, so it can be attached to a report about a slow start.
 
 ## Recover a previous version
 
