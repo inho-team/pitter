@@ -24,7 +24,7 @@ export function useStop(data: PaneModel) {
       .stopAgent(data.tab.id, id, data.view.turnId)
       .then(
         () => {
-          if (!id) data.store.notify(data.t('control.accepted'))
+          if (!id) data.store.notify(data.t('control.accepted'), 'info')
         },
         (e: Error) => {
           const text = errorMessage(e)
