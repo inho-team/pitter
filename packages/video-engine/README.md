@@ -4,6 +4,36 @@
 
 The Pitter server runs `vengine` to render an MP4, SRT subtitles, and audio tracks. Supply a scene file (`episode.json`) and one narration WAV per sentence. See [source and license notices](NOTICE.md).
 
+## Export an edit list
+
+Run `vengine interchange edit.json` in the project folder with ffprobe on PATH.
+For Premiere Pro and Resolve, import the resulting FCP 7 XML (xmeml v4) and
+each SRT track. For Final Cut Pro use `--format fcpxml` (1.10). The command
+prints JSON with the actual project filename, subtitle filenames and notes.
+Existing files are never overwritten. Keep the original media in place.
+The XML contains absolute local file URLs, so inspect paths before sharing.
+
+```json
+{
+  "fps": { "num": 30000, "den": 1001 },
+  "clips": [
+    { "file": "intro.mov", "durationUs": 5005000 },
+    { "file": "take.mov", "inUs": 1001000, "durationUs": 3003000, "overlapUs": 166833 }
+  ],
+  "subtitles": [[{ "startUs": 0, "endUs": 1001000, "text": "Opening" }]]
+}
+```
+
+Use a separate edit list for source clips, with integer microseconds and
+subtitle times on the final sequence. Files must be inside the edit list's
+folder with matching dimensions and frame rates (integer or 24000, 30000
+or 60000 over 1001), and at most one mono or stereo stream. Sequences and
+sources are limited to one day. The cut falls halfway through the incoming
+overlap, rounded up to the next frame. Reapply dissolves after import.
+List any processing under `effects` on the project or a clip. The exporter
+returns reminders for `normalize`, `mute` and `letterbox`. Other effects
+require an MP4 render.
+
 ## Build and test
 
 On macOS you need Rust and Homebrew FFmpeg (`brew install ffmpeg`). If FFmpeg is somewhere else, set `FFMPEG_DIR`.

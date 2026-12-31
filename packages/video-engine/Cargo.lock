@@ -2244,6 +2244,8 @@ dependencies = [
  "clap",
  "hound",
  "image",
+ "roxmltree",
+ "serde",
  "serde_json",
  "tempfile",
  "vengine-core",

@@ -17,6 +17,13 @@ pub(crate) struct Cli {
 pub(crate) enum Cmd {
     #[command(flatten)]
     Direct(crate::directing::Request),
+    /// Export an edit list and subtitle sidecars alongside its JSON file
+    Interchange {
+        edit: PathBuf,
+        /// Use xmeml with the SRT files for Premiere Pro or Resolve
+        #[arg(long, default_value = "xmeml",value_parser=["xmeml","fcpxml"])]
+        format: String,
+    },
     /// Derive a vertical episode for an inclusive sentence range
     Shorts {
         episode: PathBuf,

@@ -26,6 +26,9 @@ fn main() -> ExitCode {
     );
     let result = match cmd {
         Cmd::Direct(_) => unreachable!(),
+        Cmd::Interchange { edit, format } => {
+            cmd::interchange::run(&edit, &format).map_err(Failure::Other)
+        }
         Cmd::Shorts {
             episode,
             from,

@@ -21,12 +21,16 @@ vengine-core = { path = "../vengine-core" }
 vengine-render = { path = "../vengine-render", default-features = false }
 vengine-map = { path = "../scenes/vengine-map" }
 vengine-narration = { path = "../vengine-narration" }
+serde.workspace = true
 serde_json.workspace = true
 clap = { version = "4", features = ["derive"] }
 
 image.workspace = true
 tempfile.workspace = true
 hound.workspace = true
+
+[dev-dependencies]
+roxmltree = "0.21"
 
 [lints]
 workspace = true
