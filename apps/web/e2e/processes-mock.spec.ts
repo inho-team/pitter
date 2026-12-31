@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { pick } from './pick.js'
 test('create, switch and remove an independent multi-team process', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('button', { name: 'Release workflow' }).click()
   await page.getByRole('button', { name: /Add process/ }).click()
   const d = page.getByRole('dialog', { name: 'Add process', exact: true })
