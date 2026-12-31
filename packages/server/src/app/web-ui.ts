@@ -10,8 +10,12 @@ export function mountWebUi(app: Hono, root: string) {
     await next()
     if (c.res.headers.get('content-type')?.startsWith('text/html')) {
       c.header('Content-Security-Policy', documentPolicy)
+      // Without this a browser may keep showing the page of the previous version, whose other files are gone.
+      c.header('Cache-Control', 'no-cache')
     }
   })
   app.use('/*', serveStatic({ root }))
+  // A missing build file must fail. The page in its place would be read as a script.
+  app.get('/assets/*', (c) => c.notFound())
   app.get('*', serveStatic({ root, path: 'index.html' }))
 }
