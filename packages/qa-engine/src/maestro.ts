@@ -1,5 +1,6 @@
-import { copyFile, mkdir, readdir, readFile, stat } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative } from 'node:path'
+import { existsSync } from 'node:fs'
+import { copyFile, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import { DOMParser, onErrorStopParsing } from '@xmldom/xmldom'
 import * as z from 'zod'
 import { writeBundle } from './bundle.js'
@@ -40,22 +41,30 @@ const Artifacts = z.object({
   entries: z.array(z.object({ kind: z.string(), relativePath: z.string(), count: z.number().optional() })),
 })
 
+/** Where a file really is. A link could otherwise put any file of this computer into a bundle that people share. */
+async function realInside(folder: string, path: string): Promise<string> {
+  const real = await realpath(join(folder, path))
+  const inside = relative(folder, real)
+  if (inside.split(sep)[0] === '..' || isAbsolute(inside)) throw new Error('An artifact lies outside its flow folder')
+  return real
+}
+
 /** The pictures of each flow folder in one `--test-output-dir` run, by the slug of the folder name. */
 async function readPictures(run: string): Promise<Map<string, string[]>> {
   const pictures = new Map<string, string[]>()
   for (const entry of await readdir(run, { withFileTypes: true })) {
-    const folder = join(run, entry.name)
-    const json = entry.isDirectory() && (await readFile(join(folder, 'manifest.json'), 'utf8').catch(() => null))
-    if (!json) continue
+    if (!entry.isDirectory() || !existsSync(join(run, entry.name, 'manifest.json'))) continue
+    const folder = await realpath(join(run, entry.name))
+    const { entries } = Artifacts.parse(JSON.parse(await readFile(await realInside(folder, 'manifest.json'), 'utf8')))
     const files: string[] = []
-    for (const { kind, relativePath, count } of Artifacts.parse(JSON.parse(json)).entries) {
+    for (const { kind, relativePath, count } of entries) {
       if (kind !== 'SCREENSHOT' && kind !== 'TAKE_SCREENSHOT') continue
-      const path = join(folder, relativePath)
-      const inside = relative(folder, path)
-      if (inside.startsWith('..') || isAbsolute(inside)) throw new Error('An artifact lies outside its flow folder')
+      const path = await realInside(folder, relativePath)
       // One entry can stand for a whole folder of pictures.
-      const isFolder = count !== undefined || (await stat(path)).isDirectory()
-      files.push(...(isFolder ? (await readdir(path)).sort().map((name) => join(path, name)) : [path]))
+      if (count === undefined && !(await stat(path)).isDirectory()) files.push(path)
+      else
+        for (const name of (await readdir(path)).sort())
+          files.push(await realInside(folder, join(relative(folder, path), name)))
     }
     pictures.set(
       slug(entry.name, 'flow'),

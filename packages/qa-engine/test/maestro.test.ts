@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -94,4 +95,33 @@ test('refuses XML that ends early', async () => {
 
 test('refuses a folder that is not one run', async () => {
   await expect(read(undefined, FIXTURES)).rejects.toThrow('folder of one run')
+})
+
+// Windows makes links to folders without administrator rights, but not links to files.
+const target = (outside: string) => (process.platform === 'win32' ? outside : join(outside, 'private.png'))
+test.each([
+  ['a listed folder', 'linked', 'linked', (outside: string) => outside],
+  ['a file in a linked folder', 'linked', 'linked/private.png', (outside: string) => outside],
+  ['a picture in a listed folder', 'more/private.png', 'more', target],
+])('refuses a link that leads out of the flow folder: %s', async (_name, link, relativePath, to) => {
+  const outside = join(dir, 'outside')
+  await mkdir(outside)
+  await writeFile(join(outside, 'private.png'), 'private')
+  const run = join(dir, 'run')
+  await cp(join(FIXTURES, 'run'), run, { recursive: true })
+  const flow = join(run, 'tour')
+  await mkdir(join(flow, 'more'))
+  await symlink(to(outside), join(flow, link), 'junction')
+  await writeFile(join(flow, 'manifest.json'), JSON.stringify({ entries: [{ kind: 'SCREENSHOT', relativePath }] }))
+  await expect(read(undefined, run)).rejects.toThrow('outside its flow folder')
+  expect(existsSync(out)).toBe(false)
+})
+
+test('refuses an artifact path that climbs out of the flow folder', async () => {
+  const run = join(dir, 'run')
+  await cp(join(FIXTURES, 'run'), run, { recursive: true })
+  await writeFile(join(run, 'private.png'), 'private')
+  const entries = [{ kind: 'SCREENSHOT', relativePath: '../private.png' }]
+  await writeFile(join(run, 'tour', 'manifest.json'), JSON.stringify({ entries }))
+  await expect(read(undefined, run)).rejects.toThrow('outside its flow folder')
 })
