@@ -1,7 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const channel = 'pitter:extension'
-/** @typedef {{call(method: string, args: unknown[]): Promise<unknown>, listen(fn: (event: string, ...args: unknown[]) => void): void}} ExtensionPageBridge */
-/** @type {ExtensionPageBridge} */
+/** @type {import('./page-bridge.js').ExtensionPageBridge} */
 const extensionPage = {
   call: (method, args) => ipcRenderer.invoke(channel, method, args),
   listen: (fn) => void ipcRenderer.on(channel, (_, event, ...args) => fn(event, ...args)),
