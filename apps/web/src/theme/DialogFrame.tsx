@@ -28,7 +28,8 @@ export function DialogFrame(p: {
   return (
     <div
       role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      // After a double click on what opens the dialog, the second press lands here.
+      onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && onClose()}
       className="ui-backdrop"
       style={{ zIndex: p.zIndex }}
     >
