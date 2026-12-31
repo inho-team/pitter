@@ -1,11 +1,45 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { localLog } from '@pitter/recovery'
+import { lazyPanel } from '../src/lazy-panel.js'
 import { ErrorLog, Recovery, log, rootOptions } from '../src/errors/recovery.js'
 
 afterEach(() => {
   log.clear()
   vi.restoreAllMocks()
+})
+
+test('a missing panel chunk can be retried without losing the open draft', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  let online = false
+  const Settings = lazyPanel(async () => {
+    if (!online) throw new TypeError('missing chunk')
+    return () => <span>Settings ready</span>
+  })
+  render(
+    <Recovery area="root">
+      <input aria-label="draft" defaultValue="saved text" />
+      <Settings />
+    </Recovery>,
+  )
+  const draft = screen.getByLabelText('draft')
+  const retry = await screen.findByRole('button', { name: 'Retry this panel' })
+  expect(screen.getByLabelText('draft')).toBe(draft)
+  online = true
+  fireEvent.click(retry)
+  expect(await screen.findByText('Settings ready')).toBeTruthy()
+  expect(screen.getByLabelText('draft')).toBe(draft)
+})
+
+test('reopening a loaded panel shows it immediately without another import', async () => {
+  const load = vi.fn(async () => () => <span>Panel ready</span>)
+  const Panel = lazyPanel(load)
+  const view = render(<Panel />)
+  await screen.findByText('Panel ready')
+  view.rerender(<></>)
+  view.rerender(<Panel />)
+  expect(screen.getByText('Panel ready')).toBeTruthy()
+  expect(load).toHaveBeenCalledOnce()
 })
 
 test('retry remounts only the failed panel and keeps sibling state', () => {

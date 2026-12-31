@@ -13,6 +13,8 @@ Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [develo
 | Monday, Wednesday and Friday at 15:41 UTC, or by hand | All `ci.yml` jobs above, plus `mac`, `video-engine` and `windows` |
 | Sunday at 16:17 UTC, or by hand | `monkey`, `network` and `perf` in [qa-stress.yml](../.github/workflows/qa-stress.yml) on Linux, described in [stress runs](qa-engine.md#stress-runs) |
 
+A new push to main cancels earlier push runs on main. Each PR also keeps only its latest run. Scheduled and manual runs are independent. Before publishing a [mobile update](../apps/mobile/UPDATES.md), wait for push CI to pass on the release commit. If that run was cancelled, choose a reviewed main commit with successful push CI. A scheduled or manual run cannot qualify a mobile update.
+
 Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. The desktop tests open Electron windows, so they run only in the `mac` job. A macOS or Windows problem can therefore reach main and stay unnoticed until the next scheduled run, up to three days later.
 
 Start a full run on a branch that changes the desktop app, native code, the video engine or an installer:

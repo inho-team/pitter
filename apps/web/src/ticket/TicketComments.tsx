@@ -61,6 +61,7 @@ export function TicketComments({
         <>
           <textarea
             aria-label={t('ticket.comments')}
+            placeholder={t('ticket.commentHint')}
             maxLength={2000}
             disabled={pending}
             value={text}

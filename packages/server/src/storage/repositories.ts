@@ -1,3 +1,5 @@
+import { tables as replicatedTables } from './replica-state.js'
+import type { Replica } from './replica.js'
 import { ticketEvents } from './ticket-events.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
@@ -28,9 +30,43 @@ import type {
   SavedTransferPlan,
 } from './records.js'
 
-// Table names come only from the fixed list below.
+const localTables = [
+  'lessons',
+  'counters',
+  'workflow_runs',
+  'notes',
+  'tasks',
+  'session_marks',
+  'assistant',
+  'assistant_home',
+  'daemons',
+  'computer_app_policies',
+  'computer_links',
+  'cli_devices',
+  'cli_terminals',
+  'push_subscriptions',
+  'device_locks',
+  'bot_tools',
+  'bot_tool_versions',
+  'video_jobs',
+  'scenes',
+  'connections',
+  'connection_secrets',
+  'connection_host_keys',
+  'transfers',
+  'transfer_plans',
+  'mail_accounts',
+  'mail_secrets',
+] as const
+
+type RecordStore = [table: (typeof localTables)[number]] | [table: (typeof replicatedTables)[number], sync: Replica]
+
 // Items created in the same millisecond are returned in insertion order. ids are random, so they cannot be used for ordering.
-function records<T>(db: DatabaseSync, table: string, sync?: import('./replica.js').Replica) {
+function records<T>(db: DatabaseSync, ...store: RecordStore) {
+  const [table] = store
+  const allowed = store.length === 2 ? replicatedTables : localTables
+  if (!allowed.some((name) => name === table)) throw new Error('Unsupported record table')
+  const sync = store.length === 2 ? store[1].local.bind(store[1], store[0]) : undefined
   const list = db.prepare(`SELECT value FROM ${table} ORDER BY created_at, rowid`)
   const save = db.prepare(`INSERT INTO ${table}(id,value,created_at) VALUES (?,?,?)
     ON CONFLICT(id) DO UPDATE SET value=excluded.value, created_at=excluded.created_at`)
@@ -40,14 +76,14 @@ function records<T>(db: DatabaseSync, table: string, sync?: import('./replica.js
     save(id: string, value: T, at: number) {
       const json = JSON.stringify(value)
       if (sync)
-        sync.local(table as import('./replica-state.js').Kind, id, json, () => {
+        sync(id, json, () => {
           save.run(id, json, at)
         })
       else save.run(id, json, at)
     },
     delete(id: string) {
       if (sync)
-        sync.local(table as import('./replica-state.js').Kind, id, undefined, () => {
+        sync(id, undefined, () => {
           remove.run(id)
         })
       else remove.run(id)
@@ -55,7 +91,7 @@ function records<T>(db: DatabaseSync, table: string, sync?: import('./replica.js
   }
 }
 
-export function repositories(db: DatabaseSync, sync: import('./replica.js').Replica) {
+export function repositories(db: DatabaseSync, sync: Replica) {
   return {
     lessons: records<Lesson>(db, 'lessons'),
     teams: records<Team>(db, 'teams', sync),
