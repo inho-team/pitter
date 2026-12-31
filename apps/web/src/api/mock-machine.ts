@@ -1,5 +1,6 @@
 import type { CliUpdate, MachinePort, MachineResources } from '@pitter/protocol'
 import type { PitterClient } from './client.js'
+import type { MockChat } from './mock/chat-types.js'
 
 const GB = 1024 ** 3
 const worktree = (worktreeId: string, name: string, memory: number, cpu: number) => ({
@@ -11,8 +12,10 @@ const worktree = (worktreeId: string, name: string, memory: number, cpu: number)
   terminals: 1,
   agents: 1,
 })
-/** 상태 줄 메뉴의 견본. 포트를 끝내거나 CLI를 올리면 목록에서 사라진다. */
-export function mockMachine(): PitterClient['machine'] {
+const mini = { used: 10.2, total: 16, cores: 8, pitter: 2.4, cpu: 64 }
+const win = { used: 18.9, total: 32, cores: 12, pitter: 1.8, cpu: 60 }
+/** Samples for the status bar menus. Stopped ports and updated CLIs leave their lists. */
+export function mockMachine(chat?: MockChat): PitterClient['machine'] {
   const ports: Record<string, MachinePort[]> = {
     mac: [
       {
@@ -54,12 +57,20 @@ export function mockMachine(): PitterClient['machine'] {
     ],
     win: [{ agent: 'codex', installed: '1.7.2', latest: '1.9.0', how: { kind: 'command', text: 'npm i -g codex' } }],
   }
-  const resources = (hostId: string): MachineResources => ({
-    memory: { used: (hostId === 'mac' ? 12.4 : 10.2) * GB, total: 16 * GB, percent: hostId === 'mac' ? 78 : 64 },
-    cores: 8,
-    pitter: { memory: 3.1 * GB, cpu: 96 },
-    worktrees: hostId === 'mac' ? [worktree('k-1', 'docs', 0.6, 20), worktree('k-2', 'desktop', 1.4, 48)] : [],
-  })
+  const resources = (hostId: string): MachineResources => {
+    // The low memory chat says 15.6 GB is in use and stopping its link check frees 2 GB.
+    const low = chat?.demo?.key === 'resources'
+    const check = low && chat.items.some((i) => i.tool?.state === 'running') ? 2 : 0
+    const mac = { used: (low ? 13.6 : 12.4) + check, total: 16, cores: 8, pitter: 3.1 + check, cpu: 96 }
+    const now = hostId === 'mac' ? mac : hostId === 'win' ? win : mini
+    return {
+      memory: { used: now.used * GB, total: now.total * GB, percent: (now.used / now.total) * 100 },
+      cores: now.cores,
+      pitter: { memory: now.pitter * GB, cpu: now.cpu },
+      worktrees:
+        hostId === 'mac' ? [worktree('k-1', 'docs', 0.6 + check, 20), worktree('k-2', 'desktop', 1.4, 48)] : [],
+    }
+  }
   return {
     ports: async (h) => ({ ports: ports[h] ?? [] }),
     stopPort: async (h, a) => {
