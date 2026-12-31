@@ -32,7 +32,7 @@ test('팀이 없으면 세션이 있어도 팀을 만들라고 안내한다', as
   const toggle = screen.getByRole('button', { name: 'Shared worktrees' })
   if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
   expect(within(screen.getByRole('group', { name: 'Other sessions' })).getByText('Review PR')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Team' }))
   expect(screen.queryByText('Review PR')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Create a bot' }))
   expect(screen.getByRole('dialog', { name: 'New bot' })).toBeTruthy()
@@ -49,7 +49,7 @@ test('비서는 Bots 목록의 기본 Bot이고 누르면 하나뿐인 비서 �
   await flush()
   // 스페이스 탭에는 비서 카드를 따로 두지 않는다.
   expect(screen.queryByRole('button', { name: /Pitter assistant/ })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Team' }))
   await act(async () => {
     fake.emit({
       v: 1,
@@ -132,8 +132,8 @@ test('needs-you count in header', async () => {
   })
   expect(screen.getByRole('button', { name: 'Needs you 1' })).toBeTruthy()
   // 제목 옆의 수는 세션이 아니라 Bot 수다. 기본 Bot은 늘 있다.
-  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
-  expect(screen.getByRole('heading', { name: /^Bots 1/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Team' }))
+  expect(screen.getByRole('heading', { name: /^Team 1/ })).toBeTruthy()
 })
 
 const mem = (id: string, name: string, over: Partial<Member> = {}): Member => ({
@@ -378,7 +378,7 @@ test('DM, bot and team shortcuts cancel bot deletion and confirm team deletion',
   expect(bot.isConnected).toBe(false)
   expect(fake.teamCalls).toEqual([])
   const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
-  fireEvent.click(rail.getByRole('button', { name: 'Bots' }))
+  fireEvent.click(rail.getByRole('button', { name: 'Team' }))
   fireEvent.contextMenu(screen.getByText('Ada', { selector: '[data-member] span' }))
   expect(items()).toEqual(['Bot settings', 'Manage teams', 'Start a conversation', 'Bot workflow', 'Delete bot'])
   fireEvent.keyDown(window, { key: 'Escape' })

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Checks the connections screen with the mock API (list, open, host key, production mark, overflow).
 const open = async (page: Page, lang = 'ko') => {
   await page.goto(`/?mock=1&lang=${lang}`)
-  await page.getByRole('button', { name: lang === 'ko' ? '연결' : 'Connections', exact: true }).click()
+  await page.getByRole('button', { name: 'SSH', exact: true }).click()
   await expect(page.locator('[data-connection="c-dev"]')).toBeVisible()
 }
 const fits = (page: Page, selector: string) =>

@@ -1,5 +1,12 @@
+import { PanelTabs } from './PanelTabs.js'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { ActivityEvent, AgentSummary } from '@pitter/protocol'
+import {
+  ACTIVITY_LIMIT,
+  ACTIVITY_TTL,
+  type ActivityEvent,
+  type AgentSummary,
+  type ChannelMessage,
+} from '@pitter/protocol'
 import { isSshHost, sshHostOf } from '../api/terminal-id.js'
 import { usePitter } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -165,21 +172,34 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
   const { lang } = useI18n()
   const events = usePitter(store, (s) => s.activity)
   const [now, setNow] = useState(Date.now)
+  const [filter, pick] = useState<'all' | 'unread' | 'pending'>('all')
+  const key = 'pitter.activity.read.v1'
+  const [read, mark] = useState<Set<string>>(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(key) ?? '[]')
+      return new Set(Array.isArray(ids) ? ids : [])
+    } catch {
+      return new Set()
+    }
+  })
   const [limit, setLimit] = useState(50)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    root.current?.querySelector('button')?.focus()
+    root.current?.querySelector<HTMLButtonElement>('button.activity-row,button.activity-action')?.focus()
     const timer = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(timer)
   }, [])
-  const rows = timeline(events, runs, allSessions, now)
-  // Preserve focus when a live event is prepended, even with multiple identical events per millisecond.
-  const occurrences = new Map<string, number>()
-  function rowKey(event: ActivityEvent) {
-    const id = JSON.stringify(event)
-    const occurrence = occurrences.get(id) ?? 0
-    occurrences.set(id, occurrence + 1)
-    return id + occurrence
+  const recent = timeline(events, runs, allSessions, now)
+  const items = notificationItems(recent, model.rooms.data.messages, now)
+  const rows = items.filter((x) => filter === 'all' || !read.has(x.id))
+  function remember(id?: string) {
+    const next = new Set(items.filter((x) => !id || x.id === id || read.has(x.id)).map((x) => x.id))
+    mark(next)
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]))
+    } catch {
+      store.notify(t('space.saveFailed'))
+    }
   }
   const yesterday = new Date(now)
   yesterday.setDate(yesterday.getDate() - 1)
@@ -191,56 +211,96 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
   }
   return (
     <div ref={root} className="activity-panel" onKeyDown={(e) => navigate(e, model)}>
+      <PanelTabs<'all' | 'unread' | 'pending'>
+        tabs={[
+          { id: 'all', label: t('rail.all') },
+          { id: 'unread', label: t('rail.unread') },
+          { id: 'pending', label: t('rail.pending') },
+        ]}
+        active={filter}
+        onPick={(id) => {
+          pick(id)
+          setLimit(50)
+        }}
+      />
       <div className="activity-scroll">
-        <div className="workspace-heading">
-          <h2>
-            {t('activity.pending')} <span>{model.needsYou}</span>
-          </h2>
-        </div>
-        {!model.needsYou && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
-        {pendingSessions.map((s) => (
-          <Row
-            key={JSON.stringify([s.hostId, s.sessionId])}
-            title={sessionTitle(model, s)}
-            detail={[workspace(model, s.hostId, s.worktreeId), s.agent].filter(Boolean).join(' · ')}
-            at={s.updatedAt}
-            now={now}
-            Icon={AgentIcon}
-            open={opening(() => {
-              setOverview(false)
-              model.selectTarget({ hostId: s.hostId, worktreeId: s.worktreeId })
-              store.attachAgent(s.hostId, s.sessionId)
-            })}
-          />
-        ))}
-        {waiting.map((s) => (
-          <Row
-            key={s.id}
-            title={s.name}
-            detail={s.who}
-            at={events.find((e) => e.space === s.id && e.kind === 'needsYou')?.at ?? s.last?.at}
-            now={now}
-            Icon={GlobeIcon}
-            open={opening(() => {
-              setOverview(false)
-              store.openSpace(s.id)
-            })}
-          />
-        ))}
-        <div className="workspace-heading">
-          <h2>{t('activity.recent')}</h2>
-        </div>
-        {!rows.length && <EmptyState>{t('activity.empty')}</EmptyState>}
-        {rows.slice(0, limit).map((event, i) => (
-          <div key={rowKey(event)}>
-            {(!i || date(rows[i - 1]!.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
-            <Recent model={model} event={event} now={now} />
-          </div>
-        ))}
-        {rows.length > limit && (
-          <button className="activity-action" onClick={() => setLimit(limit + 50)}>
-            {t('activity.more')}
-          </button>
+        {filter !== 'unread' && (
+          <>
+            <div className="workspace-heading">
+              <h2>
+                {t('activity.pending')} <span>{model.needsYou}</span>
+              </h2>
+            </div>
+            {!model.needsYou && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
+            {pendingSessions.map((s) => (
+              <Row
+                key={JSON.stringify([s.hostId, s.sessionId])}
+                title={sessionTitle(model, s)}
+                detail={[workspace(model, s.hostId, s.worktreeId), s.agent].filter(Boolean).join(' · ')}
+                at={s.updatedAt}
+                now={now}
+                Icon={AgentIcon}
+                open={opening(() => {
+                  setOverview(false)
+                  model.selectTarget({ hostId: s.hostId, worktreeId: s.worktreeId })
+                  store.attachAgent(s.hostId, s.sessionId)
+                })}
+              />
+            ))}
+            {waiting.map((s) => (
+              <Row
+                key={s.id}
+                title={s.name}
+                detail={s.who}
+                at={events.find((e) => e.space === s.id && e.kind === 'needsYou')?.at ?? s.last?.at}
+                now={now}
+                Icon={GlobeIcon}
+                open={opening(() => {
+                  setOverview(false)
+                  store.openSpace(s.id)
+                })}
+              />
+            ))}
+          </>
+        )}
+        {filter !== 'pending' && (
+          <>
+            {filter === 'unread' && rows.length > 0 && (
+              <button className="activity-action" onClick={() => remember()}>
+                {t('rail.mark')}
+              </button>
+            )}
+            <div className="workspace-heading">
+              <h2>{t('activity.recent')}</h2>
+            </div>
+            {!rows.length && <EmptyState>{t(filter === 'unread' ? 'rail.caughtUp' : 'activity.empty')}</EmptyState>}
+            {rows.slice(0, limit).map(({ event, id }, i) => (
+              <div key={id} onClickCapture={() => remember(id)}>
+                {(!i || date(rows[i - 1]!.event.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
+                {'roomId' in event ? (
+                  <Row
+                    title={event.name}
+                    detail={model.usage.settings.notify.level === 'minimal' ? undefined : event.text}
+                    at={event.at}
+                    now={now}
+                    Icon={AgentIcon}
+                    open={() => {
+                      model.openRoom(event.roomId)
+                      const tab = store.get().activeTabId
+                      if (tab && event.threadId !== event.id) store.showThread(tab, event.threadId)
+                    }}
+                  />
+                ) : (
+                  <Recent model={model} event={event} now={now} />
+                )}
+              </div>
+            ))}
+            {rows.length > limit && (
+              <button className="activity-action" onClick={() => setLimit(limit + 50)}>
+                {t('activity.more')}
+              </button>
+            )}
+          </>
         )}
       </div>
       <button className="activity-action" onClick={opening(() => openSettings('notifications'))}>
@@ -249,4 +309,22 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
       </button>
     </div>
   )
+}
+
+function notificationItems(recent: ActivityEvent[], messages: ChannelMessage[], now: number) {
+  // Preserve focus when a live event is prepended, even with multiple identical events per millisecond.
+  const occurrences = new Map<string, number>()
+  function rowKey(event: ActivityEvent) {
+    const id = JSON.stringify(event)
+    const occurrence = occurrences.get(id) ?? 0
+    occurrences.set(id, occurrence + 1)
+    return id + occurrence
+  }
+  const replies = messages.filter((m) => m.author !== null && m.at > now - ACTIVITY_TTL)
+  return [
+    ...recent.map((event) => ({ event, id: rowKey(event) })),
+    ...replies.map((event) => ({ event, id: 'reply:' + event.id })),
+  ]
+    .sort((a, b) => b.event.at - a.event.at)
+    .slice(0, ACTIVITY_LIMIT)
 }
