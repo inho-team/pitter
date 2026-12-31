@@ -11,6 +11,7 @@ Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [develo
 | Pull request, push to main | `secrets`, `cargo-audit`, `check` and `smoke` on Linux |
 | Pull request that changes the web UI or a package it renders from | `demo` in [qa.yml](../.github/workflows/qa.yml) on Linux, described in [automated screen checks](qa-engine.md) |
 | Monday, Wednesday and Friday at 15:41 UTC, or by hand | All `ci.yml` jobs above, plus `mac`, `video-engine` and `windows` |
+| Sunday at 16:17 UTC, or by hand | `monkey`, `network` and `perf` in [qa-stress.yml](../.github/workflows/qa-stress.yml) on Linux, described in [stress runs](qa-engine.md#stress-runs) |
 
 Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. The desktop tests open Electron windows, so they run only in the `mac` job. A macOS or Windows problem can therefore reach main and stay unnoticed until the next scheduled run, up to three days later.
 
