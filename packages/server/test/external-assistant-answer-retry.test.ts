@@ -47,7 +47,7 @@ function setup() {
     updatedAt: 2,
     news: null,
   }
-  const send = vi.fn(async () => task)
+  const send = vi.fn(async () => ({ task }))
   const tasks = { show: () => task, send, start: vi.fn() }
   const target = { hostId: 'test', worktreeId: 'w' }
   const service = new AssistantService(adapter, store, tasks, {} as TicketsService, target)
@@ -106,11 +106,11 @@ test('a refusal does not extend the question deadline', async () => {
 
 test('a concurrent answer cannot take a pending claim', async () => {
   const { send, service, answer, task } = setup()
-  const pending = Promise.withResolvers<CliTask>()
+  const pending = Promise.withResolvers<{ task: CliTask }>()
   send.mockReturnValueOnce(pending.promise)
   const first = service.answer(answer)
   expect((await service.answer(answer)).accepted).toBe(false)
-  pending.resolve(task)
+  pending.resolve({ task })
   expect((await first).accepted).toBe(true)
   expect(send).toHaveBeenCalledTimes(1)
 })
@@ -138,7 +138,7 @@ test.each([new LookupError(504, 'Unknown'), new Error('Unknown')])(
 
 test('recording failure after successful delivery cannot reopen the question', async () => {
   const { send, store, task, post, service, answer } = setup()
-  send.mockResolvedValueOnce({ ...task, state: 'working' })
+  send.mockResolvedValueOnce({ task: { ...task, state: 'working' } })
   vi.spyOn(store, 'append').mockImplementationOnce(() => {
     throw new LookupError(502, 'Recording failed')
   })

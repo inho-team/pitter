@@ -77,3 +77,21 @@ export async function waitForAutomation(history: LocalHistory, m: AutomationWait
   await history.waitForOutcome(key, Math.min(m.timeoutMs, 2147483647))
   return read(history, key)
 }
+
+export function automationInput({ hostId, sessionId, text }: AutomationMessage, guard?: () => void) {
+  const send = {
+    v: 1,
+    type: 'agent.send',
+    hostId,
+    sessionId,
+    text,
+    ...(guard ? { immediate: true as const } : {}),
+  } as const
+  const prepare = guard
+    ? () => {
+        guard()
+        return text
+      }
+    : undefined
+  return { send, prepare }
+}

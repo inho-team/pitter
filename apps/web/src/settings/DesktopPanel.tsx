@@ -210,7 +210,9 @@ function UpdateSettings({
             <label data-setting="automaticUpdateMode">
               <span>
                 {t('settings.automaticUpdateMode')}
-                <small>{t('settings.releaseHint')}</small>
+                <small>
+                  {t(options.automaticUpdateMode === 'install' ? 'settings.installHint' : 'settings.releaseHint')}
+                </small>
               </span>
               <Select
                 compact
@@ -218,7 +220,7 @@ function UpdateSettings({
                 disabled={busy}
                 value={options.automaticUpdateMode}
                 onChange={(v) => void change({ automaticUpdateMode: v })}
-                options={(['off', 'notify', 'auto'] as const).map((m) => ({
+                options={(['off', 'notify', 'auto', 'install'] as const).map((m) => ({
                   value: m,
                   label: t(`settings.release.${m}`),
                 }))}
@@ -240,6 +242,18 @@ function UpdateSettings({
                   label:
                     n === 0 ? t('settings.noDelay') : n === 1 ? t('settings.oneDay') : t('settings.releaseDays', { n }),
                 }))}
+              />
+            </label>
+            <label data-setting="updateLinkedComputers">
+              <span>
+                {t('settings.updateLinkedComputers')}
+                <small>{t('settings.linkedHint')}</small>
+              </span>
+              <input
+                type="checkbox"
+                aria-label={t('settings.updateLinkedComputers')}
+                checked={settings.updateLinkedComputers}
+                onChange={(e) => void patch({ updateLinkedComputers: e.target.checked })}
               />
             </label>
           </>

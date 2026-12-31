@@ -177,6 +177,10 @@ export function createServerTools(
   void knowledge?.start()
   const homes = opts.botsDir ? new BotHomes({ dir: opts.botsDir, hosts, teams }) : undefined
   const channels = new ChannelService({
+    tickets,
+    log,
+    channelMessages: () => readSettings(store).notify.channelMessages === true,
+    onReply: (reply, session) => alerter.onChat(reply, session),
     outcomes: {
       video,
       approvals,

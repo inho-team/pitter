@@ -135,6 +135,14 @@ export type ChannelRun = {
   creation?: { hostId: string; repoId: string; name: string; baseBranch: string; requestId: string }
   choices?: { id: string; name: string; updatedAt: number; approval: boolean; work?: boolean }[]
   flow?: { id: string; name: string; runId: string; number: number; posted: number; step: string }
+  delivery?: {
+    kind: 'comment' | 'assignment' | 'notice' | 'result'
+    teamId: string
+    attempts?: number
+    retryAt?: number
+    receivedAt?: number
+    completedAt?: number
+  }
   ticketId?: string
   direct?: boolean
   id: string
@@ -166,6 +174,8 @@ export const emptyChannels = (): ChannelSnapshot => ({
 export function messageSession(s: ChannelSnapshot, m: ChannelMessage): ChannelSession | undefined {
   const run = m.runId ? s.runs.find((r) => r.id === m.runId) : undefined
   const here = s.sessions.filter((x) => x.roomId === m.roomId && x.threadId === m.threadId)
+  if (m.sessionId && run?.sessionId === m.sessionId && !run.flow && run.memberId === m.author)
+    return s.sessions.find((x) => x.roomId === m.roomId && x.memberId === m.author && x.sessionId === m.sessionId)
   if (m.sessionId) return here.find((x) => x.sessionId === m.sessionId)
   if (run?.flow) return here.findLast((x) => x.workflowRun === run.flow!.runId && x.memberId === m.author)
   return here.find((x) => x.sessionId === run?.sessionId)

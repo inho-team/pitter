@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
+import { bodyLimit } from 'hono/body-limit'
 import {
   UnsupportedAnswer,
   AutoPermissionUnavailable,
@@ -12,6 +13,12 @@ import {
 } from '@pitter/core-runtime/errors'
 import type { ApiError } from '@pitter/protocol'
 import { DaemonRequestFailed, HostNotFound, ProjectAccessDenied } from './errors.js'
+
+export const claimBodyLimit = bodyLimit({
+  maxSize: 4096,
+  onError: (c) =>
+    c.json({ code: 'bad_request', message: 'Registration data is too large. Try again.' } satisfies ApiError, 413),
+})
 
 export function sameToken(given: string | undefined, expected: string): boolean {
   if (!given) return false

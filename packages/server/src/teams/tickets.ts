@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import {
   TicketComments,
+  mentions,
+  type TeamsSnapshot,
   parseTicketKey,
   matchesTicket,
   type TicketFilter,
@@ -11,11 +13,12 @@ import {
   type TicketsSnapshot,
 } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
+import { stage, type Actor } from './ticket-delivery.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
 
-type DocStore = Pick<Store, 'tickets' | 'counters' | 'transaction' | 'afterCommit'>
+type DocStore = Pick<Store, 'tickets' | 'counters' | 'transaction' | 'afterCommit' | 'getSetting' | 'setSetting'>
 /** Checks the assignee (whether the member exists). */
-type Members = { member(id: string): unknown }
+type Members = { member(id: string): unknown; snapshot?(): TeamsSnapshot }
 
 /**
  * Tickets (Pitter's own state). Numbers are kept in the counters table so deleted numbers are not reused.
@@ -53,10 +56,10 @@ export class TicketsService extends EventEmitter {
     return { tickets: rows.map((t) => ({ ...t })) }
   }
 
-  create(input: TicketInput): TicketsSnapshot {
+  create(input: TicketInput, actor: Actor = { authorKind: 'user' }): TicketsSnapshot {
     if (input.issue && this.tickets.some((t) => t.issue?.toLowerCase() === input.issue?.toLowerCase()))
       return this.snapshot()
-    return this.insert(input, true)
+    return this.insert(input, true, actor)
   }
 
   /** The signed relay dispatches its own task. Do not start another workflow on its behalf. */
@@ -64,7 +67,7 @@ export class TicketsService extends EventEmitter {
     return this.insert({ title, source: 'external', body: 'External assistant: ' + source }, false).tickets.at(-1)!
   }
 
-  private insert(input: TicketInput, trigger: boolean): TicketsSnapshot {
+  private insert(input: TicketInput, trigger: boolean, actor: Actor = { authorKind: 'external' }): TicketsSnapshot {
     this.checkAssignee(input.assigneeId)
     const at = this.now()
     const status = input.status ?? 'todo'
@@ -88,15 +91,18 @@ export class TicketsService extends EventEmitter {
       createdAt: at,
       updatedAt: at,
     }
+    let silent = false
     this.store.transaction(() => {
+      if (this.members.snapshot) silent = !stage(this.store, this.members.snapshot(), ticket, undefined, actor)
       this.store.counters.save('ticket', { id: 'ticket', next: this.next + 1 }, 0)
       this.save(ticket)
     })
     this.next += 1
     this.tickets.push(ticket)
     this.changed()
-    if (trigger) this.emit('ticketEvent', { kind: 'created', ticket })
-    if (ticket.assigneeId) this.emit('ticketEvent', { kind: 'assigned', ticket })
+    if (trigger && !silent) this.emit('ticketEvent', { kind: 'created', ticket })
+    if (ticket.assigneeId && !silent && actor.authorId !== ticket.assigneeId)
+      this.emit('ticketEvent', { kind: 'assigned', ticket })
     return this.snapshot()
   }
 
@@ -118,7 +124,13 @@ export class TicketsService extends EventEmitter {
   }
 
   /** by: id of the workflow run that made this change (so it does not trigger itself). */
-  patch(id: string, p: TicketPatch, by?: string, automatic = false): TicketsSnapshot {
+  patch(
+    id: string,
+    p: TicketPatch,
+    by?: string,
+    automatic = false,
+    actor: Actor = by ? { authorKind: 'member' } : { authorKind: 'user' },
+  ): TicketsSnapshot {
     const t = this.ticket(id)
     this.checkAssignee(p.assigneeId)
     // When only the column changes with no order, put it at the bottom of the new column (do not carry over the order from the old one).
@@ -127,25 +139,41 @@ export class TicketsService extends EventEmitter {
         ? Math.max(-1, ...this.tickets.filter((x) => x.status === p.status).map((x) => x.order)) + 1
         : (p.order ?? t.order)
     const next: Ticket = { ...t, ...p, order, updatedAt: this.now() }
-    this.replace(next)
+    const silent = this.replace(next, t, actor)
     this.changed()
+    if (silent) return this.snapshot()
     const tag = by ? { by } : {}
     if (!automatic && next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
-    if (next.assigneeId && next.assigneeId !== t.assigneeId)
+    if (next.assigneeId && next.assigneeId !== actor.authorId && next.assigneeId !== t.assigneeId)
       this.emit('ticketEvent', { kind: 'assigned', ticket: next, ...tag })
     return this.snapshot()
   }
 
-  comment(id: string, body: string, authorName: string) {
+  comment(id: string, body: string, author: string | Actor, replyTo?: string) {
+    const actor: Actor = typeof author === 'string' ? { authorName: author, authorKind: 'system' } : author
     const t = this.ticket(id)
     const updatedAt = this.now()
+    if (replyTo && !t.comments?.some((c) => c.id === replyTo))
+      throw new TeamBadInput('Choose a comment on this ticket.')
+    const targets = mentions(body, this.members.snapshot?.().members ?? [], false)
     const comments = TicketComments.safeParse([
       ...(t.comments ?? []),
-      { id: this.newId(), createdAt: updatedAt, authorName, body },
+      {
+        id: this.newId(),
+        createdAt: updatedAt,
+        ...actor,
+        body,
+        ...(replyTo ? { replyTo } : {}),
+        ...(targets.length ? { mentions: targets } : {}),
+      },
     ])
     if (!comments.success) throw new TeamBadInput('Check the comment or the ticket comment limit.')
-    this.replace({ ...t, comments: comments.data, updatedAt })
-    return this.changed()
+    const ticket = { ...t, comments: comments.data, updatedAt }
+    const comment = comments.data.at(-1)!
+    const silent = this.replace(ticket, t, actor, comment)
+    this.changed()
+    this.emit('ticketEvent', { kind: 'comment', ticket, comment, silent })
+    return this.snapshot()
   }
 
   delete(id: string): TicketsSnapshot {
@@ -184,9 +212,16 @@ export class TicketsService extends EventEmitter {
     return t
   }
 
-  private replace(t: Ticket): void {
-    this.save(t)
+  private replace(t: Ticket, old?: Ticket, actor?: Actor, comment?: import('@pitter/protocol').TicketComment) {
+    let silent = false
+    if (old && actor)
+      this.store.transaction(() => {
+        this.save(t)
+        if (this.members.snapshot) silent = !stage(this.store, this.members.snapshot(), t, old, actor, comment)
+      })
+    else this.save(t)
     this.tickets = this.tickets.map((x) => (x.id === t.id ? t : x))
+    return silent
   }
 
   private save(t: Ticket): void {

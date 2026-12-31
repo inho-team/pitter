@@ -41,6 +41,29 @@ test('app claim returns the token in the body without a cookie', async () => {
   expect(lines.join('\n')).not.toContain(token)
 })
 
+test('pairing rejects 4097 bytes without spending the code and accepts 4096 bytes', async () => {
+  const { t, ext } = await opened()
+  const json = JSON.stringify({ code: await code(t), name: '폰' })
+  const body = json + ' '.repeat(4096 - Buffer.byteLength(json))
+  const pairWith = (body: string) => phoneFetch(`${ext}/api/v1/pair`, { method: 'POST', body })
+  expect((await pairWith(body + ' ')).status).toBe(413)
+  expect((await pairWith(body)).status).toBe(200)
+})
+
+test('pairing failures follow the verified phone key, not the tunnel or device name', async () => {
+  const { t, ext } = await opened()
+  const url = ext + '/api/v1/pair'
+  const first = signer()
+  const second = signer()
+  const claim = (sign: typeof first, code: string, name: string) =>
+    phoneFetch(url, { method: 'POST', headers: { dpop: sign(url) }, body: JSON.stringify({ code, name }) })
+  const valid = await code(t)
+  const wrong = valid === 'AAAAAAAA' ? 'BBBBBBBB' : 'AAAAAAAA'
+  for (let i = 0; i < 5; i++) expect((await claim(first, wrong, 'phone')).status).toBe(400)
+  expect((await claim(first, valid, 'renamed')).status).toBe(400)
+  expect((await claim(second, valid, 'phone')).status).toBe(200)
+})
+
 test('web claim never puts the token in the body', async () => {
   const { t, ext } = await opened()
   const { r, cookie } = await pair(t, ext)

@@ -287,7 +287,18 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
 export function Notifications() {
   const { t } = useI18n()
   const { settings, patch, hasNotificationLevel } = usePitterSettings()
-  const keys = ['needsYou', 'workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
+  const keys = [
+    'needsYou',
+    'workDone',
+    'channelMessages',
+    'failed',
+    'inbox',
+    'pushPr',
+    'prChecks',
+    'prPassed',
+    'bell',
+    'dnd',
+  ] as const
   return (
     <>
       <NotificationLevel />
@@ -299,7 +310,7 @@ export function Notifications() {
               <Check
                 key={k}
                 label={t(`settings.notify.${k}`)}
-                checked={settings.notify[k]}
+                checked={settings.notify[k] ?? false}
                 onChange={(v) => void patch({ notify: { [k]: v } })}
               />
             ))}
