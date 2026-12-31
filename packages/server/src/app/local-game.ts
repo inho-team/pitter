@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { getConnInfo } from '@hono/node-server/conninfo'
-import { UnityAdapter } from '@pitter/game-unity'
 import type { Hono } from 'hono'
 import type { CliServices } from '../cli/cli-access.js'
 import { mountGameRoutes } from '../game/game-routes.js'
@@ -26,11 +25,16 @@ export function localGame(app: Hono, token: string, approvals: CliServices['appr
     log('Unity disabled. Check the configured project path.')
     return
   }
-  const registry = new GameRegistry(['unity'])
-  registry.register(new UnityAdapter({ workspace: project }))
+  let registry: GameRegistry | undefined
   mountGameRoutes(
     app,
-    (signal) => {
+    async (signal) => {
+      const { UnityAdapter } = await import('@pitter/game-unity')
+      if (!registry) {
+        const engines = new GameRegistry(['unity'])
+        engines.register(new UnityAdapter({ workspace: project }))
+        registry = engines
+      }
       let seq = 0
       return new GameService(registry, {
         engine: 'unity',

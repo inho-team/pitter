@@ -6,6 +6,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { pair, start } from './external-fixture.js'
 import { screen, TOKEN } from './helpers.js'
 
+const unityLoaded = vi.hoisted(() => vi.fn())
+vi.mock('@pitter/game-unity', async (importOriginal) => {
+  unityLoaded()
+  return importOriginal()
+})
+
 afterEach(() => vi.unstubAllEnvs())
 
 async function setup(enabled: boolean) {
@@ -30,10 +36,13 @@ async function setup(enabled: boolean) {
   return { t, command, dir, project, close }
 }
 
+const loadedAtStartup = unityLoaded.mock.calls.length
+
 test('the local server has no game route by default', async () => {
   const { command, close } = await setup(false)
   try {
     expect((await command()).status).toBe(404)
+    expect(loadedAtStartup).toBe(0)
   } finally {
     await close()
   }
@@ -44,10 +53,11 @@ test('only the local CLI can request Unity execution and each request needs a hu
   const client = await screen(t.server.url)
   try {
     expect((await command(project, TOKEN)).status).toBe(401)
-    expect((await command(dir)).status).toBe(400)
     const remote = 'http://127.0.0.1:' + (await t.enable()).port
     const { cookie } = await pair(t, remote)
     expect([401, 403, 404]).toContain((await command(project, cookie.slice(cookie.indexOf('=') + 1), remote)).status)
+    expect(unityLoaded).not.toHaveBeenCalled()
+    expect((await command(dir)).status).toBe(400)
     const last = () => client.ofType('approvals.changed').at(-1)?.requests[0]
     for (const decision of ['deny', 'approve']) {
       const pending = command()
@@ -64,6 +74,7 @@ test('only the local CLI can request Unity execution and each request needs a hu
       if (decision === 'deny') expect(result.status).toBe(403)
       else expect(await result.json()).toMatchObject({ ok: true, data: expect.stringContaining('"dimensions":["2d"]') })
     }
+    expect(unityLoaded).toHaveBeenCalledTimes(1)
   } finally {
     client.ws.close()
     await close()
