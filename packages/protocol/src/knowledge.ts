@@ -193,18 +193,21 @@ export type KnowledgeLink = { url: string; expiresAt: number }
 export const KnowledgeFolderPatch = z.object({ dir: z.string().min(1).max(1024) }).strict()
 export type KnowledgeFolderPatch = z.infer<typeof KnowledgeFolderPatch>
 
+const Count = z.int().nonnegative()
 /** A topic and the counts in it. running is the questions being answered. */
-export type KnowledgeTopicView = KnowledgeTopic & { sources: number; reading: number; running: number }
-export type KnowledgeSnapshot = {
+const KnowledgeTopicView = KnowledgeTopic.extend({ sources: Count, reading: Count, running: Count })
+export type KnowledgeTopicView = z.infer<typeof KnowledgeTopicView>
+export const KnowledgeSnapshot = z.object({
   /** Whether this app can read and search sources. */
-  available: boolean
-  revision: number
-  topics: KnowledgeTopicView[]
+  available: z.boolean(),
+  revision: Count,
+  topics: z.array(KnowledgeTopicView),
   /** Number of folders missing from the list because they could not be read. */
-  broken: number
+  broken: Count,
   /** Location of the knowledge folder. Not sent to the phone. */
-  dir?: string
-}
+  dir: z.string().optional(),
+})
+export type KnowledgeSnapshot = z.infer<typeof KnowledgeSnapshot>
 
 /** Notice that something changed. Source text and answers are not carried. The screen reads them when needed. */
 export type KnowledgeServerMessage = {
