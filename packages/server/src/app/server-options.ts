@@ -14,6 +14,8 @@ import type { Post } from '../remote/native-push.js'
 import { type DesktopAlert } from '../remote/alerts.js'
 import { type Cloudflared } from '../remote/cloudflared.js'
 export type PitterServerOptions = {
+  /** Read-only local dashboard, enabled only with a trusted inbox and live permission checks. */
+  fleetInbox?: import('../hosts/fleet-inbox.js').FleetInbox
   calendar?: CalendarService
   drive?: DriveLogin
   dataDir: string
