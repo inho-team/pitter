@@ -17,6 +17,7 @@ export type Letter = {
 type Phase =
   'accepted' | 'stored' | 'delivered' | 'read' | 'processing' | 'replied' | 'completed' | 'failed' | 'cancelled'
 export type Message = Letter & {
+  inbox?: { action: 'question' | 'handoff' | 'status' | 'heartbeat' | 'ack' | 'result' | 'error'; replyTo?: string }
   sequence: number
   created: number
   phase: Phase
@@ -31,7 +32,7 @@ export type Message = Letter & {
 }
 export type Scope = (m: Pick<Letter, 'project' | 'recipient' | 'sender'>) => boolean
 export type Event = { at: number; action: string; detail?: string }
-const address = (a: Address) => JSON.stringify([a.hostId, a.sessionId])
+export const address = (a: Address) => JSON.stringify([a.hostId, a.sessionId])
 const final = (m: Message) => ['completed', 'failed', 'cancelled'].includes(m.phase)
 const statusOnly = (m: Message) => !['accepted', 'stored'].includes(m.phase)
 const delay = 30_000
@@ -53,7 +54,7 @@ function matches(m: Message, q: Letter) {
 export class Mailbox {
   private readonly tx
   constructor(
-    private readonly db: DatabaseSync,
+    protected readonly db: DatabaseSync,
     private readonly now: () => number = Date.now,
   ) {
     this.tx = transactions(db)
@@ -64,6 +65,10 @@ export class Mailbox {
       );
       CREATE INDEX IF NOT EXISTS bot_due ON bot_letters(due) WHERE due IS NOT NULL;
       CREATE INDEX IF NOT EXISTS bot_waiting ON bot_letters(recipient,seq) WHERE waiting=1;
+      CREATE TABLE IF NOT EXISTS bot_queue(
+        ticket INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT NOT NULL, id TEXT UNIQUE NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS bot_queue_order ON bot_queue(recipient,ticket);
       CREATE TABLE IF NOT EXISTS bot_events(
         id TEXT NOT NULL, event TEXT NOT NULL
       );
@@ -76,7 +81,7 @@ export class Mailbox {
     `)
   }
 
-  private atomic<T>(work: () => T): T {
+  protected atomic<T>(work: () => T): T {
     let result!: T
     this.tx.transaction(() => {
       result = work()
@@ -84,12 +89,14 @@ export class Mailbox {
     return result
   }
 
-  private lookup(id: string): Message | undefined {
+  protected lookup(id: string): Message | undefined {
     const row = this.db.prepare('SELECT data FROM bot_letters WHERE id=?').get(id)
     return row && JSON.parse(String(row.data))
   }
 
-  private record(m: Message, action: string, detail?: string) {
+  protected record(m: Message, action: string, detail?: string) {
+    if (m.inbox && m.kind === 'request' && (m.phase !== 'stored' || m.review))
+      this.db.prepare('DELETE FROM bot_queue WHERE id=?').run(m.id)
     const waiting = m.due !== null && !statusOnly(m)
     this.db
       .prepare(
@@ -102,33 +109,37 @@ export class Mailbox {
   }
 
   accept(q: Letter) {
-    return this.atomic(() => {
-      const old = this.lookup(q.id)
-      if (old) {
-        if (!matches(old, q)) throw new Error('Message ID already used')
-        return old
-      }
-      const row = this.db
-        .prepare('SELECT MAX(seq) AS last FROM bot_letters WHERE recipient=?')
-        .get(address(q.recipient))
-      const created = this.now()
-      const m: Message = {
-        ...q,
-        created,
-        sequence: Number(row?.last) + 1,
-        phase: 'accepted',
-        attempts: 0,
-        checks: 0,
-        due: created,
-      }
-      this.record(m, 'accepted')
-      if (q.kind !== 'request') {
-        m.phase = 'stored'
-        m.due = null
-        this.record(m, 'stored')
-      }
-      return m
-    })
+    return this.atomic(() => this.insert(q))
+  }
+
+  protected insert(q: Letter, inbox?: Message['inbox']) {
+    const old = this.lookup(q.id)
+    if (old) {
+      if (!matches(old, q) || JSON.stringify(old.inbox) !== JSON.stringify(inbox))
+        throw new Error('Message ID already used')
+      return old
+    }
+    const row = this.db.prepare('SELECT MAX(seq) AS last FROM bot_letters WHERE recipient=?').get(address(q.recipient))
+    const created = this.now()
+    const m: Message = {
+      ...q,
+      inbox,
+      created,
+      sequence: Number(row?.last) + 1,
+      phase: 'accepted',
+      attempts: 0,
+      checks: 0,
+      due: created,
+    }
+    this.record(m, 'accepted')
+    if (inbox || q.kind !== 'request') {
+      m.phase = 'stored'
+      m.due = null
+      this.record(m, 'stored')
+      if (inbox && m.kind === 'request')
+        this.db.prepare('INSERT INTO bot_queue(recipient,id) VALUES(?,?)').run(address(m.recipient), m.id)
+    }
+    return m
   }
 
   inspect(id: string, allowed: Scope) {
@@ -307,7 +318,7 @@ export class Mailbox {
         return old.result === null
           ? { state: 'unknown' as const, token: String(old.token) }
           : { state: 'recorded' as const, token: String(old.token), result: String(old.result) }
-      if (final(m) || this.unresolved(id)) return
+      if (final(m) || (m.inbox && m.review) || this.unresolved(id)) return
       const token = randomUUID()
       this.db.prepare('INSERT INTO bot_effects VALUES(?,?,?,NULL)').run(id, name, token)
       this.record(m, 'effect started', name)
