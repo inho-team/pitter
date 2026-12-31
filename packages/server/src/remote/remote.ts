@@ -30,7 +30,7 @@ export class RemoteAccess extends EventEmitter {
   }
 
   claim(code: string, name: string, jkt?: string, source?: string): { token: string; device: DeviceSummary } {
-    if (!this.codes.take(code, source))
+    if (!this.codes.take(code, source, jkt))
       throw new ClaimRefused('The code is wrong or has expired. Show a new code on the desktop.')
     const token = randomBytes(32).toString('base64url')
     const device: DeviceSummary = { id: randomUUID(), name, createdAt: Date.now() }
