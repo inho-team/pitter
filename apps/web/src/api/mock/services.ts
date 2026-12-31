@@ -96,6 +96,6 @@ export function servicesApi(
     remoteFiles: ctx.connections.files,
     mail: createMockMail(ctx.emit),
     logs: mockLogs(),
-    machine: mockMachine(),
+    machine: mockMachine(ctx.chat),
   }
 }
