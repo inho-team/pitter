@@ -71,6 +71,9 @@ test.describe('phone', () => {
 
     await page.getByRole('button', { name: '+ New team' }).click()
     const nt = page.getByRole('dialog', { name: 'New team' })
+    await nt.getByLabel('Team name').press('Escape')
+    await expect(nt).toBeHidden()
+    await page.getByRole('button', { name: '+ New team' }).click()
     await nt.getByLabel('Team name').fill('QA')
     await nt.getByRole('button', { name: /하린/ }).click()
     await nt.getByRole('button', { name: 'Create team' }).click()
