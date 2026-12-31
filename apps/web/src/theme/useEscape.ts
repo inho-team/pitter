@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 const open: { current: () => void }[] = []
 
 const onKey = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && !e.defaultPrevented) open.at(-1)?.current()
+  // While text is being composed (Hangul and other IMEs), Esc only cancels the composition.
+  if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) open.at(-1)?.current()
 }
 
 /** Closes with Esc while the window is open. If another is on top, only that one closes. */
