@@ -7,7 +7,7 @@ use vengine_text::Run;
 use crate::MIN_PX;
 use crate::{receipt, search};
 
-pub const TYPES: &str = "text, lower_third, slate, tag, callout, box, circle, strike, cross, arrow, image, count, band, receipt, search";
+pub const TYPES: &str = "text, lower_third, slate, tag, callout, box, circle, strike, cross, arrow, image, count, band, receipt, search, comparison, hypotheses, disclosure, source_timeline";
 
 #[derive(Deserialize, Clone, Copy, Default, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -422,6 +422,7 @@ pub(crate) enum Spec {
     Band(BandSpec),
     Receipt(receipt::ReceiptSpec),
     Search(search::SearchSpec),
+    Documentary(crate::documentary::Document),
 }
 
 impl Spec {
@@ -444,6 +445,7 @@ impl Spec {
             Spec::Band(s) => t!(s),
             Spec::Receipt(s) => t!(s),
             Spec::Search(s) => t!(s),
+            Spec::Documentary(s) => t!(s),
         }
     }
 }
@@ -527,6 +529,13 @@ pub(crate) fn parse(v: &Value) -> std::result::Result<(String, Spec), String> {
         "band" => Spec::Band(de(rest)?),
         "receipt" => Spec::Receipt(de(rest)?),
         "search" => Spec::Search(de(rest)?),
+        "comparison" | "hypotheses" | "disclosure" | "source_timeline" => {
+            let mut data = rest;
+            if let Some(content) = data.get_mut("content") {
+                *content = serde_json::json!({(ty):content.take()});
+            }
+            Spec::Documentary(de(data)?)
+        }
         other => return Err(format!("unknown type \"{other}\" (one of {TYPES})")),
     };
     Ok((ty.to_string(), spec))
@@ -568,6 +577,7 @@ pub(crate) fn spec_errors(spec: &Spec) -> Vec<String> {
         Spec::Band(s) => px("px", s.px),
         Spec::Receipt(s) => px("px", s.px),
         Spec::Search(s) => px("px", s.px),
+        Spec::Documentary(s) => px("px", s.px),
         _ => {}
     }
     let blank = |s: &str| s.trim().is_empty();
@@ -627,6 +637,7 @@ pub(crate) fn spec_errors(spec: &Spec) -> Vec<String> {
     match spec {
         Spec::Receipt(s) => out.extend(receipt::errors(s)),
         Spec::Search(s) => out.extend(search::errors(s)),
+        Spec::Documentary(s) => out.extend(s.validate().err()),
         _ => {}
     }
     let (at, until, dur) = spec.times();

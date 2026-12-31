@@ -72,6 +72,7 @@ pub(crate) enum Piece {
     Count(Box<Counter>),
     Receipt(Box<Receipt>),
     Search(Box<Search>),
+    Board(Box<crate::documentary::Board>),
 }
 
 pub(crate) struct FxText {
@@ -882,6 +883,12 @@ impl Prep<'_> {
             }
             Spec::Receipt(s) => {
                 p.push(Piece::Receipt(Box::new(Receipt::new(self, s, at)?)));
+                fade(s.dur)
+            }
+            Spec::Documentary(s) => {
+                p.push(Piece::Board(Box::new(crate::documentary::Board::new(
+                    self, s, at,
+                )?)));
                 fade(s.dur)
             }
             Spec::Search(s) => {
