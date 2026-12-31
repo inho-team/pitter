@@ -86,6 +86,7 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 - [영상 엔진](packages/video-engine/README.md)은 준비한 장면과 내레이션으로 MP4와 자막을 만듭니다. 첫 대화에서 받은 장면 제안을 영상으로 만들려면 장면 파일과 음성을 준비하세요.
 - [매매 엔진](engine/ARCHITECTURE.md)에는 기본 자료형과 명령줄 도구가 있습니다. 전략 백테스트와 자동 주문은 [설계 단계](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md)에 있습니다.
 - 소스에서 빌드하려면 [개발 환경 설정과 검사 방법](docs/development.md)을 따르세요.
+- 앱과 패키지별 역할은 [저장소 구조](docs/development.md#repository-layout)에서 확인하세요.
 
 ## 기여와 이슈
 
@@ -143,6 +144,8 @@ Only pair trusted phones using the server's one-time QR code. A paired phone can
 ### Next steps
 
 The [video engine](packages/video-engine/README.md) renders prepared scenes and narration to MP4 and subtitles. The [trading engine](engine/ARCHITECTURE.md) includes core types and a CLI. Backtesting and automated orders are [planned workflows](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md). To build Pitter, follow the [development guide](docs/development.md).
+
+See the [repository layout](docs/development.md#repository-layout) for each app and package's role.
 
 ### Reports and proposals
 
