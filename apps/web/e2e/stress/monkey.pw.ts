@@ -138,7 +138,9 @@ async function act(frame: Frame, action: Action, title: string): Promise<Kept | 
         const cdp = await page.context().newCDPSession(page)
         await compose(cdp, action.text).finally(() => cdp.detach())
       } else await page.keyboard.insertText(action.text)
-      return { what: 'draft', selector, value: action.text }
+      // The field of a team room takes 16,000 characters and the browser drops the rest.
+      const limit = await field.evaluate((el) => (el as HTMLTextAreaElement).maxLength)
+      return { what: 'draft', selector, value: limit < 0 ? action.text : action.text.slice(0, limit) }
     }
     case 'ticket': {
       await frame.getByRole('button', { name: 'New ticket' }).click()

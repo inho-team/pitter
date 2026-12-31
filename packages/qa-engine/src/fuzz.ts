@@ -155,6 +155,9 @@ export async function perform(frame: Frame, surface: Surface, gesture: Gesture):
     case 'compose':
       return enter(frame, await find(surface.fields, gesture.at), gesture)
     case 'press':
+      // Keys go to the page around the frame until something in the frame has the focus.
+      if (frame.parentFrame() && !(await frame.evaluate(() => document.hasFocus())))
+        await (await frame.frameElement()).focus()
       await keyboard.press(gesture.keys)
       return `Press ${gesture.keys}`
     case 'scroll': {

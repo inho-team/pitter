@@ -16,7 +16,7 @@ import {
   type QaCheckFinding,
 } from '@pitter/qa-engine'
 import { conclude, shoot, stress } from './conclude.js'
-import { CHAT, inNewPage, openDemo, TAB, view } from './demo.js'
+import { CHAT, COMPOSER, inNewPage, openDemo, TAB, view } from './demo.js'
 import { BUNDLE, WEB } from './paths.js'
 
 // docs/qa-engine.md says how these limits were measured and what each number covers.
@@ -86,8 +86,12 @@ measure('typing', 'queue', { inp: 100, longestTask: 100, dropped: 5, longestFram
 measure('scroll', 'stream', { longestTask: 100, dropped: 5, longestFrame: 100 }, async (page, frame) => {
   const log = frame.locator(`${CHAT} [role=log]`)
   const top = () => log.evaluate((el) => el.getBoundingClientRect().top)
-  // The finished answer is longer than the screen.
   await log.getByText('Use the same devices and widths').waitFor({ timeout: 60_000 })
+  // The sample answer may fit on the screen, so a message taller than the screen follows it.
+  const lines = Array.from({ length: 60 }, (_, n) => `Line ${n + 1} of a long message`)
+  await frame.locator(COMPOSER).fill(lines.join('\n'))
+  await frame.locator(COMPOSER).press('Enter')
+  await log.getByText(lines.at(-1)!).waitFor()
   await log.hover()
   await readVitals(frame)
   const places = new Set<number>()

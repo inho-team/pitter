@@ -137,6 +137,21 @@ test('random gestures find nothing on a correct page', async ({ browser }) => {
   expect(runs).toBeGreaterThan(5)
 })
 
+test('keys reach the app in the frame, never the page around it', async ({ page }) => {
+  await page.setContent(`<button onclick="document.title = 'Left'">Next example</button><iframe></iframe>`)
+  const frame = page.frames()[1]!
+  await frame.setContent(html(''))
+  const focused = () => frame.evaluate(() => document.hasFocus() && document.activeElement?.textContent)
+  await perform(frame, surface, { do: 'press', keys: 'Tab' })
+  expect(await focused()).toBe('Orders')
+  await perform(frame, surface, { do: 'press', keys: 'Enter' })
+  // Going back past the first element leaves the frame. The next key must return to it.
+  await perform(frame, surface, { do: 'press', keys: 'Shift+Tab' })
+  await perform(frame, surface, { do: 'press', keys: 'Enter' })
+  expect(await page.title()).toBe('')
+  expect(await focused()).not.toBe(false)
+})
+
 const drafts = {
   'a draft that a tab switch clears': { fault: 'app.keep = () => {}', reported: ['lost'] },
   'nothing when the draft comes back': { fault: '', reported: [] },

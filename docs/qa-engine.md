@@ -91,7 +91,7 @@ Each number is the median of five runs. For the demo, web-vitals and the browser
 | Demo opens in the frame | LCP 1208 ms (1192–1304), CLS 0.002, longest task 146 ms (143–200), blocked 215 ms (212–264) | 4000 ms, 0.05, 500 ms, 750 ms |
 | 40 tab switches | INP 56 ms (56–64), longest task 50 ms (0–51), 0.6% of frames dropped (0.6–1.8), longest frame 33 ms | 200 ms, 200 ms, 10%, 150 ms |
 | 135 letters typed | INP 24 ms (24–32), no long task, no frame dropped, longest frame 17 ms | 100 ms, 100 ms, 5%, 100 ms |
-| Long answer scrolled | No long task, no frame dropped, longest frame 17 ms | 100 ms, 5%, 100 ms |
+| Long conversation scrolled | No long task, no frame dropped, longest frame 17 ms | 100 ms, 5%, 100 ms |
 | Lighthouse, app outside a frame | LCP 1619 ms (1616–1647), CLS 0.0003, blocked 0 ms | 2500 ms, 0.05, 150 ms |
 | Lighthouse, page around the demo | LCP 740 ms, CLS 0.001, blocked 3 ms (0–7) | 1500 ms, 0.05, 150 ms |
 
