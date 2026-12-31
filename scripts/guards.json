@@ -1,4 +1,5 @@
 [
+  "ci-paths.test.mjs",
   "coverage.test.mjs",
   "guards.test.mjs",
   "independent-build.test.mjs",
