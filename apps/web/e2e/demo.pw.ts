@@ -39,6 +39,19 @@ const test = baseTest.extend({
   },
 })
 
+for (const lang of ['ko', 'en']) {
+  test(`pending activity shows a recent time and project in ${lang}`, async ({ page }) => {
+    await page.goto(`?demo=1&scenario=reject&viewport=desktop&lang=${lang}&theme=dark&skin=pitter`)
+    const app = frame(page)
+    await app.getByRole('button', { name: lang === 'ko' ? '활동' : 'Activity', exact: true }).click()
+    const row = app.locator('.activity-panel button').filter({
+      hasText: lang === 'ko' ? '업로드 검사 오류 수정' : 'Fix flaky upload test',
+    })
+    await expect(row.locator('time')).toHaveText(lang === 'ko' ? '방금' : 'now')
+    await expect(row.locator('small')).toContainText(lang === 'ko' ? '프로젝트 st' : 'Project st')
+  })
+}
+
 function byKey(key: string) {
   const item = scenarios.find((scenario) => scenario.key === key)
   if (!item) throw new Error('Missing demo scenario: ' + key)
@@ -217,6 +230,13 @@ for (const viewport of ['desktop', 'mobile'] as const) {
   test(`approve the video caption and reset on reload (${viewport})`, async ({ page }) => {
     const tour = byKey('tour')
     await open(page, tour, viewport)
+    const guide = page.locator('.tour-guide')
+    await expect(guide.locator('summary')).toContainText('I’m Seoha')
+    await guide.locator('summary').click()
+    await expect(guide.locator('p')).toHaveCount(5)
+    await expect(guide.getByText(/I’m Jian/)).toBeVisible()
+    await guide.locator('summary').click()
+    await expect(guide.locator('li svg')).toHaveCount(1)
     const app = frame(page)
     const approve = app.getByRole('button', { name: 'Approve draft', exact: true })
     await expect(page.locator('.demo-tour').getByRole('status')).toContainText('1 / 2')
@@ -224,6 +244,7 @@ for (const viewport of ['desktop', 'mobile'] as const) {
     await expect(app.getByRole('log')).toContainText('Saved your video caption as a draft.')
     await expect(approve).toBeHidden()
     await expect(page.locator('.demo-tour').getByRole('status')).toContainText('2 / 2')
+    await expect(guide.locator('li svg')).toHaveCount(2)
     await page.reload()
     await ready(page, tour, viewport)
     await expect(approve).toBeVisible()
@@ -240,7 +261,8 @@ test('answer both questions in the sample conversation', async ({ page }) => {
   await card.getByText('Checklist', { exact: true }).click()
   await card.getByRole('button', { name: 'Send answer' }).click()
   await expect(app.getByRole('log')).toContainText('Open a new chat.')
-  await expect(app.getByRole('log')).toContainText('Describe the task and send it.')
+  await expect(app.getByRole('log')).toContainText('Describe what you need and who it’s for.')
+  await expect(app.getByRole('log')).toContainText('Try sending “Write a welcome note for a new teammate.”')
 })
 
 test('retry replaces the usage limit and stays resolved', async ({ page }) => {
@@ -282,6 +304,8 @@ test('the Korean tour opens in navy, offers developer controls and advances afte
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'navy')
   const app = frame(page)
   await expect(app.locator('html')).toHaveClass(/tour-focus/)
+  await expect(page.locator('.demo-brand')).toContainText('로그인 없이')
+  await expect(page.locator('.tour-guide summary')).toContainText('서하예요')
   await page.getByRole('button', { name: '개발자 화면 보기' }).click()
   await expect(app.locator('html')).not.toHaveClass(/tour-focus/)
   await page.getByRole('button', { name: '대화만 보기' }).click()

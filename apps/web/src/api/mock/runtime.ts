@@ -29,7 +29,12 @@ function initialTeams() {
 }
 
 function sampleSessions(lang?: 'ko' | 'en') {
-  const sessions = lang ? structuredClone(examples) : examples
+  if (!lang) return examples
+  const sessions = structuredClone(examples)
+  const now = Date.now()
+  sessions.forEach((session, index) => {
+    session.updatedAt = now - index * 1000
+  })
   if (lang === 'ko') {
     Object.assign(sessions[0]!, {
       title: '0.3.1 변경 사항 정리',
@@ -116,7 +121,7 @@ export function createRuntime(
       if (ctx.device && !gate.token()) throw new ApiFailure({ code: 'locked', message: '잠겼다.' })
       return run()
     })
-  const connections = createMockConnections(emit, admin)
+  const connections = createMockConnections(emit, admin, undefined, !!ctx.chat?.demo)
   const files = createMockGit(
     typeof location !== 'undefined' && new URLSearchParams(location.search).has('legacyDiff'),
     !!ctx.chat?.cwd,

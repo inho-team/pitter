@@ -252,6 +252,19 @@
 .cn-form.db-form {
   padding: 0;
 }
+.cn-pair.db-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.db-color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.db-color input[type='color'] {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
 .db-form summary {
   cursor: pointer;
 }

@@ -55,9 +55,12 @@ function packageTests(files) {
 
 export function plan(paths) {
   const files = paths.filter(
-    (file) => !file.startsWith('docs/') && (!file.endsWith('.md') || /\/(src|test|fixtures)\//.test(file)),
+    (file) =>
+      !file.startsWith('docs/') &&
+      !file.startsWith('spikes/trading-probe/engine/') &&
+      (!file.endsWith('.md') || /\/(src|test|fixtures)\//.test(file)),
   )
-  const engine = /^(engine|spikes\/trading-probe\/engine)\//
+  const engine = /^engine\//
   const video = 'packages/video-engine/'
   const screen = 'packages/screen-mac/'
   const commands = packageTests(

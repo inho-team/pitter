@@ -59,7 +59,7 @@ function workspace(model: AppModel, hostId?: string, worktreeId?: string) {
   if (!hostId || !worktreeId) return
   for (const repo of model.trees[hostId] ?? []) {
     const tree = repo.worktrees.find((w) => w.id === worktreeId)
-    if (tree) return repo.name + ' / ' + tree.displayName
+    if (tree) return model.t('activity.project', { name: repo.name, folder: tree.displayName })
   }
 }
 
