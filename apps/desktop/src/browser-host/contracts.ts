@@ -207,6 +207,8 @@ export type DesktopBrowserHost = BrowserHost & {
   tick(minutes?: number): Promise<void>
   /** Saves my logins before quitting. */
   flush(): Promise<void>
+  /** Quitting now would lose a download or something typed in a page. */
+  busy(): boolean
 }
 
 /** Bounds name for docked developer tools. Comes the same way as page bounds. */
@@ -368,6 +370,7 @@ export interface HostRuntime {
   readonly viewAs: (p: Page, id: Act<'view'>['id']) => void
   readonly areaIn: (w: BrowserWindow | undefined, bounds: unknown) => Rect | null | undefined
   readonly putPage: (p: Page, w: BrowserWindow, at: Rect) => void
+  readonly unfinished: (p: Page) => boolean
   readonly canSleepAgent: (id: string) => Promise<boolean>
   readonly memoryCritical: () => boolean
   readonly sleep: (p: Page) => void

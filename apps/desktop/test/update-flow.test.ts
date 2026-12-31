@@ -419,3 +419,33 @@ test('macOS drops the prepared copy if the track changes meanwhile', async () =>
   expect(fake.quit).not.toHaveBeenCalled()
   expect(installer.forget).toHaveBeenCalledOnce()
 })
+
+async function unattended(platform: string, prepare: MacInstaller['prepare'], still: boolean) {
+  const installer = fakeInstaller(prepare)
+  const all = setup(platform, 'abc', 'completed', installer)
+  all.options.automaticUpdateMode = 'install'
+  await all.check(false)
+  expect(all.news.at(-1)?.phase).toBe('verified')
+  await all.check.act('install', '1.1.0', async () => still)
+  return { ...all, installer }
+}
+test.each(['darwin', 'win32'])('installs unattended on %s', async (platform) => {
+  await unattended(platform, async () => true, true)
+  expect(fake.quit).toHaveBeenCalledOnce()
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+})
+test.each<[string, string, MacInstaller['prepare'], boolean]>([
+  ['the user came back', 'darwin', async () => true, false],
+  ['the user came back on Windows', 'win32', async () => true, false],
+  ['the app cannot replace itself', 'darwin', async () => false, true],
+  ['the new app is not genuine', 'darwin', async () => Promise.reject(Error('Bad signature')), true],
+])('an unattended installation shows nothing and does not quit if %s', async (_, platform, prepare, still) => {
+  const { news, installer } = await unattended(platform, prepare, still)
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.relaunch).not.toHaveBeenCalled()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+  expect(installer.forget).toHaveBeenCalled()
+  expect(['available', 'verified']).toContain(news.at(-1)?.phase)
+  expect(readdirSync(dir)).not.toContain('pending-update.txt')
+})

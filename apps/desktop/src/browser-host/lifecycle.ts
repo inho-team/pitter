@@ -227,6 +227,7 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
   }
 
   return {
+    unfinished,
     canSleepAgent,
     memoryCritical: critical,
     mute,

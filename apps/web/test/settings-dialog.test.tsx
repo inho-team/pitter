@@ -389,6 +389,15 @@ test('desktop switches tracks, warns about Rosetta and renders release notes as 
   pick('Update track', 'Stable')
   await flush()
   expect(screen.queryByText(/Nightly builds arrive/)).toBeNull()
+  expect(screen.queryByText(/after 10 minutes without use/)).toBeNull()
+  pick('Pitter updates', 'Install when idle')
+  await flush()
+  screen.getByText(/after 10 minutes without use/)
+  const linked = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Update linked computers' })
+  expect(linked.checked).toBe(false)
+  fireEvent.click(linked)
+  await flush()
+  expect(linked.checked).toBe(true)
 })
 
 test('changing the fallback engine clears model IDs from the previous engine', async () => {

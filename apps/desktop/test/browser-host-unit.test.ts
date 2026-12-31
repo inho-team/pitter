@@ -331,3 +331,16 @@ test('page actions stop at a destroyed view and find-end preserves selection', (
   expect(wc.setAudioMuted).toHaveBeenCalledOnce()
   expect(wc.navigationHistory.goBack).toHaveBeenCalledOnce()
 })
+
+test('a download or something unfinished in a page counts as busy', () => {
+  const { api, p, runtime } = setup()
+  expect(api.busy()).toBe(false)
+  p.dirty = true
+  expect(api.busy()).toBe(true)
+  delete p.dirty
+  const download = (state: string) => ({ view: { state } }) as unknown as Parameters<typeof runtime.downloads.set>[1]
+  runtime.downloads.set('d', download('done'))
+  expect(api.busy()).toBe(false)
+  runtime.downloads.set('d', download('active'))
+  expect(api.busy()).toBe(true)
+})

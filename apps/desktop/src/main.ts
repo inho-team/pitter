@@ -30,7 +30,7 @@ import {
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { createBrowserHost } from './browser-host.js'
 import { listenBrowser } from './browser-ipc.js'
 import { awakeFile, createCaffeinate } from './caffeinate.js'
@@ -58,6 +58,7 @@ import {
   isRemoteMode,
   loadRemote,
   normalizeServerUrl,
+  pageUrl,
   sameOrigin,
   saveRemote,
 } from './remote.js'
@@ -150,11 +151,7 @@ let remoteUrl: string | undefined
 const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
 /** Keeps tests from reading the real browsers on this Mac. */
 const browsersHome = hidden ? join(app.getPath('userData'), 'home') : homedir()
-const connectPage = (q?: Record<string, string>) => {
-  const u = pathToFileURL(asset('connect.html'))
-  for (const [k, v] of Object.entries(q ?? {})) u.searchParams.set(k, v)
-  return u.toString()
-}
+const connectPage = (q?: Record<string, string>) => pageUrl(asset('connect.html'), q)
 const testCipher = Number(process.env.PITTER_TEST_CIPHER ?? 0)
 /**
  * The key that encrypts my logins is kept in the keychain just for Pitter. Used only by the installed app.
@@ -217,6 +214,9 @@ const alerts = desktopAlerts({
   show: electronShow(Notification),
   open: showWindow,
 })
+
+/** Quitting now would interrupt an agent, a task or a browser page on this computer. */
+const busy = async () => !!browser?.busy() || !!(await server?.busy())
 
 /** Remote mode: returns to the connection screen to take the address again. */
 function changeServer(): void {
@@ -391,7 +391,7 @@ void app
 async function startDesktop() {
   installMainPermissions(session.defaultSession, () => win?.webContents, origin)
   const modeItems = startupModeItems(remote, remoteFile, ko)
-  update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin) : undefined
+  update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin, busy) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
   const caffeinate = createCaffeinate({
