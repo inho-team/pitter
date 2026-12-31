@@ -48,6 +48,7 @@ test('remote IPC rejects unrelated windows, subframes, foreign origins, unfocuse
     refresh: vi.fn(),
     rollback: vi.fn(),
     stay: vi.fn(),
+    atStart: vi.fn(),
     confirm: vi.fn(),
   })
   const { event, read, act, check } = setup(updater)

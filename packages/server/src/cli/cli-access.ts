@@ -63,10 +63,10 @@ import { mountSceneCliRoutes, type SceneCli } from '../scenes/scene-routes.js'
 export const CLI_FILE = 'cli.json'
 
 /** Writes the connection details for the current user. Swaps in a temporary file so a half-written file is never visible. */
-export function writeCliConnection(dataDir: string, c: CliConnection): void {
+export async function writeCliConnection(dataDir: string, c: CliConnection): Promise<void> {
   const tmp = join(dataDir, `${CLI_FILE}.${randomUUID()}.tmp`)
   try {
-    createConnectionFile(tmp, JSON.stringify(c))
+    await createConnectionFile(tmp, JSON.stringify(c))
     renameSync(tmp, join(dataDir, CLI_FILE))
   } finally {
     rmSync(tmp, { force: true })

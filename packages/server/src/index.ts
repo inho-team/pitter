@@ -44,6 +44,7 @@ export type { ReaderSpawn } from './knowledge/reader-process.js'
 export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
 
+export { terminalsHeld } from './app/server-busy.js'
 export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'
 export { GameService } from './game/service.js'
@@ -223,7 +224,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
   const server = localListener(origins, getRequestListener(app.fetch), ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
-  publishCommand(opts.dataDir, port, cliToken, !!agentTeams.request, log)
+  const published = publishCommand(opts.dataDir, port, cliToken, !!agentTeams.request, log)
   live.start()
   hosts.start()
   mail?.start()
@@ -231,6 +232,8 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   agentTeams.start()
   const stopDaemons = runDaemons({ links: daemons, store, watcher, log })
   cliDevices.start()
+  // The first window does not need the command, which takes a while to publish on Windows.
+  if (!opts.firstPaint) await published
   await external.resume()
   peers.start()
   await cloudflare.resume()
@@ -277,7 +280,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
       await browserAgents.close()
       await browser.close()
       await browserRoutes.close()
-      removeCliConnection(opts.dataDir, cliToken)
+      await published.then(() => removeCliConnection(opts.dataDir, cliToken))
       devices.closeAll()
       logs.close()
       stopUsageWorker()
@@ -346,7 +349,7 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
   }
 }
 
-function publishCommand(
+async function publishCommand(
   dataDir: string,
   port: number,
   cliToken: string,
@@ -354,7 +357,7 @@ function publishCommand(
   log: (message: string) => void,
 ) {
   try {
-    writeCliConnection(dataDir, {
+    await writeCliConnection(dataDir, {
       v: 1,
       url: `http://127.0.0.1:${port}`,
       token: cliToken,
