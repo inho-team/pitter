@@ -1,12 +1,17 @@
 import { QuarantinedDatabase } from '@pitter/server'
 import type { App, Dialog } from 'electron'
 
+/** Without a dialog, as in a hidden test app, the error is printed. A dialog nobody can close would block the process. */
 export function startupError(
   error: unknown,
   ko: boolean,
-  dialog: Pick<Dialog, 'showErrorBox' | 'showMessageBoxSync'>,
-  app: Pick<App, 'quit' | 'relaunch'>,
+  dialog: Pick<Dialog, 'showErrorBox' | 'showMessageBoxSync'> | undefined,
+  app: Pick<App, 'quit' | 'relaunch' | 'exit'>,
 ) {
+  if (!dialog) {
+    console.error('[pitter] Could not start', error)
+    return app.exit(1)
+  }
   const title = ko ? 'Pitter를 시작할 수 없습니다.' : 'Pitter could not start'
   try {
     if (error instanceof QuarantinedDatabase) {

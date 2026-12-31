@@ -77,11 +77,15 @@ test('successful runs with missing, skipped or duplicate required jobs cannot sh
   }
 })
 
-test('phone updates can rely on the push run of their own commit', () => {
-  const read = (name) => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8')
-  assert.match(read('mobile-update.yml'), /ci\.yml\/runs\?branch=main&event=push&head_sha=\$GITHUB_SHA&/)
-  const ci = read('ci.yml')
-  // Grouping main pushes together would cancel the run that an earlier commit's update needs.
-  assert.match(ci, /group: ci-.*github\.event_name == 'pull_request' && github\.ref \|\| github\.sha/)
-  assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/)
+test('only PR and main push runs supersede earlier runs on the same ref', () => {
+  const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
+  const replaceable = "github.event_name == 'pull_request' || github.event_name == 'push'"
+  assert.ok(ci.includes(`group: ci-\${{ github.event_name }}-\${{ (${replaceable}) && github.ref || github.run_id }}`))
+  assert.ok(ci.includes(`cancel-in-progress: \${{ ${replaceable} }}`))
+})
+
+test('mobile releases still require a successful main push on the exact commit', () => {
+  const mobile = readFileSync(new URL('../.github/workflows/mobile-update.yml', import.meta.url), 'utf8')
+  assert.match(mobile, /ci\.yml\/runs\?branch=main&event=push&head_sha=\$GITHUB_SHA&/)
+  assert.ok(mobile.includes('[[ "$ci" == success ]] ||'))
 })

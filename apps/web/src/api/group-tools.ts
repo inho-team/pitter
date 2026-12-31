@@ -10,7 +10,7 @@ type Deps = {
 }
 
 /** A name that does not collide with stored groups after a restart. */
-export const newGroupId = () => `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+export const newGroupId = () => `group-${crypto.randomUUID()}`
 
 /** Splits the center area and moves tabs between groups. */
 export function createGroups(d: Deps) {

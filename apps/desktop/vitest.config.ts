@@ -10,6 +10,7 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 60_000,
     fileParallelism: false,
+    setupFiles: ['test/setup.ts'],
     // Electron tests share a running app. A retry can inherit a partially completed interaction.
     retry: 0,
     ...(process.env.CI ? { slowTestThreshold: 0 } : {}),
