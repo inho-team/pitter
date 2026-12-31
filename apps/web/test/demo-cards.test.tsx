@@ -31,3 +31,11 @@ test('the deletion warning and scope are visible before approval', () => {
   expect(view.getByText('drafts/archive')).toBeTruthy()
   expect(view.getByRole('button', { name: 'Decline' })).toBeTruthy()
 })
+
+test('low memory asks before stopping the task instead of reading like a reply', () => {
+  const view = card('resources')
+  const warning = view.getByRole('group', { name: 'Memory is low. Stop the link check?' })
+  expect(warning.textContent).toContain('15.6 of 16 GB is in use.')
+  expect(view.getByRole('button', { name: 'Stop and free 2 GB' })).toBeTruthy()
+  expect(view.getByRole('button', { name: 'Keep checking' })).toBeTruthy()
+})

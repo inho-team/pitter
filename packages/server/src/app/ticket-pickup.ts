@@ -63,13 +63,13 @@ function pickup(o: Options, current: Ticket, manual = false, delegate = false) {
   if (!member) return tickets.dispatchState(t.id, { dispatch: 'missingMember' })
   if (!o.allowed(ref.hostId, member.engine)) return tickets.dispatchState(t.id, { dispatch: 'blocked' })
   if (t.status === 'todo' && runner.matchesProgress(current)) {
-    tickets.patch(t.id, { status: 'progress' })
+    tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
     return
   }
   if (delegate) {
     const thread = o.delegate(t, member, ref)
     tickets.dispatchState(t.id, { thread })
-    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' })
+    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
     return
   }
   void send(o, current, member, ref, manual)
@@ -144,7 +144,8 @@ async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team
     const current = o.tickets.find(t.id)
     if (!current) return
     o.tickets.dispatchState(t.id, { session })
-    if (current.status === 'todo' && current.assigneeId === t.assigneeId) o.tickets.patch(t.id, { status: 'progress' })
+    if (current.status === 'todo' && current.assigneeId === t.assigneeId)
+      o.tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
   } catch {
     lease?.release()
     if (o.stopped()) return

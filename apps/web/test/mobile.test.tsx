@@ -94,6 +94,25 @@ test('session screen tab strip switches tabs', async () => {
   expect(onBack).toHaveBeenCalled()
 })
 
+test('the header names the only tab once and keeps the new tab button', async () => {
+  const { store } = await setup()
+  act(() => store.attachTerminal('h1', 'term-1', 'zsh'))
+  const onNewTab = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <SessionScreen store={store} onBack={() => {}} renderTab={() => <div />} onNewTab={onNewTab} />
+    </I18nProvider>,
+  )
+  expect(screen.getAllByText('zsh')).toHaveLength(1)
+  expect(screen.queryByRole('tablist')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  expect(onNewTab).toHaveBeenCalledOnce()
+  // A second tab brings the strip back, with one new tab button.
+  act(() => store.attachAgent('h1', 's1'))
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'New tab' })).toHaveLength(1)
+})
+
 test('shortcut keys send escape and ctrl sequences', () => {
   const sent: string[] = []
   function Harness() {

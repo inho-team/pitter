@@ -79,6 +79,16 @@ function report(lang: 'ko' | 'en') {
   ].join('\n\n')
 }
 
+function interrupted(items: AgentItem[]) {
+  return items.flatMap((i): AgentItem[] =>
+    i.tool?.state === 'running' ? [{ ...i, revision: i.revision + 1, tool: { ...i.tool, state: 'interrupted' } }] : [],
+  )
+}
+
+function settle(item: AgentItem, selected: string): AgentItem {
+  return { ...item, revision: item.revision + 1, approval: { ...item.approval!, state: 'resolved', selected } }
+}
+
 export function demoSender(ctx: MockContext) {
   if (!ctx.chat?.demo) return
   const chat = ctx.chat
@@ -143,15 +153,35 @@ export function demoSender(ctx: MockContext) {
     }
     return respond(m)
   }
+  /** The memory card and the composer's stop button end the same task, so both settle the card. */
+  function lowMemory(item: AgentItem, optionId: string) {
+    const settled = settle(item, optionId)
+    if (optionId === 'yes')
+      update([
+        ...interrupted(chat.items),
+        settled,
+        answer(t('링크 검사를 중지해 메모리 2GB를 확보했습니다.', 'Stopped the link check and freed 2 GB of memory.')),
+      ])
+    else
+      update(
+        [
+          settled,
+          answer(
+            t(
+              '링크 검사를 계속합니다. 쓰지 않는 앱을 닫으면 메모리를 확보할 수 있습니다.',
+              'The link check is still running. Close apps you aren’t using to free memory.',
+            ),
+          ),
+        ],
+        true,
+      )
+  }
   function approve(m: Extract<ClientMessage, { type: 'agent.approve' }>) {
     const item = chat.items.find((i) => i.id === m.itemId && i.revision === m.revision)
     if (!item?.approval || item.approval.state !== 'pending' || !item.approval.options.some((o) => o.id === m.optionId))
       return
-    const resolved: AgentItem = {
-      ...item,
-      revision: item.revision + 1,
-      approval: { ...item.approval, state: 'resolved', selected: m.optionId },
-    }
+    if (key === 'resources') return lowMemory(item, m.optionId)
+    const resolved = settle(item, m.optionId)
     if (key === 'tour') {
       const approved = m.optionId === 'yes'
       update([
@@ -221,12 +251,12 @@ export function demoSender(ctx: MockContext) {
     if (m.type === 'agent.stop') {
       clearTimeout(timer)
       if (ctx.queue) ctx.queue = { ...ctx.queue, paused: true }
-      const stopped = chat.items.flatMap((i): AgentItem[] =>
-        i.tool?.state === 'running'
-          ? [{ ...i, revision: i.revision + 1, tool: { ...i.tool, state: 'interrupted' } }]
-          : [],
-      )
-      update([...stopped, answer(t('작업을 중지했습니다.', 'Stopped the task.'))])
+      const warning = key === 'resources' && chat.items.find((i) => i.approval?.state === 'pending')
+      if (warning) {
+        lowMemory(warning, 'yes')
+        return done()
+      }
+      update([...interrupted(chat.items), answer(t('작업을 중지했습니다.', 'Stopped the task.'))])
       return done()
     }
     if (m.type === 'agent.send') {

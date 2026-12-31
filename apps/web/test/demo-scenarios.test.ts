@@ -260,3 +260,25 @@ test('the activity approval belongs to the upload session even after reopening i
   expect(attach(upload)).toContainEqual(resolved)
   expect(attach(ref)).toEqual(snapshot?.items)
 })
+
+test('low memory: the card or the stop button ends the task once, and keeping it leaves it running', () => {
+  const choose = (optionId: string) =>
+    ({ ...ref, type: 'agent.approve', itemId: 'review', revision: 1, optionId }) as const
+  for (const message of [choose('yes'), { ...ref, type: 'agent.stop' } as const]) {
+    const { client, updates } = open('resources')
+    client.send(message)
+    client.send(choose('yes'))
+    expect(updates()).toHaveLength(1)
+    const { items, working } = updates()[0]!
+    expect(working).toBe(false)
+    expect(items.map((i) => i.tool?.state ?? i.approval?.selected ?? i.kind)).toEqual([
+      'interrupted',
+      'yes',
+      'assistant',
+    ])
+  }
+  const { client, updates } = open('resources')
+  client.send(choose('no'))
+  expect(updates()[0]?.working).toBe(true)
+  expect(updates()[0]?.items.map((i) => i.kind)).toEqual(['approval', 'assistant'])
+})

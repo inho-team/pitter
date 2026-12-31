@@ -1,3 +1,4 @@
+import { ticketEvents } from './ticket-events.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   Lesson,
@@ -59,6 +60,7 @@ export function repositories(db: DatabaseSync, sync: import('./replica.js').Repl
     lessons: records<Lesson>(db, 'lessons'),
     teams: records<Team>(db, 'teams', sync),
     members: records<Member>(db, 'members', sync),
+    ticketEvents: ticketEvents(db),
     tickets: records<Ticket>(db, 'tickets', sync),
     counters: records<{ id: string; next: number }>(db, 'counters'),
     workflows: records<Workflow>(db, 'workflows', sync),

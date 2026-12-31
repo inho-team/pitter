@@ -3,11 +3,6 @@
   display: none;
 }
 
-/* The conversation header already names the only tab during the guided questions. */
-.kr:has(.question-surface) div:has(> [role='tablist'] > [data-mobile-tab]:only-child) {
-  display: none !important;
-}
-
 [data-offline] h1 {
   word-break: keep-all;
   text-wrap: balance;

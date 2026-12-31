@@ -65,6 +65,33 @@ export function registerComposerLayoutTests() {
     })
   }
 
+  for (const theme of ['dark', 'light']) {
+    test(`the handoff dialog follows the ${theme} theme`, async ({ page }) => {
+      // The part of an iPhone screen that Safari leaves for the page.
+      await page.setViewportSize({ width: 390, height: 713 })
+      await page.goto(`/?mock=1&lang=en&chat=compare&theme=${theme}`)
+      await openMember(page, 390)
+      await page.getByRole('button', { name: 'Hand off to agent' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Hand off to another agent' })
+      await expect(dialog).toBeVisible()
+      // Computed values of the theme colors, read inside the dialog.
+      const colors = await dialog.evaluate((el) => {
+        const probe = el.appendChild(document.createElement('i'))
+        probe.style.cssText = 'color: var(--text); background: var(--menu)'
+        const { color, backgroundColor } = getComputedStyle(probe)
+        probe.remove()
+        return { color, backgroundColor }
+      })
+      await expect(dialog).toHaveCSS('background-color', colors.backgroundColor)
+      await expect(dialog).toHaveCSS('color', colors.color)
+      for (const name of ['Start session', 'Cancel', 'Restore original']) {
+        await expect(dialog.getByRole('button', { name })).toHaveClass(/ui-btn/)
+        await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+      }
+      await expect(dialog.getByLabel('Preview context')).toHaveClass(/ui-input/)
+    })
+  }
+
   test('a long chat does not shift the app screen', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 420 })
     await page.goto('/?mock=1&lang=ko&chat=work')

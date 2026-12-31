@@ -162,7 +162,7 @@ export const remote = {
   'pair.body': '서버 컴퓨터의 Pitter에 보이는 코드를 넣어 주세요.',
   'pair.code': '코드',
   'pair.name': '이 폰 이름',
-  'pair.namePlaceholder': 'iPhone',
+  'pair.namePlaceholder': '예: 내 휴대폰',
   'pair.submit': '이 폰 등록',
   'pair.needCode': '서버 컴퓨터의 Pitter에서 받은 링크를 열거나 코드를 넣어 주세요.',
   'pair.installHint': '앱처럼 쓰려면 먼저 공유 → 홈 화면에 추가를 누르고, 추가한 앱에서 이 코드를 넣어 주세요.',

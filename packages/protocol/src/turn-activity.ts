@@ -1,4 +1,5 @@
 import type { AgentItem } from './agent.js'
+export { chatDiff, cleanPatch, patchPreview } from './chat-diff.js'
 
 type Activity = NonNullable<AgentItem['activity']>
 type Opened = NonNullable<Activity['opened']>[number]

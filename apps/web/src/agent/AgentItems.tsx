@@ -1,5 +1,6 @@
 import { UsageLimit } from './UsageLimit.js'
 import { TurnActivity } from './TurnActivity.js'
+import { DiffCard } from './DiffCard.js'
 import type { PullRequest } from '@pitter/protocol'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { MessageTime, MessageCalendar } from './MessageTime.js'
@@ -234,7 +235,7 @@ const Item = memo(function Item({
         <Muted>{t('agent.unknown', { kind: 'question' })}</Muted>
       )
     case 'diff':
-      return <Muted mono>{t('agent.diff', { path: item.label ?? '' })}</Muted>
+      return <DiffCard item={item} />
     case 'status':
       return <Muted>{item.text ?? item.label}</Muted>
     case 'turn':
@@ -463,13 +464,9 @@ function Answer({
   )
 }
 
-function Muted({ children, mono }: { children: ReactNode; mono?: boolean }) {
+function Muted({ children }: { children: ReactNode }) {
   return (
-    <div
-      data-item="muted"
-      className={mono ? 'mono' : undefined}
-      style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap' }}
-    >
+    <div data-item="muted" style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap' }}>
       {children}
     </div>
   )

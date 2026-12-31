@@ -16,7 +16,72 @@ type Props = {
   renderTab(tab: PaneTab, active: boolean): ReactNode
 }
 
-/** 모바일 세션 화면(5.0.2절): 두 줄 머리(뒤로·제목/부제·⋮) + 탭 줄 + 본문. 하단 탭은 없다. */
+type StripProps = { store: PitterStore; tabs: PaneTab[]; activeId: string; onNewTab(): void }
+
+function TabStrip({ store, tabs, activeId, onNewTab }: StripProps) {
+  const { t } = useI18n()
+  const agents = usePitter(store, (s) => s.agents)
+  const members = usePitter(store, (s) => s.members)
+
+  // Scroll the active tab into view when it is outside the strip.
+  useEffect(() => {
+    document.querySelector(`[data-mobile-tab="${activeId}"]`)?.scrollIntoView?.({ inline: 'nearest' })
+  }, [activeId])
+
+  return (
+    <div style={{ height: 44, display: 'flex' }}>
+      <div
+        role="tablist"
+        style={{ flex: 1, minWidth: 0, display: 'flex', overflowX: 'auto', paddingLeft: 8, scrollbarWidth: 'none' }}
+      >
+        {tabs.map((tab) => {
+          const on = tab.id === activeId
+          return (
+            <button
+              key={tab.id}
+              role="tab"
+              data-mobile-tab={tab.id}
+              aria-selected={on}
+              onClick={() => store.activate(tab.id)}
+              style={{
+                flex: 'none',
+                maxWidth: 150,
+                padding: '0 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                fontSize: 13,
+                color: on ? 'var(--text)' : 'var(--muted)',
+                borderBottom: `2px solid ${on ? 'var(--accent)' : 'transparent'}`,
+              }}
+            >
+              <TabIcon tab={tab} size={15} members={members} />
+              <span style={ellipsis}>{tabTitle(tab)}</span>
+              <StatusDot status={tabStatus(tab, agents)} />
+            </button>
+          )
+        })}
+      </div>
+      <button
+        aria-label={t('mobile.newTab')}
+        onClick={onNewTab}
+        style={{
+          width: 48,
+          flex: 'none',
+          borderLeft: '1px solid var(--line)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'var(--text)',
+        }}
+      >
+        <PlusIcon size={18} />
+      </button>
+    </div>
+  )
+}
+
+/** Phone session screen (section 5.0.2): header (back, title and subtitle, more), tab strip from two tabs on, and body. */
 export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
   const { t } = useI18n()
   const tabs = useSessionTabs(store)
@@ -27,11 +92,8 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
   const members = usePitter(store, (s) => s.members)
   const [more, setMore] = useState(false)
   const active = tabs.find((x) => x.id === activeTabId) ?? tabs.at(-1)
-
-  // 활성 탭이 탭 줄 밖에 있으면 보이게 끌어온다.
-  useEffect(() => {
-    document.querySelector(`[data-mobile-tab="${active?.id}"]`)?.scrollIntoView?.({ inline: 'nearest' })
-  }, [active?.id])
+  /** The header already names the only tab, so the strip appears from the second one. */
+  const only = tabs.length === 1 ? tabs[0] : undefined
 
   const subtitle = (() => {
     // 다른 탭은 워크트리가 없거나 제목이 이미 기기 이름이다.
@@ -69,11 +131,20 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
             <BackIcon size={20} />
           </IconButton>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 16, fontWeight: 600, ...ellipsis }}>{active ? tabTitle(active) : ''}</span>
+            <span style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
+              {only && <TabIcon tab={only} size={16} members={members} />}
+              <span style={{ fontSize: 16, fontWeight: 600, ...ellipsis }}>{active ? tabTitle(active) : ''}</span>
+              {only && <StatusDot status={tabStatus(only, agents)} />}
+            </span>
             <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', ...ellipsis }}>
               {subtitle}
             </span>
           </div>
+          {(only || !active) && (
+            <IconButton label={t('mobile.newTab')} onClick={onNewTab} style={{ color: 'var(--text4)' }}>
+              <PlusIcon size={18} />
+            </IconButton>
+          )}
           <IconButton label={t('mobile.more')} onClick={() => setMore((m) => !m)} style={{ color: 'var(--text4)' }}>
             <DotsIcon size={18} />
           </IconButton>
@@ -117,55 +188,7 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
             </div>
           )}
         </div>
-        <div style={{ height: 44, display: 'flex' }}>
-          <div
-            role="tablist"
-            style={{ flex: 1, minWidth: 0, display: 'flex', overflowX: 'auto', paddingLeft: 8, scrollbarWidth: 'none' }}
-          >
-            {tabs.map((tab) => {
-              const on = tab.id === active?.id
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  data-mobile-tab={tab.id}
-                  aria-selected={on}
-                  onClick={() => store.activate(tab.id)}
-                  style={{
-                    flex: 'none',
-                    maxWidth: 150,
-                    padding: '0 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    fontSize: 13,
-                    color: on ? 'var(--text)' : 'var(--muted)',
-                    borderBottom: `2px solid ${on ? 'var(--accent)' : 'transparent'}`,
-                  }}
-                >
-                  <TabIcon tab={tab} size={15} members={members} />
-                  <span style={ellipsis}>{tabTitle(tab)}</span>
-                  <StatusDot status={tabStatus(tab, agents)} />
-                </button>
-              )
-            })}
-          </div>
-          <button
-            aria-label={t('mobile.newTab')}
-            onClick={onNewTab}
-            style={{
-              width: 48,
-              flex: 'none',
-              borderLeft: '1px solid var(--line)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text)',
-            }}
-          >
-            <PlusIcon size={18} />
-          </button>
-        </div>
+        {active && !only && <TabStrip store={store} tabs={tabs} activeId={active.id} onNewTab={onNewTab} />}
       </div>
       {active?.kind === 'terminal' && active.panes.length > 1 && (
         <div

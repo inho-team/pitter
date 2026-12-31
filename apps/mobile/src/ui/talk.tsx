@@ -3,6 +3,7 @@ import { haptics } from './haptics'
 import { useEdge } from './columns'
 import { End, Run } from './turn'
 import { TalkOverlay } from './talk-overlay'
+import { TalkDiff } from './talk-diff'
 import { useNow } from './use-now'
 import { MessageContext, MessageActions } from './message-actions'
 import { UsageLimit } from './usage-limit'
@@ -259,7 +260,7 @@ function Item({ item, session, live }: { item: AgentItem; session: SessionRef; l
         </View>
       )
     case 'diff':
-      return <Quiet>{t('talk.diff', { path: item.label ?? '' })}</Quiet>
+      return <TalkDiff item={item} />
     case 'status':
       return <Quiet>{item.text ?? item.label ?? ''}</Quiet>
     case 'turn':
