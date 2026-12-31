@@ -14,6 +14,7 @@ const Notify = z.object({
   failed: z.boolean(),
   needsYou: z.boolean(),
   workDone: z.boolean(),
+  channelMessages: z.boolean().optional(),
   inbox: z.boolean(),
   pushPr: z.boolean(),
   prChecks: z.boolean(),

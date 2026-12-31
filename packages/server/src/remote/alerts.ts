@@ -27,6 +27,7 @@ export type DesktopAlert = { title: string; body: string; tag: string; sessionAl
 type OutgoingAlert = Alert & { notificationId?: string }
 
 export type AlerterOptions = {
+  directTurn?(s: AgentSummary): boolean
   tail?(s: AgentSummary): Promise<AgentItem[]>
   assistant?(s: AgentSummary): boolean
   settings(): PitterSettings
@@ -166,6 +167,7 @@ export class Alerter extends EventEmitter {
       if (prev === undefined) continue
       const kind = transition(prev, s)
       if (!kind) continue
+      if (kind === 'workDone' && this.o.directTurn && !this.o.directTurn(s)) continue
       if (this.attention.viewers(s).size) {
         state.seenAt = this.o.now()
         delete state.unread
@@ -222,6 +224,7 @@ export class Alerter extends EventEmitter {
       const node = wf.nodes.find((n) => n.id === nodeId)
       if (node && ['action.git', 'action.pr'].includes(node.kind) && this.o.settings().notify.pushPr)
         this.fire({ kind: 'pushPr', name: wf.name, detail: node.title, run: r.id, tag: `run-${r.id}-${nodeId}` })
+      // These operations require the person's approval even when a ticket started the workflow.
       else if (node && ['action.git', 'action.pr', 'action.http', 'action.shell'].includes(node.kind))
         this.fire({ kind: 'workDone', run: r.id, tag: `run-${r.id}-${nodeId}` })
     }
@@ -319,6 +322,17 @@ export class Alerter extends EventEmitter {
         if (this.pending.get(key) === ready) this.pending.delete(key)
       })
     this.pending.set(key, ready)
+  }
+
+  onChat(reply: import('@pitter/protocol').ChannelMessage, session?: Alert['session']) {
+    this.fire({
+      kind: 'workDone',
+      tag: 'reply-' + reply.id,
+      name: reply.name,
+      bot: reply.name,
+      ...(session ? { session } : {}),
+      context: { title: maskPreview(reply.name), summary: maskPreview(reply.text, true) },
+    })
   }
 
   onQuestion(s: AgentSummary, item?: AgentItem) {

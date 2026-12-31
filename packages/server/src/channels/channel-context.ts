@@ -8,6 +8,13 @@ import type { SavedTask } from '../storage/records.js'
 import type { BotHomes } from './bot-home.js'
 
 export type Options = {
+  log?(text: string): void
+  tickets?: import('../teams/tickets.js').TicketsService
+  channelMessages?(): boolean
+  onReply?(
+    reply: import('@pitter/protocol').ChannelMessage,
+    session?: Pick<SessionBinding, 'hostId' | 'sessionId'>,
+  ): void
   outcomes?: import('./chat-outcomes.js').ChatOutcomes
   detached?: (lease: import('../storage/team-worktrees.js').WorktreeLease, session: SessionBinding) => void
   inventory?: import('./worktree-resolver.js').Inventory

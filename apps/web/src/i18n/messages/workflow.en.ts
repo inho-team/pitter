@@ -142,6 +142,7 @@ export const workflow = {
   'wf.event': 'Event',
   'wf.event.created': 'Ticket created',
   'wf.event.status': 'Status changed',
+  'wf.event.comment': 'Comment added',
   'wf.event.assigned': 'Assigned',
   'wf.status': 'Status',
   'wf.anyStatus': 'Any status',
