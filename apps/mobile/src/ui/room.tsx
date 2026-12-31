@@ -1,25 +1,27 @@
 import { useEdge } from './columns'
 import { isPending, ticketKey, type ChannelRun } from '@pitter/protocol'
 import { router } from 'expo-router'
-import { memo, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import { FlatList, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
-import { reviewReply, serverText, t } from '../i18n'
+import { serverText, t } from '../i18n'
 import { places } from '../state/delegate'
 import { gate } from '../state/press'
-import { splitCalls, type RoomLine, type RunLine } from '../state/rooms'
+import { type RoomLine, type RunLine } from '../state/rooms'
 import { dayIn } from '../state/schedule'
 import { findSession, sessionStatus, type SpaceRef } from '../state/views'
 import { Icon, type IconName } from './icons'
-import { Markdown } from './markdown'
+import { RoomBubble } from './room-bubble'
+import { RoomJump } from './room-surface'
+import { awayFromLatest } from '../state/talk'
+import { useAccessibility } from './accessibility'
 import { PlacePicker } from './place-picker'
 import { clock, Face, Note, openSession, StatusLabel } from './parts'
 import { Text, useColors } from './theme'
 import { PRESS, SIZES } from './tokens'
 import { useNow } from './use-now'
-import { Visual } from './visual'
 import { dayLabel } from './when'
 import { runHref } from './workflow'
 
@@ -46,6 +48,10 @@ export function RoomList({
   const insets = useSafeAreaInsets()
   const edge = useEdge()
   const now = useNow()
+  const list = useRef<FlatList<(typeof rows)[number]>>(null)
+  const { reduced } = useAccessibility()
+  const [seen, setSeen] = useState<string>()
+  const latest = lines.at(-1)
   if (!lines.length)
     return (
       <View style={{ paddingHorizontal: edge }}>
@@ -59,6 +65,12 @@ export function RoomList({
     const before = lines[i - 1]
     return {
       line,
+      grouped:
+        !!before &&
+        !(thread && i === 1) &&
+        before.message.author === line.message.author &&
+        dayIn(before.message.at) === day &&
+        Math.abs(line.message.at - before.message.at) <= 300000,
       door: !!line.session && last.get(line.session.sessionId) === line.message.id,
       mark: thread
         ? i === 1
@@ -70,31 +82,46 @@ export function RoomList({
     }
   })
   return (
-    <FlatList
-      inverted
-      data={rows.reverse()}
-      keyExtractor={(l) => l.line.message.id}
-      renderItem={({ item }) => (
-        <View style={{ gap: EDGE }}>
-          {item.mark && <Split day={!thread}>{item.mark}</Split>}
-          <Line line={item.line} roomId={roomId} door={item.door} />
-        </View>
+    <>
+      <FlatList
+        ref={list}
+        onScroll={({ nativeEvent }) => {
+          if (!awayFromLatest(nativeEvent.contentOffset.y)) setSeen(undefined)
+          else setSeen((id) => id ?? latest?.message.id)
+        }}
+        inverted
+        data={rows.reverse()}
+        keyExtractor={(l) => l.line.message.id}
+        renderItem={({ item }) => (
+          <View style={{ gap: EDGE, paddingTop: item.grouped ? SIZES['space.1'] : EDGE }}>
+            {item.mark && <Split day={!thread}>{item.mark}</Split>}
+            <Line grouped={item.grouped} line={item.line} roomId={roomId} door={item.door} />
+          </View>
+        )}
+        maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{
+          // The list is inverted, so its end is at the top. A thread reads from its first message down.
+          ...(thread ? { flexGrow: 1, justifyContent: 'flex-end' as const } : {}),
+          paddingVertical: EDGE,
+          paddingLeft: edge + insets.left,
+          paddingRight: edge + insets.right,
+          width: '100%',
+          maxWidth: SIZES['size.column'],
+          alignSelf: 'center',
+        }}
+      />
+      {seen && latest && latest.message.id !== seen && (
+        <RoomJump
+          line={latest}
+          jump={() => {
+            list.current?.scrollToOffset({ offset: 0, animated: !reduced })
+            setSeen(undefined)
+          }}
+        />
       )}
-      maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      contentContainerStyle={{
-        gap: EDGE,
-        // The list is inverted, so its end is at the top. A thread reads from its first message down.
-        ...(thread ? { flexGrow: 1, justifyContent: 'flex-end' as const } : {}),
-        paddingVertical: EDGE,
-        paddingLeft: edge + insets.left,
-        paddingRight: edge + insets.right,
-        width: '100%',
-        maxWidth: SIZES['size.column'],
-        alignSelf: 'center',
-      }}
-    />
+    </>
   )
 }
 
@@ -125,9 +152,19 @@ function Split({ day, children }: { day: boolean; children: string }) {
   )
 }
 
-const Line = memo(function Line({ line, roomId, door }: { line: RoomLine; roomId: string; door: boolean }) {
+const Line = memo(function Line({
+  line,
+  roomId,
+  door,
+  grouped,
+}: {
+  grouped: boolean
+  line: RoomLine
+  roomId: string
+  door: boolean
+}) {
   const { lists } = useConnection()
-  const { teams = [], members = [] } = lists.teams ?? {}
+  const { members = [] } = lists.teams ?? {}
   const { message, author } = line
   const name = line.mine ? t('room.me') : (author?.name ?? message.name)
   const lost = (message.unassigned ?? [])
@@ -136,31 +173,17 @@ const Line = memo(function Line({ line, roomId, door }: { line: RoomLine; roomId
     .join(', ')
   return (
     <View style={{ flexDirection: 'row', gap: SIZES['space.3'] }}>
-      <Face iconId={author?.iconId} name={name} color={line.mine ? '#475569' : author?.color} size={38} />
-      <View style={{ flex: 1, gap: SIZES['space.1'] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SIZES['space.2'] }}>
-          <Text kind="name" color="strong" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {name}
-          </Text>
-          <Text kind="meta" color="muted">
-            {clock(message.at)}
-          </Text>
+      {!line.mine && (
+        <View style={{ width: 32 }}>
+          {!grouped && (
+            <View style={{ borderRadius: 16, overflow: 'hidden' }}>
+              <Face iconId={author?.iconId} name={name} color={author?.color} size={32} />
+            </View>
+          )}
         </View>
-        {line.mine ? (
-          <Said text={message.text} names={['all', ...teams.map((x) => x.name), ...members.map((x) => x.name)]} />
-        ) : (
-          (message.parts ?? [{ kind: 'text' as const, text: message.text }]).map((p, i) =>
-            p.kind === 'text' ? (
-              <Markdown key={i} text={i ? p.text : reviewReply(p.text)} />
-            ) : line.session ? (
-              <Visual key={`${i}/${p.file}`} session={line.session} file={p.file} title={p.title} over={p.over} />
-            ) : (
-              <Text key={i} color="muted">
-                {p.title ?? p.file}
-              </Text>
-            ),
-          )
-        )}
+      )}
+      <View style={{ flex: 1, gap: SIZES['space.1'] }}>
+        <RoomBubble line={line} name={name} grouped={grouped} />
         {lost !== '' && (
           <Text kind="support" color="muted">
             {t('room.recorded', { names: lost })}
@@ -190,24 +213,6 @@ const Line = memo(function Line({ line, roomId, door }: { line: RoomLine; roomId
     </View>
   )
 })
-
-/** My message. Highlights the names it calls. */
-function Said({ text, names }: { text: string; names: string[] }) {
-  const colors = useColors()
-  return (
-    <Text selectable color="body">
-      {splitCalls(text, names).map((p, i) =>
-        p.call ? (
-          <Text key={i} color="accentText" style={{ fontWeight: '600', backgroundColor: colors.needSoft }}>
-            {p.text}
-          </Text>
-        ) : (
-          p.text
-        ),
-      )}
-    </Text>
-  )
-}
 
 /** Link to the thread. With replies, shows who replied and the last time. */
 function Replies({ line, onPress }: { line: RoomLine; onPress(): void }) {
@@ -330,6 +335,7 @@ const stateOf = (r: ChannelRun) =>
 
 /** 말 하나로 시작된 일의 지금 상태. 업무 절차를 골라야 하면 여기서 고른다. */
 function Run({ line }: { line: RunLine }) {
+  const colors = useColors()
   const { run } = line
   const text = run.flow
     ? `${run.flow.name} #${run.flow.number} · ${stateOf(run)} ${serverText(run.flow.step)}`.trim()
@@ -340,7 +346,17 @@ function Run({ line }: { line: RunLine }) {
     <View style={{ gap: SIZES['space.2'] }}>
       {!run.choices && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SIZES['space.3'] }}>
-          <StatusLabel status={line.status} text={text} />
+          <View
+            style={{
+              backgroundColor: colors.control,
+              borderRadius: 18,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              maxWidth: '100%',
+            }}
+          >
+            <StatusLabel status={line.status} text={text} />
+          </View>
           {line.session && <Link label={t('room.session')} onPress={() => openSession(line.session!)} />}
           {run.flow && run.state === 'waiting' && (
             <Link label={t('room.decide')} onPress={() => router.push(runHref(run.flow!.runId))} />

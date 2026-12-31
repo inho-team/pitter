@@ -29,7 +29,8 @@ export function ChatVideo({ store, id }: { store: PitterStore; id: string }) {
   }
   const { progress } = job
   return (
-    <>
+    <div className="room-video">
+      {movie && <strong>{movie.name}</strong>}
       {!movie && progress && progress.total > 0 && (
         <progress aria-label={t('video.progress')} max={progress.total} value={progress.frame} />
       )}
@@ -37,6 +38,6 @@ export function ChatVideo({ store, id }: { store: PitterStore; id: string }) {
         {movie ? t('video.download') : t('video.cancel')}
       </button>
       {failed && <span role="alert">{t('video.chatRetry')}</span>}
-    </>
+    </div>
   )
 }

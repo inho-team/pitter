@@ -11,6 +11,7 @@ import { newId, originalRecipient, roomTargets } from '../state/rooms'
 import { haptics } from './haptics'
 import { dmPlace } from '../state/dms'
 import { Icon, type IconName } from './icons'
+import { floatingRoom } from './room-surface'
 import { why } from './room'
 import { useSuggest } from './suggest'
 import { Text, useColors } from './theme'
@@ -116,19 +117,23 @@ export function RoomComposer({
   return (
     <View
       style={{
-        borderWidth: 1,
-        borderBottomWidth: 0,
-        marginHorizontal: -1,
-        borderColor: focused ? colors.accentText : colors.lineControl,
-        borderTopLeftRadius: SIZES['radius.panel'],
-        borderTopRightRadius: SIZES['radius.panel'],
-        backgroundColor: colors.raised,
-        paddingBottom: Math.max(insets.bottom, SIZES['space.2']),
+        marginBottom: Math.max(insets.bottom, SIZES['space.2']),
         paddingLeft: edge + insets.left,
         paddingRight: edge + insets.right,
       }}
     >
-      <View style={{ width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center', gap: SIZES['space.1'] }}>
+      <View
+        style={{
+          ...floatingRoom(colors),
+          borderColor: focused ? colors.accentText : colors.lineControl,
+          paddingHorizontal: SIZES['space.3'],
+          paddingBottom: SIZES['space.1'],
+          width: '100%',
+          maxWidth: SIZES['size.column'],
+          alignSelf: 'center',
+          gap: SIZES['space.1'],
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t(tall ? 'room.shrink' : 'room.grow')}
@@ -139,6 +144,7 @@ export function RoomComposer({
         >
           <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: colors.lineControl }} />
         </Pressable>
+        <ReplyPreview root={root} />
         {problem && (
           <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {problem}
@@ -259,5 +265,17 @@ function Tool({
         )}
       </View>
     </Pressable>
+  )
+}
+
+function ReplyPreview({ root }: { root: ChannelMessage | undefined }) {
+  const colors = useColors()
+  if (!root) return null
+  return (
+    <View style={{ borderRadius: SIZES['radius.card'], backgroundColor: colors.control, padding: SIZES['space.2'] }}>
+      <Text kind="support" color="strong" numberOfLines={1}>
+        {root.name || t('room.me')} · {root.text.slice(0, 160)}
+      </Text>
+    </View>
   )
 }

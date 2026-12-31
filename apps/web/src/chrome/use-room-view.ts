@@ -83,6 +83,20 @@ function useRoomMessages(p: RoomViewProps) {
   const lines = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
   const scrolled = useRef(0)
+  const [reading, setReading] = useState<{ key: string; id: string }>()
+  const key = JSON.stringify([roomId, thread])
+  const seen = reading?.key === key ? reading.id : undefined
+  const setAway = (away: boolean) => {
+    const id = messages.at(-1)?.id
+    setReading((old) => (!away || !id ? undefined : old?.key === key ? old : { key, id }))
+  }
+  const jump = () => {
+    if (!log.current) return
+    stickRef.current = true
+    log.current.scrollTop = log.current.scrollHeight
+    setReading(undefined)
+    input.current?.focus({ preventScroll: true })
+  }
   const { messages, byThread, byRun, jobs } = useMemo(() => {
     const messages = data.messages.filter((m) => m.roomId === roomId && (!thread || m.threadId === thread))
     const byThread = new Map<string, ChannelMessage[]>()
@@ -122,11 +136,13 @@ function useRoomMessages(p: RoomViewProps) {
     // 새로 볼 답글이 있으면 끝에서, 이미 다 본 스레드면 처음 요청부터 보인다.
     stickRef.current = (byThread.get(id) ?? []).some((m) => !isShown(m))
     if (!stickRef.current && log.current) log.current.scrollTop = 0
+    setReading(undefined)
     r.reply(id)
     requestAnimationFrame(() => input.current?.focus({ preventScroll: true }))
   }
   const closeThread = () => {
     stickRef.current = true
+    setReading(undefined)
     r.reply(undefined)
   }
   useLayoutEffect(() => {
@@ -180,6 +196,9 @@ function useRoomMessages(p: RoomViewProps) {
     lines,
     stickRef,
     scrolled,
+    seen,
+    setAway,
+    jump,
     messages,
     byThread,
     byRun,
