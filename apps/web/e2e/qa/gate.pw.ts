@@ -1,51 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Locator, type TestInfo } from '@playwright/test'
 import {
   checkPage,
   compareKnown,
   describeStep,
   KnownFindings,
-  runStep,
   viewId,
   watchRuntime,
   type QaCheckFinding,
   type QaNewFinding,
 } from '@pitter/qa-engine'
+import { openView } from './open-view.js'
 import { BASELINES, BUNDLE, KNOWN } from './paths.js'
-import { views, type View } from './screens.js'
+import { views } from './screens.js'
 
 const known = KnownFindings.parse(JSON.parse(readFileSync(KNOWN, 'utf8')))
-
-/** Takes pictures until three in a row are the same. A screen that keeps moving is used as it is after five seconds. */
-async function settle(element: Locator): Promise<Buffer> {
-  const shoot = () => element.screenshot({ animations: 'disabled' })
-  const until = Date.now() + 5000
-  let last = await shoot()
-  for (let same = 0; same < 2 && Date.now() < until;) {
-    await element.page().waitForTimeout(250)
-    const next = await shoot()
-    same = next.equals(last) ? same + 1 : 0
-    last = next
-  }
-  return last
-}
-
-async function open(page: Page, view: View) {
-  await page.context().clock.setFixedTime(new Date('2026-12-31T06:00:00Z'))
-  await page.addInitScript(() => {
-    let seed = 1
-    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  })
-  await page.goto(`?${new URLSearchParams(view.query)}`)
-  const element = page.getByTestId('demo-frame')
-  const frame = await (await element.elementHandle())!.contentFrame()
-  if (!frame) throw new Error('The demo shell has no app frame')
-  await runStep(frame, { do: 'waitForSelector', target: view.ready })
-  for (const step of view.steps) await runStep(frame, step)
-  return { element, frame, shot: await settle(element) }
-}
 
 async function comparePixels(element: Locator, id: string, info: TestInfo) {
   try {
@@ -71,7 +42,7 @@ for (const view of views) {
   const id = viewId(view)
   test(id, async ({ page }, info) => {
     const runtime = watchRuntime(page)
-    const { element, frame, shot } = await open(page, view)
+    const { element, frame, shot } = await openView(page, view)
     await mkdir(`${BUNDLE}/shots`, { recursive: true })
     await writeFile(`${BUNDLE}/shots/${id}.png`, shot)
 
