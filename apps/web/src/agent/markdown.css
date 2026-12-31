@@ -784,9 +784,16 @@
 .chat [data-queued]:focus-within .queue-grip {
   opacity: 1;
 }
-.chat [data-queued]:not(:hover, :focus-within) .queue-extra {
-  opacity: 0;
-  pointer-events: none;
+@media (hover: hover) and (pointer: fine) {
+  .chat [data-queued]:not(:hover, :focus-within) .queue-extra {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .chat .queue-preview .queue-text {
+    padding-right: var(--tools-width);
+  }
 }
 
 .chat [data-before-tool] {

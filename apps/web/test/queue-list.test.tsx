@@ -96,6 +96,7 @@ test('an unknown result is reported and can be pressed again; if already deliver
 test('an edit is sent with the version first seen, and cancelling keeps the original text', async () => {
   const { sent, reply, show } = await setup({ messages: [card('a')], paused: false })
   rewrite('a', 'other text')
+  expect(of('a').getByRole('textbox', { name: '메시지 고치기' })).toBeTruthy()
   fireEvent.click(of('a').getByRole('button', { name: '취소' }))
   expect(of('a').getByText('Text a')).toBeTruthy()
   expect(sent()).toHaveLength(0)

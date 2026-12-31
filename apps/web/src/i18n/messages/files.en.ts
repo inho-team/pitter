@@ -118,6 +118,7 @@ export const files = {
   'rf.thisComputer': 'This computer',
   'rf.hostComputer': 'The computer running Pitter',
   'rf.server': 'Files on {name}',
+  'rf.return': 'Return to current folder',
   'rf.path': 'Folder path',
   'rf.up': 'Parent folder',
   'rf.reload': 'Refresh',
