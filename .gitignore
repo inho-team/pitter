@@ -35,3 +35,4 @@ push-keys/
 **/coverage/
 
 /packages/video-engine/target/
+*.tsbuildinfo

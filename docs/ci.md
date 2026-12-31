@@ -8,7 +8,9 @@ Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [develo
 
 | Event | Jobs |
 | --- | --- |
-| Pull request, push to main | `secrets`, `cargo-audit`, `check` and `smoke` on Linux |
+| Push to main | `secrets`, `cargo-audit`, `check` and `smoke` on Linux |
+| Pull request with only unguarded documentation | `changes` only. The four Linux jobs report skipped, including the required `smoke` check. |
+| Other pull requests | `changes`, `secrets`, `check` and `smoke`. Rust changes also run `cargo-audit` and the engine steps in `check`. |
 | Pull request that changes the web UI or a package it renders from | `demo` in [qa.yml](../.github/workflows/qa.yml) on Linux, described in [automated screen checks](qa-engine.md) |
 | Monday, Wednesday and Friday at 15:41 UTC, or by hand | All `ci.yml` jobs above, plus `mac`, `video-engine` and `windows` |
 
@@ -25,6 +27,14 @@ gh workflow run ci.yml --ref BRANCH
 Do the same with `--ref main` before tagging a release. The scheduled runs do not cover every main commit, and the release check accepts only a full run on the exact commit. See the [release procedure](desktop-release.md).
 
 `nightly.yml` uses the same weekdays because it needs that full run too. Change both schedules together. Return to a daily run once the macOS and Windows jobs all run on self-hosted runners (#844, #949). If only some of them move, keep three runs a week for the jobs that still use hosted runners.
+
+## Pull request scope
+
+[The path rules](../scripts/ci-paths.mjs) compare the test merge with its first parent. Ordinary docs and top-level Markdown can skip the Linux jobs. Guide tests, their inputs (including README, DESIGN and the PR template), and package sources still get checked. Missing path outputs keep the jobs enabled. The engine, trading probe, video engine, shared Rust configuration and CI workflow trigger Rust checks.
+
+Gitleaks scans every commit in `HEAD^1..HEAD` on PRs that run checks, including intermediate commits. Other events scan all history. PRs run all lint rules and typecheck every project using TypeScript build information saved by main. Prettier checks existing changed paths, falling back to the whole repository for large changes or configuration updates. Main, scheduled and manual checks start without restored type information and check all formatting.
+
+[The static demo](../.github/workflows/demo.yml) publishes on main changes to the web app, its workspace dependencies, build configuration or the workflow itself. Manual dispatch remains available.
 
 ## Timing and cache baseline
 
@@ -43,7 +53,7 @@ The table shows seconds from run creation to job start, then seconds from job st
 
 The former source archive download caused both Windows failures and the smoke failure. The build no longer uses that archive.
 
-The Windows installer step took 570 seconds on main, 564 and 438 seconds on the successful PR reruns. The Windows Rust cache now includes the video workspace's actual target directory. The action tracks manifests, Cargo locks, toolchains and compiler identity. The key also tracks the Windows FFmpeg inputs, pnpm lock and workflow. Cargo still builds from checked-out sources with locked dependencies. There are no path filters. Stable and scheduled desktop builds require a complete green full run on main and retain their full installer matrix.
+The Windows installer step took 570 seconds on main, 564 and 438 seconds on the successful PR reruns. The Windows Rust cache now includes the video workspace's actual target directory. The action tracks manifests, Cargo locks, toolchains and compiler identity. The key also tracks the Windows FFmpeg inputs, pnpm lock and workflow. Cargo still builds from checked-out sources with locked dependencies. Stable and scheduled desktop builds require a complete green full run on main and retain their full installer matrix.
 
 After merging, compare a cold and warm main run plus a docs and an app PR. Use `gh run view RUN_ID --attempt 1 --json createdAt,jobs` and `gh run view RUN_ID --attempt 1 --log`. Compare the same steps separately, record cache hits and exclude failed steps from speedup calculations. Do not combine rerun start times with the original creation time. No post-change timing has been measured yet.
 
