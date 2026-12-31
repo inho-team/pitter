@@ -3,7 +3,8 @@ import { type MockContext } from './context.js'
 
 export function remoteApi(
   ctx: MockContext,
-): Pick<PitterClient, 'onMessage' | 'onDisconnect' | 'onReconnect' | 'whoami' | 'remote'> {
+): Pick<PitterClient, 'onMessage' | 'onDisconnect' | 'retryConnection' | 'onReconnect' | 'whoami' | 'remote'> {
+  const reconnects = new Set<() => void>()
   return {
     onMessage: (l) => {
       ctx.listeners.add(l)
@@ -38,7 +39,13 @@ export function remoteApi(
       const timer = setTimeout(cb, 800)
       return () => clearTimeout(timer)
     },
-    onReconnect: () => () => {},
+    onReconnect: (cb) => {
+      reconnects.add(cb)
+      return () => reconnects.delete(cb)
+    },
+    retryConnection: () => {
+      for (const cb of reconnects) cb()
+    },
     whoami: async () =>
       ctx.device
         ? { kind: 'device', deviceName: 'iPhone', keepPhoneSize: false, restoreMinutes: 5 }

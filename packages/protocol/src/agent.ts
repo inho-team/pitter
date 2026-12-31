@@ -164,7 +164,7 @@ export type AgentItem = {
     requiredPath?: string
     title: string
     detail?: string
-    options: { id: string; label: string; intent: string }[]
+    options: { id: string; label: string; intent: string; destructive?: boolean }[]
     state: 'pending' | 'resolved'
     selected?: string
   }

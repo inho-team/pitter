@@ -1,3 +1,4 @@
+import { GitHubIssueUrl, GitHubPullRequestUrl } from '@pitter/protocol'
 import type { GitHubDevice, GitHubProfile, ReportClient, ReportReceipt, SubmitReport } from '@pitter/protocol'
 
 type Problem = 'error' | 'expired' | 'denied' | 'duplicate' | 'rate_limited' | 'not_connected' | 'bad_request'
@@ -89,4 +90,14 @@ export class GitHubScreen {
       if (!this.state.profile?.canReport || this.state.profile.login !== q.login || this.state.receipt) return
       this.patch({ receipt: await this.api.submit(q) })
     })
+}
+
+/** Preview a single explicit GitHub reference without fetching private repository data. */
+export function roomReference(text: string) {
+  const url = text.trim()
+  if (!url.startsWith('https://github.com/') || url.length > 200) return
+  const pull = GitHubPullRequestUrl.safeParse(url).success
+  if (!pull && !GitHubIssueUrl.safeParse(url).success) return
+  const [, , , owner, repo, , number] = url.split('/')
+  return { url, pull, label: `${owner}/${repo} · ${pull ? 'PR ' : ''}#${number}` }
 }

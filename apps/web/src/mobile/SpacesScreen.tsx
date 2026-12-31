@@ -70,7 +70,7 @@ export function SpacesScreen(props: Props) {
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
-          padding: '0 20px 96px',
+          padding: '0 20px calc(108px + env(safe-area-inset-bottom))',
           display: 'flex',
           flexDirection: 'column',
           gap: 14,
@@ -79,13 +79,17 @@ export function SpacesScreen(props: Props) {
         <SessionGroups store={store} onOpen={onOpen} attach={attach} agents={agents} />
         {hosts.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>{t('mobile.noHosts')}</p>}
         {hosts.map((host) => (
-          <section key={host.id} data-kind="host" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <section
+            key={host.id}
+            data-kind="host"
+            style={{ flex: 'none', paddingBlock: 6, display: 'flex', flexDirection: 'column', gap: 6 }}
+          >
             <div className="lbl" style={{ display: 'flex', gap: 8 }}>
               {host.name}
               {host.state !== 'connected' && <HostStatus host={host} />}
             </div>
             {(trees[host.id] ?? []).map((repo) => (
-              <div key={repo.id} data-kind="repo" style={card}>
+              <div key={repo.id} data-kind="repo" style={{ ...card, marginBottom: 6 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14 }}>
                   <ProjectMark
                     icon={repo.repoIcon}
@@ -368,9 +372,10 @@ function SpaceHeader({
 }) {
   const { t } = useI18n()
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
+    <div className="phone-heading">
       <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
       <IconButton
+        caption
         label={t('studio.title')}
         onClick={() => {
           store.openView('studio', t('studio.title'))
@@ -380,6 +385,7 @@ function SpaceHeader({
         <LayersIcon size={20} />
       </IconButton>
       <IconButton
+        caption
         label={t('panel.workBoard')}
         onClick={() => {
           store.openView('workBoard', t('panel.workBoard'))
@@ -389,39 +395,16 @@ function SpaceHeader({
         <KanbanIcon size={19} />
       </IconButton>
       {onFiles && (
-        <IconButton label={t('right.files')} onClick={onFiles}>
+        <IconButton caption label={t('right.files')} onClick={onFiles}>
           <FileIcon size={20} />
         </IconButton>
       )}
       {onGit && (
-        <IconButton label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
+        <IconButton caption label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
           <BranchIcon size={20} />
-          {gitChanges > 0 && (
-            <span
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                top: 7,
-                right: 6,
-                minWidth: 15,
-                height: 15,
-                padding: '0 3px',
-                boxSizing: 'border-box',
-                borderRadius: 999,
-                background: 'var(--accent-fill)',
-                color: 'var(--accent-on)',
-                fontSize: 9.5,
-                fontWeight: 700,
-                lineHeight: '15px',
-                textAlign: 'center',
-              }}
-            >
-              {gitChanges}
-            </span>
-          )}
         </IconButton>
       )}
-      <IconButton label={t('mobile.settings')} onClick={onSettings}>
+      <IconButton caption label={t('mobile.settings')} onClick={onSettings}>
         <GearIcon size={19} />
       </IconButton>
     </div>

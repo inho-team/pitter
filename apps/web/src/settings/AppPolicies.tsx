@@ -1,3 +1,4 @@
+import { formatDateTime } from '@pitter/protocol'
 import { useState } from 'react'
 import type { ComputerPolicy, ComputerPolicies, ComputerPolicyChange } from '@pitter/protocol'
 import type { PitterClient } from '../api/client.js'
@@ -23,7 +24,7 @@ export function AppPolicies({
   host: string
   api: Pick<PitterClient['computer'], 'policies' | 'policy'>
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [data, setData] = useState<ComputerPolicies>()
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -78,7 +79,7 @@ export function AppPolicies({
               }}
             >
               {apps.find((a) => a.id.toLowerCase() === r.appId)?.name} {r.appId} · {t(`policy.${r.mode}`)}{' '}
-              {r.until ? new Date(r.until).toLocaleString() : r.title}
+              {r.until ? formatDateTime(new Date(r.until).getTime(), lang) : r.title}
             </button>
             <button style={field} disabled={busy} onClick={() => void load({ appId: r.appId, mode: 'remove' })}>
               {t('policy.remove')}

@@ -996,3 +996,11 @@
     flex: none;
   }
 }
+
+.chat [data-item='tool'][data-state='failed'] .tool-line-text {
+  flex: 0 1 auto;
+}
+.chat [data-item='tool'][data-state='failed'] .tool-line-state {
+  color: var(--redtext);
+  font-weight: 600;
+}

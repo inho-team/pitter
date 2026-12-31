@@ -1,3 +1,4 @@
+import { Columns2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -12,8 +13,16 @@ export function CompareModels(props: Props) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className="ui-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {t('compareModels.title')}
+      <button
+        type="button"
+        className="ui-btn"
+        aria-label={t('compareModels.title')}
+        title={t('compareModels.title')}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Columns2 className="draft-icon" size={17} aria-hidden="true" />
+        <span>{t('compareModels.title')}</span>
       </button>
       {open && (
         <Picker

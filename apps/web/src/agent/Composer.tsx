@@ -21,6 +21,7 @@ function pickerHint(p: ComposerProps) {
 function placeholder({ p, t, dragging }: ComposerModel) {
   if (dragging) return t('attach.drop')
   if (p.answerFirst) return t('question.answerFirst')
+  if (p.compact) return t('agent.placeholder', { agent: p.agentName })
   if (p.starterStore) return t('starter.placeholder')
   const picks = p.files && (p.commands || (p.skills && (p.agent === 'claude' || p.agent === 'codex')))
   return picks ? t(pickerHint(p)) : t('agent.placeholder', { agent: p.agentName })
@@ -86,7 +87,6 @@ export function Composer(props: ComposerProps) {
             }}
           />
         )}
-        {p.compact && <DraftTools model={model} />}
         {promptField(model)}
         {composerControls(model)}
       </div>
@@ -311,7 +311,7 @@ function composerControls(model: ComposerModel) {
         }}
       />
       <ComposerActions
-        tools={!p.compact && <DraftTools model={model} />}
+        tools={<DraftTools model={model} />}
         p={p}
         hasDraft={hasDraft}
         ready={ready}
