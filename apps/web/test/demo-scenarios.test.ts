@@ -26,6 +26,13 @@ function open(key: string, lang: 'en' | 'ko' = 'en') {
   return { client, updates, snapshot: events.find((m) => m.type === 'agent.snapshot') }
 }
 
+test('the changes demo shows a different edit for each document', () => {
+  const edits = open('changes').snapshot?.items.filter((item) => item.kind === 'diff')
+  expect(edits?.map((item) => item.label)).toEqual(['guide.md', 'quickstart.md'])
+  expect(edits?.[0]?.text).toContain('+Open Pitter and select New chat.')
+  expect(edits?.[1]?.text).toContain('+Type your first message and select Send.')
+})
+
 test('Korean demo sessions have their own work and translated approval choices', () => {
   const client = createMockClient(false, mockChat('demo-tour', 'ko'))
   const events: ServerMessage[] = []
@@ -90,6 +97,28 @@ test('declining opens a free response, then records it without editing', () => {
       .some((i) => i.kind === 'diff'),
   ).toBe(false)
   expect(open('questions').snapshot?.items.at(-1)?.ask?.questions).toHaveLength(2)
+})
+
+test.each([
+  ['ko', '릴리스 노트 초안 보여줘', '릴리스 노트 초안'],
+  ['en', 'Draft the release notes', 'Release notes draft'],
+] as const)('channel replies draft release notes without echoing the request in %s', async (lang, request, heading) => {
+  const { client } = open('reject', lang)
+  const lead = (await client.teams.list()).members.find((member) => member.id === 'm1')!
+  const text = '@' + lead.name + ' ' + request
+  const roomId = (await client.channels.list(-1))!.rooms[0]!.id
+  const result = await client.channels.act({ kind: 'post', roomId, id: crypto.randomUUID(), text })
+  const reply = result.messages.at(-1)!
+  expect(reply.author).toBe('m1')
+  expect(reply.text).toContain(heading)
+  expect(reply.text).not.toContain(text)
+  expect(reply.text).not.toContain('[Mock]')
+})
+
+test('a new demo chat explains what to try when the request is outside the example', () => {
+  const { client, updates } = open('empty', 'en')
+  client.send({ ...ref, type: 'agent.send', text: 'How is the weather?' })
+  expect(updates().at(-1)?.items.at(-1)?.text).toContain('demo')
 })
 
 test.each([
@@ -183,6 +212,22 @@ test('loading waits for a snapshot, empty chat arrives, and disconnection reache
   expect(disconnected).toHaveBeenCalledOnce()
 })
 
+test.each(['ko', 'en'] as const)('SSH demo identifies the selected host and explains input in %s', async (lang) => {
+  const client = createMockClient(false, mockChat('demo-questions', lang))
+  const size = { cols: 80, rows: 24 }
+  const opened = await client.connections.open('c-dev', size)
+  if (opened.state !== 'opened') throw new Error('Could not open demo terminal')
+  const { hostId, terminalId } = opened.terminal
+  const screens: string[] = []
+  client.onMessage((m) => {
+    if (m.type === 'terminal.snapshot') screens.push(m.serialized)
+  })
+  client.send({ v: 1, type: 'terminal.attach', reqId: 'preview', hostId, terminalId, ...size })
+  vi.advanceTimersByTime(1)
+  expect(screens[0]).toContain('dev@dev.example.com:~$')
+  expect(screens[0]).toContain(lang === 'ko' ? '명령을 실행하지 않아요' : 'Commands do not run')
+})
+
 test('the tour saves a caption once without any file changes', () => {
   const { client, updates } = open('tour')
   const save = { ...ref, type: 'agent.approve', itemId: 'review', revision: 1, optionId: 'yes' } as const
@@ -191,4 +236,27 @@ test('the tour saves a caption once without any file changes', () => {
   expect(updates()).toHaveLength(1)
   expect(updates()[0]?.items.map((i) => i.kind)).toEqual(['approval', 'assistant'])
   expect(open('tour').snapshot?.items.at(-1)?.approval?.state).toBe('pending')
+})
+
+test('the activity approval belongs to the upload session even after reopening it', () => {
+  const { client, snapshot } = open('reject', 'ko')
+  const upload = { ...ref, hostId: 'mini', sessionId: 'a2' }
+  const events: ServerMessage[] = []
+  client.onMessage((m) => events.push(m))
+  const attach = (target: typeof upload | typeof ref) => {
+    client.send({ ...target, type: 'agent.attach' })
+    vi.advanceTimersByTime(1)
+    return events.filter((m) => m.type === 'agent.snapshot').at(-1)?.items
+  }
+  const items = attach(upload)
+  expect(items?.find((item) => item.kind === 'approval')).toMatchObject({
+    id: 'work-approval',
+    approval: { title: '업로드 검사를 실행할까요?', state: 'pending' },
+  })
+  client.send({ ...upload, type: 'agent.approve', itemId: 'work-approval', revision: 1, optionId: 'yes' })
+  vi.advanceTimersByTime(1)
+  const resolved = events.find((m) => m.type === 'agent.items')?.items[0]
+  expect(resolved).toMatchObject({ id: 'work-approval', revision: 2, approval: { state: 'resolved', selected: 'yes' } })
+  expect(attach(upload)).toContainEqual(resolved)
+  expect(attach(ref)).toEqual(snapshot?.items)
 })

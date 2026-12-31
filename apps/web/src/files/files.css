@@ -199,9 +199,9 @@
   color: var(--redtext);
 }
 .rf-bar {
-  height: 4px;
+  flex: 0 0 6px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--line2);
 }
 .rf-bar span {

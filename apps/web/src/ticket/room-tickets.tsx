@@ -184,6 +184,7 @@ export function MessageTickets({
           disabled={busy}
           value=""
           aria-label={t('ticket.connect')}
+          title={t('ticket.connectHint')}
           onChange={(e) => void link(e.target.value)}
         >
           <option value="">{t('ticket.connect')}</option>

@@ -4,6 +4,7 @@ import { createMockBotTools } from '../mock-bot-tools.js'
 import { type PitterClient } from '../client.js'
 import { DEFAULT_PERSONALITY, type ChannelMessage } from '@pitter/protocol'
 import { type MockContext } from './context.js'
+import { demoReply } from './demo-send.js'
 
 export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools' | 'channels' | 'teams'> {
   const summaries: ConversationSummary[] = []
@@ -55,7 +56,7 @@ export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools
             name: m.name,
             threadId: msg.threadId,
             roomId: msg.roomId,
-            text: '[Mock] ' + m.name + ' · ' + msg.text,
+            text: ctx.chat?.demo ? demoReply(ctx.chat.demo.lang, msg.text) : '[Mock] ' + m.name + ' · ' + msg.text,
             ...(r.sessionId ? { sessionId: r.sessionId } : {}),
             // 화면 시험이 넣어 둔 답(e2e/channels-mock.spec.ts).
             ...(window as { pitterMockAnswer?: Pick<ChannelMessage, 'text' | 'parts'> }).pitterMockAnswer,

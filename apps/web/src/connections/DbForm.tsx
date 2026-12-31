@@ -32,6 +32,7 @@ export function DbForm({ store, db, close }: Props) {
   const { t } = useI18n()
   const ssh = usePitter(store, (s) => s.ssh.connections)
   const form = useRef<HTMLFormElement>(null)
+  const [color, setColor] = useState(db?.color ?? '')
   const [production, setProduction] = useState(db?.production ?? false)
   const [readOnly, setReadOnly] = useState(db?.readOnly ?? true)
   const [busy, setBusy] = useState(false)
@@ -48,16 +49,15 @@ export function DbForm({ store, db, close }: Props) {
       setBusy(false)
     }
   }
-  const field = (key: 'name' | 'host' | 'database' | 'user' | 'group' | 'color' | 'port') => (
+  const field = (key: 'name' | 'host' | 'database' | 'user' | 'group' | 'port') => (
     <label className="cn-field">
       {key === 'database' ? t('db.database') : t(`ssh.${key}`)}
       <input
         className="ui-input"
         name={key}
-        required={key !== 'group' && key !== 'color'}
+        required={key !== 'group'}
         type={key === 'port' ? 'number' : 'text'}
         defaultValue={db?.[key] ?? (key === 'port' ? 5432 : '')}
-        placeholder={key === 'color' ? '#336699' : undefined}
       />
     </label>
   )
@@ -149,9 +149,28 @@ export function DbForm({ store, db, close }: Props) {
           {secret('privateKey')}
           {secret('passphrase')}
         </details>
-        <div className="cn-pair">
+        <div className="cn-pair db-group">
           {field('group')}
-          {field('color')}
+          <div className="cn-field">
+            <label htmlFor="db-color">{t('ssh.color')}</label>
+            <div className="db-color">
+              <input
+                type="color"
+                aria-label={t('settings.colorPicker')}
+                value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#336699'}
+                onChange={(e) => setColor(e.target.value)}
+              />
+              <input
+                id="db-color"
+                className="ui-input"
+                name="color"
+                placeholder="#336699"
+                pattern="#[0-9a-fA-F]{6}"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+              />
+            </div>
+          </div>
         </div>
         <label className="cn-check">
           <input

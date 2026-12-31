@@ -254,30 +254,41 @@ export function ConflictDialog(p: {
     <Ask
       title={t('rf.conflict', { n: plan.conflicts })}
       action={t(p.direction === 'up' ? 'rf.upload' : 'rf.download')}
-      danger={all === 'overwrite' && p.production && p.direction === 'up'}
+      danger={
+        p.production &&
+        p.direction === 'up' &&
+        (all === 'overwrite' || plan.names.some((x) => howOf(x) === 'overwrite'))
+      }
       ready
       onClose={p.onClose}
       onDo={start}
     >
-      <span>{t('rf.conflictBody', { files: plan.files, size: sizeText(plan.bytes) })}</span>
-      <fieldset className="rf-how">
-        <legend className="cn-label">{t('rf.conflictAll')}</legend>
-        {HOW.map((how) => (
-          <label key={how}>
-            <input
-              type="radio"
-              name="rf-how"
-              autoFocus={how === 'skip'}
-              checked={all === how}
-              onChange={() => {
-                setAll(how)
-                setEach({})
-              }}
-            />
-            {t(`rf.how.${how}`)}
-          </label>
-        ))}
-      </fieldset>
+      <span>
+        {t(p.direction === 'up' ? 'rf.conflictUpload' : 'rf.conflictDownload', {
+          files: plan.files,
+          size: sizeText(plan.bytes),
+        })}
+      </span>
+      {plan.conflicts > 1 && (
+        <fieldset className="rf-how">
+          <legend className="cn-label">{t('rf.conflictAll')}</legend>
+          {HOW.map((how) => (
+            <label key={how}>
+              <input
+                type="radio"
+                name="rf-how"
+                autoFocus={how === 'skip'}
+                checked={all === how}
+                onChange={() => {
+                  setAll(how)
+                  setEach({})
+                }}
+              />
+              {t(`rf.how.${how}`)}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <ul className="rf-conflicts" aria-label={t('rf.conflictEach')}>
         {plan.names.map((x) => (
           <li key={x.path}>
@@ -286,6 +297,7 @@ export function ConflictDialog(p: {
               {x.blocked && <small>{t('rf.blocked')}</small>}
             </span>
             <select
+              autoFocus={plan.conflicts === 1}
               aria-label={x.path}
               value={howOf(x)}
               onChange={(e) => setEach({ ...each, [x.path]: e.target.value as OnConflict })}

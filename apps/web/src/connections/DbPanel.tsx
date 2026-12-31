@@ -100,7 +100,11 @@ export function DbPanel({ store, onOpened, onMenu }: Props) {
             </div>
           ))}
       </div>
-      {editing !== undefined && <DbForm store={store} db={editing} close={() => edit(undefined)} />}
+      {editing !== undefined && (
+        <div className="kr">
+          <DbForm store={store} db={editing} close={() => edit(undefined)} />
+        </div>
+      )}
       {removing && (
         <Frame
           title={t('ssh.remove')}

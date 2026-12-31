@@ -31,6 +31,7 @@ export function ArchiveLink(props: Props) {
         type="button"
         className="ui-btn"
         aria-haspopup="dialog"
+        title={t('tidy.reviewHint')}
         onClick={() => ('thread' in props ? review() : props.afterSave(review))}
       >
         {t('tidy.candidate')} · {t('tidy.view')}

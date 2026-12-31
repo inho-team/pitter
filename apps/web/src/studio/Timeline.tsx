@@ -183,6 +183,8 @@ export function Timeline(props: TimelineProps) {
   const { track, enabled, drop } = useSceneTrack(props)
   const scroller = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
+  const tickSeconds = Math.max(1, Math.ceil(p.totalSecs / (6 * zoom)))
+  const tickWidth = (100 * tickSeconds) / Math.max(p.totalSecs, tickSeconds) + '%'
   const { following, follow } = props
   const followTime = following?.at
   useEffect(() => {
@@ -222,7 +224,7 @@ export function Timeline(props: TimelineProps) {
         <div>{t('studio.editor.proposals')}</div>
       </div>
       <div ref={scroller} className="st-scroll">
-        <div className="st-tracks" style={{ width: 100 * zoom + '%' }}>
+        <div className="st-tracks" style={{ width: 100 * zoom + '%', backgroundSize: tickWidth + ' 100%' }}>
           <div
             className="st-ruler"
             onPointerDown={(e) => {
@@ -235,8 +237,10 @@ export function Timeline(props: TimelineProps) {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e)
             }}
           >
-            {Array.from({ length: 6 * zoom }, (_, i) => (
-              <small key={i}>{clock((p.totalSecs * i) / (6 * zoom)).slice(0, 5)}</small>
+            {Array.from({ length: Math.max(1, Math.floor(p.totalSecs / tickSeconds)) }, (_, i) => (
+              <small key={i} style={{ width: tickWidth }}>
+                {clock(tickSeconds * i).split('.')[0]}
+              </small>
             ))}
             <input
               type="range"

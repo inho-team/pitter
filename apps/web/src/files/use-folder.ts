@@ -13,7 +13,7 @@ export function useFolder(read: (path?: string) => Promise<FolderListing>) {
     async (path?: string) => {
       const mine = ++turn.current
       wanted.current = path
-      setState((s) => ({ ...s, loading: true }))
+      setState((s) => ({ ...s, loading: true, error: undefined }))
       try {
         const listing = await read(path)
         if (mine !== turn.current) return

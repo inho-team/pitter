@@ -18,11 +18,32 @@ test('uploads by drag and drop and asks about a conflicting name', async ({ page
   await side(page, 'remote').getByRole('button', { name: '윗폴더로' }).click()
   await row(page, 'local', 'notes.txt').dragTo(row(page, 'remote', 'backup.tar.gz'))
   const ask = page.getByRole('dialog', { name: '같은 이름이 1개 있어요' })
-  await expect(ask.getByLabel('건너뛰기')).toBeFocused()
+  await expect(ask.getByRole('radio')).toHaveCount(0)
+  await expect(ask.getByRole('combobox')).toBeFocused()
+  await expect(ask.getByRole('combobox')).toHaveValue('skip')
   await page.screenshot({ path: info.outputPath('conflict.png') })
   await page.keyboard.press('Escape')
   await expect(ask).toHaveCount(0)
   await expect(page.locator('[data-transfer]')).toHaveCount(1)
+})
+
+test('conflicts show the direction and the name actually saved', async ({ page }) => {
+  await open(page)
+  for (const from of ['remote', 'local'] as const) {
+    const up = from === 'local'
+    const target = up ? 'remote' : 'local'
+    await row(page, from, 'notes.txt').dragTo(row(page, target, 'notes.txt'))
+    const ask = page.getByRole('dialog', { name: '같은 이름이 1개 있어요' })
+    await expect(ask).toContainText(up ? '올려요' : '내려받아요')
+    await ask.getByRole('combobox').selectOption('rename')
+    await ask.getByRole('button', { name: up ? '올리기' : '내려받기' }).click()
+    await expect(row(page, target, 'notes (2).txt')).toBeVisible()
+    const card = page
+      .locator('.rf-transfer')
+      .filter({ has: page.getByRole('img', { name: up ? '올리기' : '내려받기' }) })
+    await expect(card).toContainText('notes (2).txt')
+    await expect(card).toContainText('완료')
+  }
 })
 
 test('opens and saves server text in the editor, and asks when closing without saving', async ({ page }, info) => {
