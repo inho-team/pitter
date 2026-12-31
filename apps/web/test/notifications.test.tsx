@@ -25,7 +25,7 @@ test('the bell opens notifications even with zero pending items', () => {
       ),
     )
   render(0)
-  const bell = box.querySelectorAll('button')[3]!
+  const bell = box.querySelectorAll('button')[0]!
   expect(bell.disabled).toBe(false)
   expect(bell.getAttribute('aria-label')).toMatch(/알림 열기|Open notifications/)
   expect(box.querySelector('.rail-badge')).toBeNull()

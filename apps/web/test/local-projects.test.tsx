@@ -7,6 +7,7 @@ import { WorkspaceMode } from '../src/settings/WorkspaceMode.js'
 import { connectedHost, fakeClient, sampleTree } from './fake-client.js'
 
 afterEach(() => {
+  localStorage.removeItem('pitter.workspace-list.v1')
   delete window.pitter
   localStorage.removeItem('pitter.advancedMode')
 })
@@ -38,13 +39,15 @@ test('opening a folder in basic mode lists the local project without a search', 
     },
   }
   const fake = setup()
+  fireEvent.click(screen.getByRole('button', { name: 'Workspaces' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
-  const project = await screen.findByRole('button', { name: /krill \/ main/ })
-  expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
+  const project = await screen.findByRole('button', { name: /^krill \/ main/ })
+  expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
   expect(screen.queryByText('Shared worktrees')).toBeNull()
   expect(screen.queryByRole('button', { name: /remote-project/ })).toBeNull()
   fireEvent.click(project)
-  expect(project.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: 'Channels' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: /krill \/ main/ })).toBeTruthy()
 })
 
 test('basic mode without a folder picker keeps local worktrees hidden', async () => {
@@ -54,4 +57,30 @@ test('basic mode without a folder picker keeps local worktrees hidden', async ()
     fake.emit({ v: 1, type: 'tree.changed', hostId: 'h1' })
   })
   expect(screen.queryByRole('button', { name: /krill \/ main/ })).toBeNull()
+})
+
+test('workspace registration, editing and removal preserve the original folder', async () => {
+  const fake = setup()
+  await act(async () => {
+    fake.state.trees.h1 = sampleTree
+    fake.emit({ v: 1, type: 'tree.changed', hostId: 'h1' })
+  })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  click('Workspaces')
+  click('Register workspace')
+  const rename = (value: string) => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value } })
+    click('Save')
+  }
+  rename('Sandbox')
+  click('More: Sandbox')
+  fireEvent.click(screen.getByText('Edit workspace'))
+  rename('Scratch')
+  click('More: Scratch')
+  fireEvent.click(screen.getByText('Unregister workspace'))
+  click('Unregister workspace')
+  expect(screen.queryByText('Scratch')).toBeNull()
+  expect(fake.state.trees.h1).toEqual(sampleTree)
+  click('Register workspace')
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Folder' }).value).toContain('wt-tabs')
 })
