@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test, onTestFinished, vi } from 'vitest'
 import { Mailbox, type Letter } from '../src/storage/bot-messages.js'
+import { BotInbox } from '../src/storage/bot-inbox.js'
+import { controlBatch, dispatchBatch, reconcileBatches, type BatchPort } from '../src/callers/bot-batches.js'
 import { recoverMessages, type RecoveryPort } from '../src/callers/bot-recovery.js'
 
 const recipient = { hostId: 'target', sessionId: 'chat' }
@@ -222,4 +224,186 @@ test('a missing result escalates without another wake or automatic completion', 
   await recoverMessages(box, p)
   expect(p.send).toHaveBeenCalledTimes(1)
   expect(box.pending(yes)[0]).toMatchObject({ phase: 'read', review: 'missing result' })
+})
+
+const sender = letter.sender
+
+test('only the sender can withdraw a request and only the current recipient can return a lease', () => {
+  const { box, send } = inboxFixture()
+  const cancel = { action: 'cancel', id: send('withdraw') } as const
+  const release = vi.fn(() => true)
+  expect(controlBatch(box, other, cancel, yes, release)).toBe(false)
+  expect(controlBatch(box, sender, cancel, yes, release)).toBe(true)
+  const id = send('work')
+  const status = () => box.status(question.project, recipient, yes, 'slots')
+  expect(status()).toMatchObject({ waiting: 1, queuedTurns: 1, reason: 'slots' })
+  expect(box.status(question.project, recipient, () => false, 'ready').messages).toEqual([])
+  const batch = box.start(recipient, yes, yes)!
+  send('next')
+  expect(status()).toMatchObject({ waiting: 1, queuedTurns: 0, reason: 'busy' })
+  const command = { action: 'release', batch: batch.id } as const
+  expect(controlBatch(box, other, command, yes, release)).toBe(false)
+  expect(controlBatch(box, recipient, command, yes, release)).toBe(true)
+  box.report(id, batch.id, done.phase, done.result)
+  box.closeBatch(batch.id)
+  expect(controlBatch(box, recipient, command, yes, release)).toBe(false)
+  expect(release).toHaveBeenCalledOnce()
+  expect(status().messages[1]).toMatchObject({ id, batch: batch.id, result: 'done' })
+})
+
+test('recovery checks execution history before closing a batch or allowing new effects', async () => {
+  const { box, send } = inboxFixture()
+  const known = send('known')
+  const unknown = send('unknown')
+  const batch = box.start(recipient, yes, yes)!
+  await reconcileBatches(box, async () => ({ state: 'unavailable' }))
+  expect(box.active()).toHaveLength(1)
+  await reconcileBatches(box, async () => ({ state: 'ended', outcomes: new Map([[known, done]]) }))
+  expect(box.active()).toEqual([])
+  expect(box.inspect(known, yes)?.message.result).toBe('done')
+  expect(box.inspect(unknown, yes)?.message.review).toBeTruthy()
+  expect(box.beginEffect(unknown, batch.id, 'publish')).toBeUndefined()
+})
+const other = { ...recipient, sessionId: 'two' }
+const question = {
+  recipient,
+  project: 'project',
+  thread: 'thread',
+  key: 'key',
+  body: 'STATUS',
+  action: 'question',
+} as const
+const done = { phase: 'completed', result: 'done' } as const
+
+function inboxFixture() {
+  const { db, close, connect } = fixture()
+  const box = new BotInbox(db)
+  const send = (key: string, to = recipient) => box.receive(sender, { ...question, key, recipient: to }, yes).id
+  return { db, close, box, connect: () => new BotInbox(connect().db), send }
+}
+
+function executor(run: BatchPort['run']) {
+  const release = vi.fn()
+  const port: BatchPort = { tryAcquire: () => ({ release }), allowed: yes, fits: yes, run: vi.fn(run) }
+  return { port, release }
+}
+
+test('zero slots store 103 messages and restoring one slot runs one turn in order', async () => {
+  const { box, send, db } = inboxFixture()
+  for (let i = 0; i < 100; i++) box.receive(sender, { ...question, key: 's' + i, action: 'status' }, yes)
+  const ids = ['1', '2', '3'].map((k) => send(k))
+  const { port, release } = executor(async (batch, report) => {
+    expect(batch.messages.map((m) => m.id)).toEqual(ids)
+    for (const m of batch.messages) report(m.id, { ...done, result: m.id })
+  })
+  await dispatchBatch(box, { ...port, tryAcquire: () => undefined })
+  expect(db.prepare('SELECT COUNT(*) AS n FROM bot_letters').get()?.n).toBe(103)
+  expect(box.waiting()).toEqual([recipient])
+  expect(box.ready()).toEqual([])
+  expect(port.run).not.toHaveBeenCalled()
+  await dispatchBatch(box, port)
+  expect(port.run).toHaveBeenCalledOnce()
+  expect(release).toHaveBeenCalledOnce()
+  expect(box.waiting()).toEqual([])
+  expect(ids.map((id) => box.inspect(id, yes)?.message.result)).toEqual(ids)
+})
+
+test('interleaving, last-minute cancellation and concurrent arrivals isolate recipients', async () => {
+  const { box, connect, send } = inboxFixture()
+  const first = send('1')
+  const second = send('2', other)
+  const cancelled = send('3')
+  const peer = connect()
+  expect(box.waiting()).toEqual([recipient, other])
+  const { port, release } = executor(async (batch, report) => {
+    expect(batch.messages.map((m) => m.id)).toEqual([first])
+    report(first, done)
+    send('4')
+    expect(peer.start(recipient, yes, yes)).toBeUndefined()
+    expect(peer.waiting()).toEqual([other])
+  })
+  await dispatchBatch(box, {
+    ...port,
+    tryAcquire: () => {
+      expect(box.cancel(cancelled, () => false)).toBeUndefined()
+      peer.cancel(cancelled, yes)
+      return { release }
+    },
+  })
+  expect(send('3')).toBe(cancelled)
+  expect(box.waiting()).toEqual([other, recipient])
+  expect(box.start(other, yes, yes)?.messages.map((m) => m.id)).toEqual([second])
+})
+
+test('reopen preserves pending tickets and reconciles a partial batch without replay', () => {
+  const { box, close, connect, send } = inboxFixture()
+  const a = send('a'),
+    b = send('b'),
+    c = send('c')
+  const batch = box.start(recipient, yes, (ms) => ms.length <= 2)!
+  box.report(a, batch.id, 'completed', 'recorded')
+  box.beginEffect(b, batch.id, 'publish')
+  close()
+  const next = connect()
+  expect(next.active()).toEqual([{ id: batch.id, ids: [a, b] }])
+  expect(next.start(recipient, yes, yes)).toBeUndefined()
+  next.closeBatch(batch.id)
+  next.closeBatch(batch.id)
+  expect(next.inspect(a, yes)?.message.result).toBe('recorded')
+  expect(next.inspect(b, yes)?.message.review).toBeTruthy()
+  expect(next.beginEffect(b, batch.id, 'publish')?.state).toBe('unknown')
+  expect(next.start(recipient, yes, yes)?.messages.map((m) => m.id)).toEqual([c])
+})
+
+test('lost response releases the lease, keeps terminal outcomes and never wakes on receipts', async () => {
+  const { box, send } = inboxFixture()
+  const id = send('a')
+  const { port, release } = executor(async (_, report) => {
+    report(id, done)
+    report(id, { phase: 'failed', result: 'late' })
+    throw new Error('response lost')
+  })
+  await expect(dispatchBatch(box, port)).rejects.toThrow('response lost')
+  expect(release).toHaveBeenCalledOnce()
+  expect(send('a')).toBe(id)
+  expect(box.inspect(id, yes)?.message.result).toBe('done')
+  for (const action of ['result', 'error', 'heartbeat', 'ack'] as const) {
+    const q = { ...question, action, key: action, recipient: sender, replyTo: id }
+    expect(() => box.receive(other, q, yes)).toThrow()
+    const receipt = box.receive(recipient, q, yes)
+    expect(box.inspect(receipt.id, yes)?.message.inbox).toEqual({ action, replyTo: id })
+  }
+  await dispatchBatch(box, port)
+  expect(port.run).toHaveBeenCalledOnce()
+})
+
+test('sender-scoped keys, structured actions, current permission and token budget', () => {
+  const { box, send } = inboxFixture()
+  expect(() => box.receive(sender, question, () => false)).toThrow()
+  expect(() => box.receive(sender, { ...question, action: 'shell' as never }, yes)).toThrow()
+  const id = send('key')
+  expect(() => box.receive(sender, { ...question, action: 'handoff' }, yes)).toThrow()
+  const otherId = box.receive(other, { ...question, action: 'handoff' }, yes).id
+  expect(otherId).not.toBe(id)
+  expect(
+    box.start(
+      recipient,
+      (m) => m.sender.hostId !== sender.hostId,
+      () => false,
+    ),
+  ).toBeUndefined()
+  expect(box.inspect(id, yes)?.message.phase).toBe('cancelled')
+  expect(box.inspect(otherId, yes)?.message.review).toBeTruthy()
+  expect(box.waiting()).toEqual([])
+})
+
+test('turns stop at twenty and preserve the next ticket across a competing claim', () => {
+  const { box, send, connect } = inboxFixture()
+  const ids = Array.from({ length: 21 }, (_, i) => send(String(i)))
+  const peer = connect()
+  const batch = box.start(recipient, yes, yes)!
+  expect(batch.messages.map((m) => m.id)).toEqual(ids.slice(0, 20))
+  expect(peer.start(recipient, yes, yes)).toBeUndefined()
+  box.closeBatch(batch.id)
+  expect(peer.start(recipient, yes, yes)?.messages.map((m) => m.id)).toEqual(ids.slice(20))
 })
