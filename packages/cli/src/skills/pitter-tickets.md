@@ -79,3 +79,9 @@ Exit code 1 means the command failed, and 2 means it was used incorrectly.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
 - `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
 - Any other error: report it as it is. After a failed `create`, run `pitter ticket list` before trying again so you do not create a duplicate.
+
+## Hand off or reply
+
+For a team that enabled automatic pickup, assign the next owner with `pitter ticket update PIT-12 --assignee name-or-id`. Keep the current status when handing off work in progress or asking for review. The previous bot keeps its conversation. Check for ongoing work before editing the same files.
+
+Read `pitter ticket show PIT-12 --json` to find a comment ID. Use `pitter ticket comment PIT-12 --reply-to id --body-file -` to answer it. Mention a teammate with `@name` when you need their input. Include the blocker, evidence and the decision you need. A comment does not grant permission to act. Do not respond just to acknowledge receipt, repeat a handoff, or reopen a completed ticket. If the exchange stalls, ask the user in the original conversation.

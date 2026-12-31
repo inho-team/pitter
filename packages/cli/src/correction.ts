@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ParseArgsConfig } from 'node:util'
 import { CLI_RISK, cliRisk, flat, noControl, optionFix, protectedField, type CliRisk } from '@pitter/protocol'
+import { isWaiting, OutcomeUnknown, type CliError } from './client.js'
 import type { Io } from './io.js'
 
 type Details = { field?: string; got?: string; expected?: string[]; hint?: string }
@@ -122,6 +123,48 @@ export function numericValue(name: string, value: string) {
     expected: ['integer'],
     hint,
   })
+}
+
+const NEXT: Record<string, string> = {
+  user_in_control: 'Wait until the user hands control back in Pitter, then run the same command again.',
+  waiting_approval: 'Wait for the user to answer in Pitter, then run the same command again.',
+  not_found: 'Check the ID with the matching list command.',
+  forbidden: 'Ask the user to run this from a chat or computer that has access.',
+}
+
+/** The same command with the request ID that keeps it from being handled twice. */
+function again(argv: string[], id: string) {
+  const end = argv.includes('--') ? argv.indexOf('--') : argv.length
+  const head = argv.slice(0, end)
+  const at = head.findIndex((s) => s === '--retry' || s.startsWith('--retry='))
+  if (at >= 0) head.splice(at, head[at] === '--retry' ? 2 : 1)
+  return shell([...head, '--retry', id, ...argv.slice(end)])
+}
+
+function nextSteps(e: CliError, code: string, ctx: Context) {
+  const { nextSteps: given, check = [], retry: id } = e.details
+  if (given?.length) return given
+  if (id || check.length) return [...check, ...(id ? [again(ctx.argv, id)] : [])]
+  if (code === 'outcome_unknown')
+    return [ctx.risk === 'read' ? shell(ctx.argv) : 'Check the current state before running the command again.']
+  return Object.hasOwn(NEXT, code) ? [NEXT[code]!] : []
+}
+
+/** Reports a command that failed to run and gives its exit code. Plain text adds only the steps the message does not have. */
+export function reportFailure(e: CliError, io: Io) {
+  const ctx = context.getStore()!
+  const code = e instanceof OutcomeUnknown ? 'outcome_unknown' : (e.code ?? 'failed')
+  const end = ctx.argv.indexOf('--')
+  const asked = (end < 0 ? ctx.argv : ctx.argv.slice(0, end)).some((s) => /^--json(=true)?$/i.test(s))
+  const message = flat(e.message)
+  if (ctx.json || asked) {
+    const steps = nextSteps(e, code, ctx).map(flat)
+    const { status, data } = e.details
+    const error = { code, message, status, data, ...(steps.length ? { nextSteps: steps } : {}) }
+    if (!e.printed) io.out(JSON.stringify({ ok: false, error }) + '\n')
+    io.err(`error: ${flat(code)}: ${message}\n`)
+  } else io.err([message, ...(e.details.nextSteps ?? []).map((s) => 'Next: ' + flat(s))].join('\n') + '\n')
+  return isWaiting(e.code) ? 3 : 1
 }
 
 export function reportUsage(e: UsageError, io: Io, help?: string) {

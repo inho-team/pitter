@@ -214,6 +214,7 @@ export const settingsAgents = {
   'settings.pairingQr': 'Show pairing QR',
   'settings.notify.needsYou':
     'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
+  'settings.notify.channelMessages': 'Notify me about other channel replies',
   'settings.notify.workDone': 'Notify when work finishes',
   'settings.notify.inbox': 'Workflow approval requests',
   'settings.notify.prChecks': 'PR checks failed',

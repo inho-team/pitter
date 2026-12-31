@@ -19,7 +19,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   // An open editor with changes asks about discarding on the first Esc and closes on the second.
   for (let i = 0; i < 2 && (await page.getByRole('dialog').count()); i++) await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   const row = page.locator('[data-member]', { hasText: NAME })
   // Opens and closes the member session created by the workflow.
   if (await row.count()) {
@@ -56,7 +56,7 @@ test('create a member and a team whose default space is the test worktree, then 
   await expect(page.locator('[data-kind="worktree"]', { hasText: 'krill-conf-' }).first()).toBeVisible({
     timeout: 20_000,
   })
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('button', { name: 'Add bot' }).click()
   const m = page.getByRole('dialog', { name: 'New bot' })
   await m.getByLabel('Name').fill(NAME)
@@ -104,7 +104,7 @@ test('test run asks the member, waits for it to finish and then alerts', async (
   await page.screenshot({ path: '/tmp/krill-b7-workflows-e2e.png' })
   await dlg.getByRole('button', { name: 'Close' }).click()
   // The member session created by the workflow has the real answer (PONG).
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   await page.locator('[data-member]', { hasText: NAME }).locator('button').first().click()
   await expect(page.locator('[data-item="answer"]').filter({ hasText: 'PONG' }).first()).toBeVisible({
     timeout: 30_000,

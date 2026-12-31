@@ -5,7 +5,7 @@ const box = async (loc: import('@playwright/test').Locator) => (await loc.boundi
 // Checks the workflow editor (mockup section 4.11) and the mobile step list (section 5.15) with the mock API.
 test('team workflow editor: sizes, drag a node in, connect it and save', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('button', { name: 'Release workflow' }).click()
   const dlg = page.getByRole('dialog', { name: 'Release pipeline' })
   await expect(dlg.locator('[data-node]')).toHaveCount(8)

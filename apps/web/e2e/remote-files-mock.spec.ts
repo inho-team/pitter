@@ -3,9 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 // Checks the server files screen with the mock API (drag and drop, conflicts, text editing, deletion, overflow).
 const open = async (page: Page, id = 'c-dev', lang = 'ko') => {
   await page.goto(`/?mock=1&lang=${lang}`)
-  await page.getByRole('button', { name: lang === 'ko' ? '연결' : 'Connections', exact: true }).click()
-  await page.locator(`[data-connection="${id}"] .cn-open`).click({ button: 'right' })
-  await page.getByRole('menuitem', { name: lang === 'ko' ? '파일 열기' : 'Open files' }).click()
+  await page.getByRole('button', { name: 'SFTP', exact: true }).click()
+  await page.locator(`[data-connection="${id}"] .cn-open`).click()
 }
 const side = (page: Page, at: 'local' | 'remote') => page.locator(`[data-side="${at}"]`)
 const row = (page: Page, at: 'local' | 'remote', name: string) => side(page, at).locator(`[data-name="${name}"]`)
