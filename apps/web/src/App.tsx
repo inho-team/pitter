@@ -87,6 +87,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
       <ChannelTop model={model} />
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <AppRail
+          tools={model.enabledRailTools}
           autoHide={usage.settings.appRailAutoHide}
           panel={docked('left') || drawer === 'left' ? leftTab : undefined}
           needsYou={needsYou}

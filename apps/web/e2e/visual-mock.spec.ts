@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // A chat with 20 visuals (mock API). Checks sticking to the bottom, the reading position and the number of live frames.
 async function open(page: Page) {
   await page.goto('/?mock=1&lang=ko&chat=visuals')
-  await page.getByRole('button', { name: '봇', exact: true }).click()
+  await page.getByRole('button', { name: '팀', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   await expect(page.locator('iframe').last()).toBeVisible()
 }

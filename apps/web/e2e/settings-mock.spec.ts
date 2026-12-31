@@ -254,7 +254,7 @@ test('saves settings only on the selected device and protects read-only options'
 
 test('채팅의 본문 크기와 맞춤법 설정이 열린 채팅에 적용된다', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await page.getByRole('button', { name: 'Bots', exact: true }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })

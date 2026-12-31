@@ -103,6 +103,7 @@ test('answer opens the originating thread even when two devices share a session 
 })
 
 test('rail cards show a delegated ticket and Answer returns to the assigned thread', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pitter.rail.tools.v1', JSON.stringify({ work: true })))
   await page.goto('/?mock=1&lang=en&workThread=1&workTicket=1')
   await page.getByRole('navigation', { name: 'App rail' }).getByRole('button', { name: 'Work floor' }).click()
   const card = page.locator('.work-card[data-state=attention]')
