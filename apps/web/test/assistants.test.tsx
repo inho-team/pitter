@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { I18nProvider } from '../src/i18n/index.js'
 import { Assistants } from '../src/settings/Assistants.js'
 import { connectedHost } from './fake-client.js'
-import { pick } from './fields.js'
 
 const NOW = new Date('2026-12-30T03:00:00Z').getTime()
 const ADDRESS = 'https://mac.example.ts.net:10000'
@@ -64,26 +63,83 @@ async function rig(start: Partial<AssistantAccess> = {}) {
     </I18nProvider>,
   )
   await pass()
-  return { state, asked, copied }
+  return { state, asked, copied, assistants }
 }
 const click = async (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }))
   await pass()
 }
 
-test('connects an assistant to a project and gives the key and the message apart', async () => {
-  const { asked, copied } = await rig()
-  expect((screen.getByRole('button', { name: 'Connect assistant' }) as HTMLButtonElement).disabled).toBe(true)
-  pick('Project', 'notes')
-  await pass()
+const enabled = (name: string) => !(screen.getByRole('button', { name }) as HTMLButtonElement).disabled
+const step = () => document.querySelector('.assistant-guide [aria-current]')?.textContent
+
+test('walks from the project to the first request, and keeps the key out of the message', async () => {
+  const { state, asked, copied } = await rig()
   await click('Connect assistant')
+  expect(step()).toContain('Project')
+  expect(enabled('Connect Pickle')).toBe(false)
+  fireEvent.click(screen.getByRole('radio', { name: 'notes' }))
+  await click('Connect Pickle')
   expect(asked).toEqual([{ service: 'pickle', name: 'Pickle', hostId: 'h1', worktreeId: 'main' }])
-  await click('Copy key')
   await click('Copy message')
-  expect(copied[0]).toBe('the-secret-key')
-  expect(copied[1]).toContain(ADDRESS)
-  expect(copied[1]).toContain('POST /v1/tasks')
-  expect(copied[1]).not.toContain('the-secret-key')
+  expect(copied[0]).toContain(ADDRESS)
+  expect(copied[0]).toContain('POST /v1/tasks')
+  expect(copied[0]).toContain('secret card')
+  expect(copied[0]).not.toContain('the-secret-key')
+  await click('Next')
+  expect(screen.queryByText('the-secret-key')).toBeNull()
+  await click('Copy key')
+  expect(copied[1]).toBe('the-secret-key')
+  await click('Next')
+  expect(screen.getByText('Waiting for Pickle to connect')).toBeTruthy()
+  state.connections = [{ ...state.connections[0]!, lastUsedAt: NOW }]
+  await pass(3000)
+  expect(screen.getByText('Pickle is connected.')).toBeTruthy()
+  await click('Done')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('starts with access when it is off', async () => {
+  const { state } = await rig({ enabled: false })
+  await click('Connect assistant')
+  expect(step()).toContain('Get ready')
+  expect(enabled('Next')).toBe(false)
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox'))
+  await pass()
+  expect(state.enabled).toBe(true)
+  await click('Next')
+  expect(step()).toContain('Project')
+})
+
+test('shows the key when it cannot be copied', async () => {
+  await rig()
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: () => Promise.reject(new Error('blocked')) } })
+  await click('Connect assistant')
+  fireEvent.click(screen.getByRole('radio', { name: 'notes' }))
+  await click('Connect Pickle')
+  await click('Next')
+  await click('Copy key')
+  expect(screen.getByText('the-secret-key')).toBeTruthy()
+})
+
+test('does not offer to connect twice when the list fails to reload', async () => {
+  const { asked, assistants } = await rig()
+  await click('Connect assistant')
+  fireEvent.click(screen.getByRole('radio', { name: 'notes' }))
+  vi.spyOn(assistants, 'status').mockRejectedValueOnce(new Error('offline'))
+  await click('Connect Pickle')
+  expect(screen.queryByRole('button', { name: 'Connect Pickle' })).toBeNull()
+  await pass(3000)
+  expect(screen.getByRole('button', { name: 'Copy message' })).toBeTruthy()
+  expect(asked).toHaveLength(1)
+})
+
+test('says a lost key needs a new connection', async () => {
+  await rig({ connections: [saved()] })
+  await click('Show setup steps')
+  await click('Next')
+  expect(screen.getByText(/disconnect and connect again/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Copy key' })).toBeNull()
 })
 
 test('shows a code for Dots until ChatGPT signs in', async () => {
@@ -107,9 +163,10 @@ test('asks before it disconnects', async () => {
   expect(state.connections).toEqual([])
 })
 
-test('says why the address is closed, and gives no setup steps without one', async () => {
+test('says why the address is closed instead of giving a message without one', async () => {
   await rig({ connections: [saved()], problem: 'Could not reach Tailscale. Check that it is running.' })
-  expect(screen.getByRole('alert').textContent).toContain('Tailscale')
   await click('Show setup steps')
-  expect(within(screen.getByRole('article')).getByText(/Turn on access/)).toBeTruthy()
+  const guide = within(screen.getByRole('dialog'))
+  expect(guide.getByRole('alert').textContent).toContain('Tailscale')
+  expect(guide.queryByRole('button', { name: 'Copy message' })).toBeNull()
 })

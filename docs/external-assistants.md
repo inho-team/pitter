@@ -9,9 +9,10 @@ Ask an assistant you already use to hand work to a Pitter bot. Connect Pickle, M
 You need [Tailscale](https://tailscale.com/kb/1223/funnel) on the computer that runs Pitter, signed in and with Funnel allowed for that computer.
 
 1. Open **Settings** > **Integrations** > **AI assistants**. Do this on the computer that runs Pitter. Afterwards you can ask from the assistant's own app, on a phone too.
-2. Turn on **Let connected assistants reach this computer**. The address opens when you connect the first assistant.
-3. Choose the assistant and a project, then select **Connect assistant**.
-4. Follow the steps on the screen. Pickle and Muse need the key, which is shown once. ChatGPT signs in on a page that asks for a code from Pitter.
+2. Choose the assistant and select **Connect assistant**. A guide opens and takes you through the steps.
+3. Turn on **Let connected assistants reach this computer**, then choose the project. The address opens once the assistant is connected.
+4. Send Pickle or Muse the message from the guide. When it asks for the key, copy the key from the guide and paste it into the card or form it opens, not into the chat. The key is shown once. For Dots, add the address in ChatGPT and enter the code from Pitter.
+5. The last step shows when the assistant first reaches Pitter. To see the guide again, select **Show setup steps**.
 
 Then ask the assistant to start a task, check on it or pass on your answer. Pitter does not notify it, so ask when you want news.
 
