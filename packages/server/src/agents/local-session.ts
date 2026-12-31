@@ -1,3 +1,4 @@
+import { bindApproval } from '../shared/send-budget.js'
 import { codexChatPicks } from './codex-chat-picks.js'
 import * as profiles from './local-profile-provider.js'
 import { profileHome } from '../hosts/local-profile-files.js'
@@ -176,7 +177,7 @@ export class LocalSessions {
   async submitAutomation(m: AutomationMessage, guard?: () => void) {
     const req = automationRequest(m)
     const { sessionId } = m
-    const { send, prepare } = automationInput(m, guard)
+    const { send, prepare } = automationInput(m, guard, bindApproval(m, req.key))
     await this.submit(send, undefined, prepare, req)
     return { sessionId, status: this.history.receipt(req.key)!.admission! }
   }

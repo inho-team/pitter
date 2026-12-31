@@ -2,7 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomUUID } from 'node:crypto'
 import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import type { AgentBudget } from '@pitter/protocol'
-import { LookupError } from '../shared/errors.js'
+import { BudgetExceeded, enforceSendBudget, threshold, type BudgetEvent } from '../shared/send-budget.js'
+export { blocked } from '../shared/send-budget.js'
 import type { Store } from '../storage/types.js'
 
 type Label = { id: string; name: string }
@@ -14,6 +15,7 @@ export function startingAs<T>(bot: Label | undefined, tree: string, send: () => 
 
 export const activeStart = () => starts.getStore()
 type Attempt = {
+  session?: string
   signal?: AbortSignal
   inputBytes?: number
   bot?: Label | undefined
@@ -37,8 +39,7 @@ const prefix = 'agent-usage.v1.'
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const requestKey = (id: string) => prefix + 'attempt.' + digest(id)
 const dateOf = (now: number) => new Date(now).toISOString().slice(0, 10)
-export const blocked =
-  'This request would exceed your estimated spending limit. Wait for the next period or change the limit.'
+
 export const warning = 'Your estimated spending reached the warning amount. Check your usage before starting more work.'
 
 // Only counters, explicit display names and one-way identifiers enter this local ledger.
@@ -47,6 +48,7 @@ export class AgentUsage {
     private store: Pick<Store, 'getSetting' | 'setSetting' | 'transaction' | 'afterCommit'>,
     private notice: (text: string) => void,
     private now: () => number = Date.now,
+    private event: (event: BudgetEvent) => void = () => {},
   ) {}
   policy() {
     return this.store.getSetting<AgentBudget | null>(prefix + 'budget', null)
@@ -88,7 +90,7 @@ export class AgentUsage {
     }
     return { rows, attempts, measured, tokens }
   }
-  report(period: 'day' | 'month' = this.policy()?.period ?? 'day', date = dateOf(this.now())) {
+  report(period: 'day' | 'month' = this.policy()?.period === 'month' ? 'month' : 'day', date = dateOf(this.now())) {
     const policy = this.policy()
     const key = period === 'day' ? date : date.slice(0, 7)
     const days =
@@ -102,6 +104,7 @@ export class AgentUsage {
     const estimate = (n: number) => (policy ? n * policy.estimateCents : null)
     const estimatedCents = estimate(attempts)
     const active = policy?.period === period
+    const warn = policy && threshold(policy)
     return {
       period: key,
       timezone: 'UTC',
@@ -111,7 +114,7 @@ export class AgentUsage {
       actualCostCents: null,
       providerTokens: measured ? tokens : null,
       missingTokenCounts: attempts - measured,
-      warning: active && !!policy.warnCents && estimatedCents !== null && estimatedCents >= policy.warnCents,
+      warning: active && !!warn && estimatedCents !== null && estimatedCents >= warn,
       nextWouldExceed:
         active &&
         !!policy.limitCents &&
@@ -120,18 +123,35 @@ export class AgentUsage {
       groups: Object.values(rows).map((row) => ({ ...row, estimatedCents: estimate(row.attempts) })),
     }
   }
+  private allowance(policy: AgentBudget, session: string, date: string, approved: boolean, reserve: boolean) {
+    const key = prefix + 'session.' + digest(session)
+    const attempts =
+      policy.period === 'session' ? this.store.getSetting(key, 0 as number) : this.report(policy.period, date).attempts
+    const alert = enforceSendBudget(policy, attempts, date, approved, (event) => {
+      if (event.type === 'session.budget_exceeded') this.event(event)
+      else if (reserve) this.store.afterCommit(() => this.event(event))
+    })
+    if (reserve && policy.period === 'session') this.store.setSetting(key, attempts + 1)
+    return alert
+  }
+  checkSend(session: string) {
+    const policy = this.policy()
+    try {
+      if (policy) this.allowance(policy, session, dateOf(this.now()), false, false)
+      return undefined
+    } catch (error) {
+      if (error instanceof BudgetExceeded) return error.data
+      throw error
+    }
+  }
   // Called inside the same SQLite transaction as the session checkpoint.
-  reserve({ bot, project, request, inputBytes = 0 }: Attempt) {
+  reserve({ bot, project, request, session, inputBytes = 0 }: Attempt, approved = false) {
     const date = dateOf(this.now()),
       key = requestKey(request ?? randomUUID())
     let alert = false
     if (this.store.getSetting<RecordKey | null>(key, null)) return
     const policy = this.policy()
-    if (policy) {
-      const report = this.report(policy.period, date)
-      if (report.nextWouldExceed) throw new LookupError(403, blocked)
-      alert = !!policy.warnCents && !report.warning && (report.attempts + 1) * policy.estimateCents >= policy.warnCents
-    }
+    if (policy) alert = this.allowance(policy, session ?? 'bot:' + (bot?.id ?? 'unbound'), date, approved, true)
     const group = digest([bot?.id, project?.id])
     const day = this.day(date)
     const row = (day[group] ??= {

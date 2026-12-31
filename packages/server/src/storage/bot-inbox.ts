@@ -30,8 +30,8 @@ function kind(action: Envelope['action']): Message['kind'] {
 
 /** Receiver-side storage. The transport supplies the authenticated sender and current project scope. */
 export class BotInbox extends Mailbox {
-  constructor(db: DatabaseSync, now?: () => number) {
-    super(db, now)
+  constructor(db: DatabaseSync, now?: () => number, ledger?: ConstructorParameters<typeof Mailbox>[2]) {
+    super(db, now, ledger)
     db.exec(`
       CREATE TABLE IF NOT EXISTS bot_batches(
         recipient TEXT PRIMARY KEY NOT NULL, batch TEXT UNIQUE NOT NULL, ids TEXT NOT NULL
@@ -140,6 +140,7 @@ export class BotInbox extends Mailbox {
           this.record(m, 'review', m.review)
           continue
         }
+        if (!messages.length && !this.withinBudget(m)) return
         m.phase = 'read'
         this.record(m, 'read')
         m.owner = id

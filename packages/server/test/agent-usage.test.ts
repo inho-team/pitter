@@ -110,19 +110,57 @@ test('local attribution uses the active bot first and the bound channel for late
   expect(describe('h', 's')).toEqual({ bot, project })
 })
 
-test.each(['day', 'month'])('the %s budget approval translates both thresholds and the estimate', async (period) => {
-  const app = new Hono()
-  let impact = ''
-  mountAgentUsage(app, new AgentUsage(tempStore(), vi.fn()), {
-    wait: async (request) => {
-      impact = koreanText(request.impact ?? '')
-      return 'denied'
+test.each(['day', 'month', 'session'])(
+  'the %s budget approval translates both thresholds and the estimate',
+  async (period) => {
+    const app = new Hono()
+    let impact = ''
+    mountAgentUsage(app, new AgentUsage(tempStore(), vi.fn()), {
+      wait: async (request) => {
+        impact = koreanText(request.impact ?? '')
+        return 'denied'
+      },
+    })
+    const response = await app.request('/agent-usage', { method: 'POST', body: JSON.stringify({ ...budget, period }) })
+    expect(response.status).toBe(403)
+    expect(impact).toContain(period === 'session' ? '대화별' : period === 'day' ? '하루' : '한 달')
+    expect(impact).toContain('20센트에 도달하면 알립니다.')
+    expect(impact).toContain('40센트를 넘는 새 요청을 차단합니다.')
+    expect(impact).toContain('실제 요금은 다를 수 있습니다.')
+  },
+)
+
+test('estimated send cost warns at 80 percent, admits exactly the limit and blocks beyond it', async () => {
+  const events = vi.fn(),
+    notify = vi.fn()
+  const ledger = new AgentUsage(tempStore(), notify, () => Date.parse('2027-01-31T01:00:00Z'), events)
+  ledger.configure({ op: 'budget', period: 'month', estimateCents: 20, limitCents: 100 })
+  const run = () => ledger.run({ bot }, async () => true)
+  for (let i = 0; i < 3; i++) await run()
+  expect(notify).not.toHaveBeenCalled()
+  await run()
+  expect(notify).toHaveBeenCalledExactlyOnceWith(warning)
+  await run()
+  await expect(run()).rejects.toMatchObject({
+    data: {
+      delivery: 'budget_exceeded',
+      used_usd: 1,
+      limit_usd: 1,
+      budget_reason: 'month',
+      resets_at: '2027-02-01T00:00:00.000Z',
     },
   })
-  const response = await app.request('/agent-usage', { method: 'POST', body: JSON.stringify({ ...budget, period }) })
-  expect(response.status).toBe(403)
-  expect(impact).toContain(period === 'day' ? '하루' : '한 달')
-  expect(impact).toContain('20센트에 도달하면 알립니다.')
-  expect(impact).toContain('40센트를 넘는 새 요청을 차단합니다.')
-  expect(impact).toContain('실제 요금은 다를 수 있습니다.')
+  expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'session.budget_exceeded', used_usd: 1 }))
+  expect(ledger.report().attempts).toBe(5)
+})
+
+test('session cost persists across midnight and restart without exposing the session identifier', async () => {
+  const store = tempStore()
+  const ledger = new AgentUsage(store, vi.fn(), () => 0)
+  ledger.configure({ op: 'budget', period: 'session', estimateCents: 10, limitCents: 10 })
+  await ledger.run({ session: 'private-session' }, async () => true)
+  const next = new AgentUsage(store, vi.fn(), () => 90_000_000)
+  const error = await next.run({ session: 'private-session' }, async () => true).catch((e) => e)
+  expect(error.data).toEqual({ delivery: 'budget_exceeded', used_usd: 0.1, limit_usd: 0.1, budget_reason: 'session' })
+  await next.run({ session: 'other' }, async () => true)
 })

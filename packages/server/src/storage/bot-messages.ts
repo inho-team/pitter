@@ -1,3 +1,4 @@
+import type { BudgetRefusal } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { transactions } from './transactions.js'
@@ -28,6 +29,7 @@ export type Message = Letter & {
   due: number | null
   lastSent?: number
   error?: string
+  budget?: BudgetRefusal
   review?: string
 }
 export type Scope = (m: Pick<Letter, 'project' | 'recipient' | 'sender'>) => boolean
@@ -56,6 +58,7 @@ export class Mailbox {
   constructor(
     protected readonly db: DatabaseSync,
     private readonly now: () => number = Date.now,
+    private readonly ledger?: { checkSend(session: string): BudgetRefusal | undefined },
   ) {
     this.tx = transactions(db)
     db.exec(`
@@ -183,8 +186,19 @@ export class Mailbox {
     })
   }
 
+  protected withinBudget(m: Message) {
+    const refusal = this.ledger?.checkSend(address(m.recipient))
+    if (!refusal) return true
+    m.due = null
+    m.review = refusal.delivery
+    m.budget = refusal
+    this.record(m, 'session.budget_exceeded', JSON.stringify(refusal))
+    return false
+  }
+
   /** New IDs in a back-and-forth conversation share a rolling wake budget across restarts. */
   private wake(m: Message, now: number) {
+    if (!this.withinBudget(m)) return false
     this.db.prepare('DELETE FROM bot_wakes WHERE at<=?').run(now - 60_000)
     const used = this.db
       .prepare('SELECT count(*) AS n FROM bot_wakes WHERE project=? AND thread=?')

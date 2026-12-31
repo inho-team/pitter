@@ -1,6 +1,7 @@
 import { HandoffHistory } from './handoff-history.js'
 import type { HandoffRequest, AgentServerMessage } from '@pitter/protocol'
 import { saveUsage, trackingUsage } from '../hosts/local-usage.js'
+import { consumeApproval } from '../shared/send-budget.js'
 import type { AgentUsage } from '../hosts/agent-usage.js'
 import { randomUUID } from 'node:crypto'
 import { cleanChatTitle, type ClientMessage } from '@pitter/protocol'
@@ -165,12 +166,20 @@ export class LocalHistory {
     ) => { bot?: { id: string; name: string } | undefined; project?: { id: string; name: string } | undefined },
   ) {
     // Count only provider dispatches. Editing or removing queued text costs no allowance.
-    this.account = ({ summary, userId, phase, usage }, items) => {
+    this.account = ({ summary, userId, phase, usage, automation }, items) => {
       const request = 'local:' + userId
       const user = items.find((i) => i.id === userId && i.kind === 'user' && i.revision === 1)
       if (user && phase === 'opening') {
         const labels = describe(summary.hostId, summary.sessionId, summary.worktreeId)
-        ledger.reserve({ ...labels, request, inputBytes: Buffer.byteLength(user.text ?? '') })
+        ledger.reserve(
+          {
+            ...labels,
+            request,
+            session: JSON.stringify([summary.hostId, summary.sessionId]),
+            inputBytes: Buffer.byteLength(user.text ?? ''),
+          },
+          consumeApproval(summary.sessionId, automation),
+        )
       }
       const turn = items.find((i) => i.kind === 'turn')
       if (turn && phase === 'idle')

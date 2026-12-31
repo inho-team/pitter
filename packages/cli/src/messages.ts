@@ -128,13 +128,19 @@ export async function start(argv: string[], io: Io): Promise<0> {
 }
 
 export async function send(argv: string[], io: Io): Promise<0> {
-  const { values, positionals } = args(argv, common, 1)
+  const { values, positionals } = args(argv, { ...common, 'ignore-budget': json }, 1)
   const id = sessionId(positionals[0]!)
-  const r = await post(io, `/sessions/${encodeURIComponent(id)}/messages`, Sent, await message(values, io), {
-    timeoutMs: SEND_MS,
-    again: values.retry !== undefined,
-    check: CHECK,
-  })
+  const r = await post(
+    io,
+    `/sessions/${encodeURIComponent(id)}/messages`,
+    Sent,
+    { ...(await message(values, io)), ...(values['ignore-budget'] ? { ignoreBudget: true } : {}) },
+    {
+      timeoutMs: values['ignore-budget'] ? 610000 : SEND_MS,
+      again: values.retry !== undefined,
+      check: CHECK,
+    },
+  )
   const how =
     r.sent.delivery === 'queued'
       ? 'It will be delivered when the current turn of the agent ends.'

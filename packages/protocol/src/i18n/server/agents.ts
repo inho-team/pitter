@@ -377,6 +377,16 @@ export const agents: Row[] = [
     'Each request, including retries, counts as {0} US cents for the entire UTC month.\n{1*}\n{2*}\nRunning agents continue. Actual charges may differ.',
     '재시도를 포함해 UTC 기준 한 달 동안의 요청 한 건당 {0}센트로 계산합니다. {1} {2} 실행 중인 에이전트는 계속 작업합니다. 실제 요금은 다를 수 있습니다.',
   ],
+  [
+    'Each request, including retries, counts as {0} US cents per chat without a reset.\n{1*}\n{2*}\nRunning agents continue. Actual charges may differ.',
+    '재시도를 포함해 요청마다 미화 {0}센트씩 대화별로 누적하며 초기화하지 않습니다. {1} {2} 진행 중인 작업은 계속됩니다. 실제 요금은 다를 수 있습니다.',
+  ],
+  ['Send one message beyond the spending limit?', '지출 한도를 넘어 메시지 한 건을 보낼까요?'],
+  [
+    'This message can incur charges above your limit. The next message still needs to fit the budget.',
+    '이 메시지로 한도를 넘는 비용이 발생할 수 있습니다. 다음 메시지에는 한도가 다시 적용됩니다.',
+  ],
+  ['Only a person on this computer can approve an extra request.', '이 컴퓨터에서 직접 추가 요청을 승인해 주세요.'],
   ['Warn at {0} cents.', '{0}센트에 도달하면 알립니다.'],
   ['Warnings are off.', '알림을 껐습니다.'],
   ['Block new requests above {0} cents.', '{0}센트를 넘는 새 요청을 차단합니다.'],

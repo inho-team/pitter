@@ -174,7 +174,12 @@ export function createServerServices(opts: PitterServerOptions) {
     log,
     (line, notify) => workflows.emit('notice', line, notify),
   )
-  usage.ledger = new AgentUsage(store, (line) => workflows.emit('notice', line, false))
+  usage.ledger = new AgentUsage(
+    store,
+    (line) => workflows.emit('notice', line, false),
+    Date.now,
+    (event) => log(JSON.stringify(event)),
+  )
   hosts.router = usage
   hosts.spend = usageSpend(hosts)
   return {

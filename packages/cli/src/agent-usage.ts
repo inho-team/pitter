@@ -32,7 +32,7 @@ export async function agentUsage(command: string | undefined, rest: string[], io
   const request = AgentUsageRequest.safeParse(parse(command, rest))
   if (!request.success)
     throw new UsageError(
-      'Choose report, budget or disable. Use day or month, a YYYY-MM-DD date and positive whole US cents. Set a warning or limit when budgeting.',
+      'Choose report, budget or disable. Use day or month for reports, or day, month or session for budgets, a YYYY-MM-DD date and positive whole US cents. Set a warning or limit when budgeting.',
     )
   const { result } = await call(
     io,

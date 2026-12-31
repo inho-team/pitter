@@ -78,14 +78,14 @@ export async function waitForAutomation(history: LocalHistory, m: AutomationWait
   return read(history, key)
 }
 
-export function automationInput({ hostId, sessionId, text }: AutomationMessage, guard?: () => void) {
+export function automationInput({ hostId, sessionId, text }: AutomationMessage, guard?: () => void, approved = false) {
   const send = {
     v: 1,
     type: 'agent.send',
     hostId,
     sessionId,
     text,
-    ...(guard ? { immediate: true as const } : {}),
+    ...(guard || approved ? { immediate: true as const } : {}),
   } as const
   const prepare = guard
     ? () => {

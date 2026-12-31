@@ -90,7 +90,7 @@
     "type": "object",
     "properties": {
       "op": { "type": "string", "const": "budget" },
-      "period": { "type": "string", "enum": ["day", "month"] },
+      "period": { "type": "string", "enum": ["day", "month", "session"] },
       "estimateCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
       "warnCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
       "limitCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 }
@@ -162,7 +162,7 @@
         "type": "object",
         "properties": {
           "op": { "type": "string", "const": "budget" },
-          "period": { "type": "string", "enum": ["day", "month"] },
+          "period": { "type": "string", "enum": ["day", "month", "session"] },
           "estimateCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
           "warnCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 },
           "limitCents": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000000 }
