@@ -15,7 +15,7 @@ const KEY_PAUSE_MS = 120
 /** A dialog takes the focus a moment after it opens. */
 const FOCUS_MS = 500
 /** These only move the focus or the page, so where they started says nothing about a problem. */
-const MOVING_KEY = /(?:Tab|Arrow\w+|Page\w+|Home|End)$/
+const MOVING_KEY = /(?:Tab|Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down)|Home|End)$/
 const PHONE_PIXEL_RATIO = 2
 
 /** What a goal needs from the app under check. */

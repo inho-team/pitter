@@ -91,9 +91,10 @@ export function readReply(output: string): { text: string; costUsd: number | und
 
 /** Models like to wrap JSON in a code fence. */
 export function parseJson(text: string): unknown {
-  const [, fenced] = /^\s*```(?:json)?\s*\n([\s\S]*?)\n\s*```\s*$/.exec(text) ?? []
+  const reply = text.trim()
+  const fenced = reply.startsWith('```') && reply.endsWith('```')
   try {
-    return JSON.parse(fenced ?? text)
+    return JSON.parse(fenced ? reply.slice(reply.indexOf('\n') + 1, -3) : reply)
   } catch {
     throw new Error(`Not one JSON object: ${text.slice(0, 2000)}`)
   }
