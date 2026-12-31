@@ -430,6 +430,7 @@ export const agent = {
   'queue.gone': 'This message was already sent or removed',
   'queue.orphan': 'The message was sent or changed while you were editing. Your text is in the message box',
   'agent.diff': 'Changed {path}',
+  'agent.diffFull': 'Show full diff',
   'agent.turn': 'Turn {state}',
   'agent.retired': 'This agent is no longer available. Start a new chat with another agent.',
   'agent.empty': 'Start the conversation below.',

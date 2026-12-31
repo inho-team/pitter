@@ -426,6 +426,7 @@ export const agent = {
   'queue.gone': '이미 전달됐거나 뺀 메시지예요',
   'queue.orphan': '고치는 사이 메시지가 전달됐거나 바뀌었어요. 쓰던 글은 입력창으로 옮겼어요',
   'agent.diff': '바뀐 파일 {path}',
+  'agent.diffFull': '변경 내용 전체 보기',
   'agent.turn': '턴 {state}',
   'agent.retired': '이 에이전트는 더 이상 사용할 수 없어요. 다른 에이전트와 새 대화를 시작하세요.',
   'agent.empty': '아래에서 대화를 시작하세요.',
