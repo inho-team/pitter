@@ -4,6 +4,7 @@ import {
   isRetiredAgent,
   sameResource,
   type ChannelSession,
+  type ChannelRun,
   type ChannelMessage,
   type ChannelRef,
   type ChannelSnapshot,
@@ -89,20 +90,37 @@ export async function openBot(
 }
 
 export function matchingSession(
-  sessions: ChannelSession[],
+  snapshot: ChannelSnapshot,
   msg: ChannelMessage,
   m: Member,
   place: ChannelRef,
   home: boolean,
+  run: ChannelRun,
 ) {
-  return sessions.find(
+  return snapshot.sessions.findLast(
     (b) =>
       !isRetiredAgent(b.agent) &&
       !b.workflowRun &&
       !!b.home === home &&
       b.roomId === msg.roomId &&
-      b.threadId === msg.threadId &&
       b.memberId === m.id &&
-      sameResource(b, place),
+      sameResource(b, place) &&
+      canContinue(snapshot, b, msg, run),
   )
+}
+
+// Never move a pending worker report to another thread, or resume an uncertain turn.
+function canContinue(snapshot: ChannelSnapshot, session: ChannelSession, msg: ChannelMessage, run: ChannelRun) {
+  const last = snapshot.runs.findLast((r) => r.sessionId === session.sessionId)
+  if (!last) return session.threadId === msg.threadId
+  if (last.ref && run.ref ? !sameResource(last.ref, run.ref) : last.ref !== run.ref) return false
+  if (
+    session.threadId !== msg.threadId &&
+    snapshot.runs.some((r) => r.ticketId && (r.messageId === session.threadId || r.messageId === msg.threadId))
+  )
+    return false
+  const sameThread = snapshot.messages.find((m) => m.id === last.messageId)?.threadId === msg.threadId
+  if (!sameThread && (session.heard?.length || last.workers?.length)) return false
+  if (last.state === 'done') return true
+  return (last.state === 'running' || last.state === 'waiting') && last.phase === 'worker' && sameThread
 }
