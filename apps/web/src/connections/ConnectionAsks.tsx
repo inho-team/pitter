@@ -1,3 +1,4 @@
+import { QuickLauncher } from './QuickLauncher.js'
 import { layers } from '../theme/layers.js'
 import type { ConnectionPrompt, HostKey, HostKeyQuestion } from '@pitter/protocol'
 import { useRef, useState } from 'react'
@@ -19,9 +20,10 @@ export function ConnectionsRoot({ store }: { store: PitterStore }) {
   const [seen, setSeen] = useState<{ ask: SshAsk | undefined; n: number }>({ ask, n: 0 })
   // When the prompt changes, the answer typed for the previous one is not kept.
   if (seen.ask !== ask) setSeen({ ask, n: seen.n + 1 })
-  if (!form && !ask) return null
+  if (!form && !ask && !store.client.connections.quick) return null
   return (
     <div className="kr" style={{ color: 'var(--text)', fontFamily: UI_FONT }}>
+      {!form && !ask && store.client.connections.quick && <QuickLauncher store={store} />}
       {form && <ConnectionDialog key={form.id ?? ''} store={store} id={form.id} />}
       {ask?.kind === 'host_key' && <HostKeyDialog key={seen.n} store={store} question={ask.question} />}
       {ask?.kind === 'prompt' && <PromptDialog key={seen.n} store={store} prompt={ask.prompt} />}
@@ -31,7 +33,7 @@ export function ConnectionsRoot({ store }: { store: PitterStore }) {
 }
 
 const useConnection = (store: PitterStore, id: string) =>
-  usePitter(store, (s) => s.ssh.connections.find((c) => c.id === id))
+  usePitter(store, (s) => s.ssh.connections.find((c) => c.id === id) ?? s.ssh.temporary?.find((c) => c.id === id))
 
 function Key({ label, of }: { label: string; of: HostKey }) {
   return (
@@ -62,9 +64,11 @@ function HostKeyDialog({ store, question }: { store: PitterStore; question: Host
           <Button phone={false} autoFocus onClick={no}>
             {t('add.cancel')}
           </Button>
-          <Button phone={false} kind={changed ? 'danger' : 'primary'} onClick={() => store.answerSsh([])}>
-            {t(changed ? 'ssh.key.replace' : 'ssh.key.trust')}
-          </Button>
+          {!(changed && question.connectionId.startsWith('quick-')) && (
+            <Button phone={false} kind={changed ? 'danger' : 'primary'} onClick={() => store.answerSsh([])}>
+              {t(changed ? 'ssh.key.replace' : 'ssh.key.trust')}
+            </Button>
+          )}
         </>
       }
     >
@@ -163,15 +167,17 @@ function FailedDialog({ store, ask }: { store: PitterStore; ask: Extract<SshAsk,
           <Button phone={false} onClick={no}>
             {t('term.dismiss')}
           </Button>
-          <Button
-            phone={false}
-            onClick={() => {
-              no()
-              store.editConnection({ id: ask.connectionId })
-            }}
-          >
-            {t('ssh.edit')}
-          </Button>
+          {!ask.connectionId.startsWith('quick-') && (
+            <Button
+              phone={false}
+              onClick={() => {
+                no()
+                store.editConnection({ id: ask.connectionId })
+              }}
+            >
+              {t('ssh.edit')}
+            </Button>
+          )}
           <Button phone={false} kind="primary" autoFocus onClick={() => store.answerSsh([])}>
             {t('ssh.retry')}
           </Button>

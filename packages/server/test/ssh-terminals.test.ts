@@ -97,7 +97,42 @@ const text = (s: Screen) =>
     .map((m) => m.data)
     .join('')
 
+const quick = (s: FakeSshd) => ({ quick: { host: '127.0.0.1', port: s.port, user: 'me' } })
 describe('opening', () => {
+  test('quick connections do not save credentials or replace a changed host key', async () => {
+    const { mac } = await setup()
+    const s = await sshd()
+    expect((await mac.call('/connections', 'POST', { ...quick(s), secrets: { password: PASSWORD } })).status).toBe(400)
+    const r = await mac.call('/connections', 'POST', quick(s))
+    expect(r.status).toBe(200)
+    const { id } = r.body as Connection
+    expect((await mac.list()).connections).toEqual([])
+    expect((await mac.call('/connections/' + id, 'PATCH', { name: 'save' })).status).toBe(404)
+    expect(as(await mac.open(id), 'host_key').question.kind).toBe('first')
+    expect(s.events).toEqual([])
+    await mac.trust(id, s.hostKey)
+    const ask = async () => as(await mac.open(id), 'prompt').prompt.attempt
+    as(await mac.answer(await ask(), [PASSWORD]), 'opened')
+    await s.stop()
+    await until(async () => expect((await mac.list()).terminals).toEqual([]))
+    const other = await sshd({ port: s.port })
+    const question = as(await mac.answer(await ask(), [PASSWORD]), 'host_key').question
+    expect(question.kind).toBe('changed')
+    expect(other.events).toEqual([])
+    expect((await mac.trust(id, other.hostKey)).status).toBe(400)
+    expect((await mac.list()).connections).toEqual([])
+  })
+  test('connection tags normalize on create and edit and can be cleared', async () => {
+    const { mac } = await setup()
+    const c = await mac.create(await sshd(), { tags: [' z ', 'a', 'z'] })
+    expect(c.tags).toEqual(['a', 'z'])
+    const patch = (tags: string[] | null) => mac.call('/connections/' + c.id, 'PATCH', { tags })
+    expect((await patch(['a'.repeat(33)])).status).toBe(400)
+    expect((await patch(Array(17).fill('t'))).status).toBe(400)
+    expect((await patch([' y ', 'y'])).body).toMatchObject({ tags: ['y'] })
+    expect((await patch(null)).status).toBe(200)
+    expect((await mac.list()).connections[0]).not.toHaveProperty('tags')
+  })
   test('confirms the SSH host key and exchanges text', async () => {
     const { t, mac } = await setup()
     const s = await sshd()
@@ -358,6 +393,17 @@ describe('phone', () => {
   }
   const refused = (r: { status: number; body: unknown }) => [r.status, (r.body as ApiError).code]
 
+  test('quick launch cannot bypass the production lock', async () => {
+    const { mac, phone } = await phoneSetup()
+    const s = await sshd()
+    await mac.create(s, { production: true })
+    expect((await phone.call('/connections', 'POST', quick(s))).status).toBe(403)
+    const r = await mac.call('/connections', 'POST', quick(s))
+    expect(r.body).toMatchObject({ production: true })
+    expect(
+      (await phone.call('/connections/' + (r.body as Connection).id + '/open', 'POST', { cols: 80, rows: 24 })).status,
+    ).toBe(403)
+  })
   test('creating, editing and deleting need the lock to be opened', async () => {
     const { mac, phone, unlock } = await phoneSetup()
     const s = await sshd()

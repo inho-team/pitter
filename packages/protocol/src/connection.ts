@@ -25,6 +25,21 @@ const User = z
   .max(64)
   .regex(/^[^\s\p{Cc}]+$/u, 'The user name cannot contain spaces.')
 const Group = z.string().trim().min(1).max(80)
+const Tags = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(32)
+      .regex(/^[^,\p{Cc}]+$/u),
+  )
+  .max(16)
+  .overwrite((tags) => [...new Set(tags)].sort())
+export const QuickAddress = z
+  .object({ host: Address.regex(/^[a-zA-Z0-9_.:-]+$/), port: Port, user: User.regex(/^[^:@/\\]+$/) })
+  .strict()
+export type QuickAddress = z.infer<typeof QuickAddress>
 const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 /** A private key file on the local Mac. Its contents are read when connecting. */
 const KeyPath = z.string().min(1).max(1024)
@@ -46,6 +61,7 @@ export const Connection = z
     port: Port,
     user: User,
     auth: ConnectionAuth,
+    tags: Tags.optional(),
     group: Group.optional(),
     color: Color.optional(),
     /** A production server. It is marked on the tab, and on the phone it opens only after unlocking. */
@@ -73,6 +89,7 @@ export const ConnectionCreate = z
     port: Port.default(22),
     user: User,
     auth: ConnectionAuth,
+    tags: Tags.optional(),
     group: Group.optional(),
     color: Color.optional(),
     production: z.boolean().default(false),
@@ -94,6 +111,7 @@ export const ConnectionUpdate = z
     port: Port.optional(),
     user: User.optional(),
     auth: ConnectionAuth.optional(),
+    tags: Tags.nullable().optional(),
     group: Group.nullable().optional(),
     color: Color.nullable().optional(),
     production: z.boolean().optional(),

@@ -20,6 +20,7 @@ export type ConnectionDraft = {
   port: string
   user: string
   auth: ConnectionAuth
+  tags?: string
   group: string
   color: string | undefined
   production: boolean
@@ -61,6 +62,7 @@ export const connectionDraftOf = (c?: Connection): ConnectionDraft =>
         port: String(c.port),
         user: c.user,
         auth: c.auth,
+        tags: c.tags?.join(', ') ?? '',
         group: c.group ?? '',
         color: c.color,
         production: c.production,
@@ -70,11 +72,18 @@ export const connectionDraftOf = (c?: Connection): ConnectionDraft =>
       }
     : { ...EMPTY }
 
+const tagsOf = (d: ConnectionDraft) =>
+  (d.tags ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
 const portOf = (d: ConnectionDraft) => (/^\d+$/.test(d.port.trim()) ? Number(d.port) : NaN)
 const word = (s: string) => /^\S+$/.test(s.trim())
 
 /** Whether it can be saved. The server checks again. */
 export function canSaveConnection(d: ConnectionDraft, before?: Connection): boolean {
+  const tags = tagsOf(d)
+  if (tags.length > 16 || tags.some((s) => s.length > 32)) return false
   const port = portOf(d)
   if (!d.name.trim() || !word(d.host) || !word(d.user) || !(port >= 1 && port <= 65535)) return false
   if (d.auth !== 'key') return true
@@ -107,6 +116,7 @@ export function connectionCreateOf(d: ConnectionDraft): ConnectionCreate {
   return {
     ...plain(d),
     kind: 'ssh',
+    ...(tagsOf(d).length ? { tags: tagsOf(d) } : {}),
     ...(group ? { group } : {}),
     ...(d.color ? { color: d.color } : {}),
     ...(d.via ? { via: d.via } : {}),
@@ -126,6 +136,7 @@ export function connectionUpdateOf(d: ConnectionDraft, before: Connection): Conn
   }
   return {
     ...plain(d),
+    ...(tagsOf(d).length ? { tags: tagsOf(d) } : before.tags ? { tags: null } : {}),
     group: d.group.trim() || null,
     color: d.color ?? null,
     via: d.via || null,

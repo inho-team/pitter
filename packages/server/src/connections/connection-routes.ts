@@ -2,6 +2,7 @@ import { mountDbRoutes, type ConnectionPhone } from './db-routes.js'
 import {
   ConnectionAnswer,
   ConnectionCreate,
+  QuickAddress,
   ConnectionOpen,
   ConnectionUpdate,
   HostKeyAnswer,
@@ -10,7 +11,7 @@ import {
   type ConnectionsSnapshot,
 } from '@pitter/protocol'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { en } from 'zod/locales'
 import { ConnectionRefused, type ConnectionsStore } from './connections-store.js'
 import type { SshTerminals } from './ssh-terminals.js'
@@ -66,12 +67,13 @@ export function mountConnectionRoutes(
 
   app.get(AT, (c) =>
     reply(c, () => {
-      const list = terminals.list().filter((t) => open(c) || !opener.production(t.connectionId))
+      const list = terminals.list().filter((t) => open(c) || !opener.requiresUnlock(t.connectionId))
       if (phone && open(c)) for (const t of list) terminals.grant(t.terminalId, phone.deviceOf(c))
       return { connections: store.list(), terminals: list } satisfies ConnectionsSnapshot
     }),
   )
-  app.post(AT, admin, (c) => body(c, ConnectionCreate, (q) => store.create(q)))
+  const create = z.union([ConnectionCreate, z.object({ quick: QuickAddress }).strict()])
+  app.post(AT, admin, (c) => body(c, create, (q) => ('quick' in q ? store.quick(q.quick) : store.create(q))))
   // Keep `/connections/answer` matching before `/connections/:id`.
   app.post(`${AT}/answer`, (c) =>
     body(c, ConnectionAnswer, async (q) => opened(c, await opener.answer(q.attempt, q.answers))),
@@ -95,7 +97,7 @@ export function mountConnectionRoutes(
   app.post(`${ONE}/open`, (c) =>
     body(c, ConnectionOpen, async (q) => {
       const id = c.req.param('id')
-      if (!open(c) && opener.production(id)) throw new Locked()
+      if (!open(c) && opener.requiresUnlock(id)) throw new Locked()
       return opened(c, await terminals.open(id, q))
     }),
   )

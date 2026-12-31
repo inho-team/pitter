@@ -1,6 +1,7 @@
 import type {
   Connection,
   ConnectionAnswer,
+  QuickAddress,
   ConnectionCreate,
   ConnectionOpen,
   ConnectionResult,
@@ -12,6 +13,7 @@ import type {
 /** Saved servers. The change notice (connections.changed) has no content, so the screen reads again. */
 export type ConnectionsClient = {
   snapshot(): Promise<ConnectionsSnapshot>
+  quick?(address: QuickAddress): Promise<Connection>
   create(q: ConnectionCreate): Promise<Connection>
   update(id: string, q: ConnectionUpdate): Promise<Connection>
   remove(id: string): Promise<void>
@@ -34,6 +36,7 @@ export function createConnectionsClient(admin: Admin): ConnectionsClient {
   return {
     // An unlocked phone also receives production terminals. Being locked does not trigger a prompt here.
     snapshot: () => admin(at, {}, { quiet: true }),
+    quick: (quick) => admin(at, send('POST', { quick })),
     create: (q) => admin(at, send('POST', q)),
     update: (id, q) => admin(one(id), send('PATCH', q)),
     remove: async (id) => void (await admin(one(id), send('DELETE'))),

@@ -6546,6 +6546,11 @@
       "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
       "user": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s\\p{Cc}]+$" },
       "auth": { "type": "string", "enum": ["password", "key", "agent", "keyboard"] },
+      "tags": {
+        "maxItems": 16,
+        "type": "array",
+        "items": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^,\\p{Cc}]+$" }
+      },
       "group": { "type": "string", "minLength": 1, "maxLength": 80 },
       "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
       "production": { "type": "boolean" },
@@ -6596,6 +6601,11 @@
       "port": { "default": 22, "type": "integer", "minimum": 1, "maximum": 65535 },
       "user": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s\\p{Cc}]+$" },
       "auth": { "type": "string", "enum": ["password", "key", "agent", "keyboard"] },
+      "tags": {
+        "maxItems": 16,
+        "type": "array",
+        "items": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^,\\p{Cc}]+$" }
+      },
       "group": { "type": "string", "minLength": 1, "maxLength": 80 },
       "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
       "production": { "default": false, "type": "boolean" },
@@ -6824,6 +6834,16 @@
       "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
       "user": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s\\p{Cc}]+$" },
       "auth": { "type": "string", "enum": ["password", "key", "agent", "keyboard"] },
+      "tags": {
+        "anyOf": [
+          {
+            "maxItems": 16,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^,\\p{Cc}]+$" }
+          },
+          { "type": "null" }
+        ]
+      },
       "group": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 80 }, { "type": "null" }] },
       "color": { "anyOf": [{ "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, { "type": "null" }] },
       "production": { "type": "boolean" },
@@ -6857,6 +6877,11 @@
             "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
             "user": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s\\p{Cc}]+$" },
             "auth": { "type": "string", "enum": ["password", "key", "agent", "keyboard"] },
+            "tags": {
+              "maxItems": 16,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^,\\p{Cc}]+$" }
+            },
             "group": { "type": "string", "minLength": 1, "maxLength": 80 },
             "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "production": { "type": "boolean" },
@@ -13374,6 +13399,27 @@
         "additionalProperties": false
       }
     ]
+  },
+  "QuickAddress": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "host": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 253,
+        "allOf": [{ "pattern": "^[^\\s\\p{Cc}]+$" }, { "pattern": "^[a-zA-Z0-9_.:-]+$" }]
+      },
+      "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+      "user": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "allOf": [{ "pattern": "^[^\\s\\p{Cc}]+$" }, { "pattern": "^[^:@/\\\\]+$" }]
+      }
+    },
+    "required": ["host", "port", "user"],
+    "additionalProperties": false
   },
   "QuickChange": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

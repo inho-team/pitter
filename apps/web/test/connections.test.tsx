@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { expect, test, vi } from 'vitest'
 import { MOCK_CONNECTIONS } from '../src/api/mock-connections.js'
 import { createPitterStore } from '../src/api/store.js'
+import { parseQuick } from '../src/connections/QuickLauncher.js'
 import { ConnectionsRoot } from '../src/connections/ConnectionAsks.js'
 import { ConnectionsPanel } from '../src/connections/ConnectionsPanel.js'
 import { I18nProvider } from '../src/i18n/index.js'
@@ -18,8 +19,8 @@ async function setup(connections: Connection[] = MOCK_CONNECTIONS, storage?: Sto
   await flush()
   return { fake, store }
 }
-async function shown() {
-  const { fake, store } = await setup()
+async function shown(connections: Connection[] = MOCK_CONNECTIONS) {
+  const { fake, store } = await setup(connections)
   const menu = vi.fn()
   render(
     <I18nProvider lang="ko">
@@ -226,4 +227,48 @@ test('SFTP opens the file browser even when the server has an open terminal', as
   expect(files).toHaveBeenCalledWith('c-dev')
   expect(store.get().tabs.find((t) => t.id === store.get().activeTabId)?.kind).toBe('files')
   await flush()
+})
+
+test('connection search matches all four public fields', async () => {
+  const dev = MOCK_CONNECTIONS[0]!
+  await shown([{ ...dev, tags: ['West'] }, ...MOCK_CONNECTIONS.slice(1)])
+  const search = screen.getByRole('searchbox')
+  for (const term of ['west', dev.group, dev.name, dev.host]) {
+    fireEvent.change(search, { target: { value: term } })
+    expect(document.querySelector('[data-connection="c-dev"]')).toBeTruthy()
+  }
+  fireEvent.change(search, { target: { value: 'absent' } })
+  expect(document.querySelector('[data-connection]')).toBeNull()
+})
+test('editing connection tags preserves or clears the saved list', () => {
+  const c = { ...MOCK_CONNECTIONS[0]!, tags: ['West', 'test'] }
+  const d = connectionDraftOf(c)
+  expect(connectionCreateOf(d).tags).toEqual(c.tags)
+  expect(connectionUpdateOf({ ...d, tags: '' }, c).tags).toBeNull()
+})
+test('quick addresses reject inline credentials and invalid ports', () => {
+  expect(parseQuick('server.example', 'me')).toEqual({ user: 'me', host: 'server.example', port: 22 })
+  expect(parseQuick('me@[::1]:2022', '')).toEqual({ user: 'me', host: '::1', port: 2022 })
+  for (const text of ['me:pw@host', 'ssh://me@host', 'a@host:0', 'a@host:65536', 'a@host/path', 'a@host?key=x'])
+    expect(parseQuick(text, '')).toBeUndefined()
+})
+test('quick shortcut opens a temporary SFTP tab with address-only history', async () => {
+  const { store, fake } = await setup()
+  const c = { ...MOCK_CONNECTIONS[0]!, id: 'quick-test', production: true }
+  fake.client.connections.quick = vi.fn().mockResolvedValue(c)
+  render(
+    <I18nProvider lang="en">
+      <ConnectionsRoot store={store} />
+    </I18nProvider>,
+  )
+  fireEvent.keyDown(window, { code: 'KeyQ', altKey: true, shiftKey: true })
+  fireEvent.change(screen.getByPlaceholderText('user@server.example.com:22'), {
+    target: { value: 'dev@dev.example.com:2222' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'SFTP' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+  await flush()
+  expect(store.get().tabs).toContainEqual(expect.objectContaining({ kind: 'files', connectionId: c.id }))
+  expect(store.get().ssh.connections).not.toContainEqual(c)
+  expect(store.get().ssh.recent).toEqual([{ protocol: 'sftp', user: 'dev', host: 'dev.example.com', port: 2222 }])
 })

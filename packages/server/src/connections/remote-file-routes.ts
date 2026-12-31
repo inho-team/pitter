@@ -82,7 +82,7 @@ export function mountRemoteFileRoutes(app: Hono, s: FileServices, phone?: Connec
   const guard: MiddlewareHandler = async (c, next) => {
     if (open(c)) return next()
     try {
-      return s.opener.production(c.req.param('id')!) ? locked(c) : next()
+      return s.opener.requiresUnlock(c.req.param('id')!) ? locked(c) : next()
     } catch {
       return c.json({ code: 'not_found', message: 'The connection could not be found.' } satisfies ApiError, 404)
     }

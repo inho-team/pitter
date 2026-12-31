@@ -74,8 +74,13 @@ function SshPanel({ mode, store, onOpened, onMenu }: Props) {
   const { t } = useI18n()
   const ssh = usePitter(store, (s) => s.ssh)
   const [removing, setRemoving] = useState<Connection>()
+  const [query, search] = useState('')
+  const term = query.trim().toLowerCase()
+  const matches = ssh.connections.filter((c) =>
+    [c.name, c.host, c.group, ...(c.tags ?? [])].some((s) => s?.toLowerCase().includes(term)),
+  )
   const groups = new Map<string, Connection[]>()
-  for (const c of ssh.connections.toSorted((a, b) => a.name.localeCompare(b.name)))
+  for (const c of matches.toSorted((a, b) => a.name.localeCompare(b.name)))
     groups.set(c.group ?? '', [...(groups.get(c.group ?? '') ?? []), c])
   // Those without a group go last.
   const names = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
@@ -115,6 +120,25 @@ function SshPanel({ mode, store, onOpened, onMenu }: Props) {
         </button>
       </div>
       <div className="cn-list">
+        <div className="cn-search">
+          <input
+            type="search"
+            aria-label={t('ssh.search')}
+            placeholder={t('ssh.search')}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {store.client.connections.quick && (
+            <button
+              className="cn-create"
+              title="Alt+Shift+Q"
+              onClick={() => store.quickDialog(mode === 'sftp' ? 'sftp' : 'ssh')}
+            >
+              {t('ssh.quick')}
+            </button>
+          )}
+        </div>
+        {term && !matches.length && !!ssh.connections.length && <p>{t('ssh.noMatches')}</p>}
         {ssh.loaded && !ssh.connections.length && (
           <EmptyState
             layout="stack"
@@ -128,6 +152,15 @@ function SshPanel({ mode, store, onOpened, onMenu }: Props) {
             {t('ssh.emptyHint')}
           </EmptyState>
         )}
+        {ssh.temporary?.map((c) => (
+          <div className="row cn-row" key={c.id}>
+            <span className="cn-text">{c.name}</span>
+            {c.production && <span className="cn-prod">{t('ssh.productionShort')}</span>}
+            <button type="button" className="cn-create" onClick={() => setRemoving(c)}>
+              {t('ssh.disconnect')}
+            </button>
+          </div>
+        ))}
         {names.map((name) => (
           <div key={name} role="group" aria-label={name || t('ssh.noGroup')}>
             {/* Without groups, there are no headers either. */}
@@ -194,6 +227,7 @@ function Row(p: {
               <span aria-hidden="true">{t(`ssh.state.${state}`)} · </span>
               {c.user}@{c.host}
               {c.port === 22 ? '' : `:${c.port}`}
+              {c.tags?.map((tag) => ' #' + tag)}
             </span>
           </span>
         </button>
@@ -224,6 +258,7 @@ function RemoveDialog({ store, c, onClose }: { store: PitterStore; c: Connection
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const open = usePitter(store, (s) => s.ssh.terminals.some((x) => x.connectionId === c.id))
+  const temporary = c.id.startsWith('quick-')
   const remove = async () => {
     setBusy(true)
     try {
@@ -236,20 +271,20 @@ function RemoveDialog({ store, c, onClose }: { store: PitterStore; c: Connection
   }
   return (
     <Frame
-      title={t('ssh.remove')}
+      title={t(temporary ? 'ssh.disconnect' : 'ssh.remove')}
       phone={false}
       onClose={onClose}
       footer={
         <>
           <CloseButton phone={false} autoFocus onClose={onClose} />
           <Button phone={false} kind="danger" disabled={busy} onClick={() => void remove()}>
-            {t('ssh.remove')}
+            {t(temporary ? 'ssh.disconnect' : 'ssh.remove')}
           </Button>
         </>
       }
     >
       <strong className="cn-name">{c.name}</strong>
-      <span>{t(open ? 'ssh.removeOpen' : 'ssh.removeBody')}</span>
+      <span>{t(temporary ? 'ssh.disconnectHint' : open ? 'ssh.removeOpen' : 'ssh.removeBody')}</span>
       {error && (
         <div role="alert" className="cn-error">
           {error}

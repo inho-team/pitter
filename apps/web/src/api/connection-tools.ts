@@ -1,5 +1,5 @@
 import type { Tab, SshAsk, SshState } from './store-types.js'
-import type { ConnectionResult, ConnectionTerminal } from '@pitter/protocol'
+import type { QuickAddress, ConnectionResult, ConnectionTerminal } from '@pitter/protocol'
 import { isDeclined } from '../admin/unlock.js'
 import type { ConnectionsClient } from './connections.js'
 import type { RemoteFilesClient } from './remote-files.js'
@@ -115,6 +115,18 @@ export function createConnectionTools(d: Deps) {
 
   return {
     loadConnections: load,
+    quickDialog: (quickMode?: 'ssh' | 'sftp') => patch({ quickMode }),
+    prepareQuick: async (address: QuickAddress, protocol: 'ssh' | 'sftp') => {
+      if (!d.client.quick) return
+      const c = await d.client.quick(address)
+      const { temporary = [], recent = [] } = d.get().ssh
+      const { host, user, port } = address
+      const others = recent.filter(
+        (x) => x.host !== host || x.user !== user || x.port !== port || x.protocol !== protocol,
+      )
+      patch({ temporary: [...temporary, c], recent: [{ host, user, port, protocol }, ...others].slice(0, 8) })
+      return c.id
+    },
     openShell,
     openFiles,
     /** Opens a new terminal in a tab. Does not start over while already connecting. */
@@ -122,7 +134,10 @@ export function createConnectionTools(d: Deps) {
       if (d.get().ssh.connecting.includes(id)) return
       const terminal = await openShell(id)
       if (!terminal) return
-      const name = d.get().ssh.connections.find((c) => c.id === id)?.name ?? ''
+      const name =
+        d.get().ssh.connections.find((c) => c.id === id)?.name ??
+        d.get().ssh.temporary?.find((c) => c.id === id)?.name ??
+        ''
       d.attach(terminal.hostId, terminal.terminalId, name)
     },
     /** Answers the open dialog. null stops. */
@@ -134,6 +149,7 @@ export function createConnectionTools(d: Deps) {
     editConnection: (form: { id?: string } | undefined) => patch({ form }),
     removeConnection: async (id: string): Promise<void> => {
       await d.client.remove(id)
+      patch({ temporary: (d.get().ssh.temporary ?? []).filter((c) => c.id !== id) })
       await load()
     },
   }

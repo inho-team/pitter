@@ -23,7 +23,10 @@ export function FilesPane({ store, tab }: { store: PitterStore; tab: FilesTab })
   const { t } = useI18n()
   const failure = useFailureText()
   const { connectionId: id } = tab
-  const server = usePitter(store, (s) => s.ssh.connections.find((c) => c.id === id))
+  const server = usePitter(
+    store,
+    (s) => s.ssh.connections.find((c) => c.id === id) ?? s.ssh.temporary?.find((c) => c.id === id),
+  )
   const name = server?.name ?? tab.title
   const transfers = usePitter(store, (s) => s.transfers)
   const mine = useMemo(() => transfers.filter((x) => x.connectionId === id), [transfers, id])
