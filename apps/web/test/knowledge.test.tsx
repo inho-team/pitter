@@ -271,7 +271,7 @@ test('읽는 중과 읽지 못한 이유를 글로 보이고, 알림이 오면 �
   })
   const row = (n: number) => document.querySelector(`[data-source="${id(n)}"]`)!
   expect(row(1).textContent).toContain('읽는 중')
-  expect(row(2).textContent).toContain('글을 읽지 못함: 이 컴퓨터나 내부망의 주소라서')
+  expect(row(2).textContent).toContain('글을 읽지 못함: 공개된 웹 주소를 입력해 주세요')
   state.sources = [source(1)]
   await changed()
   expect(row(1).textContent).toContain('읽을 수 있음')

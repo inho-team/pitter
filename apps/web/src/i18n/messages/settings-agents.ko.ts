@@ -163,7 +163,6 @@ export const settingsAgents = {
   'settings.ai': '연결된 AI',
   'settings.daemons': '기기 · 원격',
   'settings.notifications': '알림',
-  'settings.footer': 'Pitter v{version}\n{state}',
   'settings.daemonConnected': '백그라운드 앱 연결됨',
   'settings.daemonOffline': '연결된 백그라운드 앱 없음',
   'settings.theme': '테마',

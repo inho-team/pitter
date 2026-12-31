@@ -146,7 +146,7 @@ export const settingsProjects = {
   'settings.cleanupIgnored':
     'This excludes finished bot workspaces, node_modules and build output. Deleted .env files cannot be recovered.',
   'settings.cleanupDays': 'Days since last activity',
-  'settings.cleanupArchiveCount': '{n} will be hidden from the list. Their folders and branches will stay on disk.',
+  'settings.cleanupArchiveCount': 'Hide {n} from the list and keep their folders and branches.',
   'settings.cleanupCount': '{n} workspaces would be deleted and {kept} kept.',
   'settings.cleanupSchedule':
     'Rules apply to scheduled cleanup. Results may change with activity and project overrides.',

@@ -51,7 +51,8 @@ test('연결이 끊긴 기기는 다시 시도할 시각을 보여 준다', () =
 
 test('flags unverified device versions', () => {
   renderTree({ hosts: [connectedHost({ verified: false, appVersion: '1.4.400' })] })
-  expect(screen.getByTitle(/1\.4\.400 has not been verified/)).toBeTruthy()
+  expect(screen.getByTitle('Some features may be unavailable on this device.')).toBeTruthy()
+  expect(screen.queryByTitle(/1\.4\.400/)).toBeNull()
   expect(screen.getByText('Unverified')).toBeTruthy()
 })
 

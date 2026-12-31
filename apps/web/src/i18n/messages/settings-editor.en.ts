@@ -236,6 +236,6 @@ export const settingsEditor = {
   'settings.automaticBase': 'Automatic',
   'settings.diffFileEncoding': 'Diff file encoding',
   'settings.diffGuessFileEncoding': 'Guess file encoding',
-  'settings.diffEncodingHint': 'Used for non-UTF-8 files in Git comparisons. Original files stay unchanged.',
+  'settings.diffEncodingHint': 'Choose how to read non-UTF-8 files for Git comparisons without editing them.',
   'settings.diffGuessHint': 'Try to detect another encoding if the selected one cannot decode the file.',
 } as const

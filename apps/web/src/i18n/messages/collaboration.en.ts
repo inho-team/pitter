@@ -292,7 +292,7 @@ export const collaboration = {
   'teamDlg.nameHint': 'e.g. Design',
   'teamDlg.nameNeeded': 'A name is all you need. You can change the rest later.',
   'teamDlg.ownsHint': 'e.g. Screen design and copy review',
-  'teamDlg.noMembers': 'No bots yet. You can create the team first and add them later.',
+  'teamDlg.noMembers': 'You can add bots after you create the team.',
   'teamDlg.newMember': 'Create a bot',
   'teamDlg.more': 'More settings',
   'teamDlg.pickUp.labelAny': 'Tickets labelled with the team name',

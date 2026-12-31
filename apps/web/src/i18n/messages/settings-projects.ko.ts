@@ -144,7 +144,7 @@ export const settingsProjects = {
   'settings.cleanupIgnored':
     '완료된 봇 작업, node_modules와 빌드 결과물에는 적용되지 않아요. 삭제된 .env 파일은 복구할 수 없어요.',
   'settings.cleanupDays': '마지막 활동 이후 경과 일수',
-  'settings.cleanupArchiveCount': '{n}개는 목록에서만 숨겨요. 폴더와 브랜치는 그대로 남아요.',
+  'settings.cleanupArchiveCount': '폴더와 브랜치를 보관하고 {n}개를 목록에서 숨겨요.',
   'settings.cleanupCount': '현재 삭제 대상은 {n}개이며 {kept}개를 유지해요.',
   'settings.cleanupSchedule':
     '규칙은 다음 예약 실행부터 적용돼요. 실행 시점의 상태와 프로젝트별 규칙에 따라 대상이 달라질 수 있어요.',

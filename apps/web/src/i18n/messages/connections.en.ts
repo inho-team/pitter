@@ -64,7 +64,7 @@ export const connections = {
   'host.disconnected': 'Disconnected',
   'host.retryIn': 'retry in {seconds}s',
   'host.unverified': 'Unverified',
-  'host.unverifiedTip': 'Version {version} has not been verified. Some features may be unavailable.',
+  'host.unverifiedTip': 'Some features may be unavailable on this device.',
   'host.remove': 'Remove device',
   'host.newTerminal': 'New terminal',
   'binding.load': 'Load accounts and projects',

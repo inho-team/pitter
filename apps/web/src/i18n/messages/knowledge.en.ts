@@ -59,7 +59,7 @@ export const knowledge = {
   'knowledge.reason.locked': 'It is password-protected',
   'knowledge.reason.broken': 'The file is damaged or in an unknown format',
   'knowledge.reason.too_big': 'Too large. The limit is 50 MB for files and 10 MB for web pages',
-  'knowledge.reason.blocked': 'The address points to this computer or a private network',
+  'knowledge.reason.blocked': 'Enter a public web address',
   'knowledge.reason.timeout': 'It took too long',
   'knowledge.reason.network': 'Could not connect to the address',
   'knowledge.add': 'Add source',

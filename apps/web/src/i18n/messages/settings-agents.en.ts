@@ -163,7 +163,6 @@ export const settingsAgents = {
   'settings.ai': 'Connected AI',
   'settings.daemons': 'Devices · remote',
   'settings.notifications': 'Notifications',
-  'settings.footer': 'Pitter v{version}\n{state}',
   'settings.daemonConnected': 'background app connected',
   'settings.daemonOffline': 'no background app connected',
   'settings.theme': 'Theme',

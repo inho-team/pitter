@@ -172,7 +172,7 @@ export const agent = {
   'assistant.past': 'Earlier conversations',
   'assistant.renew': 'Start a new conversation',
   'assistant.renewConfirm': 'Leave this one and start fresh?',
-  'assistant.renewHint': 'The current conversation stays open',
+  'assistant.renewHint': 'Keep this conversation open',
   'assistant.noLocal': 'The assistant is offline. Check that Pitter is running on the server computer.',
   'assistant.welcome': 'Ask a question or hand over a task. Naming the space helps.',
   'tool.title': 'Tools it made',
