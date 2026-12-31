@@ -1,3 +1,4 @@
+import { mountProjectHub } from './project-hub.js'
 import { refinePrompt } from '../channels/refine-prompt.js'
 import { mountCheckpoints } from '../git/checkpoint-hosts.js'
 import { mountChannels } from '../channels/channel-routes.js'
@@ -44,6 +45,7 @@ export const sessionTokenApiAuth = (token: string) => (c: Context) =>
   sameToken(tokenFrom(c.req.header('authorization'), c.req.header('cookie')), token)
 
 export type ApiOptions = {
+  approveLocalProject?: ((path: string) => Promise<boolean>) | undefined
   previewDevice?: (c: Context) => string
   onPreviewRevoker?: (revoke: (id: string) => void) => void
   calendar?: CalendarService
@@ -133,6 +135,7 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
     '/api/v1/templates/refine',
     refinePrompt(() => hosts.router?.refinement()),
   )
+  mountProjectHub(app, hosts, opts)
   mountSettingsRoutes(app, hosts, opts.store, opts.suggestions, opts.phoneClient)
   if (!opts.phoneClient) mountHostPreferenceRoutes(app, hosts)
   if (opts.channels) mountChannels(app, opts.channels, opts.unlocked)

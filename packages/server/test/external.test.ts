@@ -96,6 +96,17 @@ test('claim sets httpOnly secure cookie and device can use api', async () => {
   expect(visual.status).toBe(200)
   expect(await visual.json()).toEqual({ ok: false, reason: 'missing' })
   // Remote settings and device management need the extra lock to be opened (remote-admin.test.ts).
+  const hub = ext + '/api/v1/hosts/none/project-hub'
+  for (const [method, url] of [
+    ['GET', hub],
+    ['POST', hub],
+    ['PUT', hub + '/sample'],
+    ['DELETE', hub + '/sample'],
+  ] as const) {
+    const denied = await phoneFetch(url, { method, headers: { cookie, 'content-type': 'application/json' } })
+    expect(denied.status).toBe(403)
+    expect(await denied.json()).toMatchObject({ code: 'locked' })
+  }
   expect((await phoneFetch(`${ext}/api/v1/devices`, { headers: { cookie } })).status).toBe(403)
 })
 
