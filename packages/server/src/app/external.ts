@@ -5,9 +5,9 @@ import type { ChannelService } from '../channels/channels.js'
 import type { BotTools } from '../channels/bot-tools.js'
 import type { CalendarService } from '../schedule/calendar.js'
 import type { ReadImage } from '../agents/visual-routes.js'
-import { createServer, type IncomingMessage } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { httpTimeouts } from '../shared/http-timeouts.js'
+import { externalServer } from './external-host.js'
 import { getRequestListener } from '@hono/node-server'
 import { mountWebUi } from './web-ui.js'
 import {
@@ -25,7 +25,7 @@ import {
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { studioAccess } from './studio-access.js'
 import { createApi } from './http.js'
-import { cookieValue } from '../shared/http.js'
+import { claimBodyLimit, cookieValue } from '../shared/http.js'
 import type { VideoService } from '../video/video.js'
 import type { KnowledgeService } from '../knowledge/knowledge.js'
 import type { TeamsService } from '../teams/teams.js'
@@ -369,7 +369,7 @@ export class ExternalAccess {
           })
         studio.mount(a, proof)
         if (!gate) this.opts.mountPeers?.(a)
-        a.post('/api/v1/pair', async (c) => {
+        a.post('/api/v1/pair', claimBodyLimit, async (c) => {
           const body = ClaimRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success)
             return c.json(
@@ -462,8 +462,12 @@ export class ExternalAccess {
       () => origins(bound),
     )
     const upgrades = executionUpgrade(ws.handleUpgrade, gate, this.opts.tunnelListener)
-    const server = createServer(httpTimeouts, getRequestListener(app.fetch))
-    server.on('upgrade', upgrades.handle)
+    const server = externalServer(
+      () => bound,
+      () => origins(bound),
+      getRequestListener(app.fetch),
+      upgrades.handle,
+    )
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(port, '127.0.0.1', () => {
