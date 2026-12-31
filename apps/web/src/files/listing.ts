@@ -59,4 +59,4 @@ export function sizeText(bytes: number): string {
 export const modeText = (mode: number) => [...'rwxrwxrwx'].map((c, i) => (mode & (1 << (8 - i)) ? c : '-')).join('')
 
 export type Side = 'local' | 'remote'
-export type Loaded = { listing?: FolderListing; error?: unknown; loading: boolean }
+export type Loaded = { listing?: FolderListing; error?: unknown; failedPath?: string | undefined; loading: boolean }

@@ -120,6 +120,12 @@ test('typing a missing folder keeps the current one and shows the reason', async
   await press(field, 'Enter')
   expect(remote.getByRole('alert').textContent).toContain('찾지 못했어요')
   expect(remote.names()).toContain('app')
+  fireEvent.blur(field)
+  expect(remote.path()).toBe('/none')
+  fireEvent.click(remote.getByRole('button', { name: '현재 폴더로 돌아가기' }))
+  await flush()
+  expect(remote.path()).toBe('/home/dev')
+  expect(remote.queryByRole('alert')).toBeNull()
 })
 
 test('uploads right away when nothing clashes, and rereads the receiving folder', async () => {

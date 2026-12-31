@@ -118,6 +118,7 @@ export const files = {
   'rf.thisComputer': '이 컴퓨터',
   'rf.hostComputer': 'Pitter가 켜진 컴퓨터',
   'rf.server': '{name}의 파일',
+  'rf.return': '현재 폴더로 돌아가기',
   'rf.path': '폴더 경로',
   'rf.up': '윗폴더로',
   'rf.reload': '다시 읽기',
