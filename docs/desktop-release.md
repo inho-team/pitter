@@ -84,8 +84,22 @@ After verifying a download, Pitter retains at most two records, prioritizing the
 
 ## Intel FFmpeg cache
 
-The Intel FFmpeg cache workflow runs on main when its setup changes and twice a week.
-Run it manually on main before cutting a tag if Homebrew or Xcode recently changed.
+The Intel FFmpeg cache workflow runs on main when its setup changes, or by hand. It has no schedule.
+Start it on the day of a release and wait for both jobs before pushing the tag:
+
+```bash
+gh workflow run intel-ffmpeg.yml --ref main
+```
+
+GitHub removes a cache that has not been used for seven days, and a Homebrew, macOS
+or Xcode update changes the key. An earlier run may therefore no longer help. With a
+valid cache the workflow takes about two minutes, otherwise about 80. If you skip it,
+the release still builds, but its Intel job may prepare FFmpeg from scratch.
+
+The former schedule ran twice a week for about 78 minutes. At $0.062 a minute that
+was about $4.85 a run, or $39 to $45 a month on a private repository. Now a cold build
+costs about the same once per release, and only when no valid cache exists.
+
 The first job builds the SDK on a miss. A second Intel runner must restore and
 validate it without installing anything. Check the preparation step for elapsed
 seconds. The previous uncached Intel install took 95 minutes in
