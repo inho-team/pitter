@@ -15008,6 +15008,7 @@
       "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
       "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
       "canUndo": { "type": "boolean" },
+      "canRedo": { "type": "boolean" },
       "cursors": {
         "type": "array",
         "items": {
@@ -15324,9 +15325,31 @@
         "properties": {
           "action": { "type": "string", "const": "undo" },
           "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
-          "revision": { "type": "string", "minLength": 1, "maxLength": 128 }
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "lockId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
         },
         "required": ["action", "episode", "revision"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "history" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "operation": { "type": "string", "enum": ["lock", "release", "checkpoint", "restore", "redo"] },
+          "lockId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "required": ["action", "episode", "revision", "operation"],
         "additionalProperties": false
       }
     ]
@@ -15336,6 +15359,11 @@
     "type": "object",
     "properties": {
       "recent": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 1024 } },
+      "lockId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
       "project": {
         "type": "object",
         "properties": {
@@ -15382,6 +15410,7 @@
           "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
           "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "canUndo": { "type": "boolean" },
+          "canRedo": { "type": "boolean" },
           "cursors": {
             "type": "array",
             "items": {
