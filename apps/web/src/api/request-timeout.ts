@@ -22,6 +22,7 @@ const slowHostActions = new Set([
   'files/write',
   'cleanup-rules/preview',
   'device-tools',
+  'project-hub',
   'project-preferences/action/models',
   'project-preferences/integrations',
   'project-preferences/fork-sync',

@@ -20,6 +20,15 @@ for (const theme of ['dark', 'light']) {
       ).toEqual([])
     }
     await fits()
+    await page.getByRole('searchbox').fill('Lead bot')
+    await tap('Project settings')
+    await expect(area.getByLabel('Lead bot')).toBeVisible()
+    await tap('Notes')
+    await expect(area.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true')
+    await fits()
+    await tap('Back')
+    await expect(page.getByRole('searchbox')).toHaveValue('Lead bot')
+    await page.getByRole('searchbox').clear()
     await tap('General')
     await tap(theme === 'dark' ? 'Dark' : 'Light')
     await expect

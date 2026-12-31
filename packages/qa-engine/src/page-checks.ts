@@ -6,12 +6,12 @@ import axe, { type AxeResults, type RunOptions } from 'axe-core'
 import type { QaCheckFinding } from './contract.js'
 import { checkFocusTrap } from './focus-trap.js'
 
-const AXE_OPTIONS: RunOptions = {
+export const AXE_OPTIONS = {
   runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'],
   // The layout check owns target size. Two checks would report one small button twice.
   rules: { 'target-size': { enabled: false } },
   resultTypes: ['violations'],
-}
+} satisfies RunOptions
 const AXE_SEVERITY = { critical: 'P1', serious: 'P1', moderate: 'P2', minor: 'P3' } as const
 
 /** Labels, names, roles and contrast. */
@@ -31,7 +31,7 @@ export async function checkAccessibility(frame: Frame): Promise<QaCheckFinding[]
 }
 
 // Contrast stays with axe, which leaves text alone when it cannot tell what is behind it.
-const LAYOUT = new Map<DesignRule, Pick<QaCheckFinding, 'category' | 'expected'>>([
+export const LAYOUT = new Map<DesignRule, Pick<QaCheckFinding, 'category' | 'expected'>>([
   ['overflow', { category: 'visual', expected: 'The page fits the window' }],
   ['clip', { category: 'visual', expected: 'Text shows in full, with an ellipsis or by scrolling' }],
   ['target', { category: 'a11y', expected: 'At least 24×24px, or enough space around it' }],

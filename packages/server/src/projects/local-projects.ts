@@ -167,6 +167,13 @@ export class LocalProjects {
     this.store.setSetting(key, roots)
     this.changed()
   }
+  unregister(id: string) {
+    const roots = this.roots()
+    const matches = roots.filter((root) => projectId(root) === id)
+    if (!matches.length || matches.some((root) => this.cleaning.has(treeId(root))) || this.creating.size)
+      throw unavailable()
+    this.save(roots.filter((root) => projectId(root) !== id))
+  }
   async register(folder: string, expectedFolder?: string) {
     const path = await canonicalProject(folder)
     const root = await inspect(path)
