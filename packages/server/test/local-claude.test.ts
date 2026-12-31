@@ -59,7 +59,8 @@ function setup(text = 'hello') {
   dirs.push(cwd)
   const command = join(cwd, 'cli.cjs')
   writeFileSync(command, fixture, { mode: 0o700 })
-  const provider = claudeProvider(command)
+  // Windows cannot execute a script by its shebang. Keep the same stdin and stdout pipes.
+  const provider = process.platform === 'win32' ? claudeProvider(process.execPath, [command]) : claudeProvider(command)
   const controller = new AbortController()
   const turn = {
     cwd,
@@ -82,7 +83,7 @@ function setup(text = 'hello') {
   return { provider, turn, received, controller }
 }
 
-describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
+describe('Claude stdio', () => {
   it('returns answers to AskUserQuestion without approving a file operation', async () => {
     const { turn, provider, received } = setup('question')
     const question = vi.fn(async () => [{ questionId: '0', optionIds: ['1'] }])
@@ -124,7 +125,8 @@ describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
     )
     expect(prompt.session_id).toBe(id)
     expect(turn.started).toHaveBeenCalledWith(prompt.uuid)
-    expect(prompt.message.content[0].text).toContain(turn.files[0]!.path)
+    const { name, path } = turn.files[0]!
+    expect(prompt.message.content[0].text).toBe('Attached file: ' + JSON.stringify({ name, path }))
     expect(turn.approve).toHaveBeenCalledOnce()
     expect(response.response.response.behavior).toBe('deny')
     expect(turn.item.mock.calls.map(([item]) => [item.id, item.revision, item.text])).toEqual([
@@ -162,7 +164,7 @@ describe.skipIf(process.platform === 'win32')('Claude stdio', () => {
   })
 })
 
-it.skipIf(process.platform === 'win32')('limits Claude to the chat MCP endpoints', async () => {
+it('limits Claude to the chat MCP endpoints', async () => {
   const { provider, turn, received } = setup()
   const url = 'http://127.0.0.1:1234/demo'
   await provider.run({ ...turn, mcpServers: [{ name: 'docs', url }] })

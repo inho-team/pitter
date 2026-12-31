@@ -87,11 +87,11 @@ function prompt(turn: ProviderTurn, session_id: string, uuid: string) {
   return { type: 'user', uuid, session_id, parent_tool_use_id: null, message: { role: 'user', content } }
 }
 
-async function run(command: string, turn: ProviderTurn) {
+async function run(command: string, prefix: readonly string[], turn: ProviderTurn) {
   turn.signal.throwIfAborted()
   const id = z.uuid().parse(turn.providerId ?? randomUUID())
   const uuid = randomUUID()
-  const child = spawn(command, options(turn, id), {
+  const child = spawn(command, [...prefix, ...options(turn, id)], {
     cwd: turn.cwd,
     env: providerEnvironment(turn),
     stdio: ['pipe', 'pipe', 'ignore'],
@@ -150,15 +150,15 @@ async function run(command: string, turn: ProviderTurn) {
   }
 }
 
-export function claudeProvider(command = 'claude'): LocalProvider {
+export function claudeProvider(command = 'claude', prefix: readonly string[] = []): LocalProvider {
   return {
     id: 'claude',
     async available(profile) {
       const opts = () => ({ env: providerEnvironment(undefined, profile), timeout: 5000, windowsHide: true })
       try {
-        const result = await execute(command, ['--version'], opts())
+        const result = await execute(command, [...prefix, '--version'], opts())
         if (result.stdout.trim() !== version + ' (Claude Code)') return false
-        const auth = await execute(command, ['auth', 'status', '--json'], opts())
+        const auth = await execute(command, [...prefix, 'auth', 'status', '--json'], opts())
         return JSON.parse(auth.stdout)?.loggedIn === true
       } catch {
         return false
@@ -167,7 +167,7 @@ export function claudeProvider(command = 'claude'): LocalProvider {
     async models(profile) {
       try {
         if (!(await this.available(profile))) return []
-        const result = execute(command, [...baseOptions, '--no-session-persistence'], {
+        const result = execute(command, [...prefix, ...baseOptions, '--no-session-persistence'], {
           cwd: homedir(),
           env: providerEnvironment(undefined, profile),
           windowsHide: true,
@@ -191,6 +191,6 @@ export function claudeProvider(command = 'claude'): LocalProvider {
         return []
       }
     },
-    run: (turn) => run(command, turn),
+    run: (turn) => run(command, prefix, turn),
   }
 }
