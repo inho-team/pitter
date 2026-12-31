@@ -23,9 +23,18 @@ export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c:
     }
   })
   app.get('/api/v1/channels/skills', (c) => c.json(skills()))
+  app.get('/api/v1/channels/messages', (c) => {
+    const room = c.req.query('roomId'),
+      before = c.req.query('before')
+    const page = room && before && service.earlier(room, before)
+    if (!page) return c.json({ code: 'bad_request', message: 'Choose a message in this conversation.' }, 400)
+    return c.json(page)
+  })
+  // Old clients have no way to request missing messages.
+  const screen = (c: Context) => (c.req.query('recent') === '1' ? service.recent() : service.snapshot())
   app.get('/api/v1/channels', (c) => {
     const s = service.snapshot()
-    return c.json(c.req.query('revision') === String(s.revision) ? null : s)
+    return c.json(c.req.query('revision') === String(s.revision) ? null : screen(c))
   })
   app.post('/api/v1/channels', async (c) => {
     const a = ChannelAction.safeParse(await c.req.json().catch(() => null))
@@ -41,7 +50,7 @@ export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c:
       )
         return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
       await service.act(input)
-      return c.json(service.snapshot())
+      return c.json(screen(c))
     } catch (e) {
       if (e instanceof ChannelError) return c.json({ code: 'bad_request', message: e.message }, 400)
       throw e

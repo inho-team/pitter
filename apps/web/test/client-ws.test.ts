@@ -384,3 +384,20 @@ test('closing during ticket exchange prevents a late socket', async () => {
   expect(socket.readyState).toBe(3)
   expect(FakeSocket.all).toEqual([])
 })
+
+test('delta screens restore changes before notification and reconnect on a version gap', async () => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  const client = createHttpClient('https://example.test', '')
+  await flush()
+  const socket = FakeSocket.all[0]!
+  const receive = vi.fn()
+  client.onMessage(receive)
+  const push = (message: unknown) => socket.onmessage?.({ data: JSON.stringify(message) })
+  push({ v: 1, type: 'tickets.changed', tickets: [{ id: 'a' }, { id: 'b' }] })
+  const delta = { v: 1, type: 'snapshot.delta', stream: 'tickets.changed', version: 1, tickets: [[1, 1], { id: 'c' }] }
+  push(delta)
+  expect(receive).toHaveBeenLastCalledWith({ v: 1, type: 'tickets.changed', tickets: [{ id: 'b' }, { id: 'c' }] })
+  push({ ...delta, version: 3 })
+  expect(socket.close).toHaveBeenCalledOnce()
+  expect(receive).toHaveBeenCalledTimes(2)
+})

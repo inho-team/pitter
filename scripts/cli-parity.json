@@ -1,5 +1,5 @@
 {
-  "todo": 205,
+  "todo": 206,
   "calls": {
     "GET /api/v1/assistant-connections": { "user": "Only the user connects assistants and opens the address they use" },
     "PATCH /api/v1/assistant-connections": {
@@ -191,6 +191,9 @@
       "todo": "P5"
     },
     "GET /api/v1/channels": {
+      "todo": "P3"
+    },
+    "GET /api/v1/channels/messages": {
       "todo": "P3"
     },
     "GET /api/v1/channels/skills": {

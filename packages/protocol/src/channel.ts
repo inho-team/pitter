@@ -154,7 +154,10 @@ export type ChannelRun = {
   state: 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'unknown'
   reason?: string
 }
+export type ChannelPage = { revision: number; messages: ChannelMessage[]; before: string | null }
 export type ChannelSnapshot = {
+  /** On paged screens, the first regular row per truncated room, excluding thread context. */
+  older?: { roomId: string; before: string }[]
   revision: number
   rooms: Room[]
   messages: ChannelMessage[]

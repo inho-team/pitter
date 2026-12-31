@@ -66,11 +66,12 @@ export function services(
       draft: (id, input, request) =>
         ctx.call('/api/v1/channels/draft', { method: 'POST', body: JSON.stringify({ id, input, request }) }),
       skills: () => ctx.call('/api/v1/channels/skills'),
-      list: (revision) => ctx.call('/api/v1/channels?revision=' + revision),
+      earlier: (roomId, before) => ctx.call('/api/v1/channels/messages?' + new URLSearchParams({ roomId, before })),
+      list: (revision) => ctx.call('/api/v1/channels?recent=1&revision=' + revision),
       act: (action) =>
         (action.kind === 'post' && action.roomId.startsWith('dm:') && memoryCommand(action.text)
           ? ctx.admin
-          : ctx.call)('/api/v1/channels', { method: 'POST', body: JSON.stringify(action) }),
+          : ctx.call)('/api/v1/channels?recent=1', { method: 'POST', body: JSON.stringify(action) }),
     },
     teams: {
       profiles: {

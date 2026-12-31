@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
 import { RoomView } from '../src/chrome/RoomView.js'
+import { prependPage, keepPages } from '../src/chrome/room-history.js'
 import { roomAt } from '../src/chrome/rooms.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { fakeClient } from './fake-client.js'
@@ -157,4 +158,26 @@ test('unresolved choices do not borrow the tab or another procedure location', (
   expect(select.selectedOptions[0]?.textContent).toBe('Automatic')
   fireEvent.click(button)
   expect(act).toHaveBeenCalledWith({ ...choose, workspace: undefined })
+})
+
+test('older pages survive polling without duplicating roots or applying stale cursors', () => {
+  const row = (at: number) => ({
+    id: String(at),
+    at,
+    roomId: 'r',
+    threadId: '1',
+    author: null,
+    name: '',
+    text: '',
+    targets: [],
+  })
+  const data = { ...emptyChannels(), messages: [row(1), row(4), row(5)], older: [{ roomId: 'r', before: '4' }] }
+  const page = { messages: [row(1), row(2), row(3)], revision: data.revision, before: null }
+  const loaded = prependPage(data, 'r', '4', page)
+  expect(prependPage(loaded, 'r', '4', page)).toBe(loaded)
+  const next = { ...data, messages: [row(1), row(5), row(6)], older: [{ roomId: 'r', before: '5' }] }
+  const merged = keepPages(loaded, next, new Set(['r']))
+  expect(merged.messages.map((m) => m.at)).toEqual([1, 2, 3, 4, 5, 6])
+  expect(merged.older).toEqual([])
+  expect(keepPages(data, next, new Set())).toBe(next)
 })

@@ -1,3 +1,4 @@
+import { HistoryPages } from './history-page.js'
 import { ChannelInbox } from './channel-inbox.js'
 import { deliveryInstruction } from '../teams/ticket-delivery.js'
 import { chatHistory } from './history.js'
@@ -93,7 +94,11 @@ export class ChannelService {
   processChat(...args: Parameters<ChannelFlows['processChat']>) {
     return this.flows.processChat(...args)
   }
+  private pages = new HistoryPages()
+  recent = () => this.pages.recent(this.data)
+  earlier = (roomId: string, before: string) => this.pages.page(this.data, roomId, before)
   reloadHistory() {
+    this.pages = new HistoryPages()
     const { rooms, messages, revision } = this.o.store.getSetting(key, emptyChannels())
     // Do not replace running work, enqueue received posts or grant access to a worktree.
     Object.assign(this.data, { rooms, messages, revision })

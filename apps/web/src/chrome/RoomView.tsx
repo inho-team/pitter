@@ -250,6 +250,11 @@ export function roomLog(model: RoomViewModel, title: string) {
         </div>
       )}
       <div ref={lines}>
+        {model.r.loadEarlier && (
+          <button className="room-thread" onClick={model.r.loadEarlier}>
+            {t('agent.older')}
+          </button>
+        )}
         {thread
           ? messages.map((m) =>
               m.id === thread ? (

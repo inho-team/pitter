@@ -69,6 +69,7 @@ export interface ServicesClient {
   /** Tools made by bots. The user reads and approves them. */
   botTools: BotToolsClient
   channels: {
+    earlier?(roomId: string, before: string): Promise<import('@pitter/protocol').ChannelPage>
     draft?: (id: string, input: WorkflowInput, request: string) => Promise<WorkflowInput>
     skills(): Promise<{ name: string; description: string }[]>
     list(revision: number): Promise<ChannelSnapshot | null>
