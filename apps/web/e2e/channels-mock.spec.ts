@@ -298,7 +298,7 @@ test('워크스페이스 제목과 검색, 도구가 한 줄에 있고 좁은 �
   }
   await page.setViewportSize({ width: 640, height: 850 })
   await expect(top).toHaveCount(0)
-  await expect(page.getByRole('navigation').getByRole('button', { name: '팀', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('button', { name: '봇', exact: true })).toBeVisible()
 })
 
 test('워크트리에서 DM으로 이동하면 티켓만 보이고 돌아오면 Git이 복원된다', async ({ page }) => {
