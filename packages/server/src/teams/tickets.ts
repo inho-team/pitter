@@ -10,10 +10,12 @@ import {
   type TicketPatch,
   type TicketsSnapshot,
 } from '@pitter/protocol'
+import { ticketChanges } from '../storage/ticket-activity.js'
+import { commentActivity, type Actor, type Activity } from '../storage/ticket-events.js'
 import type { Store } from '../storage/store.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
 
-type DocStore = Pick<Store, 'tickets' | 'counters' | 'transaction' | 'afterCommit'>
+type DocStore = Pick<Store, 'ticketEvents' | 'tickets' | 'counters' | 'transaction' | 'afterCommit'>
 /** Checks the assignee (whether the member exists). */
 type Members = { member(id: string): unknown }
 
@@ -33,13 +35,22 @@ export class TicketsService extends EventEmitter {
     private readonly newId: () => string = randomUUID,
   ) {
     super()
-    this.tickets = store.tickets.list()
+    this.tickets = this.load()
     const saved = store.counters.list().find((c) => c.id === 'ticket')
     this.next = Math.max(saved?.next ?? 1, ...this.tickets.map((t) => t.number + 1))
   }
 
+  events(id: string, after = 0) {
+    this.ticket(id)
+    return this.store.ticketEvents.page(id, after)
+  }
+
+  private load() {
+    return this.store.tickets.list().map((t) => ({ ...t, ...this.store.ticketEvents.cursors(t.id) }))
+  }
+
   reload() {
-    this.tickets = this.store.tickets.list()
+    this.tickets = this.load()
     this.next = Math.max(
       this.next,
       ...this.tickets.map((t) => t.number + 1),
@@ -53,18 +64,20 @@ export class TicketsService extends EventEmitter {
     return { tickets: rows.map((t) => ({ ...t })) }
   }
 
-  create(input: TicketInput): TicketsSnapshot {
+  create(input: TicketInput, actor: Actor = { kind: 'user' }): TicketsSnapshot {
     if (input.issue && this.tickets.some((t) => t.issue?.toLowerCase() === input.issue?.toLowerCase()))
       return this.snapshot()
-    return this.insert(input, true)
+    return this.insert(input, true, actor)
   }
 
   /** The signed relay dispatches its own task. Do not start another workflow on its behalf. */
   trackExternal(title: string, source: string): Ticket {
-    return this.insert({ title, source: 'external', body: 'External assistant: ' + source }, false).tickets.at(-1)!
+    return this.insert({ title, source: 'external', body: 'External assistant: ' + source }, false, {
+      kind: 'system',
+    }).tickets.at(-1)!
   }
 
-  private insert(input: TicketInput, trigger: boolean): TicketsSnapshot {
+  private insert(input: TicketInput, trigger: boolean, actor: Actor): TicketsSnapshot {
     this.checkAssignee(input.assigneeId)
     const at = this.now()
     const status = input.status ?? 'todo'
@@ -90,7 +103,7 @@ export class TicketsService extends EventEmitter {
     }
     this.store.transaction(() => {
       this.store.counters.save('ticket', { id: 'ticket', next: this.next + 1 }, 0)
-      this.save(ticket)
+      this.save(ticket, ticketChanges(undefined, ticket, actor))
     })
     this.next += 1
     this.tickets.push(ticket)
@@ -105,7 +118,7 @@ export class TicketsService extends EventEmitter {
     if (!ticket) return
     const next = { ...ticket, ...state, updatedAt: this.now() }
     if (!state.dispatch) delete next.dispatch
-    this.replace(next)
+    this.replace(next, ticketChanges(ticket, next, { kind: 'system' }))
     this.changed()
   }
 
@@ -118,7 +131,13 @@ export class TicketsService extends EventEmitter {
   }
 
   /** by: id of the workflow run that made this change (so it does not trigger itself). */
-  patch(id: string, p: TicketPatch, by?: string, automatic = false): TicketsSnapshot {
+  patch(
+    id: string,
+    p: TicketPatch,
+    by?: string,
+    automatic = false,
+    actor: Actor = by ? { kind: 'workflow', id: by } : { kind: automatic ? 'system' : 'user' },
+  ): TicketsSnapshot {
     const t = this.ticket(id)
     this.checkAssignee(p.assigneeId)
     // When only the column changes with no order, put it at the bottom of the new column (do not carry over the order from the old one).
@@ -127,7 +146,7 @@ export class TicketsService extends EventEmitter {
         ? Math.max(-1, ...this.tickets.filter((x) => x.status === p.status).map((x) => x.order)) + 1
         : (p.order ?? t.order)
     const next: Ticket = { ...t, ...p, order, updatedAt: this.now() }
-    this.replace(next)
+    this.replace(next, ticketChanges(t, next, actor))
     this.changed()
     const tag = by ? { by } : {}
     if (!automatic && next.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket: next, ...tag })
@@ -136,7 +155,7 @@ export class TicketsService extends EventEmitter {
     return this.snapshot()
   }
 
-  comment(id: string, body: string, authorName: string) {
+  comment(id: string, body: string, authorName: string, actor: Actor = { kind: 'user' }) {
     const t = this.ticket(id)
     const updatedAt = this.now()
     const comments = TicketComments.safeParse([
@@ -144,7 +163,7 @@ export class TicketsService extends EventEmitter {
       { id: this.newId(), createdAt: updatedAt, authorName, body },
     ])
     if (!comments.success) throw new TeamBadInput('Check the comment or the ticket comment limit.')
-    this.replace({ ...t, comments: comments.data, updatedAt })
+    this.replace({ ...t, comments: comments.data, updatedAt }, [commentActivity(comments.data.at(-1)!, actor)])
     return this.changed()
   }
 
@@ -162,7 +181,8 @@ export class TicketsService extends EventEmitter {
     const next = this.tickets.map((t) =>
       t.assigneeId === memberId ? { ...t, assigneeId: null, updatedAt: this.now() } : t,
     )
-    for (const [i, t] of next.entries()) if (t !== this.tickets[i]) this.save(t)
+    for (const [i, t] of next.entries())
+      if (t !== this.tickets[i]) this.save(t, ticketChanges(this.tickets[i], t, { kind: 'system' }))
     this.store.afterCommit(() => {
       this.tickets = next
       this.changed()
@@ -184,13 +204,20 @@ export class TicketsService extends EventEmitter {
     return t
   }
 
-  private replace(t: Ticket): void {
-    this.save(t)
+  private replace(t: Ticket, events: Activity[]): void {
+    this.store.transaction(() => {
+      this.save(t, events)
+    })
     this.tickets = this.tickets.map((x) => (x.id === t.id ? t : x))
   }
 
-  private save(t: Ticket): void {
-    this.store.tickets.save(t.id, t, t.createdAt)
+  private save(t: Ticket, events: Activity[]): void {
+    const document = { ...t }
+    delete document.lastEventId
+    delete document.othersLastEventId
+    this.store.tickets.save(t.id, document, t.createdAt)
+    for (const event of events) this.store.ticketEvents.append(t.id, event)
+    Object.assign(t, this.store.ticketEvents.cursors(t.id))
   }
 
   private changed(): TicketsSnapshot {

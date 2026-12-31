@@ -58,11 +58,14 @@ export function mountTickets(
     const input = await body(c, CliTicketCreate)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     const { assignee, ...fields } = input.data
-    const rows = tickets.create({
-      ...fields,
-      ...assignment(assignee),
-      source: input.data.issue ? 'external' : 'cli',
-    }).tickets
+    const rows = tickets.create(
+      {
+        ...fields,
+        ...assignment(assignee),
+        source: input.data.issue ? 'external' : 'cli',
+      },
+      { kind: 'cli' },
+    ).tickets
     const issue = input.data.issue?.toLowerCase()
     return c.json({ ticket: view(issue ? rows.find((t) => t.issue?.toLowerCase() === issue)! : rows.at(-1)!) })
   })
@@ -79,7 +82,7 @@ export function mountTickets(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     const { found, find } = lookup(c.req.param('key'))
     if ((found.comments?.length ?? 0) >= 100) throw new LookupError(400, 'Ticket comment limit reached.')
-    tickets.comment(found.id, input.data.body, 'CLI')
+    tickets.comment(found.id, input.data.body, 'CLI', { kind: 'cli' })
     return c.json({ ticket: view(find()!) })
   })
   cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {
@@ -88,7 +91,7 @@ export function mountTickets(
     const patch = await body(c, CliTicketUpdate)
     if (!patch.success) return fail(c, 400, 'bad_request', why(patch.error))
     const { assignee, ...fields } = patch.data
-    tickets.patch(found.id, { ...fields, ...assignment(assignee) })
+    tickets.patch(found.id, { ...fields, ...assignment(assignee) }, undefined, false, { kind: 'cli' })
     return c.json({ ticket: view(find()!) })
   })
 }

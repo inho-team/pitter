@@ -59,7 +59,34 @@ export const TicketComment = TicketCommentInput.extend({
 })
 export type TicketComment = z.infer<typeof TicketComment>
 export const TicketComments = z.array(TicketComment).max(100)
+export const TicketActivityEvent = z.object({
+  id: z.int().positive(),
+  createdAt: z.number(),
+  actor: z.object({
+    kind: z.enum(['user', 'cli', 'workflow', 'system', 'peer', 'bot', 'unknown']),
+    id: z.string().optional(),
+    name: z.string().optional(),
+  }),
+  kind: z.enum(['made', 'edited', 'status', 'commented', 'linked', 'reassigned', 'dispatch']),
+  data: z.record(z.string(), z.unknown()),
+})
+export type TicketActivityEvent = z.infer<typeof TicketActivityEvent>
+export const TicketEventPage = z.object({
+  events: z.array(TicketActivityEvent).max(50),
+  nextAfter: z.int().nonnegative(),
+  hasMore: z.boolean(),
+})
+export type TicketEventPage = z.infer<typeof TicketEventPage>
+export const TicketEventCursor = z
+  .string()
+  .regex(/^e?\d+$/)
+  .transform((s) => Number(s.replace(/^e/, '')))
+  .pipe(z.int().nonnegative())
+
 export type Ticket = {
+  /** Local to the host serving the activity feed. */
+  lastEventId?: number
+  othersLastEventId?: number
   workspace?: z.infer<typeof Fields.workspace> | undefined
   thread?: { roomId: string; threadId: string }
   session?: import('./team.js').SessionBinding
