@@ -172,6 +172,7 @@ export const settingsInput = {
   'settings.shortcuts': 'Keyboard shortcuts',
   'settings.app': 'App',
   'settings.workspace': 'Workspace',
+  'settings.devicesAndAccess': 'Devices and projects',
   'settings.connections': 'Connections',
   'settings.cursorStyle': 'Cursor shape',
   'settings.cursorBlink': 'Blink the active cursor',

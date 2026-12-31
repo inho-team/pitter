@@ -44,10 +44,15 @@ export function DrivePanel({ store }: { store: PitterStore }) {
   return (
     <div className="cn-list drive">
       <h2>Google Drive</h2>
-      <button disabled={busy || !client} onClick={() => void account('open')}>
-        {t('drive.open')}
-      </button>
-      {status &&
+      {!client ? (
+        <p>{t('drive.host')}</p>
+      ) : (
+        <button disabled={busy} onClick={() => void account('open')}>
+          {t('drive.open')}
+        </button>
+      )}
+      {client &&
+        status &&
         !status.connected &&
         (status.manage ? (
           <button disabled={busy} onClick={() => void account('connect')}>

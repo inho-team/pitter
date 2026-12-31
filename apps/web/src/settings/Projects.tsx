@@ -119,7 +119,7 @@ export function Projects({
           busy={busy}
         />
       )}
-      <TemplateEditor key={JSON.stringify([id, project.id])} host={id} project={project} client={client} />
+      <TemplateEditor key={JSON.stringify(['template', id, project.id])} host={id} project={project} client={client} />
       <ProjectHooks
         key={JSON.stringify(['hooks', id, project.id])}
         host={id}

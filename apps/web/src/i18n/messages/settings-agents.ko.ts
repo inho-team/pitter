@@ -1,9 +1,13 @@
 export const settingsAgents = {
+  'usage.signInAgain': '사용량을 확인하려면 다시 로그인해 주세요.',
+  'usage.loadFailed': '사용량을 불러오지 못했어요. 새로고침해 주세요.',
   'usage.dashboard': '사용량과 비용',
   'usage.pin': '이 작업에서 엔진을 고정해요.',
   'usage.ready': '사용 가능',
   'usage.near': '한도 임박',
   'usage.spent': '한도 소진',
+  'usage.unknownHint':
+    '로그인하지 않았거나 최근 사용량을 가져오지 못한 계정이에요. 각 기기에서 연결 상태를 확인해 주세요.',
   'usage.unknown': '확인 불가',
   'usage.today': '오늘',
   'usage.week': '최근 7일',

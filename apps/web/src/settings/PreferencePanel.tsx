@@ -1,3 +1,4 @@
+import { SettingsGroup } from './SettingsGroup.js'
 import { Select } from '../theme/pick.js'
 import { encodingName } from './diff-encoding.js'
 import { TerminalColorsPanel } from './TerminalColorsPanel.js'
@@ -39,11 +40,21 @@ const hints = {
   editorFormatOnSave: 'settings.formatHint',
   editorAutoSave: 'settings.autoHint',
 } as const satisfies Partial<Record<PreferenceKey, string>>
-export function PreferencePanel({ page, local = true }: { page: PreferencePage; local?: boolean }) {
+export function PreferencePanel({
+  page,
+  local = true,
+  compact = false,
+}: {
+  compact?: boolean
+  page: PreferencePage
+  local?: boolean
+}) {
   const { settings, patch } = usePitterSettings()
   const { t } = useI18n()
   const entries = Object.entries(preferenceGroups[page]) as [PreferenceGroup, readonly PreferenceKey[]][]
-  const groups = entries.map(([group, keys]) => [group, keys.filter((k) => visiblePreference(k, local))] as const)
+  const groups = entries
+    .map(([group, keys]) => [group, keys.filter((k) => visiblePreference(k, local))] as const)
+    .filter(([, keys]) => keys.length > 0)
   const resetColors = {
     terminalColorOverrides: {},
     terminalColorOverridesLight: {},
@@ -86,7 +97,7 @@ export function PreferencePanel({ page, local = true }: { page: PreferencePage; 
   return (
     <>
       {groups.map(([group, keys]) => (
-        <section key={group} className="prefs-group">
+        <SettingsGroup fold={compact} key={group} title={t(`settings.${group}`)}>
           <div className="prefs-title">
             <h3 className="settings-caption">{t(`settings.${group}`)}</h3>
             <button
@@ -172,6 +183,7 @@ export function PreferencePanel({ page, local = true }: { page: PreferencePage; 
                   ) : typeof value === 'boolean' ? (
                     <input
                       type="checkbox"
+                      role={compact ? 'switch' : undefined}
                       aria-label={label}
                       checked={value}
                       onChange={(e) => void patch({ [k]: e.target.checked })}
@@ -198,7 +210,7 @@ export function PreferencePanel({ page, local = true }: { page: PreferencePage; 
             })}
           </div>
           {group === 'palette' && <TerminalColorsPanel />}
-        </section>
+        </SettingsGroup>
       ))}
     </>
   )

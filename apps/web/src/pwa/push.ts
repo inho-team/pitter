@@ -36,6 +36,7 @@ export type PushApi = {
 /** The PushEnv of the current browser. */
 export function browserPushEnv(): PushEnv {
   const supported =
+    import.meta.env.VITE_PITTER_DEMO !== '1' &&
     typeof navigator !== 'undefined' &&
     'serviceWorker' in navigator &&
     typeof window !== 'undefined' &&

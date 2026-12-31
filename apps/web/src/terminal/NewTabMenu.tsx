@@ -213,14 +213,14 @@ function Item(p: {
       onClick={p.onClick}
       style={{
         width: '100%',
-        height: 34,
+        minHeight: 34,
         padding: '0 10px',
         display: 'flex',
         alignItems: 'center',
         gap: 10,
         fontSize: 13,
         color: 'var(--text)',
-        opacity: off ? 0.45 : 1,
+        opacity: off ? 0.8 : 1,
         cursor: off ? 'default' : 'pointer',
       }}
     >
@@ -236,8 +236,9 @@ function Item(p: {
         }}
       >
         {p.label}
+        {off && p.title && <small style={{ display: 'block', whiteSpace: 'normal' }}>{p.title}</small>}
       </span>
-      {p.hint && (
+      {!off && p.hint && (
         <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
           {p.hint}
         </span>

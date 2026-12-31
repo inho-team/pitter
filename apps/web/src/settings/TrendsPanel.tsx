@@ -1,3 +1,4 @@
+import { formatDateTime } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import type { TrendCountry, TrendsChange, TrendsState, TrendResults } from '@pitter/protocol'
 import type { PitterClient } from '../api/client.js'
@@ -16,7 +17,7 @@ function Filters({ row, busy, change }: { row: TrendCountry; busy: boolean; chan
   const [exclude, setExclude] = useState(row.excludeKeywords.join(', '))
   const save = (includeKeywords: string[], excludeKeywords: string[]) =>
     change({ op: 'filters', code: row.code, includeKeywords, excludeKeywords })
-  const date = (n: number) => new Date(n).toLocaleString(lang)
+  const date = (n: number) => formatDateTime(n, lang)
   return (
     <section style={{ ...card, padding: 14 }}>
       <div className="prefs-title">
@@ -92,7 +93,7 @@ function Preview({ results }: { results: TrendResults }) {
           <strong dir="auto">{item.title}</strong> · {item.traffic}
           <div>
             {item.countries.join(' · ')} · {item.languages.join(', ')} ·{' '}
-            {new Date(item.publishedAt).toLocaleString(lang)} {item.stale && t('settings.trendStale')}
+            {formatDateTime(Date.parse(item.publishedAt), lang)} {item.stale && t('settings.trendStale')}
           </div>
           {item.news.map((story, index) => (
             <div key={index}>

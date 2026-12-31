@@ -215,6 +215,7 @@ export function createTransport(
         for (const message of initial.splice(0)) l(message)
         return () => listeners.delete(l)
       },
+      retryConnection: resume,
       onDisconnect: (cb) => {
         disconnects.add(cb)
         return () => disconnects.delete(cb)
@@ -223,7 +224,7 @@ export function createTransport(
         reconnects.add(cb)
         return () => reconnects.delete(cb)
       },
-    } satisfies Pick<PitterClient, 'send' | 'onMessage' | 'onReconnect' | 'onDisconnect'>,
+    } satisfies Pick<PitterClient, 'send' | 'onMessage' | 'onReconnect' | 'onDisconnect' | 'retryConnection'>,
   }
 }
 export type Transport = ReturnType<typeof createTransport>

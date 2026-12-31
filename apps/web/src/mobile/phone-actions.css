@@ -1,0 +1,40 @@
+.phone-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 16px 14px 10px;
+}
+.phone-heading:has(> button:nth-of-type(2)) h1 {
+  flex-basis: 100% !important;
+  padding: 0 4px 6px;
+}
+.kr .phone-heading .ui-tool.touch {
+  width: auto;
+  height: auto;
+  min-height: 48px;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+}
+.kr .phone-heading .ui-tool.touch:only-of-type {
+  flex: none;
+  min-width: 54px;
+}
+.phone-heading .phone-caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text3);
+  word-break: keep-all;
+}
+.kr [role='dialog']:has(> .phone-ticket) {
+  position: relative;
+  padding-top: 14px !important;
+}
+.kr .phone-ticket button {
+  min-height: 44px;
+}
+.kr .phone-ticket .ui-pick {
+  min-width: 0;
+}

@@ -138,6 +138,8 @@ export const files = {
   'rf.create': 'Create',
   'rf.rename': 'Rename',
   'rf.renameDo': 'Rename',
+  'rf.size': 'Size',
+  'rf.modified': 'Modified',
   'rf.name': 'Name',
   'rf.badName': 'A name can’t contain / or be just . or ..',
   'rf.mode': 'Change permissions',

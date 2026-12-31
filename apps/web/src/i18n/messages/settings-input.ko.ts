@@ -172,6 +172,7 @@ export const settingsInput = {
   'settings.shortcuts': '키보드 단축키',
   'settings.app': '앱',
   'settings.workspace': '작업 공간',
+  'settings.devicesAndAccess': '기기와 프로젝트',
   'settings.connections': '연결',
   'settings.cursorStyle': '커서 모양',
   'settings.cursorBlink': '활성 커서 깜박임',

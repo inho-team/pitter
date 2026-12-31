@@ -59,3 +59,18 @@
     align-self: center;
   }
 }
+
+.row-more-label {
+  display: none;
+}
+[data-layout='mobile'] [data-row-menu] > .row-more {
+  min-height: 48px;
+  min-width: 48px;
+  align-content: center;
+  color: var(--text3);
+}
+[data-layout='mobile'] .row-more-label {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+}
