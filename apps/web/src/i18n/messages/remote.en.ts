@@ -164,7 +164,7 @@ export const remote = {
   'pair.body': 'Enter the code shown in Pitter on the server computer.',
   'pair.code': 'Code',
   'pair.name': 'Name of this phone',
-  'pair.namePlaceholder': 'iPhone',
+  'pair.namePlaceholder': 'e.g. My phone',
   'pair.submit': 'Add this phone',
   'pair.needCode': 'Open the link from Pitter on the server computer, or enter its code.',
   'pair.installHint':
