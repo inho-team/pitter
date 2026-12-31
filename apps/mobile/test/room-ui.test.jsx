@@ -2,7 +2,19 @@
 import React, { act } from 'react'
 import { beforeEach, test, expect, vi } from 'vitest'
 import { emptyChannels } from '@pitter/protocol'
-import { advance, button, click, content, input, pending, render, router, type } from './native'
+import {
+  advance,
+  button,
+  click,
+  content,
+  input,
+  pending,
+  render,
+  router,
+  type,
+  scrollToOffset,
+  findButton,
+} from './native'
 import { connection, data } from './chat-native'
 import { members, teams } from './fixture'
 import { SETTLE_MS } from '../src/state/press'
@@ -186,4 +198,56 @@ test('only the ticket linked to this room and thread appears on its root', async
   expect(content()).not.toContain(tickets[0].title)
   await click('PIT-40 · ' + ticket.title + ' · tickets.progress')
   expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/ticket/[id]', params: { id: ticket.id } })
+})
+
+test('a reply previews its own parent without putting the quote in the draft', async () => {
+  await compose('first')
+  expect(content()).toContain(root.text)
+  expect(input('room.reply').value).toBe('')
+  await compose()
+  expect(content()).not.toContain(root.text)
+})
+
+test('consecutive bot messages share one role label until the author changes', async () => {
+  const lines = [0, 0, 1, 0].map((index, i) => ({
+    message: { ...root, id: String(i), author: members[index].id, text: 'update ' + i },
+    author: members[index],
+    mine: false,
+    runs: [],
+  }))
+  await render(<RoomList roomId="r" lines={lines} empty="no posts" />)
+  expect(content().split(members[0].role)).toHaveLength(3)
+  expect(content()).toContain(members[1].role)
+  expect(content()).toContain('update 1')
+})
+
+test('new replies offer a jump only while reading older messages', async () => {
+  const lines = [{ message: root, mine: true, runs: [] }]
+  const show = () => render(<RoomList roomId="r" thread="first" lines={[...lines]} empty="" />)
+  await show()
+  const el = document.querySelector('[data-row]').parentElement
+  act(() => {
+    el.scrollTop = 240
+    el.dispatchEvent(new Event('scroll'))
+  })
+  expect(findButton('talk.latest')).toBeUndefined()
+  lines.push({
+    message: { ...root, id: 'next', author: 'seoha', text: 'Ready' },
+    author: members[0],
+    mine: false,
+    runs: [],
+  })
+  await show()
+  expect(scrollToOffset).not.toHaveBeenCalled()
+  await click('talk.latest')
+  expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith({ offset: 0, animated: false })
+})
+
+test('both room palettes preserve normal text contrast', async () => {
+  const { contrastOf } = await import('@pitter/protocol')
+  const { ownBubble } = await import('../src/ui/room-surface')
+  for (const dark of [false, true]) {
+    const { backgroundColor, ink } = ownBubble(dark)
+    expect(contrastOf(ink, backgroundColor)).toBeGreaterThanOrEqual(4.5)
+  }
 })
