@@ -38,6 +38,16 @@ pub(crate) enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Export subtitle cues to a new .srt or .vtt file and print timing estimates as JSON
+    Subtitles {
+        episode: PathBuf,
+        #[arg(long)]
+        audio: Option<PathBuf>,
+        #[arg(long)]
+        language: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Render episode.json
     Render {
         /// Use temporary silent placeholders for missing narration WAVs

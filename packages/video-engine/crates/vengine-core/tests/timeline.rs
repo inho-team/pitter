@@ -58,6 +58,29 @@ fn resolves_refs() {
 }
 
 #[test]
+fn subtitle_export_uses_measured_word_boundaries_and_marks_estimates() {
+    use vengine_core::srt::{Format, cues, encode};
+    let (d, mut ep, tl) = setup();
+    let first = "가".repeat(20);
+    let second = "나".repeat(12);
+    ep.lines[0].narration = format!("{first} {second}");
+    let track = serde_json::json!({"id":"n01","words":[
+        {"text":first,"start":0.0,"end":0.45},
+        {"text":second,"start":0.5}
+    ]});
+    std::fs::write(d.path().join("n01.words.json"), track.to_string()).unwrap();
+    let result = cues(&ep, &tl, d.path(), "ko").unwrap();
+    assert_eq!(result.len(), 3);
+    assert!(!result[0].estimated);
+    assert!(result[1].estimated && result[2].estimated);
+    assert!(result.windows(2).all(|w| w[0].end_ms <= w[1].start_ms));
+    let vtt = encode(&result, Format::Vtt).unwrap();
+    assert!(vtt.starts_with("WEBVTT\n\n1\n00:00:00.600 --> 00:00:01.050\n"));
+    let srt = encode(&result, Format::Srt).unwrap();
+    assert!(srt.contains("2\n00:00:01,100 --> 00:00:01,600\n"));
+}
+
+#[test]
 fn srt_format() {
     let (d, ep, tl) = setup();
     let p = d.path().join("a.srt");

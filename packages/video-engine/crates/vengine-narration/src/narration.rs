@@ -544,7 +544,12 @@ pub fn write_draft_line(l: &Line, dir: &Path, cps: f32) -> Result<f32> {
     let secs = draft_secs(&l.narration, cps);
     let n = (secs * RATE as f32).round() as usize;
     write_wav(&vec![0.0; n], &dir.join(format!("{}.wav", l.id)))?;
-    words::save(dir, &draft_words(&l.id, &l.narration, secs))?;
+    let mut track = serde_json::to_value(draft_words(&l.id, &l.narration, secs))?;
+    track["estimated"] = true.into();
+    std::fs::write(
+        words::path(dir, &l.id),
+        serde_json::to_string_pretty(&track)?,
+    )?;
     Ok(secs)
 }
 
