@@ -18,8 +18,6 @@ type Screen = {
   /** The screen is open once this element is visible. */
   ready?: string
   steps?: CaptureStep[]
-  /** Why its pictures cannot be compared. All other checks still run. */
-  noPixels?: string
 }
 
 const screens: Screen[] = [
@@ -29,7 +27,7 @@ const screens: Screen[] = [
   { id: 'questions', scenario: 'questions', sizes: BOTH },
   { id: 'changes', scenario: 'changes', sizes: BOTH },
   { id: 'queue', scenario: 'queue', sizes: BOTH },
-  { id: 'stream', scenario: 'stream', sizes: BOTH, noPixels: 'Repeated runs drew it differently' },
+  { id: 'stream', scenario: 'stream', sizes: BOTH },
   // Phones show the same chat without the cleanup panel.
   { id: 'cleanup', scenario: 'cleanup', sizes: [DESKTOP] },
   { id: 'onboarding', scenario: 'onboarding', sizes: [PHONE], ready: 'loc=css:.kr input' },
@@ -52,12 +50,11 @@ const screens: Screen[] = [
 
 export type View = Pick<QaView, 'screen' | 'size' | 'theme' | 'lang' | 'steps'> & {
   ready: string
-  noPixels: string | undefined
   /** Query of the demo shell. */
   query: Record<string, string>
 }
 
-export const views: View[] = screens.flatMap(({ id, scenario, sizes, ready, steps = [], noPixels }) =>
+export const views: View[] = screens.flatMap(({ id, scenario, sizes, ready, steps = [] }) =>
   sizes.flatMap((size) =>
     (['dark', 'light'] as const).map((theme) => ({
       screen: id,
@@ -66,7 +63,6 @@ export const views: View[] = screens.flatMap(({ id, scenario, sizes, ready, step
       lang: 'ko' as const,
       steps,
       ready: ready ?? (size === PHONE ? CHAT : STATUS_BAR),
-      noPixels,
       query: {
         demo: '1',
         scenario,

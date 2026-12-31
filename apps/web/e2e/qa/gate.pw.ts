@@ -84,8 +84,8 @@ for (const view of views) {
     })
     const findings: QaNewFinding[] = []
 
-    const skipped = view.noPixels ?? (process.platform === 'linux' ? undefined : 'Baselines come from Linux')
-    if (skipped) info.annotations.push({ type: 'pixels not compared', description: skipped })
+    if (process.platform !== 'linux')
+      info.annotations.push({ type: 'pixels not compared', description: 'Baselines come from Linux' })
     else {
       const pixels = await comparePixels(element, id, info)
       if (pixels) findings.push(complete(pixels.finding, pixels.shots))
