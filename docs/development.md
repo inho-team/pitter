@@ -66,6 +66,7 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [packages/browser](../packages/browser), [packages/connections](../packages/connections), [packages/mail](../packages/mail) | Browser control, SSH, SFTP, and mail |
 | [packages/video-engine](../packages/video-engine), [packages/scene](../packages/scene), [packages/game-unity](../packages/game-unity) | Video rendering, Three.js scenes, and Unity integration |
 | [packages/design](../packages/design) | UI checks for layout, text, and contrast |
+| [packages/qa-engine](../packages/qa-engine) | Evidence bundles that automated QA runs write and read |
 | [engine](../engine/ARCHITECTURE.md) | Rust workspace for the trading engine |
 | [scripts](../scripts) | Build, test, and release scripts |
 | [docs](README.md), [spikes](../spikes) | Guides, design records, and experiments |
