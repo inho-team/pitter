@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { HostClient, HostRefused } from './client.js'
-import { hostAddress, startHost, type HostAddress, type HostRuntime } from './process.js'
+import { connectOnce, hostAddress, startHost, type HostAddress, type HostRuntime } from './process.js'
 
 const HOST_IDLE_MS = 15_000
 const BUSY_RETRY_MS = 2000
@@ -20,6 +20,19 @@ export function hostDirs(dir: string) {
       .filter((e) => e.isDirectory() && /^h-[a-f0-9]{12}$/.test(e.name))
       .map((e) => join(dir, e.name)),
   ]
+}
+
+/** Whether a host still runs for this folder. It ends by itself some time after its last shell, so an open shell always counts. */
+export async function hostRunning(dir: string): Promise<boolean> {
+  const answers = await Promise.all(
+    hostDirs(dir).map((d) =>
+      connectOnce(hostAddress(d).endpoint).then(
+        (socket) => (socket.destroy(), true),
+        (e: NodeJS.ErrnoException) => !['ENOENT', 'ECONNREFUSED'].includes(e.code ?? ''),
+      ),
+    ),
+  )
+  return answers.includes(true)
 }
 
 async function connect(address: HostAddress, existing = false): Promise<HostClient> {
