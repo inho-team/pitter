@@ -7,6 +7,7 @@ mod glb;
 mod gpu;
 mod mesh;
 mod motion;
+mod replay;
 mod rig;
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ fn error(msg: impl std::fmt::Display) -> Error {
 
 pub struct ModelScene {
     scene: Scene,
+    disclosure: Option<(vengine_text::TextEngine, vengine_text::Layout)>,
     renderer: Option<gpu::Renderer>,
     /// Reason for the first frame that could not be drawn
     failure: Mutex<Option<String>>,
@@ -32,6 +34,7 @@ impl ModelScene {
         Config::parse(&scene.body).map_err(error)?;
         Ok(Self {
             scene: scene.clone(),
+            disclosure: None,
             renderer: None,
             failure: Mutex::new(None),
         })
@@ -43,6 +46,32 @@ impl SceneRenderer for ModelScene {
         let config = Config::parse_with(&self.scene.body, Some((ctx.timeline, &self.scene)))
             .map_err(error)?;
         let mesh = mesh::build(&config, ctx.episode_dir).map_err(error)?;
+        self.disclosure = match config.replay.as_ref().and_then(|r| r.badge) {
+            Some(badge) => {
+                let text = match badge {
+                    replay::Badge::Simulation => "가상 계산",
+                    replay::Badge::Estimate => "추정",
+                };
+                let f = &ctx.theme.font;
+                let engine = vengine_text::TextEngine::new(&[
+                    f.medium.clone(),
+                    f.bold.clone(),
+                    f.extrabold.clone(),
+                ])
+                .map_err(error)?;
+                let layout = engine.layout(
+                    &[vengine_text::Run {
+                        text: text.into(),
+                        color: [255; 4],
+                    }],
+                    (ctx.size.1 as f32 * 0.035).max(10.),
+                    vengine_text::Weight::Bold,
+                    ctx.size.0 as f32 * 0.85,
+                );
+                Some((engine, layout))
+            }
+            None => None,
+        };
         self.renderer =
             Some(gpu::Renderer::at(ctx.size, &config, &mesh, ctx.episode_dir).map_err(error)?);
         Ok(())
@@ -54,6 +83,18 @@ impl SceneRenderer for ModelScene {
             Some(renderer) => renderer.draw(pm, p),
             None => Err("the scene is not prepared".into()),
         };
+        if let Some((engine, layout)) = &self.disclosure {
+            let margin = pm.height() as f32 * 0.04;
+            engine.draw(
+                pm,
+                layout,
+                margin,
+                pm.height() as f32 - margin * 2.5,
+                vengine_text::Align::Left,
+                1.,
+                2.,
+            );
+        }
         if let Err(e) = result {
             let mut first = self.failure.lock().unwrap_or_else(|e| e.into_inner());
             first.get_or_insert(format!("model3d: could not draw frame {}. {e}", ctx.frame));
@@ -75,8 +116,14 @@ pub const KIND: vengine_core::kind::KindDef = vengine_core::kind::KindDef {
         vengine_core::kind::field(
             "parts",
             "[{file, rights, node?, stages?, opacity?, id?, parent?, rig?, explode_by?, animation?, at?, rotation?, move_by?, color?, metallic?, roughness?}]",
-            true,
-            "1 to 128 parts. file is a .glb (relative to base_dir) and rights is the basis for use. node is the name of the GLB node to use (with everything below it; the whole file when omitted). stages is [{time, node}] and switches the visible node at each time (null hides the part; at most 64; not used with node or rig). opacity is 0.05 to 1; below 1 the part is see-through and casts no shadow. Lengths are in mm and Z points up. animation uses the keys time (progress 0–1 or n01@word), position, rotation, scale and ease (linear, smooth, step)",
+            false,
+            "1 to 128 parts unless replay supplies the scene. file is a .glb (relative to base_dir) and rights is the basis for use. node is the name of the GLB node to use (with everything below it; the whole file when omitted). stages is [{time, node}] and switches the visible node at each time (null hides the part; at most 64; not used with node or rig). opacity is 0.05 to 1; below 1 the part is see-through and casts no shadow. Lengths are in mm and Z points up. animation uses the keys time (progress 0–1 or n01@word), position, rotation, scale and ease (linear, smooth, step)",
+        ),
+        vengine_core::kind::field(
+            "replay",
+            "{badge?:simulation|estimate, tracks:[instances|polyline|scatter]}",
+            false,
+            "Baked markers in mm. Increasing t in 0..1. instances.frames=[{t,objects:[{position,rotation?,scale?,color?}]}] in stable order, XYZ degrees and RGBA 0..1. polyline uses width and points=[{t,position,color?}]. scatter uses points=[{position,density}] with density 0..1. Up to 16384 visible instances and 262144 samples.",
         ),
         vengine_core::kind::field(
             "assembly",

@@ -30,6 +30,10 @@ struct Vertex {
     @location(3) material: vec2<f32>,
     @location(4) part: u32,
     @location(5) uv:vec2<f32>,
+    @location(6) translation: vec3<f32>,
+    @location(7) rotation: vec4<f32>,
+    @location(8) scale: vec3<f32>,
+    @location(9) tint: vec4<f32>,
 };
 struct Pixel {
     // See-through parts draw depth first and then color at the same depth. Both passes must give exactly the same position.
@@ -39,13 +43,22 @@ struct Pixel {
     @location(2) color: vec3<f32>,
     @location(3) material: vec2<f32>,
     @location(4) uv:vec2<f32>,
+    @location(5) alpha: f32,
 };
 @vertex fn depth(v: Vertex) -> @builtin(position) vec4<f32> {
     return f.sun * (f.poses[v.part].world * vec4<f32>(v.position,1.));
 }
+fn rotate(q:vec4<f32>, v:vec3<f32>) -> vec3<f32> {
+    return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
 @vertex fn project(v: Vertex) -> Pixel {
+    if v.part == 128u {
+        let world = v.translation + rotate(v.rotation, v.scale * v.position);
+        let n = normalize(rotate(v.rotation, v.normal / v.scale));
+        return Pixel(f.camera * vec4<f32>(world,1.), world, n, v.tint.rgb, v.material, v.uv, v.tint.a);
+    }
     let p = (f.poses[v.part].world * vec4<f32>(v.position,1.)).xyz;
-    return Pixel(f.camera * vec4<f32>(p,1.), p, normalize(f.poses[v.part].normal * v.normal), v.color, v.material,v.uv);
+    return Pixel(f.camera * vec4<f32>(p,1.), p, normalize(f.poses[v.part].normal * v.normal), v.color, v.material,v.uv,1.);
 }
 @fragment fn shade(i: Pixel) -> @location(0) vec4<f32> {
     let pigment=pow(i.color,vec3<f32>(2.2))*textureSample(paint,paint_sampler,i.uv).rgb;
@@ -96,7 +109,7 @@ struct Pixel {
         let indirect=diffuse*environment(n,0.81)+env_f*environment(reflect(-v,n),rough*0.86);
         let x=(direct+indirect)*f.cinema.x;
         let tone=clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),vec3<f32>(0.),vec3<f32>(1.));
-        return vec4<f32>(pow(tone,vec3<f32>(1./2.2)),1.);
+        return vec4<f32>(pow(tone,vec3<f32>(1./2.2)),i.alpha);
     }
     let spec = pow(max(dot(n,h),0.), mix(180.,6.,rough));
     let rim = pow(1.-clamp(dot(n,v),0.,1.),3.);
@@ -107,5 +120,5 @@ struct Pixel {
     let fill = base * (sky*(1.-metal*0.5) + metal*strip);
     let key = base * nl * (0.88-metal*0.48) + spec*mix(vec3<f32>(0.18),base,metal)*(1.5-rough);
     let rgb = fill + key*visibility + vec3<f32>(0.25,0.36,0.48)*rim*(1.-rough*0.6);
-    return vec4<f32>(pow(max(rgb,vec3<f32>(0.)),vec3<f32>(1./2.2)),1.);
+    return vec4<f32>(pow(max(rgb,vec3<f32>(0.)),vec3<f32>(1./2.2)),i.alpha);
 }

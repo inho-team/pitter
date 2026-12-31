@@ -227,6 +227,17 @@ fn hinge_moves_children_and_frames_repeat() {
     let first = shot(&gpu, 0.3);
     assert_ne!(first.data(), shot(&gpu, 1.).data());
     assert_eq!(first.data(), shot(&gpu, 0.3).data());
+
+    let replay = renderer(
+        json!({"replay":{"tracks":[{"kind":"instances","frames":[
+            {"t":0,"objects":[{"position":[-1,0,0],"color":[1,0,0,1]}]},
+            {"t":1,"objects":[{"position":[1,0,0],"color":[0,1,0,1]}]}
+        ]}]}}),
+        dir.path(),
+    );
+    let frame = shot(&replay, 0.25);
+    assert_ne!(frame.data(), shot(&replay, 1.).data());
+    assert_eq!(frame.data(), shot(&replay, 0.25).data());
 }
 
 fn assembly() -> Value {
@@ -626,4 +637,68 @@ fn clear_part_draws_only_its_front_and_casts_no_shadow() {
         at(&clear),
         at(&solid)
     );
+}
+
+#[test]
+fn replay_only_scene_accepts_baked_points_without_glb() {
+    crate::config::Config::parse(&serde_json::json!({
+        "replay":{"badge":"estimate","tracks":[{"kind":"scatter","points":[{"position":[1,2,3],"density":0.7}]}]}
+    })).unwrap();
+}
+
+#[test]
+fn replay_shader_validates() {
+    let module = naga::front::wgsl::parse_str(include_str!("model.wgsl")).unwrap();
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .unwrap();
+    assert_eq!(std::mem::size_of::<crate::batches::Instance>(), 60);
+}
+#[test]
+fn replay_random_seek_matches_for_a_thousand_objects() {
+    let frame = |t: f32| json!({"t":t,"objects":(0..1000).map(|i|json!({"position":[i,t*2.,1],"rotation":[0,0,90.*t],"scale":[1,t+1.,1]})).collect::<Vec<_>>()});
+    let cfg=Config::parse(&json!({"replay":{"badge":"simulation","tracks":[
+        {"kind":"instances","frames":[frame(0.),frame(1.)]},
+        {"kind":"polyline","width":0.2,"points":[{"t":0,"position":[0,0,0],"color":[1,0,0,1]},{"t":1,"position":[0,0,8],"color":[0,1,0,0]}]},
+        {"kind":"scatter","points":[{"position":[0,1,0],"density":1}]}
+    ]}})).unwrap();
+    let r = cfg.replay.as_ref().unwrap();
+    let mid = r.sample(0.5);
+    assert_eq!(mid.len(), 1002);
+    assert_eq!(mid[999].position, [999., 1., 1.]);
+    assert_eq!(mid[1].scale, [1., 1.5, 1.]);
+    assert!((mid[1].rotation[2] - 0.38268343).abs() < 1e-5);
+    assert_eq!(mid[1000].color, [0.5, 0.5, 0., 0.5]);
+    assert_eq!(mid[1000].position, [0., 0., 2.]);
+    assert_eq!(mid[1001].color, [1., 0.25, 0., 1.]);
+    assert_eq!(r.sample(1.).len(), 1001);
+    assert_eq!(r.sample(0.).len(), 1001);
+    assert_eq!(mid, r.sample(0.5));
+    let dir = tempfile::tempdir().unwrap();
+    let mesh = crate::mesh::build(&cfg, dir.path()).unwrap();
+    let (_, radius) = gpu::bounds(&cfg, &mesh, &motion::Motion::new(&cfg.parts).unwrap()).unwrap();
+    assert!(radius > 499.);
+}
+#[test]
+fn replay_limits_and_time_order() {
+    let point = json!({"position":[0,1,0],"density":1});
+    let bad = |track: Value| {
+        Config::parse(&json!({"replay":{"tracks":[track]}}))
+            .err()
+            .unwrap()
+    };
+    assert!(bad(json!({"kind":"scatter","points":vec![point;16385]})).contains("16384"));
+    let key = json!({"t":0,"objects":[{"position":[0,0,0]}]});
+    assert!(bad(json!({"kind":"instances","frames":[key,key]})).contains("track 0"));
+    assert!(
+        bad(json!({"kind":"instances","frames":[key,{"t":1,"objects":[]}]})).contains("track 0")
+    );
+    let mut deep = Value::Null;
+    for _ in 0..14 {
+        deep = Value::Array(vec![deep]);
+    }
+    assert!(crate::replay::budget(&deep).unwrap_err().contains("memory"));
 }
