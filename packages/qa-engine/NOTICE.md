@@ -8,3 +8,7 @@ The weekly stress runs use four more unmodified npm dependencies. No Pitter app 
 - [gremlins.js](https://github.com/marmelab/gremlins.js) 2.2.0 by marmelab, under the MIT License
 - [web-vitals](https://github.com/GoogleChrome/web-vitals) 6.2.3 by Google LLC, under the Apache License 2.0
 - [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) 0.18.0 by Google LLC, under the Apache License 2.0
+
+The Maestro import reads reports with [@xmldom/xmldom](https://github.com/xmldom/xmldom) 0.9.12 under the [MIT License](https://github.com/xmldom/xmldom/blob/0.9.12/LICENSE). It is an unmodified npm dependency that only the import uses.
+
+[Maestro](https://github.com/mobile-dev-inc/Maestro) (Apache License 2.0), PostHog and OpenReplay are not dependencies. This repository holds none of their code and only reads files that they export.
