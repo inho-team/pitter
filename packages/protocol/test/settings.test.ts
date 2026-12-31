@@ -261,3 +261,12 @@ test('quiet days and times survive unrelated patches and reject malformed window
     expect(mergeSettings(stored, { notify }).notify.quiet).toEqual(quiet)
   }
 })
+
+test('linked computers are updated only after the user turns it on', () => {
+  expect(readStoredSettings({}).updateLinkedComputers).toBe(false)
+  const legacy: Partial<PitterSettings> = { ...DEFAULT_SETTINGS }
+  delete legacy.updateLinkedComputers
+  expect(PitterSettings.parse(legacy).updateLinkedComputers).toBe(false)
+  expect(SettingsPatch.parse({ theme: 'light' })).toEqual({ theme: 'light' })
+  expect(mergeSettings(DEFAULT_SETTINGS, { updateLinkedComputers: true }).updateLinkedComputers).toBe(true)
+})

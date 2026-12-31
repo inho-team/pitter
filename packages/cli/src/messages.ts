@@ -93,11 +93,15 @@ export async function post<T>(
     if (e instanceof OutcomeUnknown)
       throw new CliError(
         `${e.message} It is unknown whether it was sent. Run the same command again with --retry ${input.requestId}. If it already arrived, it is not sent twice.`,
+        'outcome_unknown',
+        { ...e.details, retry: input.requestId },
       )
     // Even if the repeated request fails, the result of the first text is still unknown.
     if (o.again && e instanceof CliError && !(o.told && e.code))
       throw new CliError(
         `${e.message} It is still unknown whether the first text arrived. Run again with the same --retry ${input.requestId}, or check ${o.check}.`,
+        'outcome_unknown',
+        { ...e.details, retry: input.requestId },
       )
     throw e
   }

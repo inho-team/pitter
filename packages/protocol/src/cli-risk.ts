@@ -210,6 +210,8 @@ export const CLI_RISK = {
 
 export function cliRisk(command: string, argv: readonly string[] = []): CliRisk {
   if (argv.some((a) => /^--(apply|ship|approve-merge|exec)(=|$)/.test(a))) return 'irreversible'
+  // Stops a turn, like task stop.
+  if (command === 'task send' && argv.includes('--interrupt')) return 'irreversible'
   return Object.hasOwn(CLI_RISK, command) ? CLI_RISK[command as keyof typeof CLI_RISK] : 'irreversible'
 }
 

@@ -19,7 +19,6 @@ type Props = WorktreeRef & {
   items: AgentItem[]
   agent: string
   offline: boolean
-  mobile: boolean
   /** The bot is still answering. The button comes back when it can be used. */
   busy: boolean
 }
@@ -41,7 +40,6 @@ export function ChatHandoff({ data }: { data: PaneModel }) {
         items={data.view.items}
         agent={data.tab.agent}
         offline={offline}
-        mobile={data.mobile}
         busy={data.view.working || !!data.view.sending || !!data.view.queue?.messages.length || !!data.view.forced}
         history={data.view.history}
       />
@@ -75,7 +73,7 @@ function HandoffButton(p: Props) {
           title={t('handoff.menu')}
           type="button"
           className="ui-btn small"
-          style={{ alignSelf: 'flex-end', margin: p.mobile ? 8 : 0 }}
+          style={{ alignSelf: 'flex-end' }}
           disabled={blocked || loading}
           onClick={() => {
             if (p.history) {

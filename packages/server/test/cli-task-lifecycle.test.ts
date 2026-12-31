@@ -54,7 +54,7 @@ test('other chats and other devices cannot use it, and without its own ID only t
 test('sending to finished work makes it active again, and news not yet delivered counts as received', async () => {
   const news = { requestId: 'n', state: 'done' as const, text: 't', answer: 'a', cut: false, how: 'held' as const }
   const t = await working({ state: 'done', told: 'k', news })
-  expect(await t.send()).toMatchObject({ state: 'working', news: { held: false } })
+  expect((await t.send()).task).toMatchObject({ state: 'working', news: { held: false } })
   expect(t.sent.at(-1)).toEqual({
     host: 0,
     id: `krill-${ID}`,
@@ -238,7 +238,7 @@ test('only the chat that handed out the work can stop, close or hand it out agai
 test('keeps sending to stopped work even when its chat is not in the list', async () => {
   const t = await stoppable({}, [mac()])
   await t.stop()
-  expect((await t.send()).state).toBe('working')
+  expect((await t.send()).task.state).toBe('working')
   expect(t.sent).toHaveLength(2)
 })
 

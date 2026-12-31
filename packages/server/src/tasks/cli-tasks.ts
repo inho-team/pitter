@@ -17,8 +17,17 @@ import {
   type BotPolicy,
 } from './task-policy.js'
 import { createHash } from 'node:crypto'
-import type { CliTask, CliTaskRetry, CliTaskSend, CliTaskStart, CliTaskStarted, CliTaskStopped } from '@pitter/protocol'
+import type {
+  CliTask,
+  CliTaskRetry,
+  CliTaskSend,
+  CliTaskSent,
+  CliTaskStart,
+  CliTaskStarted,
+  CliTaskStopped,
+} from '@pitter/protocol'
 import { closeChat, HALT_MS, stopChat } from './chat-halt.js'
+import { interruptFirst, type Halt, type TaskWatchPort } from './task-halt.js'
 import { allow, type At, type CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
 import { LookupError } from '../shared/errors.js'
@@ -27,19 +36,6 @@ import type { HostsService } from '../hosts/hosts-service.js'
 import { isOver, isRunning, type TaskStore } from './task-store.js'
 import { type SavedTask } from '../storage/records.js'
 import { externalText, nextText } from './task-text.js'
-
-/** Result of a stop. halted: the stop was sent and confirmed. idle: there was no turn to stop. settled: a result was decided before that. */
-export type Halt = Pick<CliTaskStopped, 'outcome' | 'queued'>
-
-/** What watches handed-out work (TaskWatch). */
-export type TaskWatchPort = {
-  /** Stops the chat that took the work and stores it as halted. cancel sends the stop. */
-  halt(id: string, cancel: () => Promise<void>, timeoutMs: number): Promise<Halt>
-  /** Looks again soon. */
-  check(id: string): void
-  view(t: SavedTask): CliTask
-  wait(id: string, timeoutMs: number, signal?: AbortSignal): Promise<{ task: CliTask; timedOut: boolean }>
-}
 
 const taskId = (requestId: string) => `tk_${requestId}`
 const unlaunched = (t: SavedTask) => (t.state === 'waiting' || t.gate || t.after) && !t.round.sent && !t.round.digest
@@ -172,14 +168,13 @@ export class CliTasks {
           `This work has not started yet. Continue it with task start --retry ${t.round.requestId}, or clear it with pitter task drop.`,
         )
       if (t.state !== 'working') return { task: this.watch.view(t), outcome: 'idle', queued: false }
-      const to = this.at(t)
-      const halt = await this.watch.halt(
-        id,
-        () => (t.terminal ? this.writeTerminal(t, true) : stopChat(this.way, to, t.sessionId)),
-        HALT_MS,
-      )
-      return { task: this.watch.view(this.get(id)), ...halt }
+      return { ...(await this.halt(t)), task: this.watch.view(this.get(id)) }
     })
+  }
+
+  private halt(t: SavedTask): Promise<Halt> {
+    const cancel = () => (t.terminal ? this.writeTerminal(t, true) : stopChat(this.way, this.at(t), t.sessionId))
+    return this.watch.halt(t.id, cancel, HALT_MS)
   }
 
   /** Closes the chat that took the work. The worktree and conversation history are left as they are. */
@@ -280,8 +275,8 @@ export class CliTasks {
     return t
   }
 
-  /** Answers a question or hands out more. Finished work goes back to working. */
-  async send(id: string, q: CliTaskSend, caller: CliCaller): Promise<CliTask> {
+  /** Answers a question or hands out more. Finished work goes back to working. interrupt stops the running turn first. */
+  async send(id: string, q: CliTaskSend, caller: CliCaller): Promise<CliTaskSent> {
     allow(caller, this.at(await this.mine(id, q.from.me, caller)))
     return await this.inTurn(id, async () => {
       const was = this.get(id)
@@ -290,11 +285,12 @@ export class CliTasks {
       const again = was.round.requestId === q.requestId
       if (again && was.round.digest !== digest)
         throw new LookupError(400, 'Same request ID, but the body differs from the first time. This text was not sent.')
-      if (again && was.round.sent) return this.watch.view(was)
+      if (again && was.round.sent) return { task: this.watch.view(was) }
       if (unlaunched(was)) throw new LookupError(400, 'The dependency has not completed.')
       if (was.state === 'starting') throw new LookupError(400, 'This work has not started yet. Call task start again.')
       this.hosts.router?.check(was.hostId, was.sessionId, was.agent)
       const text = again ? was.round.text : await this.nextRound(was, q, caller)
+      const interrupt = await interruptFirst(q, this.get(id), (x) => this.halt(x))
       const t = this.get(id)
       checkExternalAnswer(caller, t, () => this.watch.view(t))
       if (!again) {
@@ -320,7 +316,7 @@ export class CliTasks {
       }
       const sent = this.tasks.update(id, { round: { ...this.get(id).round, sent: true } })
       this.watch.check(id)
-      return this.watch.view(sent)
+      return { task: this.watch.view(sent), interrupt }
     })
   }
 

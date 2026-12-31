@@ -13,13 +13,13 @@
   box-sizing: border-box;
 }
 
-.composer-toolbar > .draft-tools {
+.draft-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
-.composer-toolbar > .draft-tools:has(> [aria-expanded='true']) > div {
+.draft-tools:has(> [aria-expanded='true']) > div {
   flex-basis: 100%;
 }
 

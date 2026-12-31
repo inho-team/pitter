@@ -162,6 +162,22 @@ export const tasks: Row[] = [
     'Same request ID, but the body differs from the first time. This text was not sent.',
     '같은 요청 ID인데 본문이 처음과 다르다. 이번 글은 보내지 않았다.',
   ],
+  [
+    'The turn stopped, but an earlier text is still queued. This text was not sent. Send it again to run both together, or hand the work out again with pitter task retry {0}.',
+    '작업은 멈췄지만 먼저 보낸 글이 아직 대기 중이다. 이번 글은 보내지 않았다. 다시 보내면 두 글이 함께 전달된다. 새 채팅에 맡기려면 pitter task retry {0} 를 쓴다.',
+  ],
+  [
+    'The turn ended before the stop. This text was not sent. Read the result with pitter task show {0}, then send it without --interrupt.',
+    '멈추기 전에 작업이 끝났다. 이번 글은 보내지 않았다. pitter task show {0} 로 결과를 읽고 --interrupt 없이 보낸다.',
+  ],
+  [
+    'There was no turn to stop. This text was not sent. Run the same command again to send it.',
+    '멈출 작업이 없었다. 이번 글은 보내지 않았다. 같은 명령을 다시 실행하면 보낸다.',
+  ],
+  [
+    'The stop could not be confirmed. This text was not sent. Check the work with pitter task show {0}, then run the same command again.',
+    '작업이 멈췄는지 확인하지 못했다. 이번 글은 보내지 않았다. pitter task show {0} 로 확인한 뒤 같은 명령을 다시 실행한다.',
+  ],
   ['This work has not started yet. Call task start again.', '아직 시작하지 못한 일이다. task start 를 다시 부른다.'],
   [
     'The chat that took the work is closed. Reopen it, or hand it out again to a new chat with pitter task retry {0}.',

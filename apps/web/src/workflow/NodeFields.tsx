@@ -230,7 +230,7 @@ export function NodeFields(p: Props) {
                 onChange={(e) => set('event', e.target.value)}
                 style={box}
               >
-                {(['created', 'status', 'assigned'] as const).map((ev) => (
+                {(['created', 'status', 'assigned', 'comment'] as const).map((ev) => (
                   <option key={ev} value={ev}>
                     {t(`wf.event.${ev}`)}
                   </option>

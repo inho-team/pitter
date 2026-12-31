@@ -60,6 +60,8 @@ import { createServerServices } from './app/server-services.js'
 import { createServerWorkflows } from './app/server-workflows.js'
 import { createServerTools, isChat, type ServerTools } from './app/server-tools.js'
 import { createServerRoutes } from './app/server-routes.js'
+import { serverBusy } from './app/server-busy.js'
+import { runDaemons } from './app/run-daemons.js'
 export { type PitterServerOptions, phoneSettings } from './app/server-options.js'
 export type PitterServer = {
   url: string
@@ -72,6 +74,8 @@ export type PitterServer = {
   resealSecrets(reseal: (data: Buffer) => Promise<Buffer | undefined>): Promise<void>
   /** The computer woke up from sleep. */
   wake(): void
+  /** Whether closing the server now would interrupt an agent, a task, a transfer or an SSH terminal. */
+  busy(): Promise<boolean>
   close(): Promise<void>
 }
 
@@ -225,7 +229,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   mail?.start()
   taskWatch.start()
   agentTeams.start()
-  daemons.start()
+  const stopDaemons = runDaemons({ links: daemons, store, watcher, log })
   cliDevices.start()
   await external.resume()
   peers.start()
@@ -246,6 +250,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
       await flows.push.reseal(reseal)
     },
     wake: () => mail?.wake(),
+    busy: () => serverBusy({ ...services, video }),
     close: async () => {
       stopTicker()
       closeDebug()
@@ -286,7 +291,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
       prWatch.stop()
       await terminals.detach()
       await hosts.stop()
-      daemons.stop()
+      stopDaemons()
       ws.close()
       await closeHttp(server)
       store.close()
