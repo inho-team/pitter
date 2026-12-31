@@ -37,7 +37,7 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
       ...at,
       state: 'working',
       startedAt: began,
-      tool: { name: 'Edit', target: changes[0]!.path },
+      tool: { name: 'Edit', target: changes[n % changes.length]!.path },
       files: changes.map((f) => ({ ...f })),
       fileCount: changes === upload ? upload.length : 6,
     }
@@ -130,9 +130,8 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
     if (!m.on) return
     send()
     timer = setInterval(() => {
-      const next = files.pop()!
-      next.added += 1 + (n++ % 4)
-      files.unshift(next)
+      n++
+      files[n % files.length]!.added += 1 + (n % 4)
       send()
     }, TICK_MS)
   }

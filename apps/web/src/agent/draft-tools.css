@@ -37,3 +37,13 @@
     display: inline;
   }
 }
+
+[data-layout='mobile'] .draft-tools .draft-full {
+  display: none;
+}
+[data-layout='mobile'] .draft-tools .draft-short {
+  display: inline;
+}
+[data-layout='mobile'] .draft-tools > button {
+  min-height: 44px;
+}

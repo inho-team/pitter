@@ -58,15 +58,15 @@ function byKey(key: string) {
   return item
 }
 
-async function open(page: Page, scenario: Scenario, viewport: Viewport = 'desktop') {
+async function open(page: Page, scenario: Scenario, viewport: Viewport = 'desktop', koreanTheme?: 'light' | 'dark') {
   const url = new URL(base)
   url.search = new URLSearchParams({
     demo: '1',
     scenario: scenario.key,
     viewport,
-    lang: 'en',
-    theme: 'light',
-    skin: 'pitter',
+    lang: koreanTheme ? 'ko' : 'en',
+    theme: koreanTheme ?? 'light',
+    skin: koreanTheme ? 'navy' : 'pitter',
   }).toString()
   const response = await page.goto(url.href)
   expect(response?.ok()).toBe(true)
@@ -139,6 +139,41 @@ async function ready(page: Page, scenario: Scenario, viewport: Viewport) {
 
 for (const scenario of scenarios) {
   for (const viewport of ['desktop', 'mobile'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`Korean demo: ${scenario.key} on ${viewport} in ${theme}`, async ({ page }, info) => {
+        await open(page, scenario, viewport, theme)
+        const app = frame(page)
+        await app.locator('html').evaluate(async () => {
+          await document.fonts.ready
+        })
+        await expect(app.locator('body')).not.toContainText(/401 Unauthorized|GET usage failed|NaN일|20818일/)
+        if (viewport === 'mobile' && scenario.key === 'empty') {
+          await expect(app.locator('[data-mobile-tab]')).toHaveCount(0)
+          await app.getByRole('button', { name: '첫 메시지 쓰기' }).click()
+          await expect(app.locator('[data-composer] textarea').first()).toBeFocused()
+        }
+        if (scenario.key === 'stream' || scenario.key === 'stream-mobile') {
+          const code = app.locator('.md-code').first()
+          await expect(code.locator('pre')).toContainText('console.log')
+          if (viewport === 'mobile') {
+            await expect(code.locator('.ui-hint')).toBeVisible()
+            await code.locator('button[aria-pressed]').click()
+            await expect(code.locator('.ui-hint')).toHaveCount(0)
+            await code.locator('button[aria-pressed]').click()
+            await expect(code.locator('.ui-hint')).toBeVisible()
+          }
+        }
+        if (scenario.key === 'reconnecting')
+          await expect(app.getByRole('button', { name: '다시 시도', exact: true })).toBeVisible()
+        if (scenario.key === 'onboarding') {
+          const register = app.locator('button[type=submit]')
+          await expect(register).toBeDisabled()
+          await expect(register).toHaveCSS('opacity', '1')
+        }
+        if (process.env.PITTER_AUDIT_SHOTS)
+          await page.getByTestId('demo-frame').screenshot({ path: info.outputPath('screen.png') })
+      })
+    }
     test(`demo: ${scenario.key} on ${viewport}`, async ({ page }) => {
       await open(page, scenario, viewport)
     })
@@ -260,9 +295,33 @@ test('answer both questions in the sample conversation', async ({ page }) => {
   await card.getByRole('button', { name: 'Next', exact: true }).click()
   await card.getByText('Checklist', { exact: true }).click()
   await card.getByRole('button', { name: 'Send answer' }).click()
+  await expect(app.getByRole('log')).toContainText('Answered: New users')
+  await expect(app.getByRole('log')).toContainText('Answered: Checklist')
   await expect(app.getByRole('log')).toContainText('Open a new chat.')
   await expect(app.getByRole('log')).toContainText('Describe what you need and who it’s for.')
   await expect(app.getByRole('log')).toContainText('Try sending “Write a welcome note for a new teammate.”')
+})
+
+for (const viewport of ['mobile', 'desktop'] as const) {
+  test('manual reconnect restores the chat on ' + viewport, async ({ page }) => {
+    await open(page, byKey('reconnecting'), viewport)
+    const app = frame(page)
+    const status = app.getByRole('status').filter({ hasText: 'Reconnecting.' })
+    await status.getByRole('button', { name: 'Try again' }).click()
+    await expect(status).toHaveCount(0)
+    await expect(app.locator('[data-agent-pane]').first()).toBeVisible()
+  })
+}
+test('queued actions have room for touch on a phone', async ({ page }) => {
+  await open(page, byKey('queue'), 'mobile')
+  const app = frame(page)
+  const more = app.getByRole('button', { name: 'Message actions' }).first()
+  await expect(more).toBeVisible()
+  const bounds = await more.boundingBox()
+  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44)
+  await more.click()
+  for (const name of ['Edit', 'Remove'])
+    await expect(app.getByRole('button', { name, exact: true }).first()).toBeVisible()
 })
 
 test('retry replaces the usage limit and stays resolved', async ({ page }) => {
@@ -380,4 +439,50 @@ test('phone tour keeps the Korean approval visible on a short screen', async ({ 
   await page.locator('.tour-next').click()
   await expect(frame(page).locator('.question-surface')).toBeVisible()
   await expect(page.locator('.demo-meta')).toContainText('휴대폰 화면')
+})
+
+test('cleanup keeps the active chat unless its folder is explicitly selected', async ({ page }) => {
+  await open(page, byKey('cleanup'))
+  const app = frame(page)
+  const chat = app.locator('[data-agent-pane]:visible')
+  await expect(chat).toContainText('Only 2 GB remains')
+  await app.getByRole('button', { name: 'Tidy up merged work', exact: true }).click()
+  const dialog = app.getByRole('dialog', { name: 'Tidy up merged work' })
+  const current = dialog.getByRole('checkbox', { name: /release-0\.3\.1-result/ })
+  await expect(current).toBeEnabled()
+  await expect(current).not.toBeChecked()
+  await dialog.getByRole('button', { name: /^Tidy up [1-9]/ }).click()
+  await expect(dialog.getByText('Tidied up', { exact: true }).first()).toBeVisible()
+  await expect(dialog.getByText(/^Folders cleaned up: [1-9]/)).toBeVisible()
+  await expect(dialog.getByText(/^Estimated space freed: [1-9]/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(chat).toContainText('Only 2 GB remains')
+})
+
+test.describe('touch queue', () => {
+  test.use({ hasTouch: true })
+  for (const viewport of ['mobile', 'desktop'] as const) {
+    test('edit and remove a queued message without hover on ' + viewport, async ({ page }) => {
+      await open(page, byKey('queue'), viewport)
+      const app = frame(page)
+      const rows = app.locator('[data-queued]')
+      const first = rows.first()
+      const openActions = async () => {
+        if (viewport === 'mobile') await first.getByRole('button', { name: 'Message actions' }).tap()
+      }
+      await expect(rows).toHaveCount(3)
+      await openActions()
+      await first.getByRole('button', { name: 'Edit', exact: true }).tap()
+      const editor = app.getByRole('textbox', { name: 'Edit message' })
+      await expect(editor).not.toHaveValue('')
+      await editor.fill('Check the last column.')
+      await first.getByRole('button', { name: 'Save', exact: true }).tap()
+      await expect(editor).toHaveCount(0)
+      await expect(first.locator('.queue-text')).toContainText('Check the last column.')
+      await openActions()
+      await first.getByRole('button', { name: 'Remove', exact: true }).tap()
+      await expect(rows).toHaveCount(2)
+      await expect(app.getByText('Check the last column.')).toHaveCount(0)
+    })
+  }
 })

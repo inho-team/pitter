@@ -1,3 +1,4 @@
+import { HistoryHeader, Reconnecting } from './HistoryHeader.js'
 import { AssistantVoiceSend } from './AssistantVoiceSend.js'
 import { TodayCard } from './TodayCard.js'
 import { DelegationPanel } from './DelegationPanel.js'
@@ -26,46 +27,6 @@ import { canSendHead } from './queue-send.js'
 import { QueueList } from './QueueList.js'
 import { useAgentPane, type PaneProps, type PaneModel } from './use-agent-pane.js'
 
-function HistoryHeader(data: PaneModel) {
-  const { tab, t, sessionId, currentSession, view, ended, offline, earlier, items } = data
-  return (
-    <>
-      {' '}
-      {!data.retired &&
-        !offline &&
-        !ended &&
-        !view.working &&
-        view.items.length === 0 &&
-        tab.pendingText === undefined && (
-          <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
-            {sessionId && !currentSession?.view
-              ? t('agent.connecting')
-              : tab.assistant
-                ? t('assistant.welcome')
-                : t('agent.empty')}
-          </div>
-        )}
-      {!view.history && items[0]?.historical && <div className="history-start">{t('agent.historyStart')}</div>}
-      {view.history && (
-        <button
-          type="button"
-          ref={earlier}
-          className="history-load"
-          onClick={view.history.load}
-          disabled={offline || !!ended || view.history.state === 'loading'}
-        >
-          {t(
-            view.history.state === 'failed'
-              ? 'agent.olderFailed'
-              : view.history.state === 'loading'
-                ? 'agent.olderLoading'
-                : 'agent.older',
-          )}
-        </button>
-      )}
-    </>
-  )
-}
 function retryAction(data: PaneModel) {
   if (data.retired || data.local) return {}
   return { retryLimit: (itemId: string) => data.store.retryLimit(data.tabId, itemId) }
@@ -168,7 +129,7 @@ function History(data: PaneModel) {
               working={view.working}
             />
           )}
-          {offline && <div role="status">{t('agent.reconnecting')}</div>}
+          {offline && <Reconnecting {...data} />}
           {!offline && ended && (
             <div style={{ fontSize: 12, color: 'var(--redtext)', textAlign: 'center' }}>
               {t('agent.ended', { reason: ended })}

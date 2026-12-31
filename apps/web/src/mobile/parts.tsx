@@ -1,3 +1,4 @@
+import './phone-actions.css'
 import { Unread } from '../chrome/Attention.js'
 import type { AgentStatus, AgentSummary } from '@pitter/protocol'
 import type { CSSProperties, ReactNode } from 'react'
@@ -7,6 +8,7 @@ import { useI18n } from '../i18n/index.js'
 
 /** The mobile 44×44 icon button (touch target in section 5.0). */
 export function IconButton(p: {
+  caption?: boolean
   label: string
   disabled?: boolean
   onClick(): void
@@ -23,6 +25,7 @@ export function IconButton(p: {
       style={p.style}
     >
       {p.children}
+      {p.caption && <span className="phone-caption">{p.label}</span>}
     </button>
   )
 }

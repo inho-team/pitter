@@ -57,6 +57,18 @@ const task = (name: string, input: string, state: 'running' | 'failed' | 'comple
   tool: { name, input, state, ...(output ? { output } : {}) },
 })
 
+function failedCheck(t: ReturnType<typeof localize>) {
+  return task(
+    'Bash',
+    'pnpm check:links',
+    'failed',
+    t(
+      'guide.md → intro.md · 대상 파일을 찾을 수 없습니다. 종료 코드 1',
+      'guide.md → intro.md · Target file not found. Exit code 1',
+    ),
+  )
+}
+
 export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): MockChat | undefined {
   const t = localize(lang)
   const user = (text: string): AgentItem => ({ kind: 'user', id: 'prompt', revision: 1, text })
@@ -87,6 +99,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
             kind: 'approval',
             id: 'review',
             revision: 1,
+            ...(!sensitive && { activity: { edits: edits().flatMap((change) => change.activity?.edits ?? []) } }),
             approval: {
               state: 'pending',
               title,
@@ -103,6 +116,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
                 {
                   id: 'yes',
                   intent: 'allow_once',
+                  destructive: sensitive,
                   label: sensitive ? t('영구 삭제', 'Delete permanently') : t('수정 승인', 'Approve edits'),
                 },
                 { id: 'no', intent: 'reject_once', label: t('거절', 'Decline') },
@@ -203,7 +217,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
       case 'error':
         return chat([
           check,
-          task('Bash', 'pnpm check:links', 'failed', 'guide.md → intro.md'),
+          failedCheck(t),
           answer(
             t(
               '소개 문서로 가는 링크가 끊어졌습니다. 파일 이름을 확인하세요.',

@@ -39,12 +39,220 @@
   padding: 8px 0;
 }
 .mobile-prefs .prefs-title button {
-  min-height: 40px;
+  min-height: 44px;
 }
 .mobile-prefs .prefs-list .ui-pick {
-  min-height: 38px;
+  min-height: 44px;
 }
-.mobile-prefs .prefs-list input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
+
+.phone-page {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.phone-page > * {
+  flex: none;
+  min-width: 0;
+}
+.phone-page h2 {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 6px 4px 0;
+}
+.phone-search,
+.phone-links,
+.phone-usage {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+.phone-page .phone-search {
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+.phone-links button,
+.phone-links summary,
+.phone-usage > summary {
+  width: 100%;
+  min-height: 50px;
+  padding: 14px;
+  text-align: left;
+  line-height: 22px;
+  cursor: pointer;
+}
+.phone-links button {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text);
+}
+.phone-links button + button {
+  border-top: 1px solid var(--line);
+}
+.phone-links button span {
+  color: var(--muted);
+}
+.phone-links p {
+  padding: 0 10px;
+}
+.phone-usage[open] {
+  padding-bottom: 10px;
+}
+.phone-usage > div {
+  margin: 6px 8px 0;
+}
+.phone-page :is(button, select, .ui-pick) {
+  min-height: 44px;
+}
+.phone-page label:has(input[type='checkbox']) {
+  min-height: 48px;
+}
+.kr :is(.phone-page, [data-admin]) input[type='checkbox'][role='switch'] {
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
+  margin: 0;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  border: 1px solid var(--line2);
+  background: var(--muted);
+  border-radius: 16px;
+  padding: 3px;
+  cursor: pointer;
+}
+.kr :is(.phone-page, [data-admin]) input[role='switch']::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border-radius: 50%;
+}
+.kr :is(.phone-page, [data-admin]) input[role='switch']:checked {
+  background: var(--green);
+}
+.kr :is(.phone-page, [data-admin]) input[role='switch']:checked::before {
+  transform: translateX(18px);
+}
+.phone-page .prefs-list label {
+  flex-wrap: nowrap;
+}
+.phone-page .prefs-list label > span {
+  min-width: 0;
+}
+.phone-page .prefs-list .ui-pick {
+  max-width: 52%;
+  margin-left: auto;
+}
+.kr .phone-page .usage-slots {
+  grid-auto-rows: auto;
+}
+.kr .phone-page .usage-slots > *,
+.kr .phone-page .usage-card:has(> .usage-slots) > small,
+.kr .phone-page .usage-reset {
+  min-height: 0;
+}
+.kr .phone-page .usage-slot:empty,
+.kr .phone-page .usage-reset:empty {
+  display: none;
+}
+
+[data-admin] :is([data-setting='phonePairing'], [data-setting='phoneDevices']) {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-admin] [data-device] button {
+  border: 1px solid var(--line2);
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-admin] :is(label, summary, input[type='number']) {
+  min-height: 48px;
+}
+[data-admin] summary {
+  padding-block: 12px;
+  cursor: pointer;
+}
+[data-admin] details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+[data-admin] details > summary::-webkit-details-marker {
+  display: none;
+}
+[data-admin] details > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+}
+[data-admin] details[open] > summary::before {
+  transform: rotate(45deg);
+}
+[data-admin] .phone-actions > div {
+  margin-block: 12px;
+}
+[data-admin] div:has(> .computer-pause) {
+  flex-wrap: wrap;
+  word-break: keep-all;
+}
+[data-admin] .computer-pause {
+  white-space: nowrap;
+}
+
+.phone-page details.prefs-group > summary {
+  cursor: pointer;
+  padding: 14px 4px;
+  min-height: 50px;
+  font-size: 15px;
+}
+.phone-page details.prefs-group + details.prefs-group {
+  border-top: 1px solid var(--line);
+}
+.phone-page details.prefs-group .prefs-title h3 {
+  display: none;
+}
+.phone-page details.prefs-group .prefs-title {
+  justify-content: flex-end;
+}
+.phone-page .menu-editor li > svg {
+  display: none;
+}
+.kr :is(.phone-page, [data-admin]) input[role='switch']:disabled {
+  opacity: 0.6;
+}
+.phone-page :is(.ui-compact, .ui-pick) {
+  min-width: 0;
+}
+.phone-page .ui-compact {
+  max-width: 52%;
+}
+.phone-page .ui-compact .ui-pick {
+  max-width: 100%;
+}
+
+.phone-page .menu-editor .settings-caption {
+  display: none;
+}
+.phone-page .menu-editor .prefs-title {
+  justify-content: flex-end;
+}
+.kr .phone-page .menu-editor input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
 }

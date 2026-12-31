@@ -152,7 +152,7 @@ function Unlock({ unlock, deviceName, onDone }: Props & { onDone(ok: boolean): v
         : undefined
 
   return (
-    <Frame title={t('lock.title')} onCancel={() => onDone(false)}>
+    <Frame title={t('lock.unlockTitle')} onCancel={() => onDone(false)}>
       {keys && (
         <button
           disabled={busy}
@@ -177,12 +177,16 @@ function Unlock({ unlock, deviceName, onDone }: Props & { onDone(ok: boolean): v
             <input
               {...pinInput}
               aria-label={t('lock.pin')}
-              placeholder={t('lock.pin')}
+              placeholder={t('lock.enterPin')}
+              aria-describedby="unlock-pin-length"
               autoFocus={!keys}
               value={pin}
               disabled={busy}
               onChange={(e) => setPin(e.target.value)}
             />
+            <span id="unlock-pin-length" style={{ fontSize: 14, color: 'var(--muted)' }}>
+              {t('lock.pinLength')}
+            </span>
             {/* Registration is possible again after an earlier refusal, or after the registered passkey was deleted from this device. */}
             {usable && (status.passkey || localStorage.getItem(DECLINED) !== null) && (
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 13.5 }}>
@@ -208,7 +212,13 @@ function Unlock({ unlock, deviceName, onDone }: Props & { onDone(ok: boolean): v
             type="submit"
             form="krill-unlock"
             disabled={busy || !PIN.test(pin)}
-            style={{ ...(keys ? plain : strong), opacity: busy || !PIN.test(pin) ? 0.5 : 1 }}
+            style={
+              busy || !PIN.test(pin)
+                ? { ...plain, opacity: 1, color: 'var(--muted)', background: 'var(--bg)' }
+                : keys
+                  ? plain
+                  : strong
+            }
           >
             {t('lock.submit')}
           </button>

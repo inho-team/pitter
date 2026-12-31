@@ -118,11 +118,12 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
           style={{
             height: 48,
             borderRadius: 10,
-            background: 'var(--accent-fill)',
-            color: 'var(--accent-on)',
+            opacity: 1,
+            background: ready && !busy ? 'var(--accent-fill)' : 'var(--surface)',
+            color: ready && !busy ? 'var(--accent-on)' : 'var(--muted)',
+            border: '1px solid var(--line2)',
             fontSize: 15,
             fontWeight: 600,
-            opacity: ready && !busy ? 1 : 0.5,
           }}
         >
           {t(computer ? 'pair.pc.submit' : 'pair.submit')}

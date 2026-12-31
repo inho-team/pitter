@@ -169,6 +169,9 @@ export const remote = {
   'pair.needCode': 'Open the link from Pitter on the server computer, or enter its code.',
   'pair.installHint':
     'To use Pitter like an app, tap Share → Add to Home Screen first, then enter this code in the added app.',
+  'lock.unlockTitle': 'Unlock remote management',
+  'lock.enterPin': 'Enter PIN',
+  'lock.pinLength': 'Enter 6 to 12 digits to unlock.',
   'lock.title': 'Remote admin lock',
   'lock.pin': 'PIN',
   'lock.submit': 'Unlock',
@@ -243,6 +246,8 @@ export const remote = {
   'remote.remove': 'Remove {name}',
   'remote.lastSeen': 'Last seen {time}',
   'remote.keepPhoneSize': 'Keep phone size',
+  'remote.restoreAfter': 'Restore desktop size after',
+  'remote.minuteUnit': 'min',
   'remote.restoreMinutes': 'Restore desktop size after (min)',
   'remote.cf.title': 'CLOUDFLARE',
   'remote.cf.enable': 'Allow phones over Cloudflare',

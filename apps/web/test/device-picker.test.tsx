@@ -120,13 +120,13 @@ test('the Windows app opens the simulator picker', async () => {
   await flush()
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
   expect(screen.getByRole('menuitem', { name: /Terminal/ })).toBeTruthy()
-  fireEvent.click(screen.getByRole('menuitem', { name: /New simulator/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Simulator/ }))
   await flush()
   expect(screen.getByRole('dialog', { name: 'Choose a device' })).toBeTruthy()
   vi.unstubAllGlobals()
 })
 
-test('New simulator in the + menu opens the picker (ko)', async () => {
+test('Simulator in the + menu opens the picker (ko)', async () => {
   const { fake, store } = setup()
   render(
     <I18nProvider lang="ko">
@@ -135,7 +135,7 @@ test('New simulator in the + menu opens the picker (ko)', async () => {
   )
   await flush()
   fireEvent.click(screen.getByRole('button', { name: '새 탭' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: /새 시뮬레이터/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /^시뮬레이터/ }))
   await flush()
   expect(screen.queryByRole('menu')).toBeNull()
   expect(screen.getByRole('dialog', { name: '기기 고르기' })).toBeTruthy()

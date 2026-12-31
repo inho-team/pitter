@@ -119,7 +119,7 @@ test('menu switches sections', async () => {
 test('connected AI: cards per host, failing host shows its error only', async () => {
   rig({ section: 'ai' })
   await flush()
-  expect(screen.getByText('Unknown 6')).toBeTruthy()
+  expect(screen.queryByText('Unknown 6')).toBeNull()
   const mac = screen.getByRole('region', { name: 'MacBook' })
   expect(within(mac).getByText('Claude Code')).toBeTruthy()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
@@ -129,7 +129,8 @@ test('connected AI: cards per host, failing host shows its error only', async ()
   expect(within(mac).getByText('100%').style.color).toBe('rgb(242, 104, 94)')
   expect(within(mac).getAllByText('Not connected')).toHaveLength(1)
   const mini = screen.getByRole('region', { name: 'Mac mini' })
-  expect(within(mini).getByText(/accounts\.list/)).toBeTruthy()
+  expect(within(mini).queryByText(/accounts\.list/)).toBeNull()
+  expect(within(mini).getByText('Could not load usage. Try refreshing.')).toBeTruthy()
 })
 
 test('connected AI: usage checkboxes patch settings', async () => {
@@ -444,7 +445,7 @@ test.each([
   [95, 'Ready 1'],
   [100, 'Exhausted 1'],
 ] as const)('monthly usage at %i follows the server limit', async (monthly, label) => {
-  rig({ section: 'ai', monthly })
+  rig({ section: 'history', monthly })
   await flush()
   expect(screen.getByText(label)).toBeTruthy()
 })

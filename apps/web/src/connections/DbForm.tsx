@@ -149,29 +149,34 @@ export function DbForm({ store, db, close }: Props) {
           {secret('privateKey')}
           {secret('passphrase')}
         </details>
-        <div className="cn-pair db-group">
-          {field('group')}
-          <div className="cn-field">
-            <label htmlFor="db-color">{t('ssh.color')}</label>
-            <div className="db-color">
-              <input
-                type="color"
-                aria-label={t('settings.colorPicker')}
-                value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#336699'}
-                onChange={(e) => setColor(e.target.value)}
-              />
-              <input
-                id="db-color"
-                className="ui-input"
-                name="color"
-                placeholder="#336699"
-                pattern="#[0-9a-fA-F]{6}"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-              />
+        <details open={!!(db?.group || db?.color)}>
+          <summary>
+            {t('ssh.group')} · {t('ssh.color')}
+          </summary>
+          <div className="cn-pair db-group">
+            {field('group')}
+            <div className="cn-field">
+              <label htmlFor="db-color">{t('ssh.color')}</label>
+              <div className="db-color">
+                <input
+                  type="color"
+                  aria-label={t('settings.colorPicker')}
+                  value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#336699'}
+                  onChange={(e) => setColor(e.target.value)}
+                />
+                <input
+                  id="db-color"
+                  className="ui-input"
+                  name="color"
+                  placeholder="#336699"
+                  pattern="#[0-9a-fA-F]{6}"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                />
+              </div>
             </div>
           </div>
-        </div>
+        </details>
         <label className="cn-check">
           <input
             type="checkbox"

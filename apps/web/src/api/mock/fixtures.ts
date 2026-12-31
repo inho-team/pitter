@@ -18,22 +18,48 @@ export function mockUsage(hostId: string): HostUsage {
         {
           engine: 'claude',
           status: 'ok',
+          updatedAt: now,
           plan: 'max_5x',
           windows: [w('session', 62, 72), w('weekly', 41, 4000, 'Thu 9:00 AM')],
         },
         {
           engine: 'codex',
           status: 'ok',
+          updatedAt: now,
           plan: 'pro',
           windows: [w('session', 28, 180), w('weekly', 55, 5000, 'Fri 12:00 AM')],
         },
-        { engine: 'antigravity', status: 'ok', windows: [w('session', 26, 200), w('weekly', 17, 6000)] },
+        {
+          engine: 'antigravity',
+          status: 'ok',
+          updatedAt: now,
+          windows: [w('session', 26, 200), w('weekly', 17, 6000)],
+        },
+      ],
+    }
+  if (hostId === 'win')
+    return {
+      hostId,
+      engines: [
+        {
+          engine: 'codex',
+          status: 'ok',
+          updatedAt: now,
+          plan: 'pro',
+          windows: [w('session', 46, 95), w('weekly', 64, 2900)],
+        },
       ],
     }
   return {
     hostId,
     engines: [
-      { engine: 'claude', status: 'ok', plan: 'max_20x', windows: [w('weekly', 23, 4000, 'Thu 8:00 AM')] },
+      {
+        engine: 'claude',
+        status: 'ok',
+        updatedAt: now,
+        plan: 'max_20x',
+        windows: [w('weekly', 23, 4000, 'Thu 8:00 AM')],
+      },
       { engine: 'codex', status: 'error', error: 'GET usage failed: 401 Unauthorized', windows: [] },
     ],
   }

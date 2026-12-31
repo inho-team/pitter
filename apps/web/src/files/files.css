@@ -112,6 +112,13 @@
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 /* The height must equal ROW in FolderSide.tsx. */
+.rf-columns {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rf-columns,
 .rf-row {
   height: 28px;
   display: flex;
@@ -139,6 +146,7 @@
 .rf-kind[data-folder] {
   color: var(--accent);
 }
+.rf-columns .rf-name,
 .rf-row .rf-name {
   flex: 1;
 }
