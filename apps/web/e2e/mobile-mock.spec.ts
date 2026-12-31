@@ -181,3 +181,28 @@ test('the phone can reveal and customize a large start agent menu', async ({ pag
   await sheet.getByRole('menuitem', { name: 'Antigravity' }).click()
   await expect(sheet).toHaveCount(0)
 })
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  // iOS Safari zooms the page into a focused field under 16px and stays zoomed in.
+  test('chat and thread composers use text large enough to avoid the iOS zoom', async ({ page }) => {
+    const size = (field: import('@playwright/test').Locator) =>
+      field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    await page.goto('/?mock=1&device=1&lang=en&sessionHost=mac&session=a1')
+    const composer = page.locator('[data-composer] textarea')
+    await expect(composer).toBeVisible()
+    expect(await size(composer)).toBeGreaterThanOrEqual(16)
+
+    await page.goto('/?mock=1&device=1&lang=en&workThread=1&workTicket=1&workReview=1')
+    await page.getByRole('button', { name: 'Tickets', exact: true }).tap()
+    await page
+      .getByRole('button', { name: /PIT-40/ })
+      .first()
+      .tap()
+    await page.getByRole('button', { name: 'Thread', exact: true }).tap()
+    const reply = page.locator('.room-compose textarea')
+    await expect(reply).toBeVisible()
+    expect(await size(reply)).toBeGreaterThanOrEqual(16)
+  })
+})
