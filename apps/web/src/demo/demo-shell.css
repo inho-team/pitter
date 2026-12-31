@@ -334,6 +334,37 @@
 .demo-tour {
   flex-wrap: wrap;
 }
+.tour-guide details {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.tour-guide summary {
+  cursor: pointer;
+}
+.tour-guide p {
+  margin: 0;
+  padding: 6px 0;
+  border-top: 1px solid var(--ui-line);
+}
+.tour-guide summary span,
+.tour-guide svg {
+  color: var(--accent);
+}
+.tour-guide [role='status'],
+.tour-guide ol,
+.tour-guide li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
 
 .demo-shell:is([data-scenario='loading'], [data-scenario='reconnecting']) .demo-caption {
   background: var(--surface);

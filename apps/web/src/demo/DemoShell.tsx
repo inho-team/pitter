@@ -20,6 +20,20 @@ import './demo-shell.css'
 
 const en: typeof ko = {
   demo: 'Pitter demo',
+  guest: 'Try sample data. No sign-in needed.',
+  progress: 'Tour progress',
+  opening: 'Opening chat…',
+  opened: 'Open chat',
+  decide: 'Approve or skip the draft',
+  bots: [
+    'I’m Seoha. I write video captions and release notes.',
+    'I’m Taeo. I package apps for installation.',
+    'I’m Harin. I check that new features work.',
+    'I’m Minjae. I find and fix server problems.',
+    'I’m Doyun. I help you install apps on Windows.',
+    'I’m Jian. I make instructions easier to follow.',
+  ],
+  team: 'Meet the other bots',
   intro: 'Chat with AI in Pitter to get help with software and video projects.',
   complete: 'Your video caption is saved as a draft.',
   skipped: 'You skipped saving the draft.',
@@ -95,11 +109,44 @@ function frameUrl({ item, viewport, lang, theme, skin }: View) {
   return path + '?' + query.toString()
 }
 
+type TourStep = 'opening' | 'deciding' | 'saved' | 'skipped'
+
+function TourGuide({ t, step }: { t: typeof ko; step: TourStep }) {
+  const ready = step !== 'opening'
+  const done = step === 'saved' || step === 'skipped'
+  return (
+    <div className="tour-guide">
+      <strong>{t.intro}</strong>
+      <details>
+        <summary>
+          {t.bots[0]} <span>{t.team}</span>
+        </summary>
+        {t.bots.slice(1).map((intro) => (
+          <p key={intro}>{intro}</p>
+        ))}
+      </details>
+      <div role="status" aria-label={t.progress} aria-atomic="true">
+        {done ? 2 : ready ? 1 : 0} / 2
+        <ol>
+          <li>
+            {ready && <Check aria-hidden />}
+            {ready ? t.opened : t.opening}
+          </li>
+          <li>
+            {done && <Check aria-hidden />}
+            {done ? (step === 'saved' ? t.complete : t.skipped) : t.decide}
+          </li>
+        </ol>
+      </div>
+    </div>
+  )
+}
+
 function Preview({ view, next }: { view: View; next: () => void }) {
   const tour = view.item.key === 'tour'
   const t = view.lang === 'ko' ? ko : en
   const frame = useRef<HTMLIFrameElement>(null)
-  const [decision, setDecision] = useState<boolean>()
+  const [step, setStep] = useState<TourStep>('opening')
   const [expanded, setExpanded] = useState(false)
   function changeView() {
     frame.current?.contentDocument?.documentElement.classList.toggle('tour-focus', expanded)
@@ -127,18 +174,11 @@ function Preview({ view, next }: { view: View; next: () => void }) {
     <>
       {tour && (
         <div className="demo-caption demo-tour">
-          <div>
-            <strong>{t.intro}</strong>
-            <div role="status">
-              {decision === undefined
-                ? '1 / 2 · ' + view.item.description[view.lang]
-                : '2 / 2 · ' + (decision ? t.complete : t.skipped)}
-            </div>
-          </div>
+          <TourGuide t={t} step={step} />
           <button className="tour-switch" aria-pressed={expanded} onClick={changeView}>
             {expanded ? t.focus : t.more}
           </button>
-          {decision !== undefined && (
+          {(step === 'saved' || step === 'skipped') && (
             <button className="tour-next" onClick={next}>
               {t.questions} →
             </button>
@@ -151,10 +191,10 @@ function Preview({ view, next }: { view: View; next: () => void }) {
           ref={frame}
           onLoad={({ currentTarget }) => {
             if (!tour) return
-            setDecision(undefined)
+            setStep('deciding')
             setExpanded(false)
             currentTarget.contentWindow?.addEventListener('demo-decision', (e) =>
-              setDecision((e as CustomEvent<boolean>).detail),
+              setStep((e as CustomEvent<boolean>).detail ? 'saved' : 'skipped'),
             )
           }}
           key={src}
@@ -364,7 +404,7 @@ export function DemoShell() {
       <header className="demo-bar">
         <div className="demo-brand">
           <strong>{t.demo}</strong>
-          <small>{t.sample}</small>
+          <small>{item.key === 'tour' ? t.guest : t.sample}</small>
         </div>
         <div id="demo-controls" hidden={collapsed}>
           <div className="demo-browser">
