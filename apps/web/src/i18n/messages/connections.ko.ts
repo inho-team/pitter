@@ -211,7 +211,7 @@ export const connections = {
   'assistants.enable': '연결한 어시스턴트가 이 컴퓨터에 접속하도록 허용',
   'assistants.enableHint':
     '인터넷에서 누구나 찾을 수 있는 주소가 열려요. 여기서 연결한 어시스턴트만 쓸 수 있어요. Tailscale이 필요해요.',
-  'assistants.open': '어시스턴트가 접속할 수 있어요.',
+  'assistants.open': '어시스턴트가 접속할 수 있어요. 방금 연 주소는 1분쯤 뒤부터 될 수 있어요.',
   'assistants.opening': '아직 주소가 열리지 않았어요. 계속 다시 시도하고 있어요.',
   'assistants.needsOne': '어시스턴트를 연결하면 주소가 열려요.',
   'assistants.none': '아직 연결한 어시스턴트가 없어요. 어시스턴트와 프로젝트를 골라 연결하세요.',
