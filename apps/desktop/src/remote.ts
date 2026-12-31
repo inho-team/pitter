@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { writeJsonAtomic } from './atomic-json.js'
+import { pathToFileURL } from 'node:url'
 
 /** Windows toasts appear only if this equals the AUMID of the Start menu shortcut (electron-builder appId). */
 export const WINDOWS_APP_ID = 'dev.pitter.desktop'
@@ -75,4 +76,11 @@ export function isFileOf(url: string | undefined, page: string): boolean {
   } catch {
     return false
   }
+}
+
+/** The address of a page file inside the app, with its query. */
+export function pageUrl(file: string, query: Record<string, string> = {}): string {
+  const u = pathToFileURL(file)
+  for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v)
+  return u.toString()
 }

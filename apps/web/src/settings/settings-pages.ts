@@ -184,6 +184,7 @@ export const pages = {
       'updateTrack',
       'automaticUpdateMode',
       'updateDelayDays',
+      'updateLinkedComputers',
       'checkAgentCliUpdates',
       'updateNow',
     ],

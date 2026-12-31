@@ -39,6 +39,9 @@ test('downloads automatically only after the set days since release, and a manua
   expect(releaseAction(auto, published, false, now - 1)).toBe('off')
   expect(releaseAction(auto, published, false, now)).toBe('auto')
   expect(releaseAction(auto, 'invalid', false, now)).toBe('off')
+  const install = { ...auto, automaticUpdateMode: 'install' } as const
+  expect(releaseAction(install, published, false, now - 1)).toBe('off')
+  expect(releaseAction(install, published, false, now)).toBe('auto')
   expect(releaseAction(auto, published, true, now - 1)).toBe('notify')
   expect(releaseAction({ ...auto, automaticUpdateMode: 'off' }, published, true, now)).toBe('notify')
   expect(releaseAction({ ...auto, automaticUpdateMode: 'off' }, published, false, now)).toBe('off')

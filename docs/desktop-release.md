@@ -66,6 +66,13 @@ Pitter opens the disk image instead, as earlier versions did, when it cannot wri
 
 Before a release, upgrade from the previous signed build on Apple Silicon and Intel, and from the Intel build under Rosetta. Confirm that the new version opens and that macOS does not ask for keychain access.
 
+## Unattended updates
+
+Both options are off by default and are on the update page of the settings.
+
+- **Install when idle** installs a downloaded update after 10 minutes without keyboard or mouse input. It waits while an agent, task, workflow, SSH terminal, file transfer, video job or browser download is active, while audio plays, and while a page or an editor holds unsaved text. On Windows, open local terminals also delay it because the installer replaces the program that runs them. Pitter checks again after preparing the new version. It tries each version once and shows no window if that fails, so the update stays available to install by hand. If macOS cannot replace the app, it does not open the disk image.
+- **Update linked computers** sends the daemon inside the app to a linked computer whose daemon is older, one computer at a time. It skips a computer while its agents work, while its screen is open in Pitter, and when either build number is unknown. After a failure it does not try the same daemon again. The update button in the settings still works.
+
 ## Recover a previous version
 
 Save your work and back up the app data before reinstalling. An older version may not understand a newer database. Restoring the executable does not restore the database. If startup reports an unsupported database version, quit and use a compatible build. Keep the original data and any quarantined database intact.

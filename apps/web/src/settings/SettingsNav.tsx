@@ -179,6 +179,7 @@ function searchSettings(
           'updateTrack',
           'automaticUpdateMode',
           'updateDelayDays',
+          'updateLinkedComputers',
           'updateNow',
         ].includes(key) &&
         !window.pitter?.desktopOptions
