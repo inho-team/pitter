@@ -1,7 +1,8 @@
 name: Desktop nightly
 on:
   schedule:
-    - cron: '23 17 * * *'
+    # Same weekdays as the full run in ci.yml.
+    - cron: '23 17 * * 1,3,5'
 permissions:
   actions: read
   contents: write
