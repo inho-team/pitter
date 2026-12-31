@@ -232,10 +232,19 @@ test('rollback is offline, needs confirmation and rejects a changed installer', 
 
 test('a pending receipt cannot overwrite a symlink target', async () => {
   const { check } = setup()
-  const { symlinkSync, readFileSync } = await import('node:fs')
-  const target = join(dir, 'other')
+  const { symlinkSync, readFileSync, mkdirSync } = await import('node:fs')
+  const folder = join(dir, 'other')
+  mkdirSync(folder)
+  const target = join(folder, 'data')
   writeFileSync(target, 'private data')
-  symlinkSync(target, join(dir, 'pending-update.txt'))
+  const receipt = join(dir, 'pending-update.txt')
+  try {
+    symlinkSync(target, receipt)
+  } catch (error) {
+    if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+    // A junction is a real redirect even without Developer Mode or elevation.
+    symlinkSync(folder, receipt, 'junction')
+  }
   fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
   await check(true)
   await check.act('download', '1.1.0')

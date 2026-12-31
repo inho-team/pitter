@@ -6,6 +6,8 @@ import type { TicketsService } from '../teams/tickets.js'
 import { TeamBadInput } from '../teams/teams.js'
 import type { SessionLeases } from './session-leases.js'
 type Options = {
+  stopped(): boolean
+  worktree(id: string, source: NonNullable<Team['defaultSpace']>): Promise<NonNullable<Team['defaultSpace']>>
   leases: SessionLeases
   running: (id: string) => boolean
   tickets: TicketsService
@@ -123,27 +125,31 @@ function recheck(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['d
   )
     throw new Error('Ticket assignment changed.')
   if (latest.dispatch === 'waiting') o.tickets.dispatchState(t.id, { dispatch: 'starting' })
-  return o.port.dispatch(
-    current,
-    ref,
-    ticketPrompt(latest),
-    undefined,
-    JSON.stringify(['ticket', latest.id, latest.runId]),
-  )
+  return { current, latest }
 }
 async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>, manual: boolean) {
   let lease
   try {
+    // Block removal while reading the source. Plain folders keep their place in this queue.
     lease = o.leases.acquire(ref)
-    o.tickets.dispatchState(t.id, { dispatch: lease.held ? 'starting' : 'waiting' })
-    if (!lease.held) await lease.ready
-    if (!lease.held) {
-      const current = o.tickets.find(t.id)
-      if (current?.dispatch === 'waiting' && !current.session && current.runId === t.runId)
-        o.tickets.dispatchState(t.id, { dispatch: 'failed' })
-      return
+    o.tickets.dispatchState(t.id, { dispatch: 'waiting' })
+    const place = await o.worktree(t.id, ref)
+    if (o.stopped()) return lease.release()
+    if (place.worktreeId !== ref.worktreeId) {
+      lease.release()
+      lease = o.leases.acquire(place)
     }
-    const session = await recheck(o, t, member, ref, manual)
+    if (!lease.held) await lease.ready
+    if (o.stopped()) return lease.release()
+    if (!lease.held) return failPickup(o, t, 'waiting')
+    const { current: worker, latest } = recheck(o, t, member, ref, manual)
+    const session = await o.port.dispatch(
+      worker,
+      place,
+      ticketPrompt(latest),
+      undefined,
+      JSON.stringify(['ticket', latest.id, latest.runId]),
+    )
     o.leases.track(lease, session)
     lease = undefined
     const current = o.tickets.find(t.id)
@@ -152,8 +158,14 @@ async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team
     if (current.status === 'todo' && current.assigneeId === t.assigneeId) o.tickets.patch(t.id, { status: 'progress' })
   } catch {
     lease?.release()
+    if (o.stopped()) return
     o.log('Ticket pickup failed for ' + t.id)
-    const current = o.tickets.find(t.id)
-    if (current && !current.session && current.runId === t.runId) o.tickets.dispatchState(t.id, { dispatch: 'failed' })
+    failPickup(o, t)
   }
+}
+
+function failPickup(o: Options, t: Ticket, expected?: 'waiting') {
+  const current = o.tickets.find(t.id)
+  if (!current || current.session || current.runId !== t.runId) return
+  if (expected ? current.dispatch === expected : busy(current)) o.tickets.dispatchState(t.id, { dispatch: 'failed' })
 }

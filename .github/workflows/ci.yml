@@ -1,5 +1,5 @@
-# Pull requests and main pushes run on Linux. The macOS and Windows jobs run once a day and on request,
-# because they cost far more on a private repository. A release needs a green full run on its commit:
+# Pull requests and main pushes run on Linux. The macOS and Windows jobs run three times a week and on
+# request, because they cost far more on a private repository. A release needs a green full run on its commit:
 #   gh workflow run ci.yml --ref main
 name: CI
 
@@ -8,7 +8,8 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: '41 15 * * *'
+    # Keep the same weekdays as nightly.yml, which needs a full run on its commit.
+    - cron: '41 15 * * 1,3,5'
   workflow_dispatch:
 
 permissions:

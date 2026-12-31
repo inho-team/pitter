@@ -18,7 +18,7 @@ The README points to [the latest stable release](https://github.com/inho-team/pi
 
 The stable and nightly jobs compare all four uploaded asset names and SHA-256 digests with the local files. An empty, missing or extra upload, an absent digest or a draft fails the job. A failed check after publication does not withdraw the release. Inspect the tag before taking recovery action. Never overwrite published installers.
 
-The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Both tracks check the latest full run of `ci.yml` on main for the exact release SHA before building. A full run is the daily one or one started by hand. The run and all seven jobs (`check`, `mac`, `secrets`, `smoke`, `cargo-audit`, `video-engine` and `windows`) must succeed. Missing, skipped, pending and failed checks or an API error stop the build. Resolve the failure and rerun the release workflow against the same commit. A PR or push run cannot qualify a tag, because it skips macOS and Windows.
+The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Both tracks check the latest full run of `ci.yml` on main for the exact release SHA before building. A full run is one from the Monday, Wednesday and Friday schedule or one started by hand. The run and all seven jobs (`check`, `mac`, `secrets`, `smoke`, `cargo-audit`, `video-engine` and `windows`) must succeed. Missing, skipped, pending and failed checks or an API error stop the build. Resolve the failure and rerun the release workflow against the same commit. A PR or push run cannot qualify a tag, because it skips macOS and Windows.
 
 As of 2026-12-28 the main ruleset requires only `smoke`. The proposed ruleset change in #613 adds `check` and `secrets` from GitHub Actions. Repository administrators must apply that change separately. See [CI measurements and operations](ci.md).
 
@@ -91,8 +91,22 @@ After verifying a download, Pitter retains at most two records, prioritizing the
 
 ## Intel FFmpeg cache
 
-The Intel FFmpeg cache workflow runs on main when its setup changes and twice a week.
-Run it manually on main before cutting a tag if Homebrew or Xcode recently changed.
+The Intel FFmpeg cache workflow runs on main when its setup changes, or by hand. It has no schedule.
+Start it on the day of a release and wait for both jobs before pushing the tag:
+
+```bash
+gh workflow run intel-ffmpeg.yml --ref main
+```
+
+GitHub removes a cache that has not been used for seven days, and a Homebrew, macOS
+or Xcode update changes the key. An earlier run may therefore no longer help. With a
+valid cache the workflow takes about two minutes, otherwise about 80. If you skip it,
+the release still builds, but its Intel job may prepare FFmpeg from scratch.
+
+The former schedule ran twice a week for about 78 minutes. At $0.062 a minute that
+was about $4.85 a run, or $39 to $45 a month on a private repository. Now a cold build
+costs about the same once per release, and only when no valid cache exists.
+
 The first job builds the SDK on a miss. A second Intel runner must restore and
 validate it without installing anything. Check the preparation step for elapsed
 seconds. The previous uncached Intel install took 95 minutes in

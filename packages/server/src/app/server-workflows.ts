@@ -2,6 +2,7 @@ import { startUsageWorker } from '../agents/usage-worker.js'
 import { TrendsService } from '../trends/trends-service.js'
 import { SessionLeases } from './session-leases.js'
 import { ticketPickup } from './ticket-pickup.js'
+import { ticketWorktrees } from '../git/ticket-worktree.js'
 import { workflowAgentPort } from './workflow-agent-port.js'
 import type { ChannelService } from '../channels/channels.js'
 import { scheduleTicker } from './schedule-ticker.js'
@@ -126,9 +127,12 @@ export function createServerWorkflows(
   const running = (id: string) =>
     workflows.snapshot().runs.some((r) => r.ticketId === id && ['running', 'waiting'].includes(r.status))
   runner.recover()
+  let stopped = false
   tickets.on(
     'ticketEvent',
     ticketPickup({
+      stopped: () => stopped,
+      worktree: ticketWorktrees(hosts, store),
       leases,
       running,
       runner,
@@ -161,6 +165,7 @@ export function createServerWorkflows(
     stopUsageWorker,
     trends,
     stopTicker: () => {
+      stopped = true
       trends.stop()
       leases.close()
       stopTicker()

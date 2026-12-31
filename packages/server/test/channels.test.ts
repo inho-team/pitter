@@ -77,6 +77,8 @@ test('passes on a collaboration request from the assignee and blocks circular me
   expect((await t.channels()).runs.map((r) => r.memberId)).toEqual([t.lead.id, t.other.id])
 })
 test('manual ticket dispatch waits for the channel lease and rejects duplicate starts', async () => {
+  const { usePlainTicketFolder } = await import('./worktree-folder-fixture.js')
+  usePlainTicketFolder()
   const hold = Promise.withResolvers<void>()
   const t = await setup(() => 'Ready.', hold.promise)
   await t.channels(t.post('First'))

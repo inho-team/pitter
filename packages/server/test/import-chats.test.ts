@@ -18,7 +18,7 @@ import {
 } from '../src/storage/import-chats.js'
 
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'pitter-import-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pitter-chats-import-'))
   const store = openStore(dir)
   onTestFinished(() => {
     store.close()
