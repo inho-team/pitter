@@ -53,6 +53,46 @@ $V render /tmp/hello/episode.json --audio /tmp/hello/draft/audio
 
 An example that machines stock step by step is in `examples/milling`.
 
+### Terrain and ground placement
+
+For a north-up view, crop the elevation raster and orthophoto to the same
+extent and projection before export. Raster coordinates map to the whole
+image, with the northwest corner at UV (0, 0). The engine does not reproject
+geographic coordinates or fill missing samples. Remove no-data values first.
+
+```json
+{
+  "kind": "model3d",
+  "lines": ["n01"],
+  "approximate_terrain": true,
+  "parts": [
+    {
+      "id": "hill",
+      "file": "height.tif",
+      "rights": "Own survey",
+      "terrain": {
+        "size_mm": [1000, 800, 120],
+        "resolution": 256,
+        "texture": "ortho.png",
+        "texture_rights": "Own aerial photograph"
+      }
+    },
+    { "file": "tower.glb", "rights": "CC0, own model", "at": [60, 30, 0], "snap_to": "hill" }
+  ]
+}
+```
+
+Use a 16-bit grayscale PNG or single-band GeoTIFF (signed or unsigned
+16-bit, or 32-bit float) and a PNG or JPEG texture. Each raster is limited
+to 64 MiB and 4096 pixels per side. Set the maximum mesh samples per axis
+from 2 to 512. All parts share the one-million-triangle limit.
+
+The terrain is centered on its XY position. X points east, Y north and Z up.
+The third size sets the relief between the lowest and highest samples.
+For a static upright prop, the bottom of the model rests at the triangle
+height under its XY origin plus its Z offset. Record attribution and license
+in the rights fields. Set `approximate_terrain` to show a disclosure.
+
 A 3D scene is in `examples/model3d`. `bracket.glb` was made from `bracket.sculta`. Make it again when you change the model (Sculta 0.4.7).
 
 ```sh

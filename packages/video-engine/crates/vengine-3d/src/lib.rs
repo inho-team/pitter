@@ -8,6 +8,7 @@ mod gpu;
 mod mesh;
 mod motion;
 mod rig;
+mod terrain;
 #[cfg(test)]
 mod tests;
 mod texture;
@@ -22,6 +23,7 @@ fn error(msg: impl std::fmt::Display) -> Error {
 
 pub struct ModelScene {
     scene: Scene,
+    badge: Option<(vengine_text::TextEngine, vengine_text::Layout)>,
     renderer: Option<gpu::Renderer>,
     /// Reason for the first frame that could not be drawn
     failure: Mutex<Option<String>>,
@@ -32,6 +34,7 @@ impl ModelScene {
         Config::parse(&scene.body).map_err(error)?;
         Ok(Self {
             scene: scene.clone(),
+            badge: None,
             renderer: None,
             failure: Mutex::new(None),
         })
@@ -40,9 +43,29 @@ impl ModelScene {
 impl SceneRenderer for ModelScene {
     /// Prepares the scene from the output format and timeline in ctx.
     fn prepare(&mut self, ctx: &PrepareCtx) -> Result<(), Error> {
-        let config = Config::parse_with(&self.scene.body, Some((ctx.timeline, &self.scene)))
+        let mut config = Config::parse_with(&self.scene.body, Some((ctx.timeline, &self.scene)))
             .map_err(error)?;
         let mesh = mesh::build(&config, ctx.episode_dir).map_err(error)?;
+        terrain::place(&mut config, &mesh).map_err(error)?;
+        if config.approximate_terrain {
+            let f = &ctx.theme.font;
+            let engine = vengine_text::TextEngine::new(&[
+                f.medium.clone(),
+                f.bold.clone(),
+                f.extrabold.clone(),
+            ])
+            .map_err(error)?;
+            let layout = engine.layout(
+                &[vengine_text::Run {
+                    text: "Approximate terrain".into(),
+                    color: [255; 4],
+                }],
+                (ctx.size.1 as f32 * 0.035).max(10.),
+                vengine_text::Weight::Bold,
+                ctx.size.0 as f32 * 0.85,
+            );
+            self.badge = Some((engine, layout));
+        }
         self.renderer =
             Some(gpu::Renderer::at(ctx.size, &config, &mesh, ctx.episode_dir).map_err(error)?);
         Ok(())
@@ -54,6 +77,18 @@ impl SceneRenderer for ModelScene {
             Some(renderer) => renderer.draw(pm, p),
             None => Err("the scene is not prepared".into()),
         };
+        if let Some((engine, layout)) = &self.badge {
+            let margin = pm.height() as f32 * 0.04;
+            engine.draw(
+                pm,
+                layout,
+                margin,
+                margin,
+                vengine_text::Align::Left,
+                1.,
+                2.,
+            );
+        }
         if let Err(e) = result {
             let mut first = self.failure.lock().unwrap_or_else(|e| e.into_inner());
             first.get_or_insert(format!("model3d: could not draw frame {}. {e}", ctx.frame));
@@ -74,9 +109,9 @@ pub const KIND: vengine_core::kind::KindDef = vengine_core::kind::KindDef {
     fields: &[
         vengine_core::kind::field(
             "parts",
-            "[{file, rights, node?, stages?, opacity?, id?, parent?, rig?, explode_by?, animation?, at?, rotation?, move_by?, color?, metallic?, roughness?}]",
+            "[{file, rights, terrain?, snap_to?, node?, stages?, opacity?, id?, parent?, rig?, explode_by?, animation?, at?, rotation?, move_by?, color?, metallic?, roughness?}]",
             true,
-            "1 to 128 parts. file is a .glb (relative to base_dir) and rights is the basis for use. node is the name of the GLB node to use (with everything below it; the whole file when omitted). stages is [{time, node}] and switches the visible node at each time (null hides the part; at most 64; not used with node or rig). opacity is 0.05 to 1; below 1 the part is see-through and casts no shadow. Lengths are in mm and Z points up. animation uses the keys time (progress 0–1 or n01@word), position, rotation, scale and ease (linear, smooth, step)",
+            "1 to 128 parts. file is a .glb or a DEM with terrain {size_mm:[width,depth,relief],texture,texture_rights,resolution?}. Align imagery to the same extent. Set snap_to to a terrain id to ground a prop at its XY coordinates. Paths are relative to base_dir and rights is the basis for use. node is the name of the GLB node to use (with everything below it; the whole file when omitted). stages is [{time, node}] and switches the visible node at each time (null hides the part; at most 64; not used with node or rig). opacity is 0.05 to 1; below 1 the part is see-through and casts no shadow. Lengths are in mm and Z points up. animation uses the keys time (progress 0–1 or n01@word), position, rotation, scale and ease (linear, smooth, step)",
         ),
         vengine_core::kind::field(
             "assembly",
@@ -107,6 +142,12 @@ pub const KIND: vengine_core::kind::KindDef = vengine_core::kind::KindDef {
             "{hdri?, exposure?, shadow_radius?, aperture_mm?, focus_mm?, shutter?, samples?}",
             false,
             "Applies physically based materials, environment lighting, and lens and motion blur",
+        ),
+        vengine_core::kind::field(
+            "approximate_terrain",
+            "bool",
+            false,
+            "Show an approximate terrain label",
         ),
         vengine_core::kind::field("light", "[x, y, z]", false, "Light direction"),
         vengine_core::kind::field("background", "#RRGGBB", false, "Background color"),

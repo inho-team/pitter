@@ -5,11 +5,13 @@ edition.workspace = true
 
 # model3d scenes: draws GLB with wgpu. No C++ libraries.
 [dependencies]
+vengine-text = { path = "../vengine-text" }
 vengine-core = { path = "../vengine-core" }
 serde.workspace = true
 serde_json.workspace = true
 tiny-skia.workspace = true
 image = { workspace = true, features = ["hdr"] }
+tiff = { version = "0.11.3", default-features = false, features = ["deflate", "lzw"] }
 half = { version = "2", features = ["bytemuck"] }
 gltf = { version = "1.4", default-features = false, features = ["utils", "names", "extras"] }
 wgpu = "24"

@@ -20,6 +20,7 @@ pub struct Piece {
     pub node: usize,
 }
 pub struct Mesh {
+    pub terrains: Vec<(usize, crate::terrain::Grid)>,
     pub pieces: Vec<Piece>,
     pub maps: Vec<crate::texture::Maps>,
     pub vertices: Vec<Vertex>,
@@ -34,18 +35,35 @@ impl std::ops::Deref for Mesh {
 /// Builds the 3D mesh from the settings cfg and base, the folder that relative paths start from.
 pub fn build(cfg: &Config, base: &Path) -> Result<Mesh, String> {
     let mut maps = vec![crate::texture::Maps::default()];
+    let mut terrains = Vec::new();
     let mut rigs = Vec::new();
     let mut vertices: Vec<Vertex> = Vec::new();
     let mut pieces: Vec<Piece> = Vec::new();
     let mut files = std::collections::HashMap::new();
     for (i, p) in cfg.parts.iter().enumerate() {
         let who = |e: String| format!("parts[{i}] {}: {e}", p.file);
+        if let Some(terrain) = &p.terrain {
+            let first = vertices.len();
+            terrains.push((
+                i,
+                terrain
+                    .append(base, p, i as u32, &mut vertices, &mut maps)
+                    .map_err(who)?,
+            ));
+            pieces.push(Piece {
+                range: first..vertices.len(),
+                part: i as u32,
+                node: 0,
+            });
+            continue;
+        }
         for (n, node) in p.nodes().into_iter().enumerate() {
             let first = vertices.len();
             let same = pieces.iter().find(|piece| {
                 let q = &cfg.parts[piece.part as usize];
                 p.rig.is_none()
                     && q.rig.is_none()
+                    && q.terrain.is_none()
                     && p.file == q.file
                     && node == q.nodes()[piece.node]
                     && p.color == q.color
@@ -94,6 +112,7 @@ pub fn build(cfg: &Config, base: &Path) -> Result<Mesh, String> {
         }
     }
     Ok(Mesh {
+        terrains,
         pieces,
         vertices,
         rigs,
