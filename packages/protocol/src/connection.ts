@@ -26,6 +26,14 @@ const User = z
   .regex(/^[^\s\p{Cc}]+$/u, 'The user name cannot contain spaces.')
 const Group = z.string().trim().min(1).max(80)
 const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+/** Plain, single-line remote input. Secrets are never expanded into commands. */
+export const StartupCommand = z
+  .string()
+  .max(512)
+  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u)
+  .refine((value) => !/%(?:password|passphrase|private_?key)%|-----BEGIN [^-]*PRIVATE KEY-----/i.test(value))
+  .trim()
+  .min(1)
 /** A private key file on the local Mac. Its contents are read when connecting. */
 const KeyPath = z.string().min(1).max(1024)
 
@@ -50,6 +58,8 @@ export const Connection = z
     color: Color.optional(),
     /** A production server. It is marked on the tab, and on the phone it opens only after unlocking. */
     production: z.boolean(),
+    openSftpOnConnected: z.boolean().optional(),
+    startupCommand: StartupCommand.optional(),
     /** SSH connection to go through. */
     via: Id.optional(),
     keyPath: KeyPath.optional(),
@@ -76,6 +86,8 @@ export const ConnectionCreate = z
     group: Group.optional(),
     color: Color.optional(),
     production: z.boolean().default(false),
+    openSftpOnConnected: z.boolean().optional(),
+    startupCommand: StartupCommand.optional(),
     via: Id.optional(),
     keyPath: KeyPath.optional(),
     secrets: ConnectionSecrets.optional(),
@@ -97,6 +109,8 @@ export const ConnectionUpdate = z
     group: Group.nullable().optional(),
     color: Color.nullable().optional(),
     production: z.boolean().optional(),
+    openSftpOnConnected: z.boolean().optional(),
+    startupCommand: StartupCommand.nullable().optional(),
     via: Id.nullable().optional(),
     keyPath: KeyPath.nullable().optional(),
     secrets: z

@@ -98,6 +98,30 @@ const text = (s: Screen) =>
     .join('')
 
 describe('opening', () => {
+  test('startup options share one authenticated link and never run a command on shell creation', async () => {
+    const { mac, opened } = await setup()
+    const s = await sshd({ sftp: { dir: mkdtempSync(join(tmpdir(), 'sftp-start-')), plain: false } })
+    const c = await mac.create(s, { openSftpOnConnected: true, startupCommand: 'pwd', production: true })
+    expect(c).toMatchObject({ openSftpOnConnected: true, startupCommand: 'pwd' })
+    await opened(c.id)
+    const files = await mac.call(`/connections/${c.id}/files/open`, 'POST')
+    expect(files.body).toMatchObject({ state: 'files' })
+    expect(s.events.filter((e) => e === 'auth password')).toHaveLength(1)
+    expect(JSON.stringify(s.events)).not.toContain('pwd')
+    expect(JSON.stringify(await mac.list())).not.toContain(PASSWORD)
+  })
+
+  test('startup leaves a pasted key out of connection metadata and shell input', async () => {
+    const { mac, opened } = await setup()
+    const key = newKey()
+    const s = await sshd({ keys: [key] })
+    const c = await mac.create(s, { auth: 'key', secrets: { privateKey: key.private }, startupCommand: 'pwd' })
+    await opened(c.id)
+    const publicData = JSON.stringify([c, await mac.list(), s.events])
+    expect(publicData).not.toContain('PRIVATE KEY')
+    expect(publicData).not.toContain(key.private.split('\n')[1]!)
+    expect(s.events.join(' ')).not.toContain('pwd')
+  })
   test('confirms the SSH host key and exchanges text', async () => {
     const { t, mac } = await setup()
     const s = await sshd()

@@ -35,7 +35,7 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
   const [error, setError] = useState<string>()
   useReturnFocus()
   const put = (patch: Partial<ConnectionDraft>) => setDraft((x) => ({ ...x, ...patch }))
-  const text = (name: 'name' | 'host' | 'port' | 'user' | 'keyPath') => ({
+  const text = (name: 'name' | 'host' | 'port' | 'user' | 'keyPath' | 'startupCommand') => ({
     value: d[name],
     onChange: (value: string) => put({ [name]: value }),
     raw: true,
@@ -127,6 +127,15 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
           maxLength={80}
           placeholder={t('ssh.groupPlaceholder')}
         />
+        <label className="cn-check">
+          <input
+            type="checkbox"
+            checked={d.openSftpOnConnected}
+            onChange={(e) => put({ openSftpOnConnected: e.currentTarget.checked })}
+          />
+          <span>{t('ssh.alsoFiles')}</span>
+        </label>
+        <TextInput {...text('startupCommand')} label={t('ssh.startup')} hint={t('ssh.startupHint')} maxLength={512} />
         <Colors value={d.color} pick={(color) => put({ color })} />
         <label className="cn-check">
           <input
