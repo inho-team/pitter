@@ -1,3 +1,4 @@
+import { formatDateTime } from '@pitter/protocol'
 import { errorMessage } from '../api/api-failure.js'
 import { Select } from '../theme/pick.js'
 import {
@@ -343,7 +344,7 @@ function CleanupHistory({ id, client }: { id: string; client: PitterClient['sett
       live = false
     }
   }, [id, client, attempt])
-  const date = (n: number) => new Date(n).toLocaleString(lang)
+  const date = (n: number) => formatDateTime(n, lang)
   const outcomes = ['removed', 'archived', 'kept', 'failed'] as const
   return (
     <section className="prefs-group cleanup-history">

@@ -16,7 +16,7 @@ const connect = async (root: Locator, lang: 'ko' | 'en') => {
 }
 const unlock = async (page: Page) => {
   await page.getByRole('button', { name: 'Unlock to manage' }).tap()
-  const sheet = page.getByRole('dialog', { name: 'Remote admin lock' })
+  const sheet = page.getByRole('dialog', { name: 'Unlock remote management' })
   await sheet.getByLabel('PIN').fill('123456')
   await sheet.getByRole('button', { name: 'Unlock' }).tap()
   await expect(sheet).toHaveCount(0)

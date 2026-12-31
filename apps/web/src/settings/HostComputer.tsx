@@ -10,7 +10,17 @@ const supportsPolicies = (host: HostSummary, api: ComputerApi) => host.isLocal &
 
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 
-export function HostComputer({ host, local, api }: { host: HostSummary; local: boolean; api: ComputerApi }) {
+export function HostComputer({
+  compact,
+  host,
+  local,
+  api,
+}: {
+  compact?: boolean
+  host: HostSummary
+  local: boolean
+  api: ComputerApi
+}) {
   const { t } = useI18n()
   const canEnable = local && host.isLocal
   const [status, setStatus] = useState<Status>()
@@ -55,30 +65,38 @@ export function HostComputer({ host, local, api }: { host: HostSummary; local: b
       <label style={{ ...note, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)' }}>
         <input
           type="checkbox"
+          role={compact ? 'switch' : undefined}
           checked={status?.on ?? false}
           disabled={busy || (!!status && !status.on && !canEnable)}
           onChange={(e) => void toggle(e.target.checked)}
         />
         <span>{t('hostComputer.allow')}</span>
       </label>
-      <span style={note}>{t('hostComputer.meaning')}</span>
+      {!compact && <span style={note}>{t('hostComputer.meaning')}</span>}
       {!canEnable && !status?.on && <span style={note}>{t('hostComputer.localOnly')}</span>}
       {supportsPolicies(host, api) && <AppPolicies key={host.id} host={host.id} api={api} />}
-      {status?.on && status.missing?.length ? (
-        <span style={{ ...note, color: 'var(--redtext)' }}>
-          {t('hostComputer.missing', {
-            what: status.missing.map((m) => t(`hostComputer.${m}`)).join(', '),
-          })}
-        </span>
-      ) : null}
-      {status?.on && status.error && (
-        <span style={{ ...note, color: 'var(--redtext)' }}>{serverText(status.error)}</span>
-      )}
+      {status?.on && <ControlWarnings status={status} />}
       {error && (
         <span role="alert" style={{ ...note, color: 'var(--redtext)' }}>
           {error}
         </span>
       )}
     </div>
+  )
+}
+
+function ControlWarnings({ status }: { status: Status }) {
+  const { t } = useI18n()
+  return (
+    <>
+      {status.missing?.length ? (
+        <span style={{ ...note, color: 'var(--redtext)' }}>
+          {t('hostComputer.missing', {
+            what: status.missing.map((m) => t(`hostComputer.${m}`)).join(', '),
+          })}
+        </span>
+      ) : null}
+      {status.error && <span style={{ ...note, color: 'var(--redtext)' }}>{serverText(status.error)}</span>}
+    </>
   )
 }

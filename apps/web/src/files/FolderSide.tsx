@@ -174,6 +174,12 @@ export function FolderSide(p: Props) {
           )}
         </div>
       )}
+      <div className="rf-columns">
+        <span className="rf-kind" />
+        <span className="rf-name">{t('rf.name')}</span>
+        <span className="rf-size">{t('rf.size')}</span>
+        <span className="rf-when">{t('rf.modified')}</span>
+      </div>
       <div
         ref={list}
         className="rf-list"

@@ -42,6 +42,7 @@ export function ApprovalCard({
   }
   const pending = approval.state === 'pending'
   const selected = approval.options.find((o) => o.id === approval.selected)?.label ?? approval.selected
+  const changes = item.activity?.edits
   const details = () =>
     !collapsed && (
       <>
@@ -57,8 +58,14 @@ export function ApprovalCard({
         )}
         {requiredPath && (
           <p className="approval-context">
-            <strong>{t('agent.approvalPath')}:</strong> <code>{requiredPath}</code>
+            <strong>{t('agent.approvalPath')}:</strong> <code style={{ marginInlineStart: 4 }}>{requiredPath}</code>
           </p>
+        )}
+        {changes && changes.length > 0 && !changes.some((change) => change.partial) && (
+          <span className="approval-context mono">
+            +{changes.reduce((sum, change) => sum + change.added, 0)} −
+            {changes.reduce((sum, change) => sum + change.removed, 0)}
+          </span>
         )}
         {approval.detail && (
           <pre ref={detail} id={detailId} dir="auto" data-clamp={clamp || undefined}>
@@ -105,7 +112,10 @@ export function ApprovalCard({
                 disabled={disabled || submitted !== null}
                 aria-busy={submitted === o.id || undefined}
                 aria-describedby={approval.detail ? detailId : undefined}
-                data-primary={(i === 0 && /^(allow|allow_once|accept|approve|yes)$/i.test(o.intent)) || undefined}
+                data-destructive={o.destructive || undefined}
+                data-primary={
+                  (!o.destructive && i === 0 && /^(allow|allow_once|accept|approve|yes)$/i.test(o.intent)) || undefined
+                }
                 onClick={() => void choose(o.id)}
               >
                 {submitted === o.id && <Loader2 size={14} aria-hidden />} {o.label}

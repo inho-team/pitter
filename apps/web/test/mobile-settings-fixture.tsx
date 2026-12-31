@@ -15,6 +15,10 @@ export async function showSettings() {
     hostId: 'h1',
     engines: [{ engine: 'claude', status: 'ok', plan: 'max_5x', windows: [{ kind: 'session', usedPercent: 62 }] }],
   }
+  fake.usage.h2 = {
+    hostId: 'h2',
+    engines: [{ engine: 'codex', status: 'error', windows: [], error: 'GET usage failed: 401 Unauthorized' }],
+  }
   const onBack = vi.fn()
   const onLang = vi.fn()
   render(

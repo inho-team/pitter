@@ -32,6 +32,7 @@ const names = new Map(
 export function CodeBlock({ children, blockId }: { children?: ReactNode; blockId: string | undefined }) {
   const { t } = useI18n()
   const pre = useRef<HTMLPreElement>(null)
+  const [overflow, setOverflow] = useState(false)
   const choices = useContext(TranscriptContext)?.wrappedCode
   const [wrapped, setWrapped] = useState(() => !!blockId && !!choices?.has(blockId))
   const [state, setState] = useState<'copyBlock' | 'copied' | 'copyFailed'>('copyBlock')
@@ -47,6 +48,16 @@ export function CodeBlock({ children, blockId }: { children?: ReactNode; blockId
     const timer = window.setTimeout(() => setState('copyBlock'), 1500)
     return () => window.clearTimeout(timer)
   }, [state])
+
+  useEffect(() => {
+    const node = pre.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const measure = () => setOverflow(!wrapped && node.scrollWidth > node.clientWidth + 1)
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    measure()
+    return () => observer.disconnect()
+  }, [wrapped, text])
 
   const copy = async () => {
     try {
@@ -75,6 +86,11 @@ export function CodeBlock({ children, blockId }: { children?: ReactNode; blockId
           <Icon size={14} />
         </button>
       </div>
+      {overflow && (
+        <div className="ui-hint" style={{ padding: '4px 12px' }}>
+          {t('agent.code.scroll')}
+        </div>
+      )}
       <pre
         ref={pre}
         tabIndex={wrapped ? undefined : 0}
