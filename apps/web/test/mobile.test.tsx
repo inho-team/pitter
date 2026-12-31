@@ -85,6 +85,14 @@ test('session screen tab strip switches tabs', async () => {
   const tabs = screen.getAllByRole('tab')
   expect(tabs).toHaveLength(2)
   expect(tabs[1]!.getAttribute('aria-selected')).toBe('true')
+  const more = screen.getByRole('button', { name: 'More' })
+  fireEvent.click(more)
+  expect(screen.getByRole('menuitem', { name: 'Close session' })).toBeTruthy()
+  expect(screen.getByRole('menuitem', { name: 'Close tab' })).toBeTruthy()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(store.get().tabs).toHaveLength(2)
+  expect(onBack).not.toHaveBeenCalled()
   // The subtitle is device / worktree.
   expect(screen.getByText('MacBook / main')).toBeTruthy()
   fireEvent.click(tabs[0]!)
@@ -242,13 +250,18 @@ test('changes screen does not commit over an unresolved conflict', async () => {
 test('mobile settings: usage cards and connected hosts', async () => {
   await showSettings()
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Connected AI' }))
+  fireEvent.click(screen.getByText('MacBook'))
   expect(screen.getByRole('region', { name: 'MacBook' }).textContent).toContain('Claude Code')
   expect(screen.getByText('62%')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   expect(screen.getByText('1 connected')).toBeTruthy()
 })
 
 test('mobile settings: attention and usage alerts', async () => {
   const { fake } = await showSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
   fireEvent.click(
     screen.getByLabelText(
       'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
@@ -261,9 +274,11 @@ test('mobile settings: attention and usage alerts', async () => {
 
 test('mobile settings: language and back', async () => {
   const { onLang, onBack } = await showSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   fireEvent.click(screen.getByRole('button', { name: '한국어' }))
   await flush()
   expect(onLang).toHaveBeenCalledWith('ko')
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(onBack).toHaveBeenCalled()
 })
@@ -291,6 +306,7 @@ test('mobile settings: screen viewing shows only the state, without a button', a
     </I18nProvider>,
   )
   await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   const region = screen.getByRole('region', { name: 'Mac mini · Screen viewing' })
   expect(region.textContent).toContain('Screen viewing · on')
   expect(region.textContent).toContain('Accessibility')
@@ -333,6 +349,7 @@ test('mobile settings: phone notifications turn on, send a test and turn off', a
       </SettingsProvider>
     </I18nProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
   await flush()
   fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
   await flush()
@@ -376,6 +393,7 @@ test('mobile settings: iPhone browser tab asks to add krill to the Home Screen',
       </SettingsProvider>
     </I18nProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
   await flush()
   expect(screen.getByText('Add Pitter to the Home Screen first')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
@@ -415,6 +433,7 @@ test('mobile settings: the daemon screen status row shows even without orca, and
     </I18nProvider>,
   )
   await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   const region = screen.getByRole('region', { name: 'Mac mini · Screen viewing' })
   expect(region.textContent).not.toContain('· on')
   expect(region.textContent).toContain('not reachable')
@@ -438,6 +457,7 @@ test('the phone saves the first visibility edit, reorders the list and restores 
     </I18nProvider>,
   )
   await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Start agent menu' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'extra' }))
   await flush()
   expect(fake.settingsCalls.at(-1)).toEqual({

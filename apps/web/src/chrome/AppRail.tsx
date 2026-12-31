@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { toolLabels, type RailTool } from './rail-tools.js'
 import { useState, useRef, useEffect } from 'react'
 import type { ReactNode } from 'react'
@@ -142,16 +143,41 @@ function RailButton(p: {
   onClick(): void
   children: ReactNode
 }) {
+  const [anchor, setAnchor] = useState<DOMRect>()
   return (
     <button
       className="rail-button"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') setAnchor(e.currentTarget.getBoundingClientRect())
+      }}
+      onPointerLeave={() => setAnchor(undefined)}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) setAnchor(e.currentTarget.getBoundingClientRect())
+      }}
+      onBlur={() => setAnchor(undefined)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setAnchor(undefined)
+      }}
       data-screen={p.screen}
       aria-label={p.accessibleName ?? p.label}
-      title={p.label}
-      onClick={p.onClick}
+      onClick={() => {
+        setAnchor(undefined)
+        p.onClick()
+      }}
       {...(p.on === undefined ? {} : { 'aria-pressed': p.on })}
     >
       {p.children}
+      {anchor &&
+        createPortal(
+          <span
+            className="kr rail-tip"
+            role="tooltip"
+            style={{ top: anchor.top + anchor.height / 2, left: anchor.right + 8 }}
+          >
+            {p.label}
+          </span>,
+          document.body,
+        )}
     </button>
   )
 }

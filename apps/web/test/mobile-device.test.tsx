@@ -72,7 +72,7 @@ test('new tab sheet lists devices of worktree host', async () => {
     </I18nProvider>,
   )
   expect(screen.queryByText('Attach to a running agent')).toBeNull()
-  fireEvent.click(screen.getByRole('menuitem', { name: /New simulator/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Simulator/ }))
   expect(onSimulator).toHaveBeenCalled()
   unmount()
 

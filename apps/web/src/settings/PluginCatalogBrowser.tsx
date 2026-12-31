@@ -1,3 +1,4 @@
+import { formatDateTime } from '@pitter/protocol'
 import { Select } from '../theme/pick.js'
 import type { PluginListing } from '@pitter/core-runtime/plugin-catalog'
 import type { PluginPage } from '@pitter/protocol'
@@ -50,7 +51,9 @@ export function PluginCatalogBrowser({
     <details className="ui-more plugin-browse" data-setting="pluginBrowse">
       <summary>{t('settings.pluginBrowse')}</summary>
       {catalog.fetchedAt != null && (
-        <small>{t('settings.pluginFetched', { time: new Date(catalog.fetchedAt).toLocaleString(lang) })}</small>
+        <small>
+          {t('settings.pluginFetched', { time: formatDateTime(new Date(catalog.fetchedAt).getTime(), lang) })}
+        </small>
       )}
       <div className="cleanup-actions">{refresh}</div>
       <small>{t('settings.pluginPreviewHint')}</small>

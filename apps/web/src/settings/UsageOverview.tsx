@@ -66,56 +66,67 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
     <div className="usage-card">
       <strong>{t('usage.dashboard')}</strong>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        {(['ready', 'near', 'spent', 'unknown'] as const).map((k, i) => (
-          <span key={k} style={{ color: ['var(--green)', 'var(--hash)', 'var(--muted)', 'var(--muted)'][i] }}>
-            {t(`usage.${k}`)} {groups.filter((v) => v === k).length}
-          </span>
-        ))}
+        {(['ready', 'near', 'spent', 'unknown'] as const).map(
+          (k, i) =>
+            groups.includes(k) && (
+              <span
+                key={k}
+                title={k === 'unknown' ? t('usage.unknownHint') : undefined}
+                style={{ color: ['var(--green)', 'var(--hash)', 'var(--redtext)', 'var(--muted)'][i] }}
+              >
+                {t(`usage.${k}`)} {groups.filter((v) => v === k).length}
+              </span>
+            ),
+        )}
       </div>
-      {periods.map((k) => (
-        <div key={k}>
-          {t(`usage.${k}`)} ·{' '}
-          {usd(t, totalUsageCost(all.map((s) => s?.[k] ?? { usd: null, partial: true, inferred: false })))}
-        </div>
-      ))}
-      <small>{t('usage.costHint')}</small>
-      {hosts.map((h) => (
-        <details key={h.id} className="ui-more">
-          <summary>
-            {h.name} · {t('usage.byTask')}
-          </summary>
-          {!rows[h.id]?.length && (rows[h.id] ? '—' : t('usage.loading'))}
-          {rows[h.id]?.map((s) => (
-            <div key={s.provider} style={{ marginTop: 12, overflowWrap: 'anywhere' }}>
-              <b>{s.provider}</b> · {periods.map((k) => t(`usage.${k}`) + ' ' + usd(t, s[k])).join(' · ')}
-              {!!s.recent.length && (
-                <table style={{ width: '100%', textAlign: 'left', fontSize: 12 }}>
-                  <thead>
-                    <tr>
-                      <th>{t('usage.job')}</th>
-                      <th>{t('usage.countTokens')}</th>
-                      <th>USD</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {s.recent.map((r, i) => (
-                      <tr key={i}>
-                        <td>
-                          {r.label}
-                          <br />
-                          <small>{formatDateTime(Date.parse(r.at), lang)}</small>
-                        </td>
-                        <td>{r.tokens.toLocaleString()}</td>
-                        <td>{usd(t, r.cost)}</td>
+      {groups.includes('unknown') && <small>{t('usage.unknownHint')}</small>}
+      {periods
+        .filter((k) => all.some((row) => row?.[k].usd != null))
+        .map((k) => (
+          <div key={k}>
+            {t(`usage.${k}`)} ·{' '}
+            {usd(t, totalUsageCost(all.map((s) => s?.[k] ?? { usd: null, partial: true, inferred: false })))}
+          </div>
+        ))}
+      {all.some(Boolean) && <small>{t('usage.costHint')}</small>}
+      {hosts
+        .filter((h) => rows[h.id]?.length)
+        .map((h) => (
+          <details key={h.id} className="ui-more">
+            <summary>
+              {h.name} · {t('usage.byTask')}
+            </summary>
+            {rows[h.id]?.map((s) => (
+              <div key={s.provider} style={{ marginTop: 12, overflowWrap: 'anywhere' }}>
+                <b>{s.provider}</b> · {periods.map((k) => t(`usage.${k}`) + ' ' + usd(t, s[k])).join(' · ')}
+                {!!s.recent.length && (
+                  <table style={{ width: '100%', textAlign: 'left', fontSize: 12 }}>
+                    <thead>
+                      <tr>
+                        <th>{t('usage.job')}</th>
+                        <th>{t('usage.countTokens')}</th>
+                        <th>USD</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          ))}
-        </details>
-      ))}
+                    </thead>
+                    <tbody>
+                      {s.recent.map((r, i) => (
+                        <tr key={i}>
+                          <td>
+                            {r.label}
+                            <br />
+                            <small>{formatDateTime(Date.parse(r.at), lang)}</small>
+                          </td>
+                          <td>{r.tokens.toLocaleString()}</td>
+                          <td>{usd(t, r.cost)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            ))}
+          </details>
+        ))}
     </div>
   )
 }

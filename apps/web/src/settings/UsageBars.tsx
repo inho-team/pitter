@@ -1,6 +1,6 @@
 import { formatDateTime, usageEngines, type EngineUsage, type UsageWindow } from '@pitter/protocol'
 import { EngineMark } from '../agent/EngineMark.js'
-import { useI18n, serverText } from '../i18n/index.js'
+import { useI18n } from '../i18n/index.js'
 import { barColor, clampPercent } from './appearance.js'
 import { planText, resetText } from './usage-text.js'
 import { useNow } from './useNow.js'
@@ -62,11 +62,12 @@ export function EngineHead({ e, size, steady }: { e: EngineUsage; size: number; 
               color: 'var(--muted)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              whiteSpace: e.error ? 'normal' : 'nowrap',
             }}
-            title={serverText(e.error)}
           >
-            {e.plan ? planText(e.plan) : serverText(e.error)}
+            {e.error
+              ? t(/401|unauthorized/i.test(e.error) ? 'usage.signInAgain' : 'usage.loadFailed')
+              : e.plan && planText(e.plan)}
           </span>
         )}
       </div>
@@ -81,19 +82,25 @@ export function usageSlots(windows: UsageWindow[]): [UsageWindow | undefined, Us
   return [long, of('session') ?? (long?.kind === 'weekly' ? of('monthly') : undefined)]
 }
 
+function staleUsage(e: EngineUsage, now: number) {
+  return e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000
+}
+
 /** The engine card in settings. Space is reserved even without a plan or limits, so the cards match in height and bars. */
-export function UsageCard({ e }: { e: EngineUsage }) {
+export function UsageCard({ e, compact = false }: { e: EngineUsage; compact?: boolean }) {
   const { t, lang } = useI18n()
   const now = useNow(30000)
-  const stale = e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000
+  const stale = staleUsage(e, now)
   const slots = e.windows.length > 2 ? e.windows : usageSlots(e.windows)
   return (
     <div className="usage-card">
-      <EngineHead e={e} size={36} steady />
-      <small>
-        {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : !stale && '—'}{' '}
-        {stale && t('usage.stale')} {e.status === 'error' && t('usage.readError')}
-      </small>
+      <EngineHead e={e} size={36} steady={!compact} />
+      {(!compact || !!e.updatedAt) && (
+        <small>
+          {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : null}{' '}
+          {!compact && stale && t('usage.stale')} {!compact && e.status === 'error' && t('usage.readError')}
+        </small>
+      )}
       <div className="usage-slots">
         {slots.some(Boolean) ? (
           slots.map((w, i) =>
@@ -103,7 +110,7 @@ export function UsageCard({ e }: { e: EngineUsage }) {
                 <small>
                   {!stale && w.forecastAt && w.forecastAt > now
                     ? t('usage.forecast') + ' ' + formatDateTime(w.forecastAt, lang)
-                    : t('usage.samples')}
+                    : !compact && t('usage.samples')}
                 </small>
               </div>
             ) : (
@@ -121,14 +128,20 @@ export function UsageCard({ e }: { e: EngineUsage }) {
   )
 }
 
-export function DeviceCards({ engines }: { engines: EngineUsage[] }) {
+export function DeviceCards({ engines, compact = false }: { engines: EngineUsage[]; compact?: boolean }) {
+  const now = useNow(30000)
   const { t } = useI18n()
+  if (compact && !engines.length) return <p className="mobile-shared-hint">{t('usage.none')}</p>
   return (
     <>
+      {compact && engines.some((e) => e.status === 'ok' && staleUsage(e, now)) && (
+        <p className="mobile-shared-hint">{t('usage.stale')}</p>
+      )}
       {usageEngines.map((engine) => {
         const row = engines.find((e) => e.engine === engine)
+        if (!row && compact) return null
         return row ? (
-          <UsageCard key={engine} e={row} />
+          <UsageCard key={engine} e={row} compact={compact} />
         ) : (
           <div className="usage-card" key={engine}>
             {t(`engine.${engine}`)} · {t('usage.none')}

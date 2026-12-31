@@ -1,3 +1,6 @@
+import { Select } from '../theme/pick.js'
+import { CloseIcon } from '../theme/icons.js'
+import { IconButton } from './parts.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
@@ -71,7 +74,10 @@ export function TicketSheet(p: {
       onClose={p.onClose}
       zIndex={layers.dialog}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '0 8px' }}>
+      <div className="phone-ticket" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '0 8px' }}>
+        <IconButton label={t('add.close')} onClick={p.onClose} style={{ position: 'absolute', right: 10, top: 6 }}>
+          <CloseIcon size={17} />
+        </IconButton>
         {p.gone && <p style={{ margin: 0, fontSize: 14, color: 'var(--redtext)' }}>{t('ticket.gone')}</p>}
         {row(
           t('ticket.title'),
@@ -85,6 +91,7 @@ export function TicketSheet(p: {
         {row(
           t('ticket.body'),
           <textarea
+            placeholder={t('ticket.bodyHint')}
             maxLength={8000}
             rows={4}
             value={d.body}
@@ -113,7 +120,7 @@ export function TicketSheet(p: {
                 onClick={() => update({ status: s })}
                 style={{
                   flex: 1,
-                  height: 38,
+                  minHeight: 44,
                   borderRadius: 8,
                   fontSize: 13,
                   background: d.status === s ? 'var(--active)' : 'transparent',
@@ -125,7 +132,7 @@ export function TicketSheet(p: {
             ))}
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
           {row(
             t('ticket.tag'),
             <input
@@ -137,18 +144,16 @@ export function TicketSheet(p: {
           )}
           {row(
             t('ticket.assignee'),
-            <select
+            <Select
+              large
+              aria-label={t('ticket.assignee')}
               value={d.assigneeId ?? ''}
-              onChange={(e) => update({ assigneeId: e.target.value || null })}
-              className="ui-input touch"
-            >
-              <option value="">{t('ticket.unassigned')}</option>
-              {p.members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>,
+              onChange={(id) => update({ assigneeId: id || null })}
+              options={[
+                { value: '', label: t('ticket.unassigned') },
+                ...p.members.map((m) => ({ value: m.id, label: m.name })),
+              ]}
+            />,
           )}
         </div>
         <TicketLinks ticket={p.ticket} />
@@ -189,7 +194,7 @@ export function TicketSheet(p: {
         {p.ticket && (
           <button
             onClick={() => (confirm ? run(p.onDelete, p.onClose) : setConfirm(true))}
-            style={{ height: 40, fontSize: 14, color: 'var(--redtext)' }}
+            style={{ minHeight: 44, fontSize: 14, color: 'var(--redtext)' }}
           >
             {confirm ? t('ticket.deleteConfirm', { key: ticketKey(p.ticket) }) : t('ticket.delete')}
           </button>

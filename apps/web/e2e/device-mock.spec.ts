@@ -10,7 +10,7 @@ const inputs = (page: Page) =>
 test('pick a simulator, draw fake frames and fit the device in the pane', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'New tab', exact: true }).click()
-  await page.getByRole('menuitem', { name: /New simulator/ }).click()
+  await page.getByRole('menuitem', { name: /^Simulator/ }).click()
   const picker = page.getByRole('dialog', { name: 'Choose a device' })
   await expect(picker.getByRole('group', { name: 'iOS' })).toContainText('Booted')
   await picker.getByRole('button', { name: /iPhone 17 Pro/ }).click()
@@ -55,7 +55,7 @@ test('pick a simulator, draw fake frames and fit the device in the pane', async 
 test('a slow screen keeps drawing new frames and sending input', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'New tab', exact: true }).click()
-  await page.getByRole('menuitem', { name: /New simulator/ }).click()
+  await page.getByRole('menuitem', { name: /^Simulator/ }).click()
   await page
     .getByRole('dialog', { name: 'Choose a device' })
     .getByRole('button', { name: /iPhone 17 Pro/ })
@@ -100,7 +100,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Spaces' }).click()
     await page.getByRole('button', { name: /zsh · st/ }).click()
     await page.getByRole('button', { name: 'New tab' }).click()
-    await page.getByRole('menuitem', { name: /New simulator/ }).click()
+    await page.getByRole('menuitem', { name: /^Simulator/ }).click()
     const sheet = page.getByRole('dialog', { name: 'Choose a device' })
     await sheet.getByRole('menuitem', { name: /iPhone 17 Pro/ }).click()
     const pane = page.locator('[data-device-pane]')
@@ -159,7 +159,7 @@ test('switches between default device, last device and asking each time, and sho
     await expect(d).toBeHidden()
   }
   const menu = () => page.getByRole('button', { name: '새 탭', exact: true }).click()
-  const start = page.getByRole('menuitem', { name: /새 시뮬레이터/ })
+  const start = page.getByRole('menuitem', { name: /^시뮬레이터/ })
   const picker = page.getByRole('dialog', { name: '기기 고르기' })
   const mode = select(d, '새 탭을 열 때')
   const fixed = select(d, '기본 기기')

@@ -382,7 +382,7 @@ export const workspace = {
   'tabs.openInTerminal': 'Open in terminal',
   'tabs.closeSession': 'Close session',
   'menu.noAgents': 'No agents on this device',
-  'menu.simulator': 'New simulator',
+  'menu.simulator': 'Simulator',
   'menu.screen': 'Screen · {name}',
   'menu.scenes': '3D scenes',
   'menu.logs': 'Logs',

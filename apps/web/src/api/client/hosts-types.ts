@@ -129,6 +129,7 @@ export interface HostsClient {
   }
   send(message: ClientMessage): void
   onMessage(listener: (message: ServerMessage) => void): () => void
+  retryConnection?(): void
   onDisconnect?(cb: () => void): () => void
   /** When the server WebSocket drops and reopens (the server's new session has no attached terminals). */
   onReconnect(cb: () => void): () => void

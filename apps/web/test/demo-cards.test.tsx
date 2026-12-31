@@ -29,6 +29,9 @@ test('the deletion warning and scope are visible before approval', () => {
   const view = card('sensitive')
   expect(view.getByText(/cannot be recovered/)).toBeTruthy()
   expect(view.getByText('drafts/archive')).toBeTruthy()
+  const remove = view.getByRole('button', { name: 'Delete permanently' })
+  expect(remove.hasAttribute('data-destructive')).toBe(true)
+  expect(remove.hasAttribute('data-primary')).toBe(false)
   expect(view.getByRole('button', { name: 'Decline' })).toBeTruthy()
 })
 
@@ -38,4 +41,9 @@ test('low memory asks before stopping the task instead of reading like a reply',
   expect(warning.textContent).toContain('15.6 of 16 GB is in use.')
   expect(view.getByRole('button', { name: 'Stop and free 2 GB' })).toBeTruthy()
   expect(view.getByRole('button', { name: 'Keep checking' })).toBeTruthy()
+})
+
+test('the guide approval summarizes only the edits being proposed', () => {
+  const view = card('approval')
+  expect(view.getByText('+2 −2')).toBeTruthy()
 })

@@ -78,8 +78,8 @@ export function SettingsNav({
       <div className="settings-links">
         {!results.length && <p role="status">{t('settings.empty')}</p>}
         {results.map(({ name, rows }) => (
-          <div key={name}>
-            <div className="settings-group">{t(`settings.${name}`)}</div>
+          <details key={name + (q ? '-search' : '')} open className="settings-cluster">
+            <summary className="settings-group">{t(`settings.${name}`)}</summary>
             {rows.map(({ id, match, target }) => {
               const Icon = pages[id].icon
               const title = t(`settings.${id}`)
@@ -97,7 +97,7 @@ export function SettingsNav({
                 </button>
               )
             })}
-          </div>
+          </details>
         ))}
       </div>
     </>
@@ -129,7 +129,7 @@ function useSearchInput() {
   return input
 }
 
-const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
+export const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
 function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
   if (
     id === 'dictation' &&
@@ -162,12 +162,13 @@ function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate,
   if (id === 'ai' && ['claude', 'codex', 'antigravity', 'agy'].some((s) => s.includes(q))) return title
 }
 
-function searchSettings(
+export function searchSettings(
   local: boolean,
   settings: ReturnType<typeof usePitterSettings>['settings'],
   q: string,
   t: Translate,
   other: Translate,
+  phone = false,
 ) {
   function available(id: SettingsSection, key: string) {
     if (id === 'desktop') {
@@ -283,6 +284,7 @@ function searchSettings(
         if (id === 'dev' && (!import.meta.env.DEV || !local)) return []
         if (
           !local &&
+          !(phone && id === 'launch') &&
           (name === 'tools' ||
             [
               'mobileAccess',

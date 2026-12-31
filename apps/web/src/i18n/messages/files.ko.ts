@@ -138,6 +138,8 @@ export const files = {
   'rf.create': '만들기',
   'rf.rename': '이름 바꾸기',
   'rf.renameDo': '바꾸기',
+  'rf.size': '크기',
+  'rf.modified': '수정일',
   'rf.name': '이름',
   'rf.badName': '이름에 /를 넣거나 .과 ..만 쓸 수 없어요.',
   'rf.mode': '권한 바꾸기',

@@ -145,3 +145,82 @@ test('workspace names and selection survive reload and removal preserves the fol
   await left.getByRole('button', { name: 'Register workspace' }).click()
   await expect(folder).toHaveValue(original)
 })
+
+for (const [width, height, theme] of [
+  [1280, 800, 'Light'],
+  [1440, 900, 'Dark'],
+] as const) {
+  test('rail labels and settings footer at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/?mock=1&lang=en')
+    const buttons = page.locator('.rail-button')
+    await expect(buttons.first()).toBeVisible()
+    for (const button of await buttons.all()) {
+      await button.hover()
+      await expect(page.locator('.rail-tip')).toBeVisible()
+    }
+    await buttons.first().click()
+    await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true')
+    const panel = page.locator('.activity-panel')
+    await expect(panel).toBeVisible()
+    await expect(panel).not.toContainText(/\d{4,}d/)
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
+    await dialog.getByRole('button', { name: theme, exact: true }).click()
+    const links = dialog.locator('.settings-links')
+    const last = links.getByRole('button').last()
+    await last.focus()
+    await expect(last).toBeInViewport({ ratio: 1 })
+    const footer = dialog.locator('nav > span.mono')
+    await expect(footer).toContainText('background app connected')
+    expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual(
+      (await footer.boundingBox())!.y,
+    )
+    await last.click()
+    await expect(last).toHaveAttribute('aria-current', 'page')
+  })
+}
+
+for (const theme of ['다크', '라이트']) {
+  test('all Korean settings pages fit in ' + theme, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/?mock=1&lang=ko')
+    await page.getByRole('button', { name: '설정', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: '설정' })
+    await dialog.getByRole('button', { name: theme, exact: true }).click()
+    const nav = dialog.locator('.settings-links')
+    const links = nav.getByRole('button')
+    await expect(links).toHaveCount(38)
+    const remote = nav.getByRole('button', { name: '기기 · 원격', exact: true })
+    await remote.focus()
+    await expect(remote).toBeInViewport({ ratio: 1 })
+    const body = dialog.locator(':scope > section > div').last()
+    for (const button of await links.all()) {
+      const title = await button.innerText()
+      await button.click()
+      await expect(dialog.locator('.ui-dialog-title')).toHaveText(title)
+      expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth), title).toBeLessThanOrEqual(1)
+    }
+    const group = nav.locator('summary').first()
+    await group.click()
+    await expect(nav.getByRole('button', { name: '일반', exact: true })).toHaveCount(0)
+    await dialog.locator('.settings-search input').fill('일반')
+    await expect(nav.getByRole('button', { name: '일반', exact: true })).toBeVisible()
+  })
+}
+
+test('keyboard selection reaches the bottom of Quick Move on a short display', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/?mock=1&lang=ko')
+  await page.getByRole('button', { name: '빠른 이동', exact: true }).click()
+  const box = page.getByRole('dialog', { name: '빠른 이동' })
+  await expect(box).toBeInViewport({ ratio: 1 })
+  const input = box.getByRole('combobox')
+  await input.press('ArrowUp')
+  const last = box.getByRole('option').last()
+  await expect(last).toHaveAttribute('aria-selected', 'true')
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await input.press('Escape')
+  await expect(box).toBeHidden()
+})

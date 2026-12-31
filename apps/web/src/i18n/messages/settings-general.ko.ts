@@ -95,7 +95,7 @@ export const settingsGeneral = {
   'settings.emulatorScope':
     '이 컴퓨터에서 여는 새 에뮬레이터 탭에 적용해요. 데스크톱에서는 로컬 컴퓨터를 사용하고 폰에서는 선택한 워크트리의 컴퓨터를 사용해요.',
   'settings.emulatorEnable': '모바일 에뮬레이터 사용',
-  'settings.emulatorHint': '끄면 새 시뮬레이터 메뉴와 단축키를 사용할 수 없어요. 열린 탭은 유지해요.',
+  'settings.emulatorHint': '끄면 시뮬레이터 메뉴와 단축키를 사용할 수 없어요. 열린 탭은 유지해요.',
   'settings.emulatorMode': '새 탭을 열 때',
   'settings.emulatorLast': '마지막으로 사용한 기기',
   'settings.emulatorAsk': '매번 선택',

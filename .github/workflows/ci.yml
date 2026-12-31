@@ -20,8 +20,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
-  # Scans every commit reachable from this one for API keys, tokens, and private keys (.gitleaks.toml).
+  # Keep full history so a multi-commit PR includes intermediate commits, even after a revert.
   secrets:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -38,9 +40,14 @@ jobs:
           echo "$SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
 
-      - run: '"$RUNNER_TEMP/gitleaks" git . --log-opts=HEAD --redact --no-banner -v'
+      - name: Scan commits for secrets
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && 'HEAD^1..HEAD' || 'HEAD' }}
+        run: '"$RUNNER_TEMP/gitleaks" git . --log-opts="$RANGE" --redact --no-banner -v'
 
   cargo-audit:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -74,6 +81,8 @@ jobs:
           "$RUNNER_TEMP/cargo-audit" audit --no-fetch --deny warnings
 
   check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -102,13 +111,36 @@ jobs:
             pnpm api:schema --check "$RUNNER_TEMP/previous-release.json"
           fi
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.rust != 'false'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: engine
 
       - name: Test repository guards and documentation
         run: node --test "scripts/*.test.mjs" "docs/**/*.test.mjs"
-      - run: pnpm check:static
+      # A clean main checkout seeds the default-branch cache. Only PRs restore it.
+      - if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/*/*.tsbuildinfo
+            packages/*/*.tsbuildinfo
+          key: types-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'apps/*/tsconfig*.json', 'packages/*/tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: types-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'apps/*/tsconfig*.json', 'packages/*/tsconfig*.json') }}-
+      - if: github.event_name == 'pull_request'
+        run: |
+          pnpm -r typecheck
+          pnpm lint
+          node scripts/ci-paths.mjs format
+      - if: github.event_name != 'pull_request'
+        run: pnpm check:static
+      - if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/*/*.tsbuildinfo
+            packages/*/*.tsbuildinfo
+          key: types-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'apps/*/tsconfig*.json', 'packages/*/tsconfig*.json') }}-${{ github.sha }}
       # The connection tests start the system SFTP server. The folder removal tests look for open files with lsof.
       - name: Prepare lsof and the SFTP server
         run: |
@@ -120,12 +152,19 @@ jobs:
           fi
       # The desktop tests open Electron windows and run in the mac job. An exclusion also selects the root
       # package, whose test script only looks for uncommitted changes.
-      - run: pnpm -r --filter '!@pitter/desktop' --filter '!pitter' test
+      - name: Test affected packages on PRs and all Linux packages otherwise
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            node scripts/test-affected.mjs --pr
+          else
+            pnpm -r --filter '!@pitter/desktop' --filter '!pitter' test
+          fi
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
           VITEST_MAX_WORKERS: '2'
           npm_config_workspace_concurrency: '2'
-      - run: pnpm check:engine
+      - if: needs.changes.outputs.rust != 'false'
+        run: pnpm check:engine
 
   mac:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -321,6 +360,8 @@ jobs:
           retention-days: 14
 
   smoke:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -355,3 +396,20 @@ jobs:
           name: smoke-failures
           path: apps/web/test-results/
           retention-days: 5
+
+  # A workflow-level paths filter would leave the required smoke check pending.
+  # Missing outputs (including a failed diff) default to running all four jobs.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.paths.outputs.docs }}
+      rust: ${{ steps.paths.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: paths
+        run: node scripts/ci-paths.mjs >> "$GITHUB_OUTPUT"

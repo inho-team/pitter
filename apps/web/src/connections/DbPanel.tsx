@@ -60,6 +60,7 @@ export function DbPanel({ store, onOpened, onMenu }: Props) {
               {c.production && <span className="cn-prod">{t('ssh.productionShort')}</span>}
             </span>
             <span className="cn-sub">
+              <span aria-hidden="true">{t(`ssh.state.${state}`)} · </span>
               {c.database} · {c.user}@{c.host}:{c.port}
             </span>
           </span>

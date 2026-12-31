@@ -5,6 +5,7 @@ import {
   quickPromptFits,
   type AgentItem,
 } from '@pitter/protocol'
+import { Forward } from 'lucide-react'
 import { useState, useEffect, useMemo, useLayoutEffect, useRef } from 'react'
 import { usePitter, type AgentView, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -83,6 +84,7 @@ function HandoffButton(p: Props) {
             } else setDraft(p.items)
           }}
         >
+          <Forward className="draft-icon" size={17} aria-hidden="true" />
           <span className="draft-full">{t('handoff.menu')}</span>
           <span className="draft-short">{t('handoff.short')}</span>
         </button>
