@@ -53,6 +53,32 @@ In [52390608719, attempt 2](https://github.com/inho-team/pitter/actions/runs/523
 
 Desktop tests run serially without retries. CI prints per-test timing through Vitest's slow-test threshold. The picker waits for the correct page, mouse handling and debugger attachment, and title-bar measurements wait for the controls. These conditions address setup races. The original missing image and phone field have no confirmed single cause. Track the next seven days of both desktop jobs for timeout errors and record the first failed step before rerunning.
 
+### Electron follow-up, December 30–31, 2026
+
+Six of seven manual workflows on main passed the macOS desktop suite on the first attempt. The seventh failed an assertion and passed on the second attempt. None of the eight macOS jobs reported a desktop timeout. All six distinct revisions ran serially with zero test retries.
+
+The table covers manual starts from December 30 at 08:33 UTC through December 31 at 06:38 UTC. The last two columns show whole-file durations in seconds on the successful attempt.
+
+| macOS job | Revision | Desktop result | Phone browser | Scene UI |
+| --- | --- | --- | ---: | ---: |
+| [163138954958](https://github.com/inho-team/pitter/actions/runs/52712801174/job/163138954958) | `ee093cd29` | 553 passed | 13.75 | 50.67 |
+| [163179661264](https://github.com/inho-team/pitter/actions/runs/52724906050/job/163179661264) | `4b2843966` | 553 passed | 12.66 | 57.93 |
+| [163272804748](https://github.com/inho-team/pitter/actions/runs/52752525130/job/163272804748) | `4b2843966` | 553 passed | 10.07 | 40.55 |
+| [163613487155](https://github.com/inho-team/pitter/actions/runs/52852525375/job/163613487155) | `0780396e4` | 556 passed | 14.18 | 49.43 |
+| [163714943235](https://github.com/inho-team/pitter/actions/runs/52882658972/job/163714943235) | `c593be20e` | 579 passed | 12.50 | 47.82 |
+| [163778973981](https://github.com/inho-team/pitter/actions/runs/52899971378/job/163778973981) | `dcac00a9c` | 593 passed on attempt 2 | 16.56 | 45.15 |
+| [163828822059](https://github.com/inho-team/pitter/actions/runs/52917305792/job/163828822059) | `9ac23a042` | 593 passed | 13.95 | 57.07 |
+
+Each job skipped two tests. On [the failed first attempt](https://github.com/inho-team/pitter/actions/runs/52899971378/job/163772105722), 592 passed. In `browser-login.test.ts`, a page used while the key opened late restored the cookie but lacked the saved local value after restart. The second attempt cannot establish why.
+
+Earlier failures relevant to [#615](https://github.com/inho-team/pitter/issues/615) occurred outside this sample.
+
+- The picker waited 30 seconds for a note card in [one run](https://github.com/inho-team/pitter/actions/runs/52470545005/job/162320889332) and [again](https://github.com/inho-team/pitter/actions/runs/52512773104/job/162462432684). A permanent wheel listener could signal readiness before the picker attached. [#790](https://github.com/inho-team/pitter/pull/790) waits for the picker’s mouse and keyboard listeners and fixes the event timestamps in the wheel zoom test.
+- The [phone scroll assertion](https://github.com/inho-team/pitter/actions/runs/52612381857/job/162805693035) saw no movement. [#843](https://github.com/inho-team/pitter/pull/843) waits for touch delivery and scrolling before release. The [second attempt](https://github.com/inho-team/pitter/actions/runs/52612381857/job/162822887219) failed in the extension suite, including a 30-second context-menu click timeout.
+- The [broken scene test](https://github.com/inho-team/pitter/actions/runs/52676102003/job/163018660945) waited 20 seconds for an alert. [#877](https://github.com/inho-team/pitter/pull/877) captures version, frame and event information on failure. The cause remains open.
+
+This sample covers less than one day of starts. Continue the seven-day review using the first attempt of each job that ran Electron. A green Linux check provides no desktop result.
+
 ## Independent builds
 
 Run `node --test scripts/independent-build.test.mjs` before building. Use a clean profile for runtime tests and a separate copy for upgrade tests. The old scheduled conformance workflow is retired.

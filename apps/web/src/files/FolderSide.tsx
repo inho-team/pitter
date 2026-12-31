@@ -59,7 +59,8 @@ export function FolderSide(p: Props) {
   const { t } = useI18n()
   const id = useId()
   const failure = useFailureText()
-  const { listing, error, loading, go, reload, retry } = p.folder
+  const { listing, error, failedPath, loading, go, reload, retry } = p.folder
+  const displayPath = failedPath ?? listing?.path ?? ''
   const [hidden, setHidden] = useState(p.side === 'remote')
   const [picked, setPicked] = useState<{ path?: string | undefined; selection: Selection }>({ selection: NOTHING })
   const [over, setOver] = useState<string | true>()
@@ -155,7 +156,7 @@ export function FolderSide(p: Props) {
         >
           <ArrowUpIcon size={14} />
         </button>
-        <PathField key={listing?.path ?? ''} path={listing?.path ?? ''} label={t('rf.path')} onGo={(x) => void go(x)} />
+        <PathField key={displayPath} path={displayPath} label={t('rf.path')} onGo={(x) => void go(x)} />
         <button className="ui-tool" aria-label={t('rf.reload')} title={t('rf.reload')} onClick={() => void reload()}>
           <RefreshIcon size={14} />
         </button>
@@ -168,6 +169,9 @@ export function FolderSide(p: Props) {
         <div role="alert" className="rf-error">
           <span>{failure(error)}</span>
           <button onClick={() => void retry()}>{t('rf.again')}</button>
+          {listing && failedPath && failedPath !== listing.path && (
+            <button onClick={() => void reload()}>{t('rf.return')}</button>
+          )}
         </div>
       )}
       <div

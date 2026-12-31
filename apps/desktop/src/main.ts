@@ -352,7 +352,9 @@ function showWindow(checksTarget?: string, query?: string): void {
   if (!hidden) void app.dock?.show()
   const path =
     typeof checksTarget === 'string' ? '/?checks=' + encodeURIComponent(checksTarget) : query ? '/?' + query : '/'
-  void w.loadURL(remote ? (remoteUrl ? remoteUrl + path : connectPage()) : server!.url + path)
+  if (remote) void w.loadURL(remoteUrl ? remoteUrl + path : connectPage())
+  // The HTTP cache outlives an update and may still hold the page of the previous version, so skip it.
+  else void w.loadURL(server!.url + path, { extraHeaders: 'pragma: no-cache\n' })
 }
 
 app.on('second-instance', () => showWindow())

@@ -41,7 +41,7 @@ export const calendar = {
   'cal.googleHelp':
     'Google 데스크톱 OAuth 클라이언트 JSON 파일을 선택한 뒤 브라우저에서 승인하세요. 기본 캘린더는 이 서버에 연결된 기기에서도 보고 편집할 수 있어요.',
   'cal.googleRemote': '서버가 실행 중인 컴퓨터에서 Google 계정을 연결하세요.',
-  'cal.temporary': '개발 버전에서는 앱을 닫으면 연결이 해제돼요.',
+  'cal.temporary': '앱을 종료하면 캘린더 연결이 끊겨요.',
   'cal.sync': '새로고침',
   'cal.googleReady': '기본 캘린더가 연결되었어요.',
   'cal.googleBusy': 'Google에서 승인한 뒤 Mac에 키체인 요청이 나타나면 허용해 주세요.',

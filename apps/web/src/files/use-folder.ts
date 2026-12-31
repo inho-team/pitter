@@ -20,7 +20,7 @@ export function useFolder(read: (path?: string) => Promise<FolderListing>) {
         shown.current = listing.path
         setState({ listing, loading: false })
       } catch (error) {
-        if (mine === turn.current) setState((s) => ({ ...s, error, loading: false }))
+        if (mine === turn.current) setState((s) => ({ ...s, error, failedPath: path, loading: false }))
       }
     },
     [read],

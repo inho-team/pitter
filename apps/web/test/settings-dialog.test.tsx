@@ -350,10 +350,13 @@ test('the footer reports the daemon independently of the Orca connection', async
   ui.unmount()
   rig({
     section: 'daemons',
-    hosts: [connectedHost({ state: 'disconnected', daemon: { state: 'connected', terminals: false } })],
+    hosts: [
+      connectedHost({ state: 'disconnected', appVersion: '1.4.400', daemon: { state: 'connected', terminals: false } }),
+    ],
   })
   await flush()
-  expect(screen.getByText(/Pitter v0\.1\.0\s+background app connected/)).toBeTruthy()
+  expect(screen.getByText('background app connected')).toBeTruthy()
+  expect(screen.queryByText(/0\.1\.0|1\.4\.400/)).toBeNull()
 })
 
 test('desktop switches tracks, warns about Rosetta and renders release notes as text', async () => {

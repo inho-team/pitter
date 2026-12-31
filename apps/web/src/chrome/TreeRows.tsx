@@ -142,7 +142,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
     <span style={right}>
       {host.verified === false && (
         <span
-          title={t('host.unverifiedTip', { version: host.appVersion ?? '?' })}
+          title={t('host.unverifiedTip')}
           style={{
             padding: '1px 6px',
             borderRadius: 4,
@@ -156,10 +156,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
           {t('host.unverified')}
         </span>
       )}
-      <span
-        title={host.appVersion}
-        style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--done-dot, var(--green))' }}
-      />
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--done-dot, var(--green))' }} />
     </span>
   )
 }

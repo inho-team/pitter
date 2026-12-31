@@ -191,7 +191,7 @@ export const browser = {
   'extensions.toggle': 'Turn on {name}',
   'extensions.reload': 'Reload from folder',
   'extensions.review': 'Review access',
-  'extensions.held': 'Version {version} is waiting for more access.',
+  'extensions.held': 'Review the additional permissions for version {version}.',
   'extensions.loadError': 'Could not start: {error}',
   'extensions.unsupported': 'Signing in through an extension does not work yet.',
   'extensions.source.webstore': 'Chrome Web Store',

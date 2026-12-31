@@ -1,4 +1,7 @@
-import type { LocalBridge, RemoteBridge } from '@pitter/protocol'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import type { ConnectBridge, LocalBridge, RemoteBridge } from '@pitter/protocol'
+import type { ExtensionPageBridge } from '../src/extensions/page-bridge.js'
 import { afterEach, expect, test, vi } from 'vitest'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
@@ -81,12 +84,36 @@ test('both names expose only the capabilities of this window', async () => {
 test('the local connection file can only read and change the remote address', async () => {
   const exposed = await load('file:', '--pitter-remote=1', '--pitter-voice=1')
   expect(Object.keys(exposed)).toEqual(['pitterConnect'])
-  const connect = exposed.pitterConnect
-  expect(Object.keys(connect).sort()).toEqual(['current', 'save'])
+  const connect: ConnectBridge = exposed.pitterConnect
+  const keys = { current: true, save: true } satisfies Record<keyof ConnectBridge, true>
+  expect(Object.keys(connect).sort()).toEqual(Object.keys(keys).sort())
   await connect.current()
   await connect.save('https://example.test')
   expect(vi.mocked(ipcRenderer.invoke).mock.calls).toEqual([[REMOTE_GET], [REMOTE_CONNECT, 'https://example.test']])
   expect(ipcRenderer.sendSync).not.toHaveBeenCalled()
+})
+
+test('an extension page only gets the extension channel and never receives the IPC event', async () => {
+  const source = readFileSync(new URL('../src/extensions/preload.cjs', import.meta.url), 'utf8')
+  const exposeInMainWorld = vi.fn()
+  const executeInMainWorld = vi.fn()
+  runInNewContext(source, {
+    require(name: string) {
+      expect(name).toBe('electron')
+      return { contextBridge: { exposeInMainWorld, executeInMainWorld }, ipcRenderer }
+    },
+  })
+  expect(exposeInMainWorld.mock.calls.map(([name]) => name)).toEqual(['pitterExtension'])
+  const bridge: ExtensionPageBridge = exposeInMainWorld.mock.calls[0]![1]
+  const keys = { call: true, listen: true } satisfies Record<keyof ExtensionPageBridge, true>
+  expect(Object.keys(bridge).sort()).toEqual(Object.keys(keys).sort())
+  vi.mocked(ipcRenderer.invoke).mockResolvedValueOnce(['result'])
+  await expect(bridge.call('tabs.query', [{}])).resolves.toEqual(['result'])
+  expect(ipcRenderer.invoke).toHaveBeenCalledWith('pitter:extension', 'tabs.query', [{}])
+  const listener = vi.fn()
+  bridge.listen(listener)
+  ipcRenderer.emit('pitter:extension', { sender: 'private' }, 'menu', 42)
+  expect(listener.mock.calls).toEqual([['menu', 42]])
 })
 test('remote windows cannot retrieve the session token or control local browser and power settings', async () => {
   const { pitter, krill } = await load('https:', '--pitter-remote=1', '--pitter-version=2.0')

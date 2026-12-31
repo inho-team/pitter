@@ -129,10 +129,12 @@ test('images are shown for one message only', async () => {
 test('the note about unread marks is shown until it is confirmed', async () => {
   await shown()
   fireEvent.click(rows()[0]!)
+  const note = 'Messages you open here stay unread in your mailbox.'
+  await screen.findByText(note)
   fireEvent.click(await screen.findByRole('button', { name: 'Got it' }))
   fireEvent.click(rows()[1]!)
   await screen.findByRole('heading', { name: 'Your order has shipped' })
-  expect(screen.queryByText(/does not mark it as read/)).toBeNull()
+  expect(screen.queryByText(note)).toBeNull()
 })
 
 test('a failing account is named while the others stay, and is not taken for an empty inbox', async () => {

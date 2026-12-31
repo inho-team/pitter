@@ -6,12 +6,12 @@ import type { GameService } from './service.js'
 /** Mount only under the authenticated local CLI. No default app registration. */
 export function mountGameRoutes(
   cli: Hono,
-  service: Pick<GameService, 'run'> | ((signal: AbortSignal) => GameService),
+  service: Pick<GameService, 'run'> | ((signal: AbortSignal) => GameService | Promise<GameService>),
   localOnly: MiddlewareHandler,
 ) {
   cli.post('/game', localOnly, bodyLimit({ maxSize: 8192 }), async (c) => {
     try {
-      const runner = typeof service === 'function' ? service(c.req.raw.signal) : service
+      const runner = typeof service === 'function' ? await service(c.req.raw.signal) : service
       const result = await runner.run(await c.req.json())
       if (!result)
         return c.json({ code: 'forbidden', message: 'Unity operation declined. Do not retry without permission.' }, 403)

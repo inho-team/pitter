@@ -47,7 +47,7 @@ type DialogProps = Props & { pluginReview?: ReviewPlugin | undefined }
 export function SettingsDialog(props: DialogProps) {
   const { t } = useI18n()
   const touch = useCoarsePointer()
-  const { section, onSection, onClose, version, hosts } = props
+  const { section, onSection, onClose, hosts } = props
   const [deviceId, selectDevice] = useState(
     () => props.pluginReview?.host ?? hosts.find((h) => h.state === 'connected')?.id,
   )
@@ -131,10 +131,7 @@ export function SettingsDialog(props: DialogProps) {
               color: 'var(--muted)',
             }}
           >
-            {t('settings.footer', {
-              version,
-              state: t(connected ? 'settings.daemonConnected' : 'settings.daemonOffline'),
-            })}
+            {t(connected ? 'settings.daemonConnected' : 'settings.daemonOffline')}
           </span>
         </nav>
         <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>

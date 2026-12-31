@@ -62,11 +62,13 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [packages/core-runtime](../packages/core-runtime) | Shared runtime utilities and historical attribution |
 | [packages/cli](../packages/cli) | Pitter commands and agent skills |
 | [packages/daemon](../packages/daemon), [packages/screen-mac](../packages/screen-mac) | Local terminal sessions, screen sharing, and the macOS capture and input helper |
+| [packages/control-windows](../packages/control-windows) | Windows screen capture, input, and accessibility tree inspection |
 | [packages/browser](../packages/browser), [packages/connections](../packages/connections), [packages/mail](../packages/mail) | Browser control, SSH, SFTP, and mail |
 | [packages/video-engine](../packages/video-engine), [packages/scene](../packages/scene), [packages/game-unity](../packages/game-unity) | Video rendering, Three.js scenes, and Unity integration |
 | [packages/design](../packages/design) | UI checks for layout, text, and contrast |
 | [packages/qa-engine](../packages/qa-engine) | [Automated screen checks](qa-engine.md) and the evidence bundles they write |
 | [engine](../engine/ARCHITECTURE.md) | Rust workspace for the trading engine |
+| [scripts](../scripts) | Build, test, and release scripts |
 | [docs](README.md), [spikes](../spikes) | Guides, design records, and experiments |
 
 Reference source checkouts in `docs/references/` stay outside version control.

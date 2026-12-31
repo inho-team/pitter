@@ -94,11 +94,6 @@ const noCache: MiddlewareHandler = async (c, next) => {
   c.header('cache-control', 'no-cache')
 }
 
-const htmlNoCache: MiddlewareHandler = async (c, next) => {
-  await next()
-  if (c.res.headers.get('content-type')?.startsWith('text/html')) c.header('cache-control', 'no-cache')
-}
-
 type WsHandler = {
   handleUpgrade(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void
   closeDevice(id: string): void
@@ -450,8 +445,6 @@ export class ExternalAccess {
     }
     if (this.opts.webRoot) {
       // Make the service worker and manifest be checked every time so the installed app (PWA) gets a new build right away.
-      // Keep the app shell (HTML, including the SPA fallback) out of the HTTP cache too.
-      app.use('/*', htmlNoCache)
       app.use('/sw.js', noCache)
       app.use('/manifest.webmanifest', noCache)
       mountWebUi(app, this.opts.webRoot)

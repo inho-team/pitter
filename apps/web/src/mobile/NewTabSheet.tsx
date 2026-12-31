@@ -1,4 +1,5 @@
 import { layers, type Layer } from '../theme/layers.js'
+import { useEscape } from '../theme/useEscape.js'
 import { CreateRows } from '../settings/MenuEditor.js'
 import type { ReactNode } from 'react'
 import { engineOf, EngineMark } from '../agent/EngineMark.js'
@@ -94,7 +95,7 @@ export function NewTabSheet({
   )
 }
 
-/** Bottom sheet frame: scrim (.55) + r 18 18 0 0 + handle. Pressing the empty area above closes it. */
+/** Bottom sheet frame: scrim (.55) + r 18 18 0 0 + handle. Pressing the empty area above or Esc closes it. */
 export function Sheet({
   title,
   onClose,
@@ -107,6 +108,7 @@ export function Sheet({
   /** For raising it above the full-screen board. */
   zIndex?: Layer
 }) {
+  useEscape(onClose)
   return (
     <div
       role="presentation"

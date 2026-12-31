@@ -1,7 +1,7 @@
 import type { CliEntry as ReadEntry } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { senderLine } from '../src/callers/cli-messages.js'
-import { firstText, newsText, nextText, tailOf, verdictOf } from '../src/tasks/task-text.js'
+import { firstText, newsText, nextText, tailOf, verdictOf, withoutVerdict } from '../src/tasks/task-text.js'
 
 const ID = 'tk_7d0e1c2a-0000-4000-8000-000000000001'
 const sender = senderLine({ host: 'local-mac', repo: 'krill', branch: 'main', agent: 'claude', sessionId: 's-1' })
@@ -31,6 +31,15 @@ test.each([
   ['', undefined],
 ])('reads only the mark on the last line %j → %s', (answer, want) => {
   expect(verdictOf(answer)).toBe(want)
+})
+
+test.each([
+  ['It works.\n\npitter: 끝냄\n', 'It works.'],
+  ['Which file?\r\n`pitter: 질문`.', 'Which file?'],
+  ['pitter: 못 끝냄', ''],
+  ['pitter: 끝냄\nthere is more', 'pitter: 끝냄\nthere is more'],
+])('leaves out only the mark on the last line %j → %j', (answer, want) => {
+  expect(withoutVerdict(answer)).toBe(want)
 })
 
 test("the first text: its first line is the phrase the user's instructions use to grant permission, so it does not change", () => {

@@ -11,10 +11,10 @@ const of = (id: string): TidyCandidate => ({ worktreeId: id, repo: 'app', name: 
 const box = (n: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name: n })
 const click = (n: string) => fireEvent.click(screen.getByRole('button', { name: n }))
 
-async function rig(checks: Record<string, Partial<RemovalCheck>>) {
+async function rig(checks: Record<string, Partial<RemovalCheck>>, candidate = of) {
   const fake = fakeClient({ hosts: [connectedHost()], trees: {} })
   let left = Object.keys(checks)
-  fake.client.worktrees.merged = async () => left.map(of)
+  fake.client.worktrees.merged = async () => left.map(candidate)
   fake.client.worktrees.checkRemoval = async (_h, id) => ({ ...safeRemoval, token: id, ...checks[id] })
   const store = createPitterStore(fake.client)
   const show = () =>
@@ -25,7 +25,7 @@ async function rig(checks: Record<string, Partial<RemovalCheck>>) {
     )
   const view = show()
   await act(async () => undefined)
-  return { fake, show, view, only: (ids: string[]) => (left = ids) }
+  return { fake, show, view, store, only: (ids: string[]) => (left = ids) }
 }
 
 test('only asks, and does not ask again about the same candidates after Later is pressed', async () => {
@@ -63,6 +63,24 @@ test('preselects only items with nothing to lose, and blocked ones cannot be sel
     { worktree: 'safe', token: 'safe', deleteBranch: true, force: false, merged: true },
     { worktree: 'env', token: 'env', deleteBranch: true, force: true, merged: true },
   ])
+})
+
+test('summarizes completed folders separately from pending removals and notes closed tabs', async () => {
+  const { fake, store } = await rig({ first: {}, second: {} }, (id) => ({ ...of(id), bytes: 1024 ** 3 }))
+  store.worktreeTabs = (ref) => [ref.worktreeId]
+  fake.client.worktrees.remove = async (_host, request) => ({
+    state: request.worktree === 'first' ? 'removed' : 'removing',
+    branch: 'deleted',
+    scriptSkipped: false,
+  })
+  click('Review')
+  await waitFor(() => expect(box(/second/).checked).toBe(true))
+  click('Tidy up 2')
+  expect(await screen.findByText('Folders cleaned up: 1')).toBeTruthy()
+  expect(screen.getByText('Estimated space freed: 1.0GB')).toBeTruthy()
+  expect(screen.getByText('Still removing: 1')).toBeTruthy()
+  expect(screen.getByText('Tabs closed: 2')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Tidy up 0' })).toBeNull()
 })
 
 test('does not delete items that changed in the meantime, and deselects and reports them', async () => {

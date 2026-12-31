@@ -238,6 +238,6 @@ export const settingsEditor = {
   'settings.automaticBase': '자동 선택',
   'settings.diffFileEncoding': '비교할 파일의 인코딩',
   'settings.diffGuessFileEncoding': '파일 인코딩 자동 감지',
-  'settings.diffEncodingHint': 'UTF-8이 아닌 파일을 Git에서 비교할 때 사용해요. 원본 파일은 바뀌지 않아요.',
+  'settings.diffEncodingHint': 'UTF-8이 아닌 파일을 수정하지 않고 Git에서 비교할 때 쓸 인코딩이에요.',
   'settings.diffGuessHint': '지정한 인코딩으로 읽을 수 없으면 다른 인코딩을 추정해요.',
 } as const

@@ -7,8 +7,7 @@ export const files = {
   'preview.open': 'Open in default app',
   'preview.openFailed': 'Only safe local files can open in the default app.',
   'preview.unsupported': 'This format cannot be previewed here.',
-  'preview.legacy':
-    'Convert the file to DOCX, HWPX, PPTX or PDF in its original app. Server conversion is unavailable.',
+  'preview.legacy': 'Save a copy as DOCX, HWPX, PPTX, or PDF in the original app.',
   'preview.failed': 'The document may be damaged, protected or beyond the preview limits.',
   'preview.media': 'The browser could not decode this file.',
   'preview.missing': 'The current worktree file is unavailable.',
@@ -119,6 +118,7 @@ export const files = {
   'rf.thisComputer': 'This computer',
   'rf.hostComputer': 'The computer running Pitter',
   'rf.server': 'Files on {name}',
+  'rf.return': 'Return to current folder',
   'rf.path': 'Folder path',
   'rf.up': 'Parent folder',
   'rf.reload': 'Refresh',
