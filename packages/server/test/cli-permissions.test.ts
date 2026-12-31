@@ -313,3 +313,17 @@ test('team participants must use the run shutdown path', async () => {
   }
   expect(touched).toEqual([])
 })
+
+test('a team member cannot stop work through task send --interrupt either', async () => {
+  const text = (me: string) => ({ ...msg, from: { me, here } })
+  const path = '/tasks/tk_none/messages'
+  const refused = {
+    status: 403,
+    message: 'During a team run, ask the lead to use agent-team wrap or stop.',
+  }
+  expect(await call('local', 'POST', '/tasks/tk_none/stop', { me: 'participant' })).toEqual(refused)
+  expect(await call('local', 'POST', path, { ...text('participant'), interrupt: true })).toEqual(refused)
+  // Other chats and plain texts get past this check.
+  expect((await call('local', 'POST', path, text('participant'))).status).toBe(404)
+  expect((await call('local', 'POST', path, { ...text('other'), interrupt: true })).status).toBe(404)
+})

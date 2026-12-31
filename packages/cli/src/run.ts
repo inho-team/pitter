@@ -117,7 +117,7 @@ export const USAGE = `Usage:
   pitter task list [--all] [--json]
   pitter task show <task ID> [--json]
   pitter task wait <task ID> [--timeout seconds] [--json]
-  pitter task send <task ID> --body-file file|- [--retry requestID] [--json]
+  pitter task send <task ID> --body-file file|- [--interrupt] [--retry requestID] [--json]
   pitter task drop <task ID> [--json]
   pitter task stop <task ID> [--json]
   pitter task close <task ID> [--json]

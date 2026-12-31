@@ -143,7 +143,7 @@ export class AssistantService {
     this.busy.add(a.taskId)
     let delivered = false
     try {
-      const task = await this.tasks.send(
+      const { task } = await this.tasks.send(
         'tk_' + row.internal,
         { from, requestId: a.questionId, body: this.block({ clarification: a.answer }) },
         { ...this.caller, questionVersion: row.version! },
