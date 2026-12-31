@@ -144,6 +144,12 @@ pub(crate) enum DataCmd {
 
 #[derive(Subcommand)]
 pub(crate) enum NarrationCmd {
+    /// Index a WAV or plan transcript edits from a JSON request. Prints JSON and never rewrites audio.
+    Transcript {
+        media: PathBuf,
+        media_id: String,
+        request: PathBuf,
+    },
     /// Replace one sentence in a new copy of a split recording, preserving the original take.
     Patch {
         take: PathBuf,
