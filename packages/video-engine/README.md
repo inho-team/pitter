@@ -37,6 +37,26 @@ Exit codes: 0 success, 1 error, 2 validation failure, 3 low match when splitting
 
 `render --progress` writes `{"type":"progress","frame":n,"total":N}` to standard error at most once a second.
 
+## Audio beds and cues
+
+Set `audio.bgm` to one repeating bed and `audio.ambience` to an array of beds.
+Each takes `file`, `from`, `to`, `rights` and optional `gain_db`. Set `duck_db`
+to the attenuation during narration (for example, -12). Leave it at zero for
+constant room tone. The defaults for `attack_s` and `release_s` are 0.15 and 0.4.
+Both `fade_in_s` and `fade_out_s` default to one second. Set `crossfade_s` to
+overlap the end of each loop with the next start, capped at half the source.
+Durations are nonnegative seconds. Zero disables a fade or makes ducking immediate.
+
+For a one-shot cue use an `audio.sfx` entry such as
+`{"file":"click.wav","at":"n01.start+0.2","rights":"CC0"}`. Cues and beds use
+the same sentence and word timing references as the visuals. The mixer converts
+inputs to 48 kHz mono before the encoder normalizes loudness.
+
+Supply publishable `author` and `source` fields alongside `rights` on each bed
+and cue. Rendering writes distinct credit lines to `<movie>.audio-credits.txt`
+beside the movie, using the asset filename without its directory. The sidecar
+uses the episode metadata. It does not infer licenses from the recordings.
+
 ## Examples
 
 - [Render a camera cutaway](examples/camera-cutaway/README.md) or [compare horizontal and vertical puzzle edits](examples/painted-cube/README.md).

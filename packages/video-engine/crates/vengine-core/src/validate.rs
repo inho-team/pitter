@@ -264,9 +264,9 @@ pub fn time_refs(ep: &Episode) -> Vec<(String, TimeRef)> {
             out.push((place.to_string(), t.clone()))
         });
     }
-    if let Some(b) = &ep.audio.bgm {
-        out.push(("audio.bgm.from".to_string(), b.from.clone()));
-        out.push(("audio.bgm.to".to_string(), b.to.clone()));
+    for (field, b) in ep.audio.beds() {
+        out.push((format!("{field}.from"), b.from.clone()));
+        out.push((format!("{field}.to"), b.to.clone()));
     }
     for (i, s) in ep.audio.sfx.iter().enumerate() {
         out.push((format!("audio.sfx[{i}].at"), s.at.clone()));
@@ -416,14 +416,14 @@ pub fn validate_with(ep: &Episode, validate_body: BodyCheck) -> Result<(), Vec<V
             check_ref(&mut errs, place, t)
         });
     }
-    if let Some(b) = &ep.audio.bgm {
+    for (field, b) in ep.audio.beds() {
         if b.rights.trim().is_empty() {
             errs.push(ValidationError::MissingRights {
-                place: format!("audio.bgm({})", b.file),
+                place: format!("{field}({})", b.file),
             });
         }
-        check_ref(&mut errs, "audio.bgm.from", &b.from);
-        check_ref(&mut errs, "audio.bgm.to", &b.to);
+        check_ref(&mut errs, &format!("{field}.from"), &b.from);
+        check_ref(&mut errs, &format!("{field}.to"), &b.to);
     }
     for (i, s) in ep.audio.sfx.iter().enumerate() {
         if s.rights.trim().is_empty() {

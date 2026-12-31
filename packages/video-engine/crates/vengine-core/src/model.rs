@@ -456,8 +456,22 @@ pub struct AudioSpec {
     pub profile: Option<NarrationProfile>,
     #[serde(default)]
     pub bgm: Option<Bgm>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ambience: Vec<Bgm>,
     #[serde(default)]
     pub sfx: Vec<Sfx>,
+}
+
+impl AudioSpec {
+    pub(crate) fn beds(&self) -> impl Iterator<Item = (String, &Bgm)> {
+        let music = self.bgm.iter().map(|b| ("audio.bgm".to_owned(), b));
+        let rooms = self
+            .ambience
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (format!("audio.ambience[{i}]"), b));
+        music.chain(rooms)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -469,6 +483,12 @@ pub struct Bgm {
     pub gain_db: f32,
     #[serde(default)]
     pub duck_db: f32,
+    #[serde(flatten)]
+    pub settings: vengine_audio::LoopSettings,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
     #[serde(default)]
     pub rights: String,
 }
@@ -479,6 +499,10 @@ pub struct Sfx {
     pub at: TimeRef,
     #[serde(default)]
     pub gain_db: f32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
     #[serde(default)]
     pub rights: String,
 }
