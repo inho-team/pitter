@@ -36,9 +36,9 @@ test('terminal defaults follow the screen, OS and brightness, and values chosen 
   })
 })
 
-test('chat line height is an integer px fitted to the font size, and only phone inputs start at 14px', () => {
+test('chat line height is an integer px fitted to the font size, and only the phone composer starts at 16px so iOS does not zoom in', () => {
   expect(chatFontOf(DEFAULT_SETTINGS)).toMatchObject({ fontSize: 13, lineHeight: '20px' })
-  expect(chatFontOf(DEFAULT_SETTINGS, true)).toMatchObject({ fontSize: 14, lineHeight: '22px' })
+  expect(chatFontOf(DEFAULT_SETTINGS, true)).toMatchObject({ fontSize: 16, lineHeight: '25px' })
   const big = { ...DEFAULT_SETTINGS, nativeChatFontSize: 24, nativeChatLineHeight: 1.5 } as const
   expect(chatFontOf(big, true)).toMatchObject({ fontSize: 24, lineHeight: '36px' })
 })

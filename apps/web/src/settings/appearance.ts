@@ -98,11 +98,11 @@ export const FONTS: { font: PitterSettings['terminalFont']; label: string }[] = 
   { font: 'monospace', label: 'monospace' },
 ]
 
-/** 채팅 본문과 입력란의 글꼴. compact는 폰 입력란이며, 작은 글자에서 화면이 확대되지 않게 14px부터 쓴다. */
+/** Font of the chat text and composer. compact is the phone composer: iOS Safari zooms the page into a field under 16px. */
 export function chatFontOf(settings: PitterSettings, compact = false) {
   const font = chatFamily(settings)
-  const fontSize = compact ? Math.max(14, font.fontSize) : font.fontSize
-  // 비율로 두면 작은 글자마다 줄 높이가 달라지고 소수점이 생긴다. 13px 본문이면 20px이다.
+  const fontSize = compact ? Math.max(16, font.fontSize) : font.fontSize
+  // A ratio would give each small size its own fractional line height. 13px text gets 20px.
   return { ...font, fontSize, lineHeight: Math.round(fontSize * settings.nativeChatLineHeight) + 'px' }
 }
 
