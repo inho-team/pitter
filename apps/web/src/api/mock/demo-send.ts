@@ -28,15 +28,20 @@ function guideReply(lang: 'ko' | 'en', answers: import('@pitter/protocol').Agent
   return steps.map((step, i) => (checklist ? '- [ ] ' : `${i + 1}. `) + step).join('\n')
 }
 
-function releaseNotes(lang: 'ko' | 'en') {
+export function demoReply(lang: 'ko' | 'en', text: string) {
   const t = localize(lang)
+  if (!/릴리스|배포|release/i.test(text))
+    return t(
+      '이 데모에서는 릴리스 노트 예시를 볼 수 있어요. “릴리스 노트 초안 써 줘”라고 보내 보세요.',
+      'This demo can show you sample release notes. Try “Draft release notes.”',
+    )
   return [
     '## ' + t('릴리스 노트 초안', 'Release notes draft'),
     '',
     '- ' +
       t(
-        '영상 소개 문구를 검토한 뒤 ‘초안 승인’을 누르면 초안에 저장됩니다.',
-        'Choose “Approve draft” to save a video caption after reviewing it.',
+        '초안 승인 전에 대화에서 변경된 문장을 바로 검토할 수 있습니다.',
+        'Review edits in the conversation before you choose Approve.',
       ),
     '- ' +
       t(
@@ -256,17 +261,7 @@ export function demoSender(ctx: MockContext) {
     }
     if (m.type === 'agent.send') {
       update(
-        [
-          { kind: 'user', id: 'message-' + ++serial, revision: 1, text: m.text },
-          answer(
-            /릴리스|배포|release/i.test(m.text)
-              ? releaseNotes(lang)
-              : t(
-                  '어떤 결과를 원하시나요? 원하는 형식이나 예시를 알려 주세요.',
-                  'What should the result look like? Share a format or an example.',
-                ),
-          ),
-        ],
+        [{ kind: 'user', id: 'message-' + ++serial, revision: 1, text: m.text }, answer(demoReply(lang, m.text))],
         chat.working,
       )
       return done()

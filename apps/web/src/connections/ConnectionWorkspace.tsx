@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { shownPane, type FilesTab, type TerminalTab, type PitterStore } from '../api/store.js'
 import { connectionIdOf, isSshHost, sshHostOf } from '../api/terminal-id.js'
 import { PanelTabs } from '../chrome/PanelTabs.js'
@@ -9,11 +9,14 @@ export function ConnectionWorkspace({
   store,
   tab,
   children,
+  renderFiles,
 }: {
   store: PitterStore
   tab: TerminalTab | FilesTab
   children: ReactNode
+  renderFiles?: (tab: FilesTab) => ReactNode
 }) {
+  const [fileView, setFileView] = useState<string>()
   const { t } = useI18n()
   const host = tab.kind === 'terminal' ? shownPane(tab)?.hostId : undefined
   const id = tab.kind === 'files' ? tab.connectionId : host && isSshHost(host) ? connectionIdOf(host) : undefined
@@ -35,6 +38,7 @@ export function ConnectionWorkspace({
     if (tab.kind === 'terminal' && other.kind === 'files' && other.connectionId === id)
       store.splitTab(other.id, 'right', groups.of[tab.id])
   }
+  const inline = renderFiles && tab.kind === 'terminal' && fileView === id
   return (
     <div className="cn-work">
       <PanelTabs<'terminal' | 'files'>
@@ -42,8 +46,12 @@ export function ConnectionWorkspace({
           { id: 'terminal', label: t('db.terminal') },
           { id: 'files', label: t('db.files') },
         ]}
-        active={tab.kind}
+        active={inline ? 'files' : tab.kind}
         onPick={(kind) => {
+          if (renderFiles && tab.kind === 'terminal') {
+            setFileView(kind === 'files' ? id : undefined)
+            return
+          }
           if (kind !== tab.kind) {
             if (kind === 'files') store.openFilesTab(id)
             else void terminal()
@@ -55,7 +63,7 @@ export function ConnectionWorkspace({
           </button>
         }
       />
-      {children}
+      {inline ? renderFiles({ id: tab.id, kind: 'files', connectionId: id, title: '' }) : children}
     </div>
   )
 }

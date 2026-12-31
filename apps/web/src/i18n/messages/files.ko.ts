@@ -156,7 +156,8 @@ export const files = {
   'rf.count.links': '링크 {n}개',
   'rf.count.atLeast': '너무 많아 다 세지 못했어요. 적어도 {total}',
   'rf.conflict': '같은 이름이 {n}개 있어요',
-  'rf.conflictBody': '겹치지 않는 파일 {files}개({size})는 그대로 옮겨요.',
+  'rf.conflictUpload': '겹치지 않는 파일 {files}개({size})는 그대로 올려요.',
+  'rf.conflictDownload': '겹치지 않는 파일 {files}개({size})는 그대로 내려받아요.',
   'rf.conflictAll': '같은 이름을 모두',
   'rf.conflictEach': '하나씩 고르기',
   'rf.conflictMore': '외 {n}개는 위에서 고른 대로 해요.',
@@ -179,7 +180,7 @@ export const files = {
   'rf.state.running': '옮기는 중',
   'rf.state.paused': '멈춤',
   'rf.state.failed': '옮기지 못함',
-  'rf.state.done': '끝남',
+  'rf.state.done': '완료',
   'rf.inPlace':
     '이 파일은 새 파일로 바꿔 끼울 수 없어 그대로 덮어써야 해요. 쓰는 중에 연결이 끊기면 파일이 잘릴 수 있어요. 아직 저장하지 않았어요.',
   'rf.inPlaceSave': '그대로 덮어쓰기',

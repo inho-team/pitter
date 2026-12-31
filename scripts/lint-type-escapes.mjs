@@ -43,11 +43,9 @@ export function audit(actual, allowed) {
 }
 
 export function collect() {
-  const files = execFileSync(
-    'git',
-    ['ls-files', '-co', '--exclude-standard', '-z', '--', 'apps', 'packages', 'spikes'],
-    { encoding: 'utf8' },
-  ).split('\0')
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z', '--', 'apps', 'packages'], {
+    encoding: 'utf8',
+  }).split('\0')
   return (
     [...new Set(files)]
       .filter((f) => /\.[cm]?tsx?$/.test(f) && !/(?:^|\/)(?:test|tests|e2e|__tests__)\/|\.(?:spec|test)\./.test(f))

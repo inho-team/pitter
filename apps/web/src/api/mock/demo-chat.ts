@@ -9,7 +9,10 @@ export function edits(): AgentItem[] {
     revision: 1,
     kind: 'diff',
     label,
-    text: '@@ -1 +1 @@\n-Open the app.\n+Open Pitter and select New chat.',
+    text:
+      label === 'guide.md'
+        ? '@@ -1 +1 @@\n-Open the app.\n+Open Pitter and select New chat.'
+        : '@@ -1 +1 @@\n-Send a message.\n+Type your first message and select Send.',
     activity: { edits: [{ path: label, added: 1, removed: 1 }] },
   }))
 }

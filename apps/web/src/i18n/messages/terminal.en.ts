@@ -245,6 +245,7 @@ export const terminal = {
   'ssh.key.first': 'First time connecting to this server',
   'ssh.key.firstBody': 'Check that this fingerprint matches the one from the server’s administrator.',
   'ssh.key.fingerprint': 'Fingerprint',
+  'ssh.key.example': 'Example fingerprint',
   'ssh.key.trust': 'Trust and connect',
   'ssh.key.changed': 'The server’s key has changed',
   'ssh.key.changedBody':

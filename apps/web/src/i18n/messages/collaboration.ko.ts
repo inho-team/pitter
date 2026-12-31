@@ -162,6 +162,7 @@ export const collaboration = {
   'ticket.actions': '티켓',
   'ticket.fromMessage': '이 메시지로 티켓 만들기',
   'ticket.connect': '기존 티켓에 연결',
+  'ticket.connectHint': '이 대화를 함께 볼 티켓을 고르세요.',
   'ticket.sourceMessage': '원문 보기',
   'ticket.sourceGone': '원문을 찾을 수 없어요.',
   'ticket.body': '설명',

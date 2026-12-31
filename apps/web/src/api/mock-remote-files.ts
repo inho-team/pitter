@@ -131,7 +131,7 @@ export function createMockRemoteFiles(
 ): RemoteFilesClient {
   const servers = new Map<string, Tree>()
   const local = new Tree(localTree())
-  let transfers: (Transfer & { finish(): void })[] = []
+  let transfers: (Transfer & { finish(): string })[] = []
   let seq = 0
   const server = (id: string) => {
     const found = servers.get(id)
@@ -165,11 +165,20 @@ export function createMockRemoteFiles(
     how: (at: string) => OnConflict | undefined,
   ) => {
     const there = into.get(name)
-    if (there?.children && node.children)
-      return node.children.forEach((v, k) => put(there.children!, k, v, `${at}/${k}`, how))
+    if (there?.children && node.children) {
+      node.children.forEach((v, k) => put(there.children!, k, v, `${at}/${k}`, how))
+      return name
+    }
     const choice = there ? how(at) : 'overwrite'
-    if (choice === 'skip') return
-    into.set(choice === 'rename' ? name.replace(/(\.[^.]*)?$/, ' (2)$1') : name, copyOf(node))
+    if (choice === 'skip') return name
+    let saved = name
+    if (choice === 'rename') {
+      const ext = /^.+?(\.(?:tar\.)?[^.]{1,16})$/.exec(name)?.[1] ?? ''
+      const stem = name.slice(0, name.length - ext.length)
+      for (let i = 2; into.has(saved); i++) saved = `${stem} (${i})${ext}`
+    }
+    into.set(saved, copyOf(node))
+    return saved
   }
   const seen = (made: (typeof transfers)[number]): Transfer => {
     const { finish: _, ...x } = made
@@ -248,13 +257,12 @@ export function createMockRemoteFiles(
       if (answer.names.some((x) => !how(x.path))) throw failed('exists')
       const big = answer.bytes > BIG
       const { files, bytes } = answer
-      const finish = () => items.forEach((x) => put(target, x.name, x.node, x.name, how))
-      if (!big) finish()
+      const finish = () => items.map((x) => put(target, x.name, x.node, x.name, how))[0]!
       const made = {
         id: `t-${++seq}`,
         connectionId: q.connectionId,
         direction: q.direction,
-        name: items[0]!.name,
+        name: big ? items[0]!.name : finish(),
         items: items.length,
         to: q.to,
         state: big ? ('running' as const) : ('done' as const),
@@ -274,8 +282,10 @@ export function createMockRemoteFiles(
       const done = { state: 'done' as const, files: { ...found.files }, bytes: { ...found.bytes } }
       done.files.done = done.files.total
       done.bytes.done = done.bytes.total
-      if (action !== 'pause') found.finish()
-      const next = { ...found, ...(action === 'pause' ? { state: 'paused' as const } : done) }
+      const next = {
+        ...found,
+        ...(action === 'pause' ? { state: 'paused' as const } : { ...done, name: found.finish() }),
+      }
       transfers = transfers.map((x) => (x.id === id ? next : x))
       changed()
       return seen(next)
