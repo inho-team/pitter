@@ -232,20 +232,28 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
           ),
         ])
       case 'resources':
-        return chat(
-          [
-            check,
-            answer(
-              t(
-                '메모리 16GB 중 15.6GB를 사용하고 있습니다. 링크 검사를 중지하면 2GB를 확보할 수 있습니다.',
-                'Memory usage is 15.6 of 16 GB. Stop the link check to free 2 GB.',
-              ),
-            ),
-            task('Bash', 'pnpm check:links', 'running'),
-          ],
-          true,
-        )
+        return chat([check, task('Bash', 'pnpm check:links', 'running'), lowMemory(t)], true)
     }
+  }
+}
+
+function lowMemory(t: ReturnType<typeof localize>): AgentItem {
+  return {
+    kind: 'approval',
+    id: 'review',
+    revision: 1,
+    approval: {
+      state: 'pending',
+      title: t('메모리가 부족합니다. 링크 검사를 중지할까요?', 'Memory is low. Stop the link check?'),
+      description: t(
+        '16GB 중 15.6GB를 사용하고 있습니다. 중지하면 2GB를 확보할 수 있습니다.',
+        '15.6 of 16 GB is in use. Stopping frees 2 GB.',
+      ),
+      options: [
+        { id: 'yes', intent: 'allow_once', label: t('중지하고 2GB 확보', 'Stop and free 2 GB') },
+        { id: 'no', intent: 'reject_once', label: t('계속 검사', 'Keep checking') },
+      ],
+    },
   }
 }
 
