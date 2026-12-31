@@ -28,15 +28,20 @@ function guideReply(lang: 'ko' | 'en', answers: import('@pitter/protocol').Agent
   return steps.map((step, i) => (checklist ? '- [ ] ' : `${i + 1}. `) + step).join('\n')
 }
 
-function releaseNotes(lang: 'ko' | 'en') {
+export function demoReply(lang: 'ko' | 'en', text: string) {
   const t = localize(lang)
+  if (!/릴리스|배포|release/i.test(text))
+    return t(
+      '이 데모에서는 릴리스 노트 예시를 볼 수 있어요. “릴리스 노트 초안 써 줘”라고 보내 보세요.',
+      'This demo can show you sample release notes. Try “Draft release notes.”',
+    )
   return [
     '## ' + t('릴리스 노트 초안', 'Release notes draft'),
     '',
     '- ' +
       t(
-        '영상 소개 문구를 검토한 뒤 ‘초안 승인’을 누르면 초안에 저장됩니다.',
-        'Choose “Approve draft” to save a video caption after reviewing it.',
+        '초안 승인 전에 대화에서 변경된 문장을 바로 검토할 수 있습니다.',
+        'Review edits in the conversation before you choose Approve.',
       ),
     '- ' +
       t(
@@ -72,6 +77,16 @@ function report(lang: 'ko' | 'en') {
     ),
     t('다음 검사에서도 같은 기기와 화면 너비를 사용하세요.', 'Use the same devices and widths for the next check.'),
   ].join('\n\n')
+}
+
+function interrupted(items: AgentItem[]) {
+  return items.flatMap((i): AgentItem[] =>
+    i.tool?.state === 'running' ? [{ ...i, revision: i.revision + 1, tool: { ...i.tool, state: 'interrupted' } }] : [],
+  )
+}
+
+function settle(item: AgentItem, selected: string): AgentItem {
+  return { ...item, revision: item.revision + 1, approval: { ...item.approval!, state: 'resolved', selected } }
 }
 
 export function demoSender(ctx: MockContext) {
@@ -138,15 +153,35 @@ export function demoSender(ctx: MockContext) {
     }
     return respond(m)
   }
+  /** The memory card and the composer's stop button end the same task, so both settle the card. */
+  function lowMemory(item: AgentItem, optionId: string) {
+    const settled = settle(item, optionId)
+    if (optionId === 'yes')
+      update([
+        ...interrupted(chat.items),
+        settled,
+        answer(t('링크 검사를 중지해 메모리 2GB를 확보했습니다.', 'Stopped the link check and freed 2 GB of memory.')),
+      ])
+    else
+      update(
+        [
+          settled,
+          answer(
+            t(
+              '링크 검사를 계속합니다. 쓰지 않는 앱을 닫으면 메모리를 확보할 수 있습니다.',
+              'The link check is still running. Close apps you aren’t using to free memory.',
+            ),
+          ),
+        ],
+        true,
+      )
+  }
   function approve(m: Extract<ClientMessage, { type: 'agent.approve' }>) {
     const item = chat.items.find((i) => i.id === m.itemId && i.revision === m.revision)
     if (!item?.approval || item.approval.state !== 'pending' || !item.approval.options.some((o) => o.id === m.optionId))
       return
-    const resolved: AgentItem = {
-      ...item,
-      revision: item.revision + 1,
-      approval: { ...item.approval, state: 'resolved', selected: m.optionId },
-    }
+    if (key === 'resources') return lowMemory(item, m.optionId)
+    const resolved = settle(item, m.optionId)
     if (key === 'tour') {
       const approved = m.optionId === 'yes'
       update([
@@ -216,27 +251,17 @@ export function demoSender(ctx: MockContext) {
     if (m.type === 'agent.stop') {
       clearTimeout(timer)
       if (ctx.queue) ctx.queue = { ...ctx.queue, paused: true }
-      const stopped = chat.items.flatMap((i): AgentItem[] =>
-        i.tool?.state === 'running'
-          ? [{ ...i, revision: i.revision + 1, tool: { ...i.tool, state: 'interrupted' } }]
-          : [],
-      )
-      update([...stopped, answer(t('작업을 중지했습니다.', 'Stopped the task.'))])
+      const warning = key === 'resources' && chat.items.find((i) => i.approval?.state === 'pending')
+      if (warning) {
+        lowMemory(warning, 'yes')
+        return done()
+      }
+      update([...interrupted(chat.items), answer(t('작업을 중지했습니다.', 'Stopped the task.'))])
       return done()
     }
     if (m.type === 'agent.send') {
       update(
-        [
-          { kind: 'user', id: 'message-' + ++serial, revision: 1, text: m.text },
-          answer(
-            /릴리스|배포|release/i.test(m.text)
-              ? releaseNotes(lang)
-              : t(
-                  '어떤 결과를 원하시나요? 원하는 형식이나 예시를 알려 주세요.',
-                  'What should the result look like? Share a format or an example.',
-                ),
-          ),
-        ],
+        [{ kind: 'user', id: 'message-' + ++serial, revision: 1, text: m.text }, answer(demoReply(lang, m.text))],
         chat.working,
       )
       return done()

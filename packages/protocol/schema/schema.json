@@ -6142,6 +6142,164 @@
     },
     "additionalProperties": false
   },
+  "ClusterId": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128
+  },
+  "ClusterMove": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "to": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "required": ["id", "to"],
+    "additionalProperties": false
+  },
+  "ClusterReport": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "tags": { "maxItems": 128, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+      "ai": {
+        "type": "object",
+        "properties": {
+          "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["used", "limit"],
+        "additionalProperties": false
+      },
+      "build": {
+        "type": "object",
+        "properties": {
+          "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["used", "limit"],
+        "additionalProperties": false
+      },
+      "device": {
+        "type": "object",
+        "properties": {
+          "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["used", "limit"],
+        "additionalProperties": false
+      },
+      "ramGB": { "type": "number", "minimum": 0 },
+      "diskGB": { "type": "number", "minimum": 0 },
+      "sleeping": { "type": "boolean" },
+      "battery": { "anyOf": [{ "type": "number", "minimum": 0, "maximum": 100 }, { "type": "null" }] }
+    },
+    "required": ["tags", "ai", "build", "device", "ramGB", "diskGB", "sleeping", "battery"],
+    "additionalProperties": false
+  },
+  "ClusterRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "host": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "placement": { "type": "string", "enum": ["pinned", "portable"] },
+      "requires": { "maxItems": 128, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+      "kind": { "type": "string", "enum": ["ai", "build", "render", "device"] }
+    },
+    "required": ["id", "host", "placement", "requires", "kind"],
+    "additionalProperties": false
+  },
+  "ClusterSummary": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "hosts": {
+        "type": "array",
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "state": { "type": "string", "enum": ["offline", "missing"] }
+              },
+              "required": ["id", "state"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "state": { "type": "string", "const": "online" },
+                "ai": {
+                  "type": "object",
+                  "properties": {
+                    "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["used", "limit"],
+                  "additionalProperties": false
+                },
+                "build": {
+                  "type": "object",
+                  "properties": {
+                    "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["used", "limit"],
+                  "additionalProperties": false
+                },
+                "device": {
+                  "type": "object",
+                  "properties": {
+                    "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["used", "limit"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "state", "ai", "build", "device"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "waiting": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "host": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "placement": { "type": "string", "enum": ["pinned", "portable"] },
+            "requires": {
+              "maxItems": 128,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            "kind": { "type": "string", "enum": ["ai", "build", "render", "device"] },
+            "reason": {
+              "type": "string",
+              "enum": ["offline", "missing", "capability", "power", "disk", "memory", "full"]
+            },
+            "destinations": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } }
+          },
+          "required": ["id", "host", "placement", "requires", "kind", "reason", "destinations"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["hosts", "waiting"],
+    "additionalProperties": false
+  },
+  "ClusterWaitReason": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["offline", "missing", "capability", "power", "disk", "memory", "full"]
+  },
   "CommitDraftRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -16188,6 +16346,32 @@
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
   },
+  "TicketActivityEvent": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+      "createdAt": { "type": "number" },
+      "actor": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["user", "member", "external", "cli", "workflow", "system", "peer", "unknown"]
+          },
+          "id": { "type": "string" },
+          "name": { "type": "string" }
+        },
+        "required": ["kind"]
+      },
+      "kind": {
+        "type": "string",
+        "enum": ["made", "edited", "status", "commented", "linked", "reassigned", "dispatch"]
+      },
+      "data": { "type": "object", "propertyNames": { "type": "string" }, "additionalProperties": {} }
+    },
+    "required": ["id", "createdAt", "actor", "kind", "data"]
+  },
   "TicketComment": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -16237,6 +16421,49 @@
       "required": ["body", "id", "createdAt"],
       "additionalProperties": false
     }
+  },
+  "TicketEventCursor": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "pattern": "^e?\\d+$"
+  },
+  "TicketEventPage": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "events": {
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+            "createdAt": { "type": "number" },
+            "actor": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["user", "member", "external", "cli", "workflow", "system", "peer", "unknown"]
+                },
+                "id": { "type": "string" },
+                "name": { "type": "string" }
+              },
+              "required": ["kind"]
+            },
+            "kind": {
+              "type": "string",
+              "enum": ["made", "edited", "status", "commented", "linked", "reassigned", "dispatch"]
+            },
+            "data": { "type": "object", "propertyNames": { "type": "string" }, "additionalProperties": {} }
+          },
+          "required": ["id", "createdAt", "actor", "kind", "data"]
+        }
+      },
+      "nextAfter": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "hasMore": { "type": "boolean" }
+    },
+    "required": ["events", "nextAfter", "hasMore"]
   },
   "TicketFilter": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

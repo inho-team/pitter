@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { plan } from './test-affected.mjs'
+
+test('trading checks do not require a separate experimental workspace', () => {
+  const probe = 'spikes/trading-probe/engine/src/main.rs'
+  assert.deepEqual(plan([probe]), [])
+  assert.deepEqual(plan([probe, 'engine/Cargo.toml']), [['pnpm', 'check:engine']])
+  const check = readFileSync(new URL('../engine/ops/check.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(check, /\bspikes\b/)
+})
 
 test('isolates leaf packages and skips documentation', () => {
   assert.deepEqual(plan(['docs/setup.md', 'README.md']), [])

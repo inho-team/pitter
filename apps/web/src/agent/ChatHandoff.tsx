@@ -8,6 +8,7 @@ import {
 import { useState, useEffect, useMemo, useLayoutEffect, useRef } from 'react'
 import { usePitter, type AgentView, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { HandoffPicker, type Destination } from '../terminal/HandoffPicker.js'
 import type { PaneModel } from './use-agent-pane.js'
 import '../terminal/fork-dialog.css'
@@ -133,7 +134,7 @@ function Preview({
   return (
     <dialog
       ref={dialog}
-      className="fork-dialog handoff-dialog"
+      className="ui-dialog fork-dialog handoff-dialog"
       aria-label={t('handoff.title')}
       onCancel={done}
       onKeyDown={(e) => e.stopPropagation()}
@@ -154,6 +155,7 @@ function Preview({
       <label>
         {t('handoff.context')}
         <select
+          className="ui-input"
           value={strategy}
           onChange={(e) => {
             const next = e.target.value as HandoffStrategy
@@ -175,20 +177,20 @@ function Preview({
       {changed && <p role="alert">{t('handoff.recheck')}</p>}
       <label>
         {t('handoff.preview')}
-        <textarea rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea className="ui-input" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       {!agents.length && <p role="alert">{t('handoff.none')}</p>}
       {!quickPromptFits(text) && <p role="alert">{t('handoff.incomplete')}</p>}
       <footer>
-        <button type="button" disabled={text === original} onClick={() => setText(original)}>
+        <ActionButton type="button" disabled={text === original} onClick={() => setText(original)}>
           {t('handoff.restore')}
-        </button>
-        <button type="button" onClick={done}>
+        </ActionButton>
+        <ActionButton type="button" onClick={done}>
           {t('add.cancel')}
-        </button>
-        <button type="button" disabled={!ready} onClick={start}>
+        </ActionButton>
+        <ActionButton variant="primary" type="button" disabled={!ready} onClick={start}>
           {t('handoff.start')}
-        </button>
+        </ActionButton>
       </footer>
     </dialog>
   )

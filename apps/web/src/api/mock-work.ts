@@ -56,7 +56,8 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
       })
     emit({ v: 1, type: 'work.changed', cards })
   }
-  const approval: AgentItem = {
+  const uploadSession = lang && sessions.find((s) => s.sessionId === 'a2')
+  let approval: AgentItem = {
     id: 'work-approval',
     revision: 1,
     kind: 'approval',
@@ -78,9 +79,47 @@ export function createMockWork(emit: (m: ServerMessage) => void, sessions: Agent
         .filter((s) => s.status === 'attention')
         .map(({ hostId, sessionId }) => ({ hostId, sessionId, item: approval })),
     })
+  const handleUpload = (m: ClientMessage) => {
+    if (
+      uploadSession &&
+      (m.type === 'agent.attach' || m.type === 'agent.approve') &&
+      m.hostId === uploadSession.hostId &&
+      m.sessionId === uploadSession.sessionId
+    ) {
+      const ref = { v: 1, hostId: m.hostId, sessionId: m.sessionId } as const
+      if (m.type === 'agent.attach') {
+        emit({
+          ...ref,
+          type: 'agent.snapshot',
+          items: [{ kind: 'user', id: 'upload-task', revision: 1, text: uploadSession.title }, approval],
+          working: uploadSession.status === 'working',
+        })
+        return true
+      }
+      if (
+        m.itemId === approval.id &&
+        m.revision === approval.revision &&
+        approval.approval?.state === 'pending' &&
+        approval.approval.options.some((option) => option.id === m.optionId)
+      ) {
+        approval = {
+          ...approval,
+          revision: approval.revision + 1,
+          approval: { ...approval.approval, state: 'resolved', selected: m.optionId },
+        }
+        uploadSession.status = m.optionId === 'yes' ? 'working' : 'idle'
+        emit({ ...ref, type: 'agent.items', items: [approval], removed: [] })
+        sendAsks()
+        send()
+      }
+      if (m.reqId) emit({ v: 1, type: 'agent.done', reqId: m.reqId })
+      return true
+    }
+  }
   return (m: ClientMessage) => {
+    if (handleUpload(m)) return true
     if (m.type === 'asks.watch' && m.on) sendAsks()
-    if (m.type === 'agent.approve' && m.itemId === approval.id) {
+    if (!lang && m.type === 'agent.approve' && m.itemId === approval.id) {
       for (const s of sessions) if (s.hostId === m.hostId && s.sessionId === m.sessionId) s.status = 'working'
       if (m.reqId) emit({ v: 1, type: 'agent.done', reqId: m.reqId })
       sendAsks()

@@ -245,6 +245,7 @@ export const terminal = {
   'ssh.key.first': '처음 연결하는 서버예요',
   'ssh.key.firstBody': '서버 관리자에게 받은 지문과 같은지 확인한 뒤 연결해 주세요.',
   'ssh.key.fingerprint': '지문',
+  'ssh.key.example': '예시 지문',
   'ssh.key.trust': '확인했어요, 연결',
   'ssh.key.changed': '서버의 키가 바뀌었어요',
   'ssh.key.changedBody':

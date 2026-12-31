@@ -162,6 +162,7 @@ export const collaboration = {
   'ticket.actions': 'Tickets',
   'ticket.fromMessage': 'Create ticket from message',
   'ticket.connect': 'Link existing ticket',
+  'ticket.connectHint': 'Choose a ticket to link to this conversation.',
   'ticket.sourceMessage': 'Open message',
   'ticket.sourceGone': 'The original message is unavailable.',
   'ticket.body': 'Description',

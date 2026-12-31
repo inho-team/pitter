@@ -1,6 +1,8 @@
+import { ticketEvents } from './ticket-events.js'
+import { ticketChanges } from './ticket-activity.js'
 import { replicaHistory } from './replica-history.js'
 import { channelState, channelsAt, changes, persistChannels, receiveChannel } from './replica-channels.js'
-import { isRetiredAgent, type ChannelSnapshot } from '@pitter/protocol'
+import { isRetiredAgent, type Ticket, type ChannelSnapshot } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { DatabaseSync } from 'node:sqlite'
@@ -34,7 +36,7 @@ function ticketNumber(db: DatabaseSync) {
   return next
 }
 
-function materialize(db: DatabaseSync, doc: Document) {
+function materialize(db: DatabaseSync, doc: Document, events: ReturnType<typeof ticketEvents>) {
   // Table names come from the validated enum. Only device-local bindings survive from this computer.
   const { kind, id } = doc
   if (!tables.some((t) => t === kind)) return
@@ -46,7 +48,7 @@ function materialize(db: DatabaseSync, doc: Document) {
   const old = JSON.parse(String(db.prepare(`SELECT value FROM ${kind} WHERE id=?`).get(id)?.value ?? '{}')) as Row
   const fields = visible(doc)
   let row: Row = { ...fields, id }
-  if (kind === 'tickets')
+  if (kind === 'tickets') {
     Object.assign(row, {
       number: old.number ?? ticketNumber(db),
       workspace: old.workspace,
@@ -54,6 +56,11 @@ function materialize(db: DatabaseSync, doc: Document) {
       runId: old.runId,
       dispatch: old.dispatch,
     })
+    const ticket = row as Ticket
+    for (const event of ticketChanges(old.id ? (old as Ticket) : undefined, ticket, { kind: 'peer' }))
+      events.append(id, event)
+    events.importComments(ticket)
+  }
   if (kind === 'members') {
     Object.assign(row, { session: old.session, works: old.works, effort: old.effort })
     if (isRetiredAgent(String(row.promptProfile))) row.promptProfile = 'antigravity'
@@ -77,7 +84,7 @@ function materialize(db: DatabaseSync, doc: Document) {
 
 // Older clients stored only the first concurrent array in tickets. Replaying an unchanged
 // replica document skips materialization, so repair that projection before the first local edit.
-function restoreTicketComments(db: DatabaseSync) {
+function restoreTicketComments(db: DatabaseSync, events: ReturnType<typeof ticketEvents>) {
   const rows = db.prepare(`SELECT r.id,r.doc,t.value FROM replica_state r JOIN tickets t ON t.id=r.id
     WHERE r.kind='tickets' AND json_extract(r.doc,'$.deleted')=0
       AND json_array_length(r.doc,'$.fields.comments')>1`)
@@ -87,8 +94,10 @@ function restoreTicketComments(db: DatabaseSync) {
     const doc = JSON.parse(String(row.doc)) as Document
     if (!isDeepStrictEqual(ticket.comments, doc.fields.comments![0]!.value ?? undefined)) continue
     const { comments } = visible(doc)
-    if (!isDeepStrictEqual(ticket.comments, comments))
+    if (!isDeepStrictEqual(ticket.comments, comments)) {
       update.run(JSON.stringify({ ...ticket, comments }), String(row.id), String(row.value))
+      events.importComments({ ...ticket, comments } as Ticket)
+    }
   }
 }
 
@@ -96,7 +105,11 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
   const { read, write, page, documents, compact } = replicaHistory(db, tx)
   const listeners = new Set<(changed: Set<Kind>) => void>()
   let identity = String(db.prepare('SELECT author FROM replica_identity').get()?.author ?? '')
-  if (identity) restoreTicketComments(db)
+  const events = ticketEvents(db)
+  if (identity)
+    tx.transaction(() => {
+      restoreTicketComments(db, events)
+    })
   function enable() {
     if (identity) return identity
     const author = randomUUID()
@@ -190,7 +203,7 @@ export function replica(db: DatabaseSync, tx: ReturnType<typeof transactions>) {
         if (next.kind === 'rooms' || next.kind === 'messages') {
           channels ??= channelState(db)
           receiveChannel(channels, next.kind, next.id, visible(next))
-        } else materialize(db, next)
+        } else materialize(db, next, events)
         changed.add(next.kind)
       }
       if (channels) persistChannels(db, channels)

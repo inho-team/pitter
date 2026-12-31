@@ -51,7 +51,13 @@ export function createMockConnections(
   emit: (m: ServerMessage) => void,
   admin: <T>(run: () => T) => Promise<T> = async (run) => run(),
   first: Connection[] = MOCK_CONNECTIONS,
-): { client: ConnectionsClient; files: RemoteFilesClient; closed(terminalId: string): void } {
+  demo = false,
+): {
+  client: ConnectionsClient
+  files: RemoteFilesClient
+  prompt(terminalId: string): string | undefined
+  closed(terminalId: string): void
+} {
   let connections = first
   let terminals: ConnectionTerminal[] = []
   let seq = 0
@@ -130,7 +136,16 @@ export function createMockConnections(
   }
   return {
     client,
-    files: createMockRemoteFiles(emit, start, (id) => find(id).production),
+    prompt(terminalId) {
+      const terminal = terminals.find((t) => t.terminalId === terminalId)
+      const target = connections.find((c) => c.id === terminal?.connectionId)
+      if (target) return `${target.user}@${target.host}:~$ `.replace(/\p{Cc}/gu, '')
+    },
+    files: createMockRemoteFiles(
+      emit,
+      (id, done) => (demo && terminals.some((t) => t.connectionId === id) ? done() : start(id, done)),
+      (id) => find(id).production,
+    ),
     closed: (terminalId) => {
       if (!terminals.some((x) => x.terminalId === terminalId)) return
       terminals = terminals.filter((x) => x.terminalId !== terminalId)

@@ -40,3 +40,19 @@ pnpm check:engine   # format, lint, tests, layer rules
 ```
 
 Do not share `CARGO_TARGET_DIR` between worktrees. Artifacts from another worktree get mixed in and cause false failures or passes.
+
+### Rust workspaces
+
+Each workspace pins its own compiler and formatting rules. The versions and widths below apply independently to each workspace.
+
+| Rule | Trading engine (`engine`) | Video engine (`packages/video-engine`) |
+| --- | --- | --- |
+| Edition and resolver | 2021, resolver 2 | 2024, resolver 3 |
+| rustfmt width | 110 | 100 |
+| Unsafe code | `forbid` | `deny` |
+| Checks | Format, Clippy on all targets, tests and crate layer rules | Format, Clippy on all targets, tests and license notices |
+| CI | Linux `check`, the full macOS check and scheduled or manual Windows runs | `video-engine` and Windows build checks |
+| Dependency audit | Deny warnings | Deny warnings and check expiry dates for exceptions |
+| Third-party notices | Record the first external crate in `THIRD-PARTY.md` | Maintain `NOTICE.md` and run `scripts/notices.test.mjs` |
+
+The trading probe has its own Cargo workspace. To check the experiment, run Clippy separately in `spikes/trading-probe/engine` with `--locked -- -D warnings`.

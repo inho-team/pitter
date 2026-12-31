@@ -192,3 +192,20 @@ test.each(['assigned', 'label'] as const)('an opted-in team picks up a %s ticket
   })
   expect(t.turns[0]).toMatchObject({ cwd: t.roots[0]!.path, text: expect.stringContaining('PIT-1 · Fix login') })
 })
+
+test('ticket activity follows an exclusive cursor, with validated input and ticket lookup', async () => {
+  const { req } = await rig()
+  const ticket = (await req('POST', '/api/v1/tickets', { title: 'Example' })).body.tickets[0]!
+  const path = '/api/v1/tickets/' + ticket.id
+  await req('POST', path + '/comments', { body: '<b>hello</b>' })
+  const page = await req('GET', path + '/events?after=e' + ticket.lastEventId)
+  expect(page.status).toBe(200)
+  expect(page.body).toMatchObject({
+    hasMore: false,
+    events: [{ kind: 'commented', actor: { kind: 'user' }, data: { body: '<b>hello</b>' } }],
+  })
+  for (const bad of ['-1', '1.5', 'e', '9007199254740992']) {
+    expect((await req('GET', path + '/events?after=' + bad)).status).toBe(400)
+  }
+  expect((await req('GET', '/api/v1/tickets/missing/events')).status).toBe(404)
+})

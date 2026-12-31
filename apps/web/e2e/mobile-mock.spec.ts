@@ -28,8 +28,10 @@ test('session header, shortcut keys and bubble match mockup', async ({ page }) =
   expect(Math.round(k.y + k.height)).toBe(844)
   const back = await box(page.getByRole('button', { name: 'Back' }))
   expect([Math.round(back.width), Math.round(back.height), Math.round(back.y)]).toEqual([44, 44, 12])
-  const tab = await box(page.getByRole('tab').first())
-  expect(Math.round(tab.height)).toBe(44)
+  // One tab: the header names it, and the new tab button sits beside More at the same height.
+  await expect(page.getByRole('tablist')).toHaveCount(0)
+  const add = await box(page.getByRole('button', { name: 'New tab', exact: true }))
+  expect([Math.round(add.width), Math.round(add.height), Math.round(add.y)]).toEqual([44, 44, 12])
   await expect(page.getByText('Phone size · restores 5 min after you leave')).toBeVisible()
 
   await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -37,6 +39,8 @@ test('session header, shortcut keys and bubble match mockup', async ({ page }) =
     .locator('[data-kind=host]')
     .getByRole('button', { name: /Summarize the 0.3.1/ })
     .click()
+  const tab = await box(page.getByRole('tab').first())
+  expect(Math.round(tab.height)).toBe(44)
   const bubble = page.locator('[data-item="user"] > div').first()
   await expect(bubble).toBeVisible()
   expect(await bubble.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('14px')

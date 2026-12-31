@@ -9,6 +9,7 @@ import {
   TeamInput,
   TeamPatch,
   TicketCommentInput,
+  TicketEventCursor,
   TicketFilter,
   TicketInput,
   TicketPatch,
@@ -83,6 +84,13 @@ export function mountTeamsRoutes(
       const filter = TicketFilter.safeParse(c.req.query())
       if (!filter.success) throw new TeamBadInput('Invalid ticket filter.')
       return tickets.snapshot(filter.data)
+    }),
+  )
+  app.get('/api/v1/tickets/:id/events', (c) =>
+    run(c, () => {
+      const cursor = TicketEventCursor.safeParse(c.req.query('after') ?? '0')
+      if (!cursor.success) throw new TeamBadInput('Enter a valid event number.')
+      return tickets.events(id(c), cursor.data)
     }),
   )
   app.post('/api/v1/tickets', (c) => run(c, async () => tickets.create(await body(c, TicketInput))))
