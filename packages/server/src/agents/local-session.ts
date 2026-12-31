@@ -10,7 +10,7 @@ import { disposeMcp } from '../hosts/local-mcp.js'
 import { runWithMcp } from './mcp-bridge.js'
 import { localQuotas, recordQuota, QuotaReached } from '../hosts/local-quota.js'
 import { savedLaunch } from '../hosts/local-launch.js'
-import { automationChat, automationRequest, request, waitForAutomation } from './local-automation.js'
+import { automationInput, automationChat, automationRequest, request, waitForAutomation } from './local-automation.js'
 import type { AutomationChat, AutomationMessage, AutomationWait } from '../hosts/local-session-port.js'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
@@ -26,7 +26,7 @@ import type { Store } from '../storage/store.js'
 import { requireAskMode, type LocalProvider } from './local-provider.js'
 import { cleanupFiles, prepareFiles, type TakeFiles } from './local-session-files.js'
 import { control, opening, terminalItems, LocalHistory, type Session, type Receipt } from './local-session-history.js'
-import { editQueue, enqueue, publicQueue } from './local-queue.js'
+import { editQueue, enqueue, publicQueue, takeQueued } from './local-queue.js'
 
 type Target = { hostId: string; sessionId: string }
 type Command<T extends string> = Extract<ClientMessage, { type: T }>
@@ -107,6 +107,11 @@ export class LocalSessions {
     return s
   }
 
+  directTurn({ hostId, sessionId }: Target) {
+    const s = this.history.sessions.get(sessionId)
+    return s?.summary.hostId === hostId && s.directTurn === true
+  }
+
   list(hostId: string): AgentSummary[] {
     return this.history.list(hostId)
   }
@@ -170,18 +175,9 @@ export class LocalSessions {
 
   async submitAutomation(m: AutomationMessage, guard?: () => void) {
     const req = automationRequest(m)
-    const { hostId, sessionId, text } = m
-    await this.submit(
-      { v: 1, type: 'agent.send', hostId, sessionId, text, ...(guard ? { immediate: true } : {}) },
-      undefined,
-      guard
-        ? () => {
-            guard()
-            return text
-          }
-        : undefined,
-      req,
-    )
+    const { sessionId } = m
+    const { send, prepare } = automationInput(m, guard)
+    await this.submit(send, undefined, prepare, req)
     return { sessionId, status: this.history.receipt(req.key)!.admission! }
   }
 
@@ -190,20 +186,20 @@ export class LocalSessions {
     return waitForAutomation(this.history, m)
   }
 
-  async create(m: Create, take?: TakeFiles, text?: () => string, original = m) {
+  async create(m: Create, take?: TakeFiles, text?: () => string, original = m, directTurn = false) {
     requireAskMode(m.permissionMode)
     const defaults = savedLaunch(this.options.store).agents.find((a) => a.id === m.agent)
     const req = request(original)
-    if (!defaults) return this.submit(m, take, text, req)
+    if (!defaults) return this.submit(m, take, text, req, directTurn)
     const prior = this.replay(m, req)
     if (prior) return prior
     if (!defaults.enabled) throw new Error(profiles.unavailable)
     const model = m.model ?? defaults.model ?? undefined
     const effort = m.effort ?? (model === (defaults.model ?? undefined) ? (defaults.effort ?? undefined) : undefined)
-    return this.submit({ ...m, model, effort }, take, text, req)
+    return this.submit({ ...m, model, effort }, take, text, req, directTurn)
   }
-  async send(m: Send, take?: TakeFiles, text?: () => string) {
-    await this.submit(m, take, text)
+  async send(m: Send, take?: TakeFiles, text?: () => string, directTurn = false) {
+    await this.submit(m, take, text, request(m), directTurn)
   }
 
   private replay(m: Create | Send, req?: ReturnType<typeof request>) {
@@ -216,20 +212,20 @@ export class LocalSessions {
     return old.sessionId
   }
 
-  private async submit(m: Create | Send, take?: TakeFiles, text?: () => string, req = request(m)) {
+  private async submit(m: Create | Send, take?: TakeFiles, text?: () => string, req = request(m), directTurn = false) {
     const prior = this.replay(m, req)
     if (prior) return prior
-    if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text)) return m.sessionId
+    if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text, directTurn)) return m.sessionId
     const previous = m.type === 'agent.send' ? this.get(m) : undefined
     const ready = await this.ready(m.type === 'agent.create' ? m : previous!.summary, previous)
     if (m.type === 'agent.send') await this.terminal.writable(this.get(m))
     // Another socket may have submitted while availability or the root was being checked.
     const duplicate = this.replay(m, req)
     if (duplicate) return duplicate
-    if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text)) return m.sessionId
+    if (m.type === 'agent.send' && this.enqueueIfBusy(m, req, text, directTurn)) return m.sessionId
     const old = m.type === 'agent.send' ? this.idle(m) : undefined
     if (old && old.cwd !== ready.cwd) throw new Error(changed)
-    return this.start(ready, m, old, text?.() ?? m.text, take, req)
+    return this.start(ready, m, old, text?.() ?? m.text, take, req, { directTurn })
   }
 
   private async ready(choice: profiles.ProjectChoice, old?: Session) {
@@ -240,7 +236,7 @@ export class LocalSessions {
     return { provider, cwd, profile }
   }
 
-  private enqueueIfBusy(m: Send, req: ReturnType<typeof request>, text?: () => string) {
+  private enqueueIfBusy(m: Send, req: ReturnType<typeof request>, text?: () => string, directTurn = false) {
     this.history.handoffs.writable(m.hostId, m.sessionId)
     const s = this.get(m)
     if (s.phase === 'uncertain') throw new Error(interrupted)
@@ -248,7 +244,7 @@ export class LocalSessions {
     if (s.phase === 'idle' && (!s.queue?.messages.length || m.immediate)) return false
     if (m.immediate) throw new Error(busy)
     if (m.files?.length) throw new Error('Wait for the current reply before sending files.')
-    const queue = enqueue(s.queue, m.text, text ?? (() => m.text), req?.admission ? req.key : undefined)
+    const queue = enqueue(s.queue, m.text, text ?? (() => m.text), req?.admission ? req.key : undefined, directTurn)
     this.update({ ...s, queue }, [], req && { ...req, sessionId: m.sessionId, admission: req.admission && 'queued' })
     return true
   }
@@ -266,18 +262,13 @@ export class LocalSessions {
   }
 
   private async dispatch(previous: Session, selected?: string) {
-    const { hostId, sessionId } = previous.summary
     const ready = await this.ready(previous.summary, previous)
     await this.terminal.writable(previous)
     // Re-read after both checks so edits, moves and removals win until the opening checkpoint.
     const s = this.idle(previous.summary)
     if (s.userId !== previous.userId || s.cwd !== ready.cwd) throw new Error(changed)
-    const message = selected ? s.queue?.messages.find((m) => m.id === selected) : s.queue?.messages[0]
-    if (!message || !s.queue) throw new Error(changed)
-    const messages = s.queue.messages.filter((m) => m.id !== message.id)
-    const queue = { messages, paused: !!selected && s.queue.paused && messages.length > 0 }
-    const send: Send = { v: 1, type: 'agent.send', hostId, sessionId, text: message.text }
-    this.start(ready, send, { ...s, queue }, message.prompt, undefined, undefined, message.automation)
+    const { message, queue, send } = takeQueued(s, selected)
+    this.start(ready, send, { ...s, queue }, message.prompt, undefined, undefined, message)
   }
 
   private start(
@@ -287,13 +278,14 @@ export class LocalSessions {
     prompt: string,
     take?: TakeFiles,
     req?: ReturnType<typeof request>,
-    automation = req?.admission ? req.key : undefined,
+    origin: { automation?: string; directTurn?: boolean } = {},
   ) {
     const sessionId = old?.summary.sessionId ?? randomUUID()
     const files = prepareFiles(take)
     const { s, user } = opening(m, old, sessionId, cwd, files)
     s.profile = profile
-    s.automation = automation
+    s.automation = origin.automation ?? (req?.admission ? req.key : undefined)
+    s.directTurn = s.continuation ? old?.directTurn : origin.directTurn
     const active = new ActiveTurn(files.cleanup, (session, items) => this.update(session, items))
     this.active.set(sessionId, active)
     try {

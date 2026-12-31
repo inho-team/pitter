@@ -78,6 +78,7 @@ export function createServerWorkflows(
     teams.assistant.owns(s.hostId, s.sessionId) ? teams.assistant.bot.name : (botName(s) ?? s.title)
   const lang = opts.alertLang ?? (() => 'en' as const)
   const alerter = new Alerter({
+    directTurn: (s) => agents.local.sessions.directTurn(s),
     assistant: (s) => teams.assistant.owns(s.hostId, s.sessionId),
     tail: async (s) => hosts.localSessions?.snapshot(s.hostId, s.sessionId).items.slice(-10) ?? [],
     settings: () => readSettings(store),

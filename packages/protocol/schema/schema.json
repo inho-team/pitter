@@ -5068,8 +5068,16 @@
           "type": "object",
           "properties": {
             "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 },
             "id": { "type": "string", "minLength": 1, "maxLength": 256 },
             "createdAt": { "type": "number" },
+            "authorId": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "authorKind": { "type": "string", "enum": ["user", "member", "system", "external"] },
+            "mentions": {
+              "maxItems": 128,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
             "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
           },
           "required": ["body", "id", "createdAt"],
@@ -5110,7 +5118,8 @@
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
-      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "me": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "required": ["title"],
     "additionalProperties": false
@@ -5122,7 +5131,8 @@
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "link": { "type": "string", "maxLength": 200 },
       "tag": { "type": "string", "maxLength": 24 },
-      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "me": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "additionalProperties": false
   },
@@ -12280,6 +12290,7 @@
           "failed": { "default": true, "type": "boolean" },
           "needsYou": { "type": "boolean" },
           "workDone": { "type": "boolean" },
+          "channelMessages": { "type": "boolean" },
           "inbox": { "type": "boolean" },
           "pushPr": { "type": "boolean" },
           "prChecks": { "default": true, "type": "boolean" },
@@ -14476,6 +14487,7 @@
           "failed": { "type": "boolean" },
           "needsYou": { "type": "boolean" },
           "workDone": { "type": "boolean" },
+          "channelMessages": { "type": "boolean" },
           "inbox": { "type": "boolean" },
           "pushPr": { "type": "boolean" },
           "prChecks": { "type": "boolean" },
@@ -16181,8 +16193,12 @@
     "type": "object",
     "properties": {
       "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 },
       "id": { "type": "string", "minLength": 1, "maxLength": 256 },
       "createdAt": { "type": "number" },
+      "authorId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "authorKind": { "type": "string", "enum": ["user", "member", "system", "external"] },
+      "mentions": { "maxItems": 128, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
       "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
     },
     "required": ["body", "id", "createdAt"],
@@ -16191,7 +16207,10 @@
   "TicketCommentInput": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
-    "properties": { "body": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+    "properties": {
+      "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 }
+    },
     "required": ["body"],
     "additionalProperties": false
   },
@@ -16203,8 +16222,16 @@
       "type": "object",
       "properties": {
         "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 },
         "id": { "type": "string", "minLength": 1, "maxLength": 256 },
         "createdAt": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "authorKind": { "type": "string", "enum": ["user", "member", "system", "external"] },
+        "mentions": {
+          "maxItems": 128,
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        },
         "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
       "required": ["body", "id", "createdAt"],

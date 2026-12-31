@@ -32,7 +32,7 @@ export interface LocalSessionPort {
   available(includeDisabled?: boolean): Promise<string[]>
   models(agent: string): Promise<AgentModel[]>
   create(m: Command<'agent.create'>, take?: TakeFiles, text?: () => string): Promise<string>
-  send(m: Command<'agent.send'>, take?: TakeFiles, text?: () => string): Promise<void>
+  send(m: Command<'agent.send'>, take?: TakeFiles, text?: () => string, directTurn?: boolean): Promise<void>
   stop(m: Command<'agent.stop'>): void
   close(m: Command<'agent.close'>): void
   approve(m: Command<'agent.approve'>): void

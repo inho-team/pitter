@@ -11,7 +11,7 @@ export class ClaimRefused extends Error {}
 /** Registration codes usable once within 5 minutes. The value says what the code registers. */
 export class OneTimeCodes<T> {
   private readonly codes = new Map<string, { value: T; expiresAt: number }>()
-  private readonly failures = new Map<string, { count: number; until: number }>()
+  private readonly failures = new Map<string, { count: number; until: number; retryAt?: number }>()
 
   create(value: T): { code: string; expiresAt: number } {
     let code = ''
@@ -23,19 +23,29 @@ export class OneTimeCodes<T> {
   }
 
   /** If it matches, discards the code and returns the value. */
-  take(code: string, source = 'local'): T | undefined {
+  take(code: string, source = 'local', verifiedKey?: string): T | undefined {
     const now = Date.now()
     for (const [key, item] of this.failures) if (item.until <= now) this.failures.delete(key)
     // Bound memory even when many distinct clients connect at once.
-    const key = this.failures.size >= 4096 && !this.failures.has(source) ? 'overflow' : source
+    // Tunnel clients share a socket address. Only a verified proof can select a separate budget.
+    const identity = verifiedKey ? `phone:${verifiedKey}` : source
+    const key = this.failures.size >= 4096 && !this.failures.has(identity) ? 'overflow' : identity
     const previous = this.failures.get(key)
-    if (previous && previous.count >= MAX_WRONG) return undefined
+    if (previous && previous.count >= MAX_WRONG && now < (previous.retryAt ?? previous.until)) return undefined
     const found = this.codes.get(code)
     this.codes.delete(code)
-    if (found && found.expiresAt >= Date.now()) return found.value
-    // A proxy may share a socket address. Only pause that address briefly.
-    if (previous) previous.count++
-    else this.failures.set(key, { count: 1, until: now + 30_000 })
+    if (found && found.expiresAt >= now) {
+      if (verifiedKey) this.failures.delete(key)
+      return found.value
+    }
+    const failure = previous ?? { count: 0, until: now + 30_000 }
+    failure.count++
+    if (verifiedKey && failure.count >= MAX_WRONG) {
+      const delay = 30_000 * 2 ** Math.min(failure.count - MAX_WRONG, 2)
+      failure.retryAt = now + delay
+      failure.until = now + TTL_MS
+    }
+    this.failures.set(key, failure)
     return undefined
   }
 

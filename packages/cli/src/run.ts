@@ -44,6 +44,7 @@ import { template, skillDrafts } from './templates.js'
 import { doctor } from './doctor.js'
 import { skillGuide, skillNames } from './skills.js'
 
+import { agentSessionId } from './io.js'
 import type { Io } from './io.js'
 export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
@@ -62,7 +63,7 @@ export const USAGE = `Usage:
   pitter ticket show PIT-12 [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
-  pitter ticket comment PIT-12 --body-file file|- [--json]
+  pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
   pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id] [--json]
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
@@ -313,6 +314,7 @@ async function listTickets(argv: string[], io: Io) {
 }
 
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  const me = agentSessionId(io.env)
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
     io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
   switch (command) {
@@ -332,12 +334,16 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       )
     }
     case 'comment': {
-      const { values, positionals } = args(argv, { 'body-file': text, json }, 1)
+      const { values, positionals } = args(argv, { 'body-file': text, 'reply-to': text, json }, 1)
       const path = values['body-file']
       if (!path) throw new UsageError('--body-file is required.')
       const url = '/tickets/' + key(positionals[0]!) + '/comments'
       const body = await bodyText(path, io, 'The comment is empty.')
-      return show(values.json, (await call(io, 'POST', url, One, { body })).ticket, line)
+      return show(
+        values.json,
+        (await call(io, 'POST', url, One, { body, me, replyTo: values['reply-to'] })).ticket,
+        line,
+      )
     }
     case 'create': {
       const { values } = args(
@@ -348,6 +354,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       if (!values.title?.trim()) throw new UsageError('--title is required.')
       const path = values['body-file']
       const input: CliTicketCreate = {
+        me,
         title: values.title,
         tag: values.tag,
         assignee: values.assignee,
@@ -366,6 +373,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       if ([to, values.link, values.tag, values.assignee].every((x) => x === undefined))
         throw new UsageError('A ticket change is required.')
       const patch: CliTicketUpdate = {
+        me,
         tag: values.tag,
         assignee: values.assignee,
         ...(to === undefined ? {} : { status: to }),
