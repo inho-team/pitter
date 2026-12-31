@@ -19,6 +19,20 @@ for (const project of ['hello', 'prices', 'manual'])
     } else await frame.locator('.st-recent').filter({ hasText: project }).click()
     await expect(frame.locator('.st-switch')).toContainText(project === 'manual' ? 'hello' : project)
     await expect(frame.locator('.studio canvas[data-ready=true]').first()).toBeVisible()
+    if (project === 'hello') {
+      const marks = frame.locator('.st-ruler small')
+      const second = frame.locator('.st-scene-track button').nth(1)
+      const checkBoundary = async () => {
+        const tick = await marks.filter({ hasText: '00:04' }).boundingBox()
+        const scene = await second.boundingBox()
+        expect(Math.abs(tick!.x - scene!.x)).toBeLessThan(1)
+      }
+      await expect(marks).toHaveText(['00:00', '00:02', '00:04', '00:06'])
+      await checkBoundary()
+      await frame.getByRole('button', { name: '확대', exact: true }).click()
+      await expect(marks).toHaveText(['00:00', '00:01', '00:02', '00:03', '00:04', '00:05', '00:06', '00:07'])
+      await checkBoundary()
+    }
     const heading = frame.locator('.st-field textarea').last()
     const old = await heading.inputValue()
     await heading.fill('새 제목')

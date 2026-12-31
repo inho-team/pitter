@@ -39,6 +39,19 @@ const test = baseTest.extend({
   },
 })
 
+for (const lang of ['ko', 'en']) {
+  test(`pending activity shows a recent time and project in ${lang}`, async ({ page }) => {
+    await page.goto(`?demo=1&scenario=reject&viewport=desktop&lang=${lang}&theme=dark&skin=pitter`)
+    const app = frame(page)
+    await app.getByRole('button', { name: lang === 'ko' ? '활동' : 'Activity', exact: true }).click()
+    const row = app.locator('.activity-panel button').filter({
+      hasText: lang === 'ko' ? '업로드 검사 오류 수정' : 'Fix flaky upload test',
+    })
+    await expect(row.locator('time')).toHaveText(lang === 'ko' ? '방금' : 'now')
+    await expect(row.locator('small')).toContainText(lang === 'ko' ? '프로젝트 st' : 'Project st')
+  })
+}
+
 function byKey(key: string) {
   const item = scenarios.find((scenario) => scenario.key === key)
   if (!item) throw new Error('Missing demo scenario: ' + key)
@@ -240,7 +253,8 @@ test('answer both questions in the sample conversation', async ({ page }) => {
   await card.getByText('Checklist', { exact: true }).click()
   await card.getByRole('button', { name: 'Send answer' }).click()
   await expect(app.getByRole('log')).toContainText('Open a new chat.')
-  await expect(app.getByRole('log')).toContainText('Describe the task and send it.')
+  await expect(app.getByRole('log')).toContainText('Describe what you need and who it’s for.')
+  await expect(app.getByRole('log')).toContainText('Try sending “Write a welcome note for a new teammate.”')
 })
 
 test('retry replaces the usage limit and stays resolved', async ({ page }) => {

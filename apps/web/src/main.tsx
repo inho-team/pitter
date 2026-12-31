@@ -297,7 +297,11 @@ function Shell({ store, who, lang, onLang }: { store: PitterStore; who: WhoAmI; 
         ) : tab.kind === 'space' ? (
           <SpacePane store={store} tab={tab} active={active} />
         ) : tab.kind === 'view' ? null : ( // 작업 화면은 App이 그린다.
-          <ConnectionWorkspace store={store} tab={tab}>
+          <ConnectionWorkspace
+            store={store}
+            tab={tab}
+            renderFiles={demoFrame ? (files) => <FilesPane store={store} tab={files} /> : undefined}
+          >
             <SplitView
               tab={tab}
               onSelect={(pane) => store.showPane(tab.id, pane)}

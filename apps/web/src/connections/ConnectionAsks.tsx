@@ -1,6 +1,7 @@
 import { layers } from '../theme/layers.js'
 import type { ConnectionPrompt, HostKey, HostKeyQuestion } from '@pitter/protocol'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { demoFrame } from '../demo/session.js'
 import type { SshAsk } from '../api/connection-tools.js'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -71,7 +72,10 @@ function HostKeyDialog({ store, question }: { store: PitterStore; question: Host
         <strong className="cn-name">{c ? `${c.name} · ${c.host}:${c.port}` : ''}</strong>
         <span>{t(changed ? 'ssh.key.changedBody' : 'ssh.key.firstBody')}</span>
         {changed && <Key label={t('ssh.key.previous')} of={question.previous} />}
-        <Key label={t(changed ? 'ssh.key.now' : 'ssh.key.fingerprint')} of={question.seen} />
+        <Key
+          label={t(changed ? 'ssh.key.now' : demoFrame ? 'ssh.key.example' : 'ssh.key.fingerprint')}
+          of={question.seen}
+        />
       </div>
     </DialogFrame>
   )
@@ -83,7 +87,10 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
   const c = useConnection(store, prompt.connectionId)
   const [answers, setAnswers] = useState(() => prompt.prompts.map(() => ''))
   useReturnFocus()
-  const send = () => store.answerSsh(answers)
+  const form = useRef<HTMLFormElement>(null)
+  const send = () => {
+    if (form.current?.reportValidity()) store.answerSsh(answers)
+  }
   const label = (text: string) => (prompt.kind === 'server' ? text : t(`ssh.${prompt.kind}`))
   return (
     <DialogFrame
@@ -103,6 +110,7 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
       }
     >
       <form
+        ref={form}
         className="cn-form"
         onSubmit={(e) => {
           e.preventDefault()
@@ -117,6 +125,7 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
             </span>
             <input
               type={q.echo ? 'text' : 'password'}
+              required={demoFrame && prompt.kind !== 'server'}
               value={answers[i]}
               maxLength={1024}
               autoFocus={i === 0}

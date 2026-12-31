@@ -125,7 +125,9 @@ export function plansApi(
           {
             id: `k${ctx.ticketNo}`,
             number: ctx.ticketNo++,
-            roomId: input.roomId,
+            roomId:
+              input.roomId ??
+              (ctx.chat?.demo && !input.source && !input.teamId ? ctx.channels.rooms[0]?.id : undefined),
             teamId: input.teamId,
             source: input.source,
             title: input.title,

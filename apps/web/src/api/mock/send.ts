@@ -177,7 +177,6 @@ function answers(ctx: MockContext, m: ClientMessage) {
       ctx.emit({ v: 1, type: 'agent.items', hostId: m.hostId, sessionId: m.sessionId, items, removed: [] })
     }
   }
-  ctx.watchWork(m)
 }
 function queue(ctx: MockContext, m: ClientMessage) {
   if (m.type === 'agent.queue' && ctx.queue) {
@@ -334,6 +333,13 @@ function input(ctx: MockContext, m: ClientMessage) {
     ctx.emit({ v: 1, type: 'terminal.fit', hostId: m.hostId, terminalId: m.terminalId, mode: 'desktop' })
 }
 function terminalScreen(ctx: MockContext, terminalId: string) {
+  const demo = ctx.chat?.demo
+  const prompt = demo && ctx.connections.prompt(terminalId)
+  if (prompt) {
+    const notice =
+      demo.lang === 'ko' ? '예시 화면이에요. 명령을 실행하지 않아요.' : 'This is a preview. Commands do not run here.'
+    return notice + '\r\n' + prompt
+  }
   return typeof location !== 'undefined' && new URLSearchParams(location.search).has('imageSample')
     ? 'a => b\r\n\x1bPq#1;2;100;0;0#1!32~\x1b\\\r\nuser@host st % '
     : typeof location !== 'undefined' && new URLSearchParams(location.search).has('linkSample')
@@ -374,6 +380,7 @@ export function sender(ctx: MockContext) {
   const offsets = new Map<string, number>()
   return (m: ClientMessage) => {
     if (demo?.(m)) return
+    if (ctx.watchWork(m)) return
     skills(ctx, m)
     attach(ctx, m)
     options(ctx, m)

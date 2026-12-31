@@ -292,7 +292,7 @@
   min-width: 0;
 }
 .st-tracks {
-  background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/16.6667% 100%;
+  background: linear-gradient(90deg, var(--line) 1px, transparent 1px);
   position: relative;
   min-width: 420px;
   overflow: hidden;
@@ -319,10 +319,10 @@
   cursor: ew-resize;
   touch-action: pan-y;
   user-select: none;
-  justify-content: space-around;
 }
 .st-ruler small {
-  flex: 1;
+  flex: none;
+  box-sizing: border-box;
   padding-left: 6px;
   font: 12px monospace;
 }
