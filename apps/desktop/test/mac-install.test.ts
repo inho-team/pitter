@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { macInstaller, REOPEN, replaceableBundle, requirement, type Run } from '../src/mac-install.js'
 
@@ -51,7 +51,7 @@ function setup({ inside = '1.1.0', team = TEAM, fail = '' } = {}) {
       makeApp(join(args[args.indexOf('-mountpoint') + 1]!, 'Pitter.app'), inside)
     if (name === 'hdiutil' && args[0] === 'detach') rmSync(join(args.at(-1)!, 'Pitter.app'), { recursive: true })
     if (name === 'ditto') cpSync(args[1]!, args[2]!, { recursive: true })
-    if (name === 'plutil') return versionAt(args.at(-1)!.replace('/Contents/Info.plist', '')) + '\n'
+    if (name === 'plutil') return versionAt(dirname(dirname(args.at(-1)!))) + '\n'
     if (name === 'rm') rmSync(args.at(-1)!, { recursive: true, force: true })
     return ''
   })
@@ -114,14 +114,17 @@ test.each([
   expect(staged()).toEqual([])
 })
 
-test.skipIf(process.getuid?.() === 0)('cannot replace an app in a folder it cannot write to', () => {
-  chmodSync(apps, 0o555)
-  expect(replaceableBundle(join(bundle, 'Contents', 'MacOS', 'Pitter'))).toBeUndefined()
-})
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'cannot replace an app in a folder it cannot write to',
+  () => {
+    chmodSync(apps, 0o555)
+    expect(replaceableBundle(join(bundle, 'Contents', 'MacOS', 'Pitter'))).toBeUndefined()
+  },
+)
 test('cannot replace a translocated app or a bare executable', () => {
   const moved = join(root, 'AppTranslocation', 'x', 'd', 'Pitter.app')
   makeApp(moved, '1.0.0')
-  expect(replaceableBundle(join(moved, 'Contents', 'MacOS', 'Pitter'))).toBeUndefined()
+  expect(replaceableBundle(join(moved, 'Contents', 'MacOS', 'Pitter').replaceAll('\\', '/'))).toBeUndefined()
   expect(replaceableBundle('/usr/local/bin/node')).toBeUndefined()
 })
 

@@ -8,6 +8,8 @@ import { createUpdates } from '../src/updates.js'
 
 const state = {
   asked: 0,
+  completed: 0,
+  external: 0,
   answers: [] as number[],
   told: [] as string[],
   opened: 0,
@@ -28,6 +30,10 @@ app.on('window-all-closed', () => {})
 globalThis.fetch = async () => (fail ? Response.error() : Response.json([signedRelease('v99.0.0')]))
 
 app.relaunch = () => void state.opened++
+shell.openExternal = async () => {
+  state.external++
+}
+app.on('before-quit', () => writeFileSync(process.env.PITTER_USER_DATA! + '/exit.json', JSON.stringify(state)))
 shell.showItemInFolder = () => void state.opened++
 shell.openPath = async () => (state.opened++, '')
 
@@ -78,7 +84,7 @@ void app.whenReady().then(() => {
   })
   const actions = new Map<string, () => unknown>([
     ['/auto', () => void check(false)],
-    ['/manual', () => void check(true)],
+    ['/manual', () => void check(true).then(() => state.completed++)],
     ['/click', () => clicked()],
     ['/open', () => void open()],
     ['/minimize', () => win?.minimize()],
