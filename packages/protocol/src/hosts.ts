@@ -1,5 +1,7 @@
 import * as z from 'zod'
 
+export * from './cluster.js'
+
 export const HostSummary = z.object({
   id: z.string(),
   name: z.string(),
