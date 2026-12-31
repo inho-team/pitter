@@ -3,10 +3,36 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Markdown } from '../src/agent/Markdown.js'
 import { ApiFailure } from '../src/api/client.js'
+import { createKnowledgeClient } from '../src/api/knowledge.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { KnowledgePane } from '../src/knowledge/KnowledgePane.js'
 import { markRange } from '../src/knowledge/mark-range.js'
 import { fakeClient } from './fake-client.js'
+
+test('reads complete knowledge snapshots and refuses malformed topic counts', async () => {
+  const topic = {
+    id: 'abcdefgh',
+    name: 'Guides',
+    kind: 'dev',
+    ai: true,
+    createdAt: 1,
+    sources: 2,
+    reading: 0,
+    running: 1,
+  }
+  const snapshot = { available: true, revision: 7, topics: [topic], broken: 0 }
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce(snapshot)
+    .mockResolvedValueOnce({ ...snapshot, dir: 'notes' })
+  const api = createKnowledgeClient(call, call, '')
+  await expect(api.snapshot()).resolves.toEqual(snapshot)
+  await expect(api.snapshot()).resolves.toEqual({ ...snapshot, dir: 'notes' })
+  for (const reply of [null, { topics: [] }, { ...snapshot, topics: [{ ...topic, reading: -1 }] }]) {
+    call.mockResolvedValueOnce(reply)
+    await expect(api.snapshot()).rejects.toThrow()
+  }
+})
 
 beforeEach(() => {
   localStorage.clear()

@@ -4,7 +4,6 @@ import type {
   KnowledgeHit,
   KnowledgeLink,
   KnowledgeSearch,
-  KnowledgeSnapshot,
   KnowledgeSource,
   KnowledgeSourceAdd,
   KnowledgeSourceAdded,
@@ -13,7 +12,7 @@ import type {
   KnowledgeTopicCreate,
   KnowledgeTopicPatch,
 } from '@pitter/protocol'
-import { UNLOCK_HEADER } from '@pitter/protocol'
+import { KnowledgeSnapshot, UNLOCK_HEADER } from '@pitter/protocol'
 import { call, RequestFailed, type Credentials, type Fetch } from './api'
 
 /** For uploading long text or searching a large index. */
@@ -33,7 +32,11 @@ export function knowledge(doFetch: Fetch, c: Credentials) {
   const sourceAt = (topic: string, id: string) => `${topicAt(topic)}/sources/${encodeURIComponent(id)}`
   const unlocked = (token: string) => ({ headers: { [UNLOCK_HEADER]: token } })
   return {
-    snapshot: () => send<KnowledgeSnapshot>('', 'topics'),
+    snapshot: async () => {
+      const result = KnowledgeSnapshot.safeParse(await call(doFetch, c, '/api/v1/knowledge'))
+      if (!result.success) throw new RequestFailed('refused')
+      return result.data
+    },
     createTopic: async (body: KnowledgeTopicCreate) =>
       (await send<{ topic: KnowledgeTopic }>('/topics', 'topic', { method: 'POST', body })).topic,
     updateTopic: async (token: string, topic: string, body: KnowledgeTopicPatch) =>

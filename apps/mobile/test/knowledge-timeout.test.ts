@@ -8,7 +8,16 @@ async function checkTimeout(request: (api: Knowledge) => Promise<unknown>, timeo
     const api = knowledge(
       async (_, init) => {
         signal = init?.signal
-        return Response.json({ ok: true, source: {}, text: '', hits: [], topics: [] })
+        return Response.json({
+          ok: true,
+          source: {},
+          text: '',
+          hits: [],
+          available: true,
+          revision: 1,
+          broken: 0,
+          topics: [],
+        })
       },
       { origin: 'https://example.com', token: 'test', deviceName: 'phone' },
     )
