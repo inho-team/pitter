@@ -129,7 +129,7 @@ async function put(path: string, body: string, mode = 0o644): Promise<void> {
   const next = `${path}.${privateFile ? randomUUID() : process.pid}.tmp`
   try {
     if (privateFile) {
-      createConnectionFile(next, body)
+      await createConnectionFile(next, body)
     } else {
       await writeFile(next, body, { mode })
       await chmod(next, mode)
