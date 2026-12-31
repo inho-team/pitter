@@ -209,7 +209,7 @@ export function createCliRoutes(
   mountDoctor(cli, teams)
   mountProfiles(cli, teams)
   mountGoals(cli, teams, lookup)
-  mountTickets(cli, tickets, teams)
+  mountTickets(cli, tickets, teams, tools?.botOf)
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))
   cli.get('/worktrees/current', async (c) => {
     const here = CliHere.safeParse(c.req.query())

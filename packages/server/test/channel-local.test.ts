@@ -1,3 +1,5 @@
+import { TicketsService } from '../src/teams/tickets.js'
+import { TeamsService } from '../src/teams/teams.js'
 import { randomUUID } from 'node:crypto'
 import { rig } from './workflow-engine-rig.js'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync } from 'node:fs'
@@ -39,6 +41,7 @@ async function fixture(home = false, gate?: Promise<void>, members = [member]) {
       text: turn.text.endsWith('later') ? 'Later reply' : 'Original reply',
     })
   })
+  const onReply = vi.fn()
   function open() {
     const store = openStore(root)
     const projects = new LocalProjects(store, () => {})
@@ -55,9 +58,13 @@ async function fixture(home = false, gate?: Promise<void>, members = [member]) {
     }
     const homes = new BotHomes({ dir, hosts })
     const { engine, workflows } = rig({ members, teams: [] })
+    const roster = new TeamsService(store)
+    const tickets = new TicketsService(store, roster)
     const service = new ChannelService({
-      teams: () => [],
-      members: () => members,
+      tickets,
+      onReply,
+      teams: () => roster.snapshot().teams,
+      members: () => [...members, ...roster.snapshot().members],
       runner: engine,
       workflows,
       store,
@@ -67,6 +74,8 @@ async function fixture(home = false, gate?: Promise<void>, members = [member]) {
     })
     return {
       service,
+      roster,
+      tickets,
       sessions,
       projects,
       homes,
@@ -87,6 +96,7 @@ async function fixture(home = false, gate?: Promise<void>, members = [member]) {
   const post = { kind: 'post' as const, id, roomId: 'dm:editor', text: 'Review', dmRef: ref }
   return {
     ...current,
+    onReply,
     dir,
     ref,
     project,
@@ -208,4 +218,63 @@ it('serializes project turns when neither bot can open a home', async () => {
   }
   await vi.waitFor(() => expect(t.service.snapshot().runs.map((r) => r.state)).toEqual(['done', 'done']))
   expect(t.run.mock.calls.map(([turn]) => turn.cwd)).toEqual([t.project, t.project])
+})
+
+it('announces a final DM once and keeps delegated ticket replies silent across reloads', async () => {
+  const t = await fixture(true)
+  t.service.act(t.post)
+  await vi.waitFor(() => expect(t.onReply).toHaveBeenCalledOnce())
+  expect(t.onReply.mock.calls[0]![0]).toMatchObject({ roomId: t.post.roomId, text: 'Original reply' })
+  t.service.act({ ...t.post, id: randomUUID() }, 'ticket-2')
+  await vi.waitFor(() => expect(t.service.snapshot().runs.at(-1)?.state).toBe('done'))
+  t.reopen()
+  expect(t.onReply).toHaveBeenCalledOnce()
+})
+
+it('replaces user origin on the next automated turn in the same chat', async () => {
+  const t = await fixture()
+  const sessionId = await t.sessions.create(
+    {
+      ...t.ref,
+      v: 1,
+      type: 'agent.create',
+      agent: 'codex',
+      permissionMode: 'ask',
+      text: 'direct',
+      reqId: randomUUID(),
+    },
+    undefined,
+    undefined,
+    undefined,
+    true,
+  )
+  const at = { hostId: t.ref.hostId, sessionId }
+  await vi.waitFor(() => expect(t.sessions.state(at.hostId, sessionId).working).toBe(false))
+  expect(t.sessions.directTurn(at)).toBe(true)
+  await t.sessions.submitAutomation({ ...at, text: 'automatic', requestId: randomUUID() })
+  await vi.waitFor(() => expect(t.sessions.state(at.hostId, sessionId).working).toBe(false))
+  expect(t.sessions.directTurn(at)).toBe(false)
+})
+
+it('recovers committed comments in order after shutdown before dispatch and does not replay completed messages', async () => {
+  const t = await fixture(true)
+  const bot = t.roster.createMember({ name: 'Receiver', engine: 'codex' }).members[0]!
+  const team = t.roster.createTeam({
+    name: 'Team',
+    color: 'purple',
+    memberIds: [bot.id],
+    leadId: bot.id,
+    autoStartTickets: true,
+    pickUp: 'assigned',
+    defaultSpace: t.ref,
+  }).teams[0]!
+  const ticket = t.tickets.create({ title: 'Test', teamId: team.id, assigneeId: bot.id }).tickets[0]!
+  for (const body of ['first', 'second']) t.tickets.comment(ticket.id, body, { authorKind: 'user' })
+  const { service } = t.reopen()
+  await vi.waitFor(() => expect(service.snapshot().runs.map((r) => r.state)).toEqual(['done', 'done']))
+  expect(t.run.mock.calls.map(([turn]) => turn.text.split('\n').at(-1))).toEqual(['first', 'second'])
+  const final = t.reopen()
+  expect(final.service.snapshot().runs.every((r) => r.delivery?.receivedAt && r.delivery.completedAt)).toBe(true)
+  expect(t.run).toHaveBeenCalledTimes(2)
+  expect(t.onReply).not.toHaveBeenCalled()
 })

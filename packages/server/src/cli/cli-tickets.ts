@@ -1,3 +1,4 @@
+import * as z from 'zod'
 import {
   CliTicketCreate,
   CliTicketUpdate,
@@ -18,7 +19,15 @@ export function mountTickets(
   cli: Hono<{ Variables: { caller: CliCaller } }>,
   tickets: TicketsService,
   teams: TeamsService,
+  botOf?: import('../channels/bot-tools.js').BotOf,
 ) {
+  async function actor(caller: CliCaller, me?: string) {
+    if (caller.external) return { authorName: 'CLI', authorKind: 'external' as const }
+    if (!me) return { authorName: 'CLI', authorKind: 'user' as const }
+    const authorId = await botOf?.(caller, me)
+    if (!authorId) return { authorName: 'CLI', authorKind: 'system' as const }
+    return { authorId, authorName: teams.member(authorId).name, authorKind: 'member' as const }
+  }
   function assignment(value?: string) {
     if (value === undefined) return {}
     const members = teams.snapshot().members
@@ -57,12 +66,15 @@ export function mountTickets(
   cli.post('/tickets', async (c) => {
     const input = await body(c, CliTicketCreate)
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const { assignee, ...fields } = input.data
-    const rows = tickets.create({
-      ...fields,
-      ...assignment(assignee),
-      source: input.data.issue ? 'external' : 'cli',
-    }).tickets
+    const { assignee, me, ...fields } = input.data
+    const rows = tickets.create(
+      {
+        ...fields,
+        ...assignment(assignee),
+        source: input.data.issue ? 'external' : 'cli',
+      },
+      await actor(c.get('caller'), me),
+    ).tickets
     const issue = input.data.issue?.toLowerCase()
     return c.json({ ticket: view(issue ? rows.find((t) => t.issue?.toLowerCase() === issue)! : rows.at(-1)!) })
   })
@@ -75,11 +87,11 @@ export function mountTickets(
     return { found, find }
   }
   cli.post('/tickets/:key/comments', async (c) => {
-    const input = await body(c, TicketCommentInput)
+    const input = await body(c, TicketCommentInput.extend({ me: z.string().min(1).max(256).optional() }))
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     const { found, find } = lookup(c.req.param('key'))
     if ((found.comments?.length ?? 0) >= 100) throw new LookupError(400, 'Ticket comment limit reached.')
-    tickets.comment(found.id, input.data.body, 'CLI')
+    tickets.comment(found.id, input.data.body, await actor(c.get('caller'), input.data.me), input.data.replyTo)
     return c.json({ ticket: view(find()!) })
   })
   cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {
@@ -87,8 +99,8 @@ export function mountTickets(
     if (c.req.method === 'GET') return c.json({ ticket: view(found) })
     const patch = await body(c, CliTicketUpdate)
     if (!patch.success) return fail(c, 400, 'bad_request', why(patch.error))
-    const { assignee, ...fields } = patch.data
-    tickets.patch(found.id, { ...fields, ...assignment(assignee) })
+    const { assignee, me, ...fields } = patch.data
+    tickets.patch(found.id, { ...fields, ...assignment(assignee) }, undefined, false, await actor(c.get('caller'), me))
     return c.json({ ticket: view(find()!) })
   })
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentQueue, QueueAction } from '@pitter/protocol'
 
-type Message = { id: string; version: string; text: string; prompt: string; automation?: string }
+type Message = { id: string; version: string; text: string; prompt: string; automation?: string; directTurn?: boolean }
 export type LocalQueue = { messages: Message[]; paused: boolean }
 type Edit = Exclude<QueueAction, { op: 'send' | 'resume' }>
 const changed = 'This request has already ended or changed.'
@@ -37,8 +37,9 @@ export function enqueue(
   text: string,
   decorate: (text: string) => string,
   automation?: string,
+  directTurn = false,
 ) {
-  return bounded([...(queue?.messages ?? []), { ...message(text, decorate), automation }], queue?.paused)
+  return bounded([...(queue?.messages ?? []), { ...message(text, decorate), automation, directTurn }], queue?.paused)
 }
 
 export function editQueue(queue: LocalQueue | undefined, action: Edit, decorate: (text: string) => string) {
@@ -48,11 +49,24 @@ export function editQueue(queue: LocalQueue | undefined, action: Edit, decorate:
   const current = messages.splice(index, 1)[0]!
   if (action.op === 'edit') {
     if (action.version !== current.version) throw new Error(changed)
-    messages.splice(index, 0, message(action.text, decorate, current.id))
+    messages.splice(index, 0, { ...message(action.text, decorate, current.id), directTurn: true })
   } else if (action.op === 'move') {
     const anchor = messages.findIndex((m) => m.id === action.anchorId)
     if (anchor < 0) throw new Error(changed)
     messages.splice(anchor + (action.side === 'after' ? 1 : 0), 0, current)
   }
   return bounded(messages, queue?.paused)
+}
+
+export function takeQueued(
+  s: { queue?: LocalQueue; summary: { hostId: string; sessionId: string } },
+  selected?: string,
+) {
+  const message = selected ? s.queue?.messages.find((m) => m.id === selected) : s.queue?.messages[0]
+  if (!message || !s.queue) throw new Error(changed)
+  const messages = s.queue.messages.filter((m) => m.id !== message.id)
+  const queue = { messages, paused: !!selected && s.queue.paused && messages.length > 0 }
+  const { hostId, sessionId } = s.summary
+  const send = { v: 1, type: 'agent.send', hostId, sessionId, text: message.text } as const
+  return { message, queue, send }
 }

@@ -41,6 +41,7 @@ export const pages = {
     items: [
       'notify.needsYou',
       'notify.workDone',
+      'notify.channelMessages',
       'notify.inbox',
       'notify.pushPr',
       'notify.prChecks',

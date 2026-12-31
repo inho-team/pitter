@@ -253,3 +253,10 @@ test('does not print the token in errors either', async () => {
     expect(r.out() + r.err()).not.toContain(TOKEN)
   }
 })
+
+test('ticket replies carry the calling session but never accept an author ID', async () => {
+  const note = rig({ stdin: 'Checked' })
+  note.io.env.PITTER_AGENT_SESSION_ID = 'session-1'
+  expect(await run(['ticket', 'comment', 'PIT-12', '--body-file', '-', '--reply-to', 'c1'], note.io)).toBe(0)
+  expect(note.calls[0]!.body).toEqual({ body: 'Checked', replyTo: 'c1', me: 'session-1' })
+})

@@ -51,10 +51,15 @@ export const TicketPatch = z
   .strict()
 export type TicketPatch = z.infer<typeof TicketPatch>
 
-export const TicketCommentInput = z.object({ body: z.string().trim().min(1).max(2000) }).strict()
+export const TicketCommentInput = z
+  .object({ body: z.string().trim().min(1).max(2000), replyTo: contextId.optional() })
+  .strict()
 export const TicketComment = TicketCommentInput.extend({
   id: z.string().min(1).max(256),
   createdAt: z.number(),
+  authorId: contextId.optional(),
+  authorKind: z.enum(['user', 'member', 'system', 'external']).optional(),
+  mentions: z.array(contextId).max(128).optional(),
   authorName: z.string().min(1).max(128).optional(),
 })
 export type TicketComment = z.infer<typeof TicketComment>
