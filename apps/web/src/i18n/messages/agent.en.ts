@@ -394,6 +394,7 @@ export const agent = {
   'question.send': 'Send answer',
   'question.sending': 'Sending…',
   'question.other': 'Type your own',
+  'question.answerFirst': 'Answer the question above first',
   'question.multi': 'Choose any that apply',
   'question.skipped': 'Skipped',
   'question.cancelled': 'This question closed before it was answered',
