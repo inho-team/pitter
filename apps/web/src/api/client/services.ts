@@ -126,10 +126,11 @@ export function services(
           setting === undefined ? {} : { method: 'PATCH', body: JSON.stringify({ setting }) },
           { quiet },
         ),
-      board: async (action) => {
+      board: async (action, quiet = false) => {
         if (action) await ctx.admin('/api/v1/task-board', { method: 'POST', body: JSON.stringify(action) })
-        return ctx.admin('/api/v1/task-board')
+        return ctx.admin('/api/v1/task-board', {}, { quiet })
       },
+      events: (id, after) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/events?after=${after}`),
       list: () => ctx.call('/api/v1/tickets'),
       create: (input) => ctx.call('/api/v1/tickets', { method: 'POST', body: JSON.stringify(input) }),
       patch: (id, p) =>

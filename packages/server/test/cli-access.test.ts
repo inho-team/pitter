@@ -15,7 +15,9 @@ afterEach(async () => {
   close = undefined
 })
 
-type Reply = { ticket: CliTicket; tickets: CliTicket[]; code?: string; message?: string }
+type Reply = { ticket: CliTicket; tickets: CliTicket[]; code?: string; message?: string } & Partial<
+  import('@pitter/protocol').TicketEventPage
+>
 
 async function rig(webRoot?: string) {
   const dataDir = mkdtempSync(join(tmpdir(), 'krill-cli-srv-'))
@@ -123,6 +125,21 @@ test('forwards and Kibitzer require the local command token even on the desktop 
     const result = await t.cli(method, path, body)
     expect(result.status, path).toBe(method === 'POST' && path.endsWith('/forwards') ? 400 : 200)
   }
+})
+
+test('ticket activity pages exclude the cursor and other tickets', async () => {
+  const t = await rig()
+  for (const title of ['First', 'Other']) await t.cli('POST', '/cli/v1/tickets', { title })
+  const path = '/cli/v1/tickets/PIT-1/events'
+  for (let i = 0; i < 50; i++) await t.cli('POST', '/cli/v1/tickets/PIT-1/comments', { body: String(i) })
+  const first = await t.cli('GET', path)
+  expect(first.body.events).toHaveLength(50)
+  expect(first.body.hasMore).toBe(true)
+  const last = await t.cli('GET', path + '?after=e' + first.body.nextAfter)
+  expect(last.body.events).toMatchObject([{ kind: 'commented', data: { body: '49' } }])
+  expect(last.body.hasMore).toBe(false)
+  expect((await t.cli('GET', path + '?after=' + last.body.nextAfter)).body.events).toEqual([])
+  expect((await t.cli('GET', path + '?after=e-1')).status).toBe(400)
 })
 
 test('creates, reads and moves a ticket', async () => {
