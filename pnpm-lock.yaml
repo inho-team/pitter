@@ -515,6 +515,15 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
 
+  packages/qa-engine:
+    dependencies:
+      '@pitter/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      zod:
+        specifier: ~4.6.7
+        version: 4.6.7
+
   packages/recovery:
     devDependencies:
       '@types/react':
