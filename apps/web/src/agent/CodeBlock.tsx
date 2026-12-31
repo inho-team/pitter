@@ -75,7 +75,13 @@ export function CodeBlock({ children, blockId }: { children?: ReactNode; blockId
           <Icon size={14} />
         </button>
       </div>
-      <pre ref={pre} tabIndex={wrapped ? undefined : 0} data-scroll-x data-wrapped={wrapped || undefined} className="mono">
+      <pre
+        ref={pre}
+        tabIndex={wrapped ? undefined : 0}
+        data-scroll-x
+        data-wrapped={wrapped || undefined}
+        className="mono"
+      >
         {lang && typeof text === 'string' && text.length <= 32000 ? (
           <ColoredCode language={lang} text={text} />
         ) : (
