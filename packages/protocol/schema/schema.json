@@ -4480,10 +4480,140 @@
         },
         "required": ["here"],
         "additionalProperties": false
-      }
+      },
+      "interrupt": { "type": "boolean" }
     },
     "required": ["requestId", "body", "from"],
     "additionalProperties": false
+  },
+  "CliTaskSent": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "task": {
+        "type": "object",
+        "properties": {
+          "delegationMax": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "depth": {
+            "anyOf": [
+              { "type": "number", "const": 1 },
+              { "type": "number", "const": 2 }
+            ]
+          },
+          "profileHash": { "type": "string" },
+          "group": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^\\P{Cc}*$" },
+          "after": { "type": "string", "pattern": "^tk_[\\w-]+$" },
+          "ticket": { "type": "string", "pattern": "^PIT-[1-9]\\d*$" },
+          "gate": {
+            "type": "object",
+            "properties": {
+              "question": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^\\P{Cc}*$" },
+              "options": {
+                "minItems": 2,
+                "maxItems": 8,
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\P{Cc}*$" }
+              },
+              "answer": { "type": "string" }
+            },
+            "required": ["question", "options"],
+            "additionalProperties": false
+          },
+          "terminal": { "type": "string" },
+          "parent": { "type": "string" },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "at": { "type": "number" }, "text": { "type": "string" } },
+              "required": ["at", "text"]
+            }
+          },
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "agent": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "blocked",
+              "starting",
+              "working",
+              "done",
+              "not_done",
+              "question",
+              "stopped",
+              "failed",
+              "closed",
+              "dropped",
+              "halted",
+              "retried"
+            ]
+          },
+          "now": { "type": "string", "enum": ["ok", "attention", "unknown"] },
+          "hostId": { "type": "string" },
+          "host": { "type": "string" },
+          "worktreeId": { "type": ["string", "null"] },
+          "made": { "type": "boolean" },
+          "sessionId": { "type": "string" },
+          "effort": { "type": "string" },
+          "chatClosed": { "type": "boolean" },
+          "retryOf": { "type": "string" },
+          "retriedBy": { "type": "string" },
+          "createdAt": { "type": "number" },
+          "updatedAt": { "type": "number" },
+          "news": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "blocked",
+                      "starting",
+                      "working",
+                      "done",
+                      "not_done",
+                      "question",
+                      "stopped",
+                      "failed",
+                      "closed",
+                      "dropped",
+                      "halted",
+                      "retried"
+                    ]
+                  },
+                  "answer": { "type": ["string", "null"] },
+                  "cut": { "type": "boolean" },
+                  "held": { "type": "boolean" }
+                },
+                "required": ["state", "answer", "cut", "held"]
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "agent",
+          "state",
+          "now",
+          "hostId",
+          "host",
+          "worktreeId",
+          "made",
+          "sessionId",
+          "createdAt",
+          "updatedAt",
+          "news"
+        ]
+      },
+      "interrupt": { "type": "string", "const": "halted" }
+    },
+    "required": ["task"]
   },
   "CliTaskStart": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

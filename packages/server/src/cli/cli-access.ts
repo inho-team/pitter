@@ -292,11 +292,6 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json(await tasks.wait(c.req.param('id'), input.data, c.get('caller'), c.req.raw.signal))
   })
-  cli.post('/tasks/:id/messages', async (c) => {
-    const input = await body(c, CliTaskSend)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json({ task: await tasks.send(c.req.param('id'), input.data, c.get('caller')) })
-  })
   cli.post('/tasks/:id/drop', async (c) => {
     const input = await body(c, z.object({ me }).strict())
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
@@ -329,6 +324,7 @@ export function createCliRoutes(
         400: 'bad_request',
         403: 'forbidden',
         404: 'not_found',
+        409: 'conflict',
         502: 'device_error',
         504: 'outcome_unknown',
       } as const
@@ -373,6 +369,12 @@ function mountHaltRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     await check(c.get('caller'), input.data.me)
     return c.json(await tasks.stop(c.req.param('id'), input.data, c.get('caller')))
+  })
+  cli.post('/tasks/:id/messages', async (c) => {
+    const input = await body(c, CliTaskSend)
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    if (input.data.interrupt) await check(c.get('caller'), input.data.from.me)
+    return c.json(await tasks.send(c.req.param('id'), input.data, c.get('caller')))
   })
   cli.post('/tasks/:id/close', async (c) => {
     const input = await body(c, z.object({ me }).strict())

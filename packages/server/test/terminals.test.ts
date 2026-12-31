@@ -106,8 +106,10 @@ test('the daemon reports both live and ended terminals under the advertised fold
 test('a change of only the title does not make the list be read again', async () => {
   const { daemon, terminals, id, trees, daemons } = await setup()
   await terminals.open(id, WT.id)
-  await until(() => expect(trees.length).toBeGreaterThan(0))
+  // The reply and the list that follows it each change the list once. Count only after both.
+  await until(() => expect(daemons.get(id)!.sessions.map((x) => x.id)).toEqual(['s1']))
   const before = trees.length
+  expect(before).toBeGreaterThan(0)
   daemon.state.sessions[0]!.title = 'Progress 50%'
   daemon.send({ type: 'sessions', sessions: daemon.state.sessions })
   await until(() => expect(daemons.get(id)!.sessions[0]!.title).toBe('Progress 50%'))
