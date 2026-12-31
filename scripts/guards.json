@@ -3,6 +3,7 @@
   "guards.test.mjs",
   "independent-build.test.mjs",
   "lint-cycles.mjs",
+  "lint-cycles.test.mjs",
   "lint-korean.mjs",
   "lint-limit-rules.mjs",
   "lint-limits.mjs",
