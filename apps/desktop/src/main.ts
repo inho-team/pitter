@@ -388,7 +388,7 @@ app.on('quit', () => {
 void app
   .whenReady()
   .then(startDesktop)
-  .catch((error: unknown) => startupError(error, app.isReady() && ko(), dialog, app))
+  .catch((error: unknown) => startupError(error, app.isReady() && ko(), hidden ? undefined : dialog, app))
 
 async function startDesktop() {
   installMainPermissions(session.defaultSession, () => win?.webContents, origin)

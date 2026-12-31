@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { BrowserImporter } from '../src/browser/browser-import/index.js'
-import { chromiumKey, firefoxPlace, parseCookieFile } from '../src/browser/browser-import/cookies.js'
+import { chromiumKey, columnsOf, firefoxPlace, parseCookieFile } from '../src/browser/browser-import/cookies.js'
 import { unpackMozLz4 } from '../src/browser/browser-import/lz4.js'
 import { sweepCopies } from '../src/browser/browser-import/snapshot.js'
 import { readProfilesIni } from '../src/browser/browser-import/sources.js'
@@ -17,6 +17,21 @@ import { fakeBrowser } from './fake-browser.js'
 let home: string
 beforeEach(() => void (home = mkdtempSync(join(tmpdir(), 'pitter-import-test-'))))
 afterEach(() => rmSync(home, { recursive: true, force: true }))
+
+test('browser imports inspect only the three supported tables', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec('CREATE TABLE cookies(a); CREATE TABLE moz_cookies(b); CREATE TABLE logins(c); CREATE TABLE other(d)')
+    expect(columnsOf(db, 'cookies')).toEqual(new Set(['a']))
+    expect(columnsOf(db, 'moz_cookies')).toEqual(new Set(['b']))
+    expect(columnsOf(db, 'logins')).toEqual(new Set(['c']))
+    const prepare = vi.spyOn(db, 'prepare')
+    expect(() => Reflect.apply(columnsOf, undefined, [db, 'other'])).toThrow('Unsupported browser table')
+    expect(prepare).not.toHaveBeenCalled()
+  } finally {
+    db.close()
+  }
+})
 
 const LATER = Math.floor(Date.now() / 1000) + 86_400
 const put = (path: string, data: string | Buffer) => {
