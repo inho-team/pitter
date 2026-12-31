@@ -73,6 +73,7 @@ export const collaboration = {
   'room.openRight': 'Open in split right',
   'room.openDown': 'Open in split below',
   'room.back': 'Back to conversation',
+  'room.latest': 'Jump to the latest message',
   'room.message': 'Message',
   'room.placeholder': 'Message {name}',
   'room.help': 'Mention a bot or team by name. {name} replies by default. Use @all for the whole channel.',

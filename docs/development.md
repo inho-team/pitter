@@ -22,6 +22,11 @@ pnpm build
 
 To test the local desktop build, run `pnpm --filter @pitter/desktop exec electron .`. For a [first chat](../README.md#start-your-first-chat), sign in to your agent and choose a project folder.
 
+### Optional environment variables
+
+- Set `PITTER_TOOL_CACHE` to a dedicated writable folder to keep CLI tool files outside the default `~/.pitter/tools` directory. The CLI stores each tool under its content hash. It replaces that subfolder if files are missing, changed or added. Keep your own files elsewhere.
+- The desktop app supports Google Drive sign-in only on macOS. Use the installed app with encrypted storage available. Set `PITTER_GOOGLE_DRIVE_CLIENT_FILE` to the path of a Google desktop OAuth client JSON file to skip the file picker. If you leave it unset, Pitter asks you to choose a file. [Calendar](google-calendar.md#credentials-on-each-computer) uses `PITTER_GOOGLE_CLIENT_FILE` separately. Keep both files outside the repository.
+
 ## Run checks
 
 Install the Chromium headless shell before the desktop tests.

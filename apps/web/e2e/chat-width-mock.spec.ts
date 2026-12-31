@@ -36,7 +36,8 @@ test('the phone ticket thread inherits the selected column without horizontal ov
     .first()
     .click()
   await page.getByRole('button', { name: 'Thread', exact: true }).click()
-  await expect(page.getByText('upload request')).toBeVisible()
+  await expect(page.getByRole('log').getByText('upload request', { exact: true })).toBeVisible()
+  await expect(page.locator('.room-compose blockquote')).toContainText('upload request')
   for (const selector of ['.room-log', '.room-compose']) {
     const element = page.locator(selector)
     await expect(element).toHaveCSS('max-width', '1024px')

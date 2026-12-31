@@ -73,6 +73,7 @@ export const collaboration = {
   'room.openRight': '오른쪽에 나눠 열기',
   'room.openDown': '아래에 나눠 열기',
   'room.back': '대화로 돌아가기',
+  'room.latest': '새 메시지로 이동',
   'room.message': '메시지',
   'room.placeholder': '{name}에 메시지 보내기',
   'room.help': '@봇이름이나 @팀이름으로 불러 주세요. 태그가 없으면 {name}님이 답하고, @all은 채널 전체에 전달돼요.',

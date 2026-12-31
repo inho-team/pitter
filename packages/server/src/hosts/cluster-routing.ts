@@ -7,12 +7,32 @@ import {
   type ClusterWaitReason as Reason,
 } from '@pitter/protocol'
 
+import { allowed, compareHosts, validLoad, type Candidate, type FleetLoad, type FleetPolicy } from './fleet-policy.js'
+
+function measurement(n?: number, max = Infinity) {
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= max ? n : null
+}
+
+// Only retain displayable measurements when a host disconnects.
+function observation(at: number, report?: ClusterReport, load?: FleetLoad) {
+  return {
+    at,
+    ramGB: report?.ramGB ?? null,
+    diskGB: report?.diskGB ?? null,
+    cpuPercent: measurement(load?.cpuPercent, 100),
+    swapGB: measurement(load?.swapGB),
+    waiting: validLoad(load)?.waiting ?? null,
+    oldestWaitMs: measurement(load?.oldestWaitMs),
+    coordinatorActive: validLoad(load)?.coordinatorActive ?? null,
+  }
+}
+type Observation = ReturnType<typeof observation>
 const ttl = 30000
-type Host = { report: ClusterReport | undefined; until: number }
+type Host = { load?: FleetLoad; report: ClusterReport | undefined; until: number }
 type Owner = { id: string; host: string; fencing_token: number }
 type Active = Owner & { state: 'leased' | 'running'; until: number }
 type Status = Active | { state: 'waiting'; reason: Reason } | { state: 'done' | 'uncertain' }
-type Entry = { request: Request; status: Status }
+type Entry = { queued: number; choice?: Candidate; request: Request; status: Status }
 
 function pool(request: Request) {
   return request.kind === 'render' ? 'build' : request.kind
@@ -35,15 +55,24 @@ function blocked(request: Request, host: Host | undefined, reserved: number): Re
 // A lease authorizes a start attempt, never the execution itself.
 export class ClusterRouter {
   private hosts = new Map<string, Host>()
-  private known = new Set<string>()
+  private known = new Map<string, Observation>()
   private jobs = new Map<string, Entry>()
   private token = 0
 
-  report(id: string, input: unknown, now: number) {
+  constructor(private readonly fleet?: FleetPolicy) {}
+
+  decision(id: string) {
+    const choice = this.jobs.get(id)?.choice
+    return choice && { ...choice }
+  }
+
+  report(id: string, input: unknown, now: number, load?: FleetLoad) {
     this.expire(now)
     const host = ClusterId.parse(id)
-    this.known.add(host)
-    this.hosts.set(host, { report: ClusterReport.safeParse(input).data, until: now + ttl })
+    const report = ClusterReport.safeParse(input).data
+    const observed = observation(now, report, load)
+    this.known.set(host, observed)
+    this.hosts.set(host, { report, load: validLoad(load), until: now + (this.fleet ? 45000 : ttl) })
     for (const entry of this.jobs.values()) {
       if (entry.status.state !== 'leased' || entry.status.host !== host) continue
       const reason = this.reason(entry.request, host, entry)
@@ -61,7 +90,11 @@ export class ClusterRouter {
   submit(input: Request, now: number): Status {
     const request = Request.parse(input)
     this.expire(now)
-    const entry: Entry = this.jobs.get(request.id) ?? { request, status: { state: 'waiting', reason: 'offline' } }
+    const entry: Entry = this.jobs.get(request.id) ?? {
+      request,
+      queued: now,
+      status: { state: 'waiting', reason: 'offline' },
+    }
     this.jobs.set(request.id, entry)
     this.schedule(now)
     return { ...entry.status }
@@ -87,13 +120,57 @@ export class ClusterRouter {
   }
 
   private reason(request: Request, host: string, exclude?: Entry) {
+    if (this.fleet && request.kind !== 'ai' && host !== request.host) return 'capability'
+    if (this.fleet && request.kind === 'ai') {
+      const choice = this.jobs.get(request.id)?.choice
+      if (choice && choice.host !== host) return 'capability'
+      if (!allowed(this.fleet, request, host)) return 'capability'
+      if (this.hosts.has(host) && !this.hosts.get(host)?.load) return 'missing'
+    }
     return blocked(request, this.hosts.get(host), this.reserved(pool(request), host, exclude))
+  }
+
+  observations(now: number) {
+    this.expire(now)
+    return Array.from(this.known, ([id, last]) => {
+      const host = this.hosts.get(id)
+      const data = host?.report
+      const slots = (kind: ReturnType<typeof pool>) =>
+        data
+          ? {
+              used: data[kind].used + this.reserved(kind, id),
+              limit: data[kind].limit,
+            }
+          : null
+      const queue = Array.from(this.jobs.values()).filter(
+        (entry) =>
+          entry.status.state === 'waiting' &&
+          entry.request.kind === 'ai' &&
+          (entry.choice?.host ?? entry.request.host) === id,
+      )
+      const oldest = queue[0]
+      const coordinator = Array.from(this.jobs.values()).some(
+        (entry) =>
+          'host' in entry.status && entry.status.host === id && entry.request.kind === 'ai' && this.coordinator(entry),
+      )
+      return {
+        id,
+        ...last,
+        state: !host ? 'offline' : !data || !host.load ? 'missing' : 'online',
+        ai: slots('ai'),
+        build: slots('build'),
+        device: slots('device'),
+        coordinatorActive: coordinator || last.coordinatorActive,
+        queuedHere: queue.length,
+        oldestHereMs: oldest ? now - oldest.queued : null,
+      }
+    })
   }
 
   summary(now: number): ClusterSummary {
     this.expire(now)
     this.schedule(now)
-    const hosts = Array.from(this.known, (id) => {
+    const hosts = Array.from(this.known.keys(), (id) => {
       const host = this.hosts.get(id)
       if (!host) return { id, state: 'offline' as const }
       const report = host.report
@@ -123,9 +200,60 @@ export class ClusterRouter {
     entry.status = { id: entry.request.id, host, state: 'leased', fencing_token: ++this.token, until: now + ttl }
   }
 
+  private coordinator(entry: Entry) {
+    const item = this.fleet?.work(entry.request.id)
+    return item && this.fleet?.coordinator(item.project, item.session)
+  }
+
+  private select(entry: Entry) {
+    const candidates: Candidate[] = []
+    for (const [host, data] of this.hosts) {
+      if (!data.report || !data.load || this.reason(entry.request, host)) continue
+      const { used, limit } = data.report.ai
+      const free = limit - used - this.reserved('ai', host)
+      candidates.push({ host, free, waiting: data.load.waiting, local: host === entry.request.host })
+    }
+    return candidates.sort(compareHosts)[0]
+  }
+
+  private prioritize(head: Entry, candidate: Candidate, now: number) {
+    const { host, free } = candidate
+    if (
+      free !== 1 ||
+      now - head.queued >= 90000 ||
+      this.coordinator(head) ||
+      this.hosts.get(host)?.load?.coordinatorActive
+    )
+      return head
+    let next: Entry | undefined
+    for (const entry of this.jobs.values()) {
+      if (entry.request.kind !== 'ai' || !this.coordinator(entry)) continue
+      if ('host' in entry.status && entry.status.host === host) return head
+      if (!next && entry.status.state === 'waiting' && this.select(entry)?.host === host) next = entry
+    }
+    return next ?? head
+  }
+
+  private scheduleFleet(head: Entry, now: number) {
+    while (head.status.state === 'waiting') {
+      const candidate = this.select(head)
+      if (!candidate) {
+        head.status.reason = this.reason(head.request, head.choice?.host ?? head.request.host) ?? 'full'
+        return
+      }
+      const selected = this.prioritize(head, candidate, now)
+      selected.choice ??= { ...candidate, local: candidate.host === selected.request.host }
+      this.assign(selected, candidate.host, now)
+    }
+  }
+
   private schedule(now: number) {
     for (const entry of this.jobs.values()) {
       if (entry.status.state !== 'waiting') continue
+      if (this.fleet && entry.request.kind === 'ai') {
+        this.scheduleFleet(entry, now)
+        continue
+      }
       const r = entry.request
       const reason = this.reason(r, r.host)
       if (!reason) this.assign(entry, r.host, now)
@@ -142,6 +270,7 @@ export class ClusterRouter {
   }
 
   private canMove(request: Request, target: string) {
+    if (this.fleet && request.kind === 'ai') return false
     if (request.placement === 'pinned' || request.host === target) return false
     const reason = this.reason(request, target)
     return !reason || reason === 'full'
@@ -168,6 +297,7 @@ export class ClusterRouter {
   start(owner: Owner, now: number) {
     const entry = this.owned(owner, now)
     if (entry?.status.state !== 'leased') return false
+    if (this.fleet && entry.request.kind === 'ai' && this.reason(entry.request, owner.host, entry)) return false
     entry.status = { ...entry.status, state: 'running' }
     return true
   }

@@ -18,13 +18,14 @@ type Row = Omit<ImportedCookie, 'value'> & { value: string | (() => string | und
 
 const SAME_SITE = ['no_restriction', 'lax', 'strict'] as const
 const sameSiteOf = (n: unknown): NonNullable<ImportedCookie['sameSite']> => SAME_SITE[Number(n ?? -1)] ?? 'unspecified'
-export const columnsOf = (db: DatabaseSync, table: string) =>
-  new Set(
-    db
-      .prepare(`PRAGMA table_info(${table})`)
-      .all()
-      .map((c) => String(c.name)),
-  )
+
+const browserTables = ['cookies', 'moz_cookies', 'logins'] as const
+
+export function columnsOf(db: DatabaseSync, table: (typeof browserTables)[number]) {
+  if (!browserTables.includes(table)) throw new Error('Unsupported browser table')
+  const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(table)
+  return new Set(columns.map((c) => String(c.name)))
+}
 
 /** Cookies Google binds to a device. Moving them signs you out. */
 const GOOGLE_BOUND = new Set(['SIDCC', '__Secure-1PSIDCC', '__Secure-3PSIDCC', '__Secure-STRP', 'AEC'])
