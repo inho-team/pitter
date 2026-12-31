@@ -4,7 +4,6 @@ import type {
   KnowledgeHit,
   KnowledgeLink,
   KnowledgeSearch,
-  KnowledgeSnapshot,
   KnowledgeSource,
   KnowledgeSourceAdd,
   KnowledgeSourceAdded,
@@ -12,7 +11,9 @@ import type {
   KnowledgeTopic,
   KnowledgeTopicCreate,
   KnowledgeTopicPatch,
-} from '@pitter/protocol'
+} from '@pitter/protocol/knowledge'
+import { KnowledgeSnapshot } from '@pitter/protocol/knowledge'
+import { uiText } from '../i18n/server-text.js'
 
 /** The knowledge API. The change notice (knowledge.changed) has no content, so the screen reads again. */
 export type KnowledgeClient = {
@@ -50,7 +51,11 @@ export function createKnowledgeClient(call: Call, admin: Call, base: string): Kn
     ...(body ? { body: JSON.stringify(body) } : {}),
   })
   return {
-    snapshot: () => call(at),
+    snapshot: async () => {
+      const result = KnowledgeSnapshot.safeParse(await call(at))
+      if (!result.success) throw new Error(uiText('errors.failed'))
+      return result.data
+    },
     createTopic: async (q) => (await call<{ topic: KnowledgeTopic }>(`${at}/topics`, send('POST', q))).topic,
     updateTopic: async (topic, patch) =>
       (await admin<{ topic: KnowledgeTopic }>(topicAt(topic), send('PATCH', patch))).topic,

@@ -2,7 +2,26 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import { start } from './external-fixture.js'
+import { pair, start } from './external-fixture.js'
+import { phoneFetch } from './socket-ticket.js'
+
+test('unknown API requests stop before the app shell on both listeners', async () => {
+  const webRoot = mkdtempSync(join(tmpdir(), 'pitter-web-api-'))
+  onTestFinished(() => rmSync(webRoot, { recursive: true, force: true }))
+  writeFileSync(join(webRoot, 'index.html'), '<main>Home</main>')
+  const t = await start('ok', webRoot)
+  const origin = `http://127.0.0.1:${(await t.enable()).port}`
+  const path = '/api/v1/missing'
+  expect((await fetch(origin + path)).status).toBe(401)
+  const { cookie } = await pair(t, origin)
+  const headers = { cookie }
+  expect((await phoneFetch(origin + '/api/v1/hosts', { headers })).status).toBe(200)
+  for (const response of [await phoneFetch(origin + path, { headers }), await t.local(path)]) {
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(await response.json()).toMatchObject({ code: 'not_found' })
+  }
+})
 
 test.each(['local', 'phone'])('%s protects web documents without restricting srcdoc scripts', async (mode) => {
   const webRoot = mkdtempSync(join(tmpdir(), 'pitter-web-csp-'))
