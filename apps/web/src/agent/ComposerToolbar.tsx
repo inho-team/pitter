@@ -107,8 +107,9 @@ export function ComposerToolbar(p: Controls) {
     <div
       ref={bar}
       className="composer-toolbar"
-      data-tools-row={(p.tools && toolsRow) || undefined}
-      data-fold={compact || undefined}
+      data-mobile={p.mobile || undefined}
+      data-tools-row={(!p.mobile && p.tools && toolsRow) || undefined}
+      data-fold={p.mobile || compact || undefined}
       data-wrap={wrap || undefined}
     >
       {!hidden.has('attach') && p.attach}
@@ -142,7 +143,7 @@ export function ComposerToolbar(p: Controls) {
         </div>
       )}
       {p.tools}
-      {!wrap && <span style={{ flex: 1 }} />}
+      {!p.mobile && !wrap && <span style={{ flex: 1 }} />}
       {p.model}
       {!hidden.has('context') && p.context}
       {!hidden.has('voice') && p.voice}

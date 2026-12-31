@@ -97,7 +97,7 @@ export const settingsGeneral = {
   'settings.emulatorScope':
     'Applies to new emulator tabs on this computer. Desktop uses the local computer. Phones use the selected workspace’s computer.',
   'settings.emulatorEnable': 'Enable mobile emulator',
-  'settings.emulatorHint': 'Turn off the new simulator menu and shortcut without closing existing tabs.',
+  'settings.emulatorHint': 'Turn off the simulator menu and shortcut without closing existing tabs.',
   'settings.emulatorMode': 'When opening a new tab',
   'settings.emulatorLast': 'Last used device',
   'settings.emulatorAsk': 'Ask every time',

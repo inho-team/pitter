@@ -74,6 +74,8 @@ test('tapping a card opens a sheet that moves the ticket', async () => {
   const { fake } = await setup()
   fireEvent.click(screen.getByRole('button', { name: /Ticket 41/ }))
   const sheet = screen.getByRole('dialog', { name: 'PIT-41' })
+  expect(within(sheet).getByRole('button', { name: 'Close' })).toBeTruthy()
+  expect(within(sheet).getByPlaceholderText('Describe the work to do')).toBeTruthy()
   fireEvent.click(within(sheet).getByRole('button', { name: 'Review' }))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
   await flush()

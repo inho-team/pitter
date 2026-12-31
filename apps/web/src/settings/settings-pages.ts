@@ -306,7 +306,9 @@ export const pages = {
 export type SettingsSection = keyof typeof pages
 export const groups = [
   ['app', ['general', 'desktop', 'fonts', 'notifications', 'guide', 'privacy', 'advanced', 'dev']],
-  ['workspace', ['conversation', 'terminal', 'linkRouting', 'floating', 'quick', 'editor', 'review', 'shortcuts']],
+  ['workspace', ['conversation', 'terminal', 'editor', 'review', 'linkRouting', 'shortcuts', 'floating', 'quick']],
+  ['connections', ['ai', 'providers', 'history', 'launch', 'dictation']],
+  ['devicesAndAccess', ['daemons', 'mobileAccess', 'hostOptions', 'projects', 'taskFilters', 'cleanup']],
   [
     'tools',
     [
@@ -321,22 +323,6 @@ export const groups = [
       'links',
       'permissions',
       'emulator',
-    ],
-  ],
-  [
-    'connections',
-    [
-      'ai',
-      'history',
-      'providers',
-      'launch',
-      'projects',
-      'taskFilters',
-      'cleanup',
-      'dictation',
-      'hostOptions',
-      'mobileAccess',
-      'daemons',
     ],
   ],
 ] as const

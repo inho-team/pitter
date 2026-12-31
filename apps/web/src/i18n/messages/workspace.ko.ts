@@ -379,7 +379,7 @@ export const workspace = {
   'tabs.openInTerminal': '터미널에서 열기',
   'tabs.closeSession': '세션 닫기',
   'menu.noAgents': '이 기기에 쓸 수 있는 에이전트가 없어요',
-  'menu.simulator': '새 시뮬레이터',
+  'menu.simulator': '시뮬레이터',
   'menu.screen': '화면 · {name}',
   'menu.scenes': '3D 장면',
   'menu.logs': '로그',

@@ -191,6 +191,7 @@ function Row(p: {
               {c.production && <span className="cn-prod">{t('ssh.productionShort')}</span>}
             </span>
             <span className="cn-sub">
+              <span aria-hidden="true">{t(`ssh.state.${state}`)} · </span>
               {c.user}@{c.host}
               {c.port === 22 ? '' : `:${c.port}`}
             </span>

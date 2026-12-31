@@ -110,7 +110,11 @@ function Row({
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
       </span>
-      {at !== undefined && <time title={new Date(at).toLocaleString(lang)}>{relativeTime(t, at, now)}</time>}
+      {at !== undefined && at <= now && new Date(at).getFullYear() > 1970 && (
+        <time title={new Date(at).toLocaleString(lang)}>
+          {at >= now - ACTIVITY_TTL ? relativeTime(t, at, now) : new Date(at).toLocaleDateString(lang)}
+        </time>
+      )}
     </>
   )
   return open ? (
@@ -215,7 +219,10 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
         tabs={[
           { id: 'all', label: t('rail.all') },
           { id: 'unread', label: t('rail.unread') },
-          { id: 'pending', label: t('rail.pending') },
+          {
+            id: 'pending',
+            label: model.needsYou ? t('header.needsYou', { count: model.needsYou }) : t('rail.pending'),
+          },
         ]}
         active={filter}
         onPick={(id) => {
@@ -226,11 +233,6 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
       <div className="activity-scroll">
         {filter !== 'unread' && (
           <>
-            <div className="workspace-heading">
-              <h2>
-                {t('activity.pending')} <span>{model.needsYou}</span>
-              </h2>
-            </div>
             {!model.needsYou && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
             {pendingSessions.map((s) => (
               <Row
@@ -276,7 +278,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
             {!rows.length && <EmptyState>{t(filter === 'unread' ? 'rail.caughtUp' : 'activity.empty')}</EmptyState>}
             {rows.slice(0, limit).map(({ event, id }, i) => (
               <div key={id} onClickCapture={() => remember(id)}>
-                {(!i || date(rows[i - 1]!.event.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
+                {rows.length > 1 && (!i || date(rows[i - 1]!.event.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
                 {'roomId' in event ? (
                   <Row
                     title={event.name}

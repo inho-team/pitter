@@ -413,7 +413,6 @@ function ProjectBar({ pathOpen, togglePath, p, job, run, busy, start }: EditProp
         >
           {folder(p.episode)} ▾
         </button>
-        <b title={p.episode}>{folder(p.episode)}</b>
         <span>
           {p.fps} fps · {clock(p.totalSecs)}
         </span>

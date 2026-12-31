@@ -84,7 +84,7 @@ export function SkillsTab(p: { source: ProfileSource; memberId: string; profile:
   return (
     <div className="ui-form">
       <BotTools memberId={p.memberId} client={p.source.tools} members={p.source.members} />
-      <Section title={t('room.skills')} count={`${picked.length} / ${MAX_SKILLS}`}>
+      <Section title={t('room.skills')} count={t('bot.skillCount', { count: picked.length, max: MAX_SKILLS })}>
         {picked.length > 0 && (
           <div className="ui-tokens">
             {picked.map((name) => (

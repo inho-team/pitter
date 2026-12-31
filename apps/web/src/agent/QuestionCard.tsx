@@ -136,6 +136,14 @@ type QuestionCardModel = ReturnType<typeof useQuestionCard>
 
 export function QuestionCard(props: QuestionCardProps) {
   const model = useQuestionCard(props)
+  if (model.mobile && model.ask.state === 'resolved') {
+    const answered = model.ask.questions.map((q) => answerText(q, model.ask.answers) || model.t('question.skipped'))
+    return (
+      <p className="ui-hint" style={{ overflowWrap: 'anywhere' }}>
+        {model.t('agent.answered', { option: answered.join(' · ') })}
+      </p>
+    )
+  }
   const { docked, mobile, outcome, pending, locked, collapsed, setCollapsed, heading, current, pick } = model
   return (
     <div
@@ -205,7 +213,10 @@ function questionHeading(model: QuestionCardModel) {
             {ask.questions.length > 1 && (
               <>
                 {answerOf(current, drafts[current.id]!) && <Check aria-hidden size={12} />}
-                <span>{t('question.step', { n: step + 1, total: ask.questions.length })}</span>
+                <span>
+                  {model.mobile && t('agent.question') + ' '}
+                  {t('question.step', { n: step + 1, total: ask.questions.length })}
+                </span>
                 <button
                   type="button"
                   className="question-previous"

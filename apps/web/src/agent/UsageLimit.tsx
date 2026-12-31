@@ -22,6 +22,8 @@ export function UsageLimit({
       {item.retryLimit && retry && !item.historical && state !== 'sent' && (
         <button
           type="button"
+          className="ui-btn"
+          style={{ minHeight: 44, marginTop: 10 }}
           disabled={disabled || state === 'busy'}
           onClick={() => {
             setState('busy')
