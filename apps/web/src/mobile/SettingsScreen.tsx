@@ -7,6 +7,7 @@ import { useI18n, type Lang } from '../i18n/index.js'
 import { PreferencePanel } from '../settings/PreferencePanel.js'
 import type { PreferencePage } from '../settings/preference-groups.js'
 import './mobile-settings.css'
+import { RemoteProjects } from '../settings/ProjectDefaultsPanel.js'
 import { MenuEditor, StartAgentEditor } from '../settings/MenuEditor.js'
 import { FontPanel } from '../settings/FontPanel.js'
 import { Segment } from '../settings/SettingsControls.js'
@@ -110,6 +111,7 @@ export function SettingsScreen(props: Props) {
             </div>
           </>
         )}
+        {store && live.filter((h) => h.isLocal).map((h) => <ProjectSection key={h.id} store={store} id={h.id} />)}
         <span style={{ ...lbl, padding: '10px 4px 0' }}>{t('settings.ai')}</span>
         <UsageOverview hosts={live} />
         {live.map((h) => {
@@ -382,5 +384,16 @@ function PushRow({ push, lang, onError }: { push: PushControl; lang: Lang; onErr
         </span>
       )}
     </Row>
+  )
+}
+
+function ProjectSection({ store, id }: { store: NonNullable<Props['store']>; id: string }) {
+  const { t } = useI18n()
+  const [open, show] = useState(false)
+  return (
+    <details onToggle={(event) => show(event.currentTarget.open)}>
+      <summary>{t('projectHub.title')}</summary>
+      {open && <RemoteProjects client={store.client.settings} id={id} />}
+    </details>
   )
 }

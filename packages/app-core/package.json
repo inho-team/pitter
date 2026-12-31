@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./project-form": "./src/project-form.ts",
     "./github": "./src/github.ts",
     "./device-proof": "./src/api/device-proof.ts",
     "./mock-prompt": "./src/mock-prompt.ts",

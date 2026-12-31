@@ -1,4 +1,5 @@
 import { errorMessage } from '../api/api-failure.js'
+import { ProjectDefaultsPanel } from './ProjectDefaultsPanel.js'
 import { ProjectList, groupProjects } from './ProjectList.js'
 import './styles/project-hub.css'
 import { Select } from '../theme/pick.js'
@@ -83,23 +84,27 @@ export function Projects({
       save(false)
     }
   }
+  function reload(next: string) {
+    select(next)
+    setRows(undefined)
+    fail('')
+    retry((a) => a + 1)
+  }
   if (error)
     return (
       <div role="alert">
-        {error}{' '}
-        <button
-          onClick={() => {
-            setRows(undefined)
-            fail('')
-            retry((a) => a + 1)
-          }}
-        >
-          {t('compare.retry')}
-        </button>
+        {error} <button onClick={() => reload(selected)}>{t('compare.retry')}</button>
       </div>
     )
   if (!rows) return <div role="status">{t('hostPrefs.loading')}</div>
-  if (!rows.length || !project) return <p>{t('settings.noProjects')}</p>
+  const defaults = <ProjectDefaultsPanel {...{ client, id, busy, save }} project={project?.id} refresh={reload} />
+  if (!rows.length || !project)
+    return (
+      <>
+        {defaults}
+        <p>{t('settings.noProjects')}</p>
+      </>
+    )
   const projectPolicies = () => (
     <>
       <ProjectOptions {...{ project, profiles, busy, change }} />
@@ -200,6 +205,7 @@ export function Projects({
         change={change}
         values={project.values}
       />
+      {defaults}
       <details className="project-advanced">
         <summary>{t('settings.advanced')}</summary>
         {projectPolicies()}

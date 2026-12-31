@@ -98,6 +98,7 @@ export function createServerRoutes(
     channels,
   } = tools
   const app = createApi(hosts, {
+    approveLocalProject: opts.approveLocalProject,
     channels,
     botTools,
     calendar: opts.calendar,
@@ -175,6 +176,7 @@ export function createServerRoutes(
   const execution = executionRoutes(services, tools.executionTunnels)
   mountPracticeApproval(app, approvals)
   const external = new ExternalAccess({
+    approveLocalProject: opts.approveLocalProject,
     phoneGroup: (base) => peers.phoneGroup(base),
     mountPeers: execution.transport,
     tunnelListener: execution.tunnelListener,

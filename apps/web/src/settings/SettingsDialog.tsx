@@ -19,6 +19,7 @@ import { DeviceTools } from './DeviceTools.js'
 import { QuickCommands } from './QuickCommands.js'
 import { Cleanup } from './Cleanup.js'
 import { LaunchOptions } from './LaunchOptions.js'
+import { RemoteProjects } from './ProjectDefaultsPanel.js'
 import { Projects } from './Projects.js'
 import { Dictation } from './Dictation.js'
 import { TerminalShellPanel } from './TerminalShellPanel.js'
@@ -155,6 +156,11 @@ export function SettingsDialog(props: DialogProps) {
           >
             {section === 'general' && props.local && <ClosePrompts />}
             {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
+            {!props.local &&
+              section === 'projects' &&
+              hosts
+                .filter((h) => h.isLocal && h.state === 'connected')
+                .map((host) => <RemoteProjects key={host.id} client={props.client.settings} id={host.id} />)}
             <SettingsPages {...{ props, deviceId, selectDevice, destination, setDestination }} />
             {section === 'daemons' && <DaemonsPanel {...props} />}
             {section === 'notifications' && <Notifications />}

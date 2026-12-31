@@ -131,6 +131,25 @@ function useSearchInput() {
 
 const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
 function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
+  if (id === 'projects') {
+    for (const field of [
+      'defaults',
+      'teamId',
+      'leadId',
+      'worktreeId',
+      'model',
+      'engine',
+      'effort',
+      'access',
+      'language',
+      'instructions',
+      'register',
+      'remove',
+    ] as const) {
+      const key = `projectHub.${field}` as const
+      if (fold(t(key)).includes(q) || fold(other(key)).includes(q)) return t(key)
+    }
+  }
   if (
     id === 'dictation' &&
     fold(t('voice.setup') + other('voice.setup') + t('search.speech') + other('search.speech')).includes(q)
@@ -296,7 +315,6 @@ function searchSettings(
               'quick',
               'cleanup',
               'launch',
-              'projects',
               'taskFilters',
               'dictation',
               'hostOptions',
