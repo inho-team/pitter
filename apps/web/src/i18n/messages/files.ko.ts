@@ -7,7 +7,7 @@ export const files = {
   'preview.open': '기본 앱으로 열기',
   'preview.openFailed': '이 컴퓨터에 있는 안전한 파일만 기본 앱으로 열 수 있어요.',
   'preview.unsupported': '이 형식은 여기서 미리 볼 수 없어요.',
-  'preview.legacy': '원래 앱에서 DOCX, HWPX, PPTX 또는 PDF로 변환해 주세요. 서버에서는 변환할 수 없어요.',
+  'preview.legacy': '원래 앱에서 DOCX, HWPX, PPTX 또는 PDF로 저장해 주세요.',
   'preview.failed': '문서가 손상되었거나 보호되어 있거나 미리보기 한도를 넘었어요.',
   'preview.media': '브라우저에서 이 파일을 재생하거나 표시할 수 없어요.',
   'preview.missing': '현재 워크트리의 파일을 읽을 수 없어요.',

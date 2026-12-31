@@ -41,7 +41,7 @@ export const calendar = {
   'cal.googleHelp':
     'Choose your Google desktop OAuth client JSON file and authorize in your browser. Paired devices can view and edit the primary calendar.',
   'cal.googleRemote': 'Connect your Google account on the computer running Pitter.',
-  'cal.temporary': 'Development builds keep the connection only until quit.',
+  'cal.temporary': 'The calendar disconnects when you quit the app.',
   'cal.sync': 'Refresh',
   'cal.googleReady': 'Primary calendar connected.',
   'cal.googleBusy': 'Approve access in Google, then allow Keychain access if your Mac prompts you.',

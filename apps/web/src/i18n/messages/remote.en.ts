@@ -200,7 +200,7 @@ export const remote = {
   'lock.rule':
     'Choose 6 to 12 digits without common or repeating patterns or runs of consecutive numbers. Unlocking lasts 10 minutes on that device, and 5 wrong tries lock the PIN.',
   'lock.passkeysStay':
-    'Face ID and fingerprints already set up keep working after you change the PIN. To block a device, remove it from the phone list.',
+    'Changing your PIN keeps Face ID and fingerprint access. Remove a phone from the list to block access.',
   'lock.recheck': 'Unlock to check again',
   'lock.current': 'Current PIN',
   'lock.checkCurrent': 'Check your current PIN and try again.',

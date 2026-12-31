@@ -49,7 +49,12 @@ test.each(['old.hwp', 'old.ppt', 'old.doc', 'archive.zip', 'oversize.xlsx'])(
     vi.stubGlobal('fetch', fetch)
     show(path, path.endsWith('xlsx') ? OFFICE_LIMIT + 1 : 5)
     expect(await screen.findByRole('link', { name: 'Download' })).toBeTruthy()
-    expect(screen.getByText(/Convert the file|cannot be previewed|limited to 20 MB/)).toBeTruthy()
+    const note = path.endsWith('xlsx')
+      ? 'Office previews are limited to 20 MB.'
+      : path.endsWith('zip')
+        ? 'This format cannot be previewed here.'
+        : 'Save a copy as DOCX, HWPX, PPTX, or PDF in the original app.'
+    expect(screen.getByText(note)).toBeTruthy()
     expect(fetch).not.toHaveBeenCalled()
   },
 )

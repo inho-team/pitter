@@ -291,7 +291,7 @@ export const collaboration = {
   'teamDlg.nameHint': '예: 디자인',
   'teamDlg.nameNeeded': '이름만 적으면 만들 수 있어요. 나머지는 나중에 바꿔도 돼요.',
   'teamDlg.ownsHint': '예: 화면 설계와 문구 검토',
-  'teamDlg.noMembers': '아직 봇이 없어요. 팀을 먼저 만들고 나중에 넣어도 돼요.',
+  'teamDlg.noMembers': '팀을 만든 뒤 봇을 추가할 수 있어요.',
   'teamDlg.newMember': '봇 만들기',
   'teamDlg.more': '추가 설정',
   'teamDlg.pickUp.labelAny': '팀 이름과 같은 라벨이 붙은 티켓',

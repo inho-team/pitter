@@ -136,7 +136,7 @@ test('the Mac window unlocks a phone whose PIN is locked out', async () => {
 
 test('changing the PIN says that registered Face ID and fingerprint keep working', async () => {
   const fake = fakeClient()
-  const NOTE = /PIN을 바꿔도 등록한 Face ID·지문은 그대로 통해요/
+  const NOTE = 'PIN을 바꿔도 Face ID와 지문으로 접속할 수 있어요. 차단하려면 목록에서 해당 폰을 삭제하세요.'
   fake.lock.admin = { pinSet: true, devices: [{ id: 'd1', pinLocked: false, passkeys: 0 }] }
   const ui = show(<AdminLockSection api={fake.client.adminLock} names={{}} />)
   await flush()

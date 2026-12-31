@@ -64,7 +64,7 @@ export const connections = {
   'host.disconnected': '연결 끊김',
   'host.retryIn': '{seconds}초 뒤 다시 시도',
   'host.unverified': '미검증',
-  'host.unverifiedTip': '아직 Pitter와 함께 테스트하지 않은 버전({version})이에요. 일부 기능을 쓸 수 없을 수 있어요.',
+  'host.unverifiedTip': '이 기기에서는 일부 기능이 제한될 수 있어요.',
   'host.remove': '기기 삭제',
   'host.newTerminal': '새 터미널',
   'binding.load': '계정과 프로젝트 불러오기',

@@ -62,11 +62,6 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
                 <span style={{ fontSize: 14, fontWeight: 500 }}>
                   {h.isLocal ? `${t('settings.thisComputer')} · ${h.name}` : h.name}
                 </span>
-                {h.appVersion && (
-                  <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    {h.appVersion}
-                  </span>
-                )}
               </div>
               <span
                 style={{
