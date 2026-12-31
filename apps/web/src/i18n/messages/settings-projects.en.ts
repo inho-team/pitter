@@ -61,7 +61,8 @@ export const settingsProjects = {
   'settings.release.off': 'Off',
   'settings.release.notify': 'Notify',
   'settings.release.install': 'Install when idle',
-  'settings.installHint': 'Installs and reopens Pitter after 10 minutes without use, when nothing is in progress.',
+  'settings.installHint':
+    'Installs when you open Pitter, or after 10 minutes without use when nothing is in progress. Pitter then reopens.',
   'settings.updateLinkedComputers': 'Update linked computers',
   'settings.linkedHint':
     'Updates an older background app on a linked computer once its work is done. Open terminals keep running.',

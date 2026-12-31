@@ -7,7 +7,9 @@ export function startupError(
   ko: boolean,
   dialog: Pick<Dialog, 'showErrorBox' | 'showMessageBoxSync'> | undefined,
   app: Pick<App, 'quit' | 'relaunch' | 'exit'>,
+  splash?: { close(): void },
 ) {
+  splash?.close()
   if (!dialog) {
     console.error('[pitter] Could not start', error)
     return app.exit(1)

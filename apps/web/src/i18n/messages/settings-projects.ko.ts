@@ -62,7 +62,8 @@ export const settingsProjects = {
   'settings.release.notify': '알림만 받기',
   'settings.release.auto': '자동 다운로드',
   'settings.release.install': '쉬는 시간에 자동 설치',
-  'settings.installHint': '10분 넘게 컴퓨터를 쓰지 않고 진행 중인 작업이 없을 때 설치한 뒤 Pitter를 다시 열어요.',
+  'settings.installHint':
+    'Pitter를 열 때, 또는 10분 넘게 컴퓨터를 쓰지 않고 진행 중인 작업이 없을 때 설치한 뒤 Pitter를 다시 열어요.',
   'settings.updateLinkedComputers': '연결된 컴퓨터도 업데이트',
   'settings.linkedHint':
     '연결된 컴퓨터의 백그라운드 앱이 이전 버전이면 작업이 끝난 뒤 업데이트해요. 열어 둔 터미널은 계속 실행돼요.',

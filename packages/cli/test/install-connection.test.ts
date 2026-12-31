@@ -5,7 +5,11 @@ import { createConnectionFile } from '../../server/src/cli/connection-file.js'
 import { device } from './install-device.js'
 
 vi.mock('../../server/src/cli/connection-file.js', () => ({
-  createConnectionFile: vi.fn((path: string, input: string) => writeFileSync(path, input, { flag: 'wx' })),
+  // As slow as PowerShell in comparison, so that code that does not wait for the file always fails.
+  createConnectionFile: vi.fn(async (path: string, input: string) => {
+    await new Promise((done) => setTimeout(done, 20))
+    writeFileSync(path, input, { flag: 'wx' })
+  }),
 }))
 vi.mock(import('node:fs/promises'), async (original) => {
   const fs = await original()
@@ -43,7 +47,7 @@ test.each(['create', 'rename'])('keeps the previous connection when %s fails', a
   const entries = readdirSync(d.paths.dir)
   const error = Object.assign(new Error('device-token'), { code: 'EACCES' })
   if (failure === 'create') {
-    vi.mocked(createConnectionFile).mockImplementationOnce((temp) => {
+    vi.mocked(createConnectionFile).mockImplementationOnce(async (temp) => {
       writeFileSync(temp, 'partial')
       throw error
     })
