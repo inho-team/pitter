@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { defaultDesktopOptions } from '@pitter/protocol'
+import type { MacInstaller } from '../src/mac-install.js'
 import { createUpdates, startUpdates, type UpdateNews } from '../src/updates.js'
 import { signedRelease, signingPublicKey } from './signed-release.js'
 import { releases } from '../src/release.js'
@@ -13,6 +14,7 @@ const fake = vi.hoisted(() => ({
   getVersion: vi.fn(() => '1.0.0'),
   relaunch: vi.fn(),
   quit: vi.fn(),
+  prependListener: vi.fn(),
   openPath: vi.fn(async () => ''),
   showMessageBox: vi.fn(),
   fromPartition: vi.fn(),
@@ -34,7 +36,7 @@ afterEach(() => {
   fake.showMessageBox.mockReset()
   rmSync(dir, { recursive: true, force: true })
 })
-function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
+function setup(platform = 'darwin', payload = 'abc', result = 'completed', installer?: MacInstaller) {
   dir = mkdtempSync(join(tmpdir(), 'pitter-update-flow-'))
   fake.getPath.mockReturnValue(dir)
   const name = platform === 'win32' ? 'pitter-win-x64.exe' : 'pitter-mac-arm64.dmg'
@@ -76,6 +78,7 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
       window: () => w,
       current: () => w,
       tell,
+      installer,
       changed: (n) => news.push(n),
     })
   return {
@@ -324,4 +327,86 @@ test('a missing signature invalidates the previous offer before another download
   await check(false)
   expect(await check.act('download', '1.1.0')).toBe(false)
   expect(downloadURL).not.toHaveBeenCalled()
+})
+
+function fakeInstaller(prepare: MacInstaller['prepare']) {
+  return {
+    prepare: vi.fn(prepare),
+    swap: vi.fn(),
+    finish: vi.fn(async () => {}),
+    forget: vi.fn(),
+    onStay: vi.fn(),
+    stay: vi.fn(),
+  }
+}
+test('macOS quits to replace itself, and offers the update again if the user stays', async () => {
+  const installer = fakeInstaller(async () => true)
+  const { check, news } = setup('darwin', 'abc', 'completed', installer)
+  await check(true)
+  await check.act('download', '1.1.0')
+  await check.act('install', '1.1.0')
+  expect(installer.prepare).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('pitter-mac-arm64.dmg'), '1.1.0')
+  expect(fake.quit).toHaveBeenCalledOnce()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(news.at(-1)?.phase).toBe('installing')
+  installer.onStay.mock.calls[0]![0]()
+  expect(news.at(-1)?.phase).toBe('verified')
+  await expect.poll(() => readdirSync(dir)).not.toContain('pending-update.txt')
+  check.confirm()
+  expect(installer.finish).toHaveBeenCalledOnce()
+})
+test('macOS opens the image if it cannot replace itself', async () => {
+  const { check } = setup(
+    'darwin',
+    'abc',
+    'completed',
+    fakeInstaller(async () => false),
+  )
+  await check(true)
+  await check.act('download', '1.1.0')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 })
+  await check.act('install', '1.1.0')
+  expect(fake.openPath).toHaveBeenCalledOnce()
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.showMessageBox.mock.calls[0]![1].message).toBe('The installer is open.')
+})
+test('macOS neither quits nor opens an image whose app is not genuine', async () => {
+  const { check, news } = setup(
+    'darwin',
+    'abc',
+    'completed',
+    fakeInstaller(async () => Promise.reject(Error('Bad signature'))),
+  )
+  await check(true)
+  await check.act('download', '1.1.0')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
+  await check.act('install', '1.1.0')
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(news.at(-1)?.phase).toBe('available')
+  expect(readdirSync(dir)).not.toContain('pending-update.txt')
+})
+test('macOS does not install at a later quit if the update could not be recorded', async () => {
+  const installer = fakeInstaller(async () => true)
+  const { check } = setup('darwin', 'abc', 'completed', installer)
+  const { mkdirSync } = await import('node:fs')
+  mkdirSync(join(dir, 'pending-update.txt'))
+  await check(true)
+  await check.act('download', '1.1.0')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
+  await check.act('install', '1.1.0')
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(installer.forget).toHaveBeenCalledOnce()
+})
+test('macOS drops the prepared copy if the track changes meanwhile', async () => {
+  const installer = fakeInstaller(async () => {
+    options.updateTrack = 'nightly'
+    return true
+  })
+  const { check, options } = setup('darwin', 'abc', 'completed', installer)
+  await check(true)
+  await check.act('download', '1.1.0')
+  await check.act('install', '1.1.0')
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(installer.forget).toHaveBeenCalledOnce()
 })

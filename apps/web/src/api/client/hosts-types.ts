@@ -70,7 +70,7 @@ export interface HostsClient {
   /** Mac window: sets the remote admin PIN and unlocks locked-out devices. */
   adminLock: {
     status(): Promise<AdminLockStatus>
-    setPin(pin: string): Promise<AdminLockStatus>
+    setPin(pin: string, currentPin?: string): Promise<AdminLockStatus>
     clearPin(): Promise<AdminLockStatus>
     reset(deviceId: string): Promise<AdminLockStatus>
   }

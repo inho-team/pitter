@@ -9,7 +9,9 @@ export const CUT_HEADER = 'x-pitter-cut'
 export const UNLOCK_MS = 10 * 60_000
 
 /** PIN for remote administration. Set in the Mac window. */
-export const AdminPin = z.object({ pin: z.string().regex(/^\d{6,12}$/) }).strict()
+const pinDigits = z.string().regex(/^\d{6,12}$/)
+export const AdminPin = z.object({ pin: pinDigits }).strict()
+export const AdminPinUpdate = AdminPin.extend({ currentPin: pinDigits.optional() })
 // Existing PINs remain usable for unlocking until the owner replaces them.
 export function strongAdminPin(pin: string): boolean {
   return (

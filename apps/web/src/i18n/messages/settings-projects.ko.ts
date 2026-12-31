@@ -57,7 +57,7 @@ export const settingsProjects = {
   'settings.checkingRelease': '업데이트를 확인하고 있어요.',
   'settings.downloadingRelease': '업데이트를 내려받고 있어요.',
   'settings.automaticUpdateMode': 'Pitter 업데이트',
-  'settings.releaseHint': '자동 다운로드를 사용해도 설치 파일은 검증 후 직접 열어야 해요.',
+  'settings.releaseHint': '자동 다운로드를 사용해도 설치는 직접 시작해야 해요.',
   'settings.release.off': '자동 확인 끄기',
   'settings.release.notify': '알림만 받기',
   'settings.release.auto': '자동 다운로드',

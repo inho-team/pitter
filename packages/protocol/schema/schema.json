@@ -60,6 +60,16 @@
     "required": ["pin"],
     "additionalProperties": false
   },
+  "AdminPinUpdate": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "pin": { "type": "string", "pattern": "^\\d{6,12}$" },
+      "currentPin": { "type": "string", "pattern": "^\\d{6,12}$" }
+    },
+    "required": ["pin"],
+    "additionalProperties": false
+  },
   "AgentAnswer": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",

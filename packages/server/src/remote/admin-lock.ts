@@ -48,10 +48,19 @@ export class AdminLock {
     })
   }
 
-  async setPin(pin: string): Promise<void> {
+  async setPin(pin: string, currentPin?: string): Promise<void> {
+    const saved = this.pin()
+    const wrongPin = () => new LockRefused('pin_wrong', 'Check your current PIN and try again.')
+    if (saved) {
+      if (!currentPin) throw wrongPin()
+      const current = await derive(currentPin, Buffer.from(saved.salt, 'base64'), 32)
+      if (!timingSafeEqual(current, Buffer.from(saved.hash, 'base64'))) throw wrongPin()
+    }
     const salt = randomBytes(16)
     const hash = await derive(pin, salt, 32)
     this.store.transaction(() => {
+      // Another request may have set, changed or removed the PIN while scrypt ran.
+      if (this.pin()?.hash !== saved?.hash) throw wrongPin()
       this.store.setSetting(PIN_KEY, {
         salt: salt.toString('base64'),
         hash: hash.toString('base64'),

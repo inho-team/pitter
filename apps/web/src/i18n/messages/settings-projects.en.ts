@@ -57,7 +57,7 @@ export const settingsProjects = {
   'settings.checkingRelease': 'Checking for updates…',
   'settings.downloadingRelease': 'Downloading update',
   'settings.automaticUpdateMode': 'Pitter updates',
-  'settings.releaseHint': 'Even with automatic downloads, you choose when to open the verified installer.',
+  'settings.releaseHint': 'Even with automatic downloads, you choose when to install.',
   'settings.release.off': 'Off',
   'settings.release.notify': 'Notify',
   'settings.release.auto': 'Download automatically',
