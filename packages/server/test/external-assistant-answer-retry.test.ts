@@ -147,3 +147,13 @@ test('recording failure after successful delivery cannot reopen the question', a
   expect(service.status(answer.taskId)?.question?.id).toBe(answer.questionId)
   expect(send).toHaveBeenCalledTimes(1)
 })
+
+test('an assistant reads the question and the result without the mark', async () => {
+  const { service, answer, task } = setup()
+  const news = (state: 'question' | 'done', text: string) => {
+    Object.assign(task, { state, news: { state, answer: text }, updatedAt: task.updatedAt + 1 })
+    return service.status(answer.taskId)!
+  }
+  expect(news('question', 'Which file?\npitter: 질문').question?.prompt).toBe('Which file?')
+  expect(news('done', 'Basil.\n\npitter: 끝냄').summary).toBe('Basil.')
+})

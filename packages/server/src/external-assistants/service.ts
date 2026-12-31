@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { looksSecret, TaskAnswer, TaskRequest, type CliTask, type TaskEvent, type TaskStatus } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
 import type { CliTasks } from '../tasks/cli-tasks.js'
+import { withoutVerdict } from '../tasks/task-text.js'
 import type { TicketsService } from '../teams/tickets.js'
 import type { ExternalAssistantAdapter } from './adapter.js'
 import { Outbox } from './outbox.js'
@@ -97,7 +98,7 @@ export class AssistantService {
       return previous
     const summary = waiting
       ? 'Respond in Pitter.'
-      : this.clean(t.news?.state === t.state ? (t.news.answer ?? status) : status).slice(0, 4000)
+      : this.clean((t.news?.state === t.state && withoutVerdict(t.news.answer ?? '')) || status).slice(0, 4000)
     const links = Array.from(summary.matchAll(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g), (m) => ({
       kind: 'pr' as const,
       url: m[0],

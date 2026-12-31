@@ -20,7 +20,7 @@ Then ask the assistant to start a task, check on it or pass on your answer. Pitt
 - One task works in a project folder at a time. Later ones show as `queued` until it finishes. Assistants can have four unfinished tasks on a computer, and a fifth one fails to start.
 - **Disconnect** ends access at once. Work that already started stays in Pitter.
 
-The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. If anything else uses Tailscale port 10000, Pitter leaves it alone and says so.
+The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. After it opens, it can take about a minute before the address works from outside. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. If anything else uses Tailscale port 10000, Pitter leaves it alone and says so.
 
 | Request | Body | Result |
 | --- | --- | --- |

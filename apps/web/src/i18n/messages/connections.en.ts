@@ -212,7 +212,7 @@ export const connections = {
   'assistants.enable': 'Let connected assistants reach this computer',
   'assistants.enableHint':
     'Opens an address that anyone on the internet can find. Only assistants you connect here can use it. Needs Tailscale.',
-  'assistants.open': 'Assistants can connect.',
+  'assistants.open': 'Assistants can connect. A new address can take a minute to work.',
   'assistants.opening': 'The address is not open yet. Pitter keeps trying.',
   'assistants.needsOne': 'The address opens when you connect an assistant.',
   'assistants.none': 'No assistants yet. Choose one and a project to connect.',
