@@ -1,0 +1,16 @@
+# The server keeps answers, so restart it before running this flow again.
+appId: dev.pitter.mobile
+name: Answer
+---
+- runFlow: shared/pair.yaml
+- tapOn: Activity.*
+- assertVisible: Which way should I fix it\?
+- tapOn:
+    # iOS reads the button and its description as one label.
+    text: Fix the clock.*
+    # The app ignores presses for a moment after a question appears.
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: Which way should I fix it\?
+    timeout: 10000
+- takeScreenshot: answered

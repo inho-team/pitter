@@ -15,7 +15,8 @@
     "test": "vitest run --dir test",
     "build:skins": "tsx scripts/build-skins.ts",
     "e2e": "playwright test",
-    "e2e:pwa": "playwright test -c playwright.pwa.config.ts"
+    "e2e:pwa": "playwright test -c playwright.pwa.config.ts",
+    "qa:promote": "tsx e2e/qa/promote.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
