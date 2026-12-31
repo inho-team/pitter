@@ -38,6 +38,7 @@ type ScreenProps = {
   brand?: boolean
   /** Picture before the title. */
   mark?: ReactNode
+  renderTitle?: (props: Pick<ScreenProps, 'title' | 'subtitle' | 'onTitle'>) => ReactNode
   /** Conversation head. Sets the text under the title in the body font and draws a line below. */
   chat?: boolean
   /** What pressing the title does. Makes the title pressable. */
@@ -140,7 +141,7 @@ function ScreenHeader({ screen, pad, top }: HeaderLayout & { screen: ScreenProps
           <IconButton name="back" label={t('common.back')} onPress={leave} style={{ marginLeft: -12 }} />
         )}
         {mark}
-        {screenTitle(screen, colors)}
+        {screen.renderTitle?.(screen) ?? screenTitle(screen, colors)}
         {action}
         {sheet && (
           <Pressable
