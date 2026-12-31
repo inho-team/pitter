@@ -1,3 +1,4 @@
+import { ticketTeam as chosen } from '../teams/ticket-delivery.js'
 import { ticketPrompt, type Member, type Ticket, type Team } from '@pitter/protocol'
 import type { AgentPort, WorkflowEngine, TicketEvent } from '../workflows/workflow-engine.js'
 import type { TeamsService } from '../teams/teams.js'
@@ -19,19 +20,6 @@ type Options = {
   log(line: string): void
 }
 
-function chosen(teams: Team[], t: Ticket) {
-  if (t.teamId) return teams.find((team) => team.id === t.teamId)
-  const candidates = teams.filter(
-    (team) =>
-      team.autoStartTickets &&
-      (team.pickUp === 'assigned'
-        ? t.assigneeId && team.memberIds.includes(t.assigneeId)
-        : team.name.trim().toLowerCase() === t.tag.trim().toLowerCase()),
-  )
-  // Never guess between two workspaces.
-  return candidates.length === 1 ? candidates[0] : undefined
-}
-
 export function ticketPickup(o: Options) {
   const { runner, tickets } = o
   // A queue entry has never been sent. Do not replay a launch with uncertain delivery.
@@ -45,6 +33,7 @@ export function ticketPickup(o: Options) {
   }
   return (ev: TicketEvent) => {
     const t = ev.ticket
+    if (ev.silent) return
     const runId = runner.onTicket(ev)
     // Matching procedures failed to start. Do not fall through to a direct agent.
     if (runId === null) return
@@ -52,7 +41,7 @@ export function ticketPickup(o: Options) {
       tickets.dispatchState(t.id, { runId })
       return
     }
-    if (ev.by || ev.kind === 'status' || t.status !== 'todo' || t.source === 'external') return
+    if (ev.by || ev.kind === 'comment' || ev.kind === 'status' || t.status !== 'todo' || t.source === 'external') return
     // Insert emits created and then assigned on the same stack.
     if (ev.kind === 'created' && t.assigneeId) return
     const current = tickets.find(t.id)
@@ -74,13 +63,13 @@ function pickup(o: Options, current: Ticket, manual = false, delegate = false) {
   if (!member) return tickets.dispatchState(t.id, { dispatch: 'missingMember' })
   if (!o.allowed(ref.hostId, member.engine)) return tickets.dispatchState(t.id, { dispatch: 'blocked' })
   if (t.status === 'todo' && runner.matchesProgress(current)) {
-    tickets.patch(t.id, { status: 'progress' }, undefined, false, { kind: 'system' })
+    tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
     return
   }
   if (delegate) {
     const thread = o.delegate(t, member, ref)
     tickets.dispatchState(t.id, { thread })
-    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' }, undefined, false, { kind: 'system' })
+    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
     return
   }
   void send(o, current, member, ref, manual)
@@ -156,7 +145,7 @@ async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team
     if (!current) return
     o.tickets.dispatchState(t.id, { session })
     if (current.status === 'todo' && current.assigneeId === t.assigneeId)
-      o.tickets.patch(t.id, { status: 'progress' }, undefined, false, { kind: 'system' })
+      o.tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
   } catch {
     lease?.release()
     if (o.stopped()) return

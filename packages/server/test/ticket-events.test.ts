@@ -1,5 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { TicketsService } from '../src/teams/tickets.js'
+import { TeamsService } from '../src/teams/teams.js'
+import { pendingDeliveries } from '../src/teams/ticket-delivery.js'
 import { tempStore } from './temp-store.js'
 
 function rig() {
@@ -19,7 +21,7 @@ test('ticket changes survive reload with exclusive cursors and separate non-user
   tickets.dispatchState(id, { dispatch: 'waiting' })
   tickets.unassign('worker')
   const before = tickets.find(id)!.lastEventId
-  tickets.comment(id, '<img src=x>', 'Pitter')
+  tickets.comment(id, '<img src=x>', { authorKind: 'user', authorName: 'Pitter' })
   const reopened = service()
   expect(reopened.find(id)!.othersLastEventId).toBe(before)
   const page = reopened.events(id, ticket.lastEventId)
@@ -56,6 +58,50 @@ test('a failed event write rolls back the document and suppresses notifications'
   expect(notify).not.toHaveBeenCalled()
 })
 
+test('member replies commit their author, mentions and queued delivery with the activity', () => {
+  const store = tempStore()
+  const teams = new TeamsService(store)
+  const first = teams.createMember({ name: 'First', engine: 'claude' }).members[0]!
+  const second = teams.createMember({ name: 'Second', engine: 'claude' }).members[1]!
+  const team = teams.createTeam({
+    name: 'Pair',
+    color: 'purple',
+    memberIds: [first.id, second.id],
+    pickUp: 'assigned',
+    leadId: first.id,
+    autoStartTickets: true,
+    defaultSpace: { hostId: 'here', worktreeId: 'repo' },
+  }).teams[0]!
+  const tickets = new TicketsService(store, teams)
+  const { id } = tickets.create({ title: 'Review', teamId: team.id, assigneeId: first.id }).tickets[0]!
+  const actor = { authorKind: 'member' as const, authorId: second.id, authorName: second.name }
+  tickets.comment(id, 'Ready', { authorKind: 'user' })
+  const before = tickets.find(id)!
+  const replyTo = before.comments![0]!.id
+  const pending = pendingDeliveries(store)
+  const save = store.setSetting.bind(store)
+  const spy = vi.spyOn(store, 'setSetting').mockImplementation((key, value) => {
+    if (Array.isArray(value) && value.some((delivery) => delivery.ticketId === id)) throw Error('queue unavailable')
+    save(key, value)
+  })
+  const reply = () => tickets.comment(id, '@First check', actor, replyTo)
+  expect(reply).toThrow('queue unavailable')
+  spy.mockRestore()
+  expect(tickets.events(id, before.lastEventId).events).toEqual([])
+  expect(store.tickets.list()[0]?.comments).toEqual(before.comments)
+  expect(pendingDeliveries(store)).toEqual(pending)
+  reply()
+  expect(tickets.events(id, before.lastEventId).events).toMatchObject([
+    {
+      kind: 'commented',
+      actor: { kind: 'member', id: second.id, name: second.name },
+      data: { replyTo, mentions: [first.id] },
+    },
+  ])
+  expect(pendingDeliveries(store).slice(pending.length)).toMatchObject([{ author: actor, memberId: first.id }])
+  expect(tickets.find(id)?.othersLastEventId).toBe(tickets.find(id)?.lastEventId)
+})
+
 test('upgrading comments preserves IDs and authors exactly once through reopen and reload', async () => {
   const { DatabaseSync } = await import('node:sqlite')
   const { mkdtempSync, rmSync } = await import('node:fs')
@@ -67,7 +113,7 @@ test('upgrading comments preserves IDs and authors exactly once through reopen a
     const original = openStore(dir)
     const comments = [
       { id: 'a', body: 'same', createdAt: 1, authorName: 'CLI' },
-      { id: 'b', body: 'same', createdAt: 2, authorName: 'Helper', authorId: 'm1', authorKind: 'bot' },
+      { id: 'b', body: 'same', createdAt: 2, authorName: 'Helper', authorId: 'm1', authorKind: 'member' as const },
     ]
     const fixture = rig()
     const ticket = fixture.store.tickets.list()[0]!
@@ -84,7 +130,7 @@ test('upgrading comments preserves IDs and authors exactly once through reopen a
           {
             kind: 'commented',
             createdAt: 2,
-            actor: { kind: 'bot', id: 'm1', name: 'Helper' },
+            actor: { kind: 'member', id: 'm1', name: 'Helper' },
             data: { commentId: 'b' },
           },
         ])

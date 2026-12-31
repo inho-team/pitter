@@ -147,6 +147,7 @@ export class TerminalChat {
                 this.opts.hosts.router?.check(hostId, sessionId, agent)
                 return action.text
               },
+              true,
             ),
           )
         }

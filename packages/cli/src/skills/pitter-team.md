@@ -114,6 +114,8 @@ pitter task send tk_7d0e1c2a-0000-4000-8000-000000000001 --body-file /path/to/bo
 
 Use this to answer a question or to ask for a correction. The same agent continues with its context, and you get news again when it ends. This also works after `done` and after you stopped the task.
 
+Text sent to a running task waits for the turn to end. When it cannot wait, add `--interrupt` to stop the turn first and send the text in one command. The rules under "Stop a task" apply. If the stop is not confirmed, or the turn ended on its own, the text is not sent and the exit code is 1. Follow the message before you send again.
+
 When you pass on a decision of the user, quote the user's words unchanged, and say which action and which target they cover. Keep your own reading apart from the quote. Never present your own judgment as the user's approval.
 
 When a decision, finding or question changes a premise, identify every active and waiting task that relies on it. Pause affected work within your authority and revise the common brief in each task file. Notify active owners with `pitter task send` when they can receive it. Replace stale queued instructions before work resumes. Replan dependent steps as needed and pass along the exact user decision with its action and target.

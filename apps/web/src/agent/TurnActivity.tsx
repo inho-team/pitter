@@ -1,9 +1,28 @@
 import { useState } from 'react'
-import type { PullRequest, TurnSummary } from '@pitter/protocol'
+import { cleanPatch, type PullRequest, type TurnSummary } from '@pitter/protocol'
+import { PatchBody } from './DiffCard.js'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { Link } from './Link.js'
 import './turn-activity.css'
+
+function FilePatch({ patches, children }: { patches: string[]; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details open={open}>
+      <summary
+        aria-expanded={open}
+        onClick={(event) => {
+          event.preventDefault()
+          setOpen(!open)
+        }}
+      >
+        {children}
+      </summary>
+      {open && <PatchBody text={cleanPatch(patches.join('\n'))} />}
+    </details>
+  )
+}
 
 function Counts({ added, removed }: { added: number; removed: number }) {
   return (
@@ -40,10 +59,9 @@ export function TurnActivity({ summary, pr }: { summary: TurnSummary; pr: PullRe
               </>
             )
             return file.patches.length ? (
-              <details key={file.path}>
-                <summary>{line}</summary>
-                <pre>{file.patches.join('\n')}</pre>
-              </details>
+              <FilePatch key={file.path} patches={file.patches}>
+                {line}
+              </FilePatch>
             ) : (
               <div key={file.path}>{line}</div>
             )

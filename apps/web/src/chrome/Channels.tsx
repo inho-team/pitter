@@ -35,6 +35,9 @@ export function Byline({ self = false }: { self?: boolean }) {
 }
 
 type Props = {
+  scope?: (WorktreeRef & { name: string }) | undefined
+  switchWorkspace?: () => void
+  showWork?: boolean
   rooms: Rooms
   /** fresh opens a new tab. */
   openRoom: (id: string, fresh?: boolean) => void
@@ -71,7 +74,11 @@ export function Channels(p: Props) {
   const attention = new Set(pending.filter((x) => x.state === 'waiting').map((x) => x.messageId))
   const needs = new Set(p.rooms.data.messages.filter((m) => attention.has(m.id)).map((m) => m.roomId))
   const rooms = p.rooms.data.rooms.filter(
-    (r) => matches(r.name) || (!!q && p.rooms.data.messages.some((m) => m.roomId === r.id && matches(m.text))),
+    (r) =>
+      (!p.scope ||
+        !r.participants.some((x) => x.ref) ||
+        r.participants.some((x) => workspaceKey(x.ref ?? undefined) === workspaceKey(p.scope))) &&
+      (matches(r.name) || (!!q && p.rooms.data.messages.some((m) => m.roomId === r.id && matches(m.text)))),
   )
   const spaces = p.spaces.filter((s) => matches(s.label))
   const chats = p.chats.filter((s) => matches([s.title, s.agent, s.lastMessage].join(' ')))
@@ -91,6 +98,16 @@ export function Channels(p: Props) {
   const current = (s: AgentSummary) => JSON.stringify([s.hostId, s.sessionId]) === p.active
   return (
     <>
+      {p.switchWorkspace && (
+        <div className="workspace-heading">
+          <h2>
+            <button onClick={p.switchWorkspace}>
+              {p.scope?.name ?? t('rail.global')}
+              <ChevronDown />
+            </button>
+          </h2>
+        </div>
+      )}
       <div className="ch-list" data-searching={!!q || undefined}>
         {!q && (
           <>
@@ -98,10 +115,12 @@ export function Channels(p: Props) {
               <TicketsIcon size={17} />
               {t('right.tickets')}
             </button>
-            <button className="ch-row" onClick={p.work}>
-              <WorkIcon size={17} />
-              {t('work.title')}
-            </button>
+            {p.showWork !== false && (
+              <button className="ch-row" onClick={p.work}>
+                <WorkIcon size={17} />
+                {t('work.title')}
+              </button>
+            )}
             <button className="ch-row" onClick={p.activity}>
               <PulseIcon size={17} />
               {t('left.activity')}
@@ -160,7 +179,7 @@ export function Channels(p: Props) {
           )
         })}
         {!q && !p.expanded && p.browserSpaces}
-        <ProjectRows p={p} spaces={spaces} searching={!!q} />
+        {(!p.switchWorkspace || !!q) && <ProjectRows p={p} spaces={spaces} searching={!!q} />}
         {!!q && !!chats.length && (
           <>
             <h3>{t('room.sessions')}</h3>
@@ -180,33 +199,7 @@ export function Channels(p: Props) {
           </>
         )}
       </div>
-      {!q && (
-        <>
-          {window.pitter?.openLocalProject && (
-            <button className="ch-add" onClick={() => void window.pitter?.openLocalProject?.()}>
-              <FolderIcon size={16} />
-              {t('add.folder')}
-            </button>
-          )}
-          {p.addHost && (
-            <button className="ch-add" onClick={p.addHost}>
-              <PlusIcon size={16} />
-              {t('add.title')}
-            </button>
-          )}
-          {p.advanced && (
-            <div className="workspace-heading">
-              <h2>
-                <button aria-expanded={p.expanded} onClick={p.toggleTree}>
-                  <ChevronDown size={16} />
-                  {t('room.resources')}
-                </button>
-              </h2>
-            </div>
-          )}
-          {p.expanded && p.children}
-        </>
-      )}
+      {!q && <ChannelFooter {...p} />}
     </>
   )
 }
@@ -279,6 +272,37 @@ function ProjectRows({ p, spaces, searching }: { p: Props; spaces: Props['spaces
           </button>
         )
       })}
+    </>
+  )
+}
+
+function ChannelFooter(p: Props) {
+  const { t } = useI18n()
+  return (
+    <>
+      {!p.switchWorkspace && window.pitter?.openLocalProject && (
+        <button className="ch-add" onClick={() => void window.pitter?.openLocalProject?.()}>
+          <FolderIcon size={16} />
+          {t('add.folder')}
+        </button>
+      )}
+      {p.addHost && (
+        <button className="ch-add" onClick={p.addHost}>
+          <PlusIcon size={16} />
+          {t('add.title')}
+        </button>
+      )}
+      {p.advanced && (
+        <div className="workspace-heading">
+          <h2>
+            <button aria-expanded={p.expanded} onClick={p.toggleTree}>
+              <ChevronDown size={16} />
+              {t('room.resources')}
+            </button>
+          </h2>
+        </div>
+      )}
+      {p.expanded && p.children}
     </>
   )
 }

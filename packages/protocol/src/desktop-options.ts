@@ -3,7 +3,8 @@ export const delayChoices = [0, 1, 3, 7, 14, 30] as const
 export const DesktopOptions = z.strictObject({
   showMenuBarIcon: z.boolean(),
   minimizeToTrayOnClose: z.boolean(),
-  automaticUpdateMode: z.enum(['off', 'notify', 'auto']),
+  /** auto only downloads. install also installs while nobody uses the computer. */
+  automaticUpdateMode: z.enum(['off', 'notify', 'auto', 'install']),
   updateTrack: z.enum(['stable', 'nightly']),
   updateDelayDays: z.literal(delayChoices),
 })

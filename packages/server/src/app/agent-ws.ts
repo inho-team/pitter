@@ -138,6 +138,7 @@ export async function handleAgent(
           message,
           () => opts.files.take(a.files),
           () => userMessage(opts, a),
+          true,
         )
       })
       break
@@ -242,6 +243,7 @@ async function createChat(opts: AgentWsOptions, viewer: Viewer, a: Create, reqId
           () => opts.files.take(a.files),
           () => explain(firstPrompt(opts, target), pick),
           message,
+          true,
         ),
       )
       sessionId = id
@@ -341,6 +343,8 @@ async function startAssistant(
         },
         () => opts.files.take(a.files),
         () => first.text,
+        undefined,
+        true,
       ),
     )
     return { hostId, worktreeId, sessionId, profileHash: first.profileHash }

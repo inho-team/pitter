@@ -12,7 +12,13 @@ import {
 import type { Followups } from '../workflow-followups.js'
 import type { WorkflowsService } from '../workflows.js'
 
-export type TicketEvent = { kind: 'created' | 'status' | 'assigned'; ticket: Ticket; by?: string }
+export type TicketEvent = {
+  kind: 'created' | 'status' | 'assigned' | 'comment'
+  comment?: import('@pitter/protocol').TicketComment
+  silent?: boolean
+  ticket: Ticket
+  by?: string
+}
 
 export type AgentPort = {
   /**

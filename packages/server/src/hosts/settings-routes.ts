@@ -60,6 +60,8 @@ export function mountSettingsRoutes(
         body.data.usage?.handoff !== undefined ||
         body.data.usage?.stopAt50 !== undefined ||
         body.data.usage?.autoResume !== undefined ||
+        // On a phone, updating a linked computer is behind the admin lock.
+        body.data.updateLinkedComputers !== undefined ||
         LOCAL_PREFERENCES.some((k) => k in body.data))
     )
       return c.json(

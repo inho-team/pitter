@@ -1,3 +1,4 @@
+import { emptyChannels } from '@pitter/protocol'
 import userEvent from '@testing-library/user-event'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useRef } from 'react'
@@ -16,6 +17,8 @@ const setWidth = (w: number) =>
     window.dispatchEvent(new Event('resize'))
   })
 afterEach(() => {
+  localStorage.removeItem('pitter.rail.tools.v1')
+  localStorage.removeItem('pitter.activity.read.v1')
   window.innerWidth = initial
   localStorage.removeItem('pitter.sharedWorktreesOpen')
 })
@@ -67,7 +70,7 @@ test('the drawer starts closed and opens with the header button', async () => {
 test('opening a terminal closes it, and switching tabs inside the panel does not', async () => {
   const { store } = await rig()
   openLeft()
-  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Team' }))
   expect(screen.getByRole('dialog')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Channels' }))
   fireEvent.click(screen.getByRole('button', { name: 'Shared worktrees' }))
@@ -248,7 +251,7 @@ test('the empty notification panel reopens and links to notification settings', 
   fireEvent.click(bell)
   expect(screen.getByText('Nothing needs you')).toBeTruthy()
   expect(screen.getByText(/When an agent finishes work/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Bots' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Team' }))
   expect(bell.getAttribute('aria-pressed')).toBe('false')
   fireEvent.click(bell)
   const settings = screen.getByRole('button', { name: 'Notification settings' })
@@ -320,12 +323,90 @@ test('the worktree tree starts folded and daily actions remain accessible', asyn
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   expect(document.querySelector('.workspace-tree')).toBeNull()
   const sidebar = within(toggle.closest('aside')!)
-  for (const name of ['Tickets', 'Work floor', 'Activity', 'Add device'])
-    expect(sidebar.getByRole('button', { name })).toBeTruthy()
+  for (const name of ['Tickets', 'Activity', 'Add device']) expect(sidebar.getByRole('button', { name })).toBeTruthy()
   const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
-  expect(rail.getByRole('button', { name: 'Work floor' })).toBeTruthy()
+  expect(rail.queryByRole('button', { name: 'Work floor' })).toBeNull()
   fireEvent.click(toggle)
   expect(document.querySelector('.workspace-tree')).toBeTruthy()
   fireEvent.click(toggle)
   expect(document.querySelector('.workspace-tree')).toBeNull()
+})
+
+test('optional tools appear immediately and survive reopening the app', async () => {
+  await rig(1440)
+  const rail = () => within(screen.getByRole('navigation', { name: 'App rail' }))
+  expect(
+    rail()
+      .getAllByRole('button')
+      .slice(0, 4)
+      .map((el) => el.getAttribute('aria-label')),
+  ).toEqual(['Open notifications', 'Workspaces', 'Channels', 'Team'])
+  expect(rail().queryByRole('separator')).toBeNull()
+  fireEvent.click(rail().getByRole('button', { name: 'Settings' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'SFTP' }))
+  expect(rail().getByRole('button', { name: 'SFTP' })).toBeTruthy()
+  cleanup()
+  await rig(1440)
+  fireEvent.click(rail().getByRole('button', { name: 'SFTP' }))
+  expect(screen.getByRole('heading', { name: /SFTP/ })).toBeTruthy()
+  expect(rail().queryByRole('button', { name: 'SSH' })).toBeNull()
+})
+
+test('marking all activity as read keeps the timeline and pending work', async () => {
+  const { fake } = await rig(1440)
+  act(() => {
+    fake.emit({
+      v: 1,
+      type: 'agents.changed',
+      hostId: 'h1',
+      sessions: [summary({ status: 'attention' })],
+      available: [],
+    })
+    fake.emit({
+      v: 1,
+      type: 'activity.changed',
+      events: [{ kind: 'answered', at: Date.now(), hostId: 'h1', sessionId: 's1' }],
+    })
+  })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
+  click('Needs you 1')
+  tab('Unread')
+  expect(screen.getByText('Question answered')).toBeTruthy()
+  click('Mark all as read')
+  expect(screen.queryByText('Question answered')).toBeNull()
+  click('Channels')
+  click('Needs you 1')
+  tab('Unread')
+  expect(screen.queryByText('Question answered')).toBeNull()
+  tab('Needs you')
+  expect(screen.getByText('Fix the build')).toBeTruthy()
+  tab('All')
+  expect(screen.getByText('Question answered')).toBeTruthy()
+})
+
+test('a reply in the global timeline opens its thread', async () => {
+  setWidth(1440)
+  const fake = fakeClient({ hosts: [connectedHost()] })
+  const data = emptyChannels()
+  data.rooms.push({ id: 'general', name: 'General', leadId: 'm1', participants: [{ memberId: 'm1', ref: null }] })
+  const base = { roomId: 'general', threadId: 'root', at: Date.now(), targets: [] }
+  data.messages.push(
+    { ...base, id: 'root', name: 'Me', author: null, text: 'Question' },
+    { ...base, id: 'answer', name: 'Ada', author: 'm1', text: 'Ready for review' },
+  )
+  fake.client.channels.list = async () => data
+  const store = createPitterStore(fake.client)
+  render(
+    <I18nProvider lang="en">
+      <App store={store} version="0" renderTab={() => null} />
+    </I18nProvider>,
+  )
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
+  fireEvent.click(screen.getByRole('button', { name: /Ada.*Ready for review/ }))
+  expect(store.get().tabs.find((t) => t.id === store.get().activeTabId)).toMatchObject({
+    roomId: 'general',
+    thread: 'root',
+  })
 })

@@ -47,7 +47,7 @@ function relay() {
     setupSkipped: false,
     baseChanged: false,
   })
-  const send = vi.fn<CliTasks['send']>().mockResolvedValue({ ...task, state: 'working' })
+  const send = vi.fn<CliTasks['send']>().mockResolvedValue({ task: { ...task, state: 'working' } })
   const tickets = { trackExternal: () => ({ id: 'PIT-1' }) } as unknown as TicketsService
   const service = new AssistantService(adapter, store, { start, send, show: () => task }, tickets, target)
   return { service, request, start, send }

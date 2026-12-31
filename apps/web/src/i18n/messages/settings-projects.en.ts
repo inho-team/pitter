@@ -60,6 +60,11 @@ export const settingsProjects = {
   'settings.releaseHint': 'Even with automatic downloads, you choose when to install.',
   'settings.release.off': 'Off',
   'settings.release.notify': 'Notify',
+  'settings.release.install': 'Install when idle',
+  'settings.installHint': 'Installs and reopens Pitter after 10 minutes without use, when nothing is in progress.',
+  'settings.updateLinkedComputers': 'Update linked computers',
+  'settings.linkedHint':
+    'Updates an older background app on a linked computer once its work is done. Open terminals keep running.',
   'settings.release.auto': 'Download automatically',
   'settings.updateDelayDays': 'Delay after release',
   'settings.delayHint': 'Manual checks skip the delay.',

@@ -85,7 +85,10 @@ async function change(run: Run, command: string, v: Options, slug: string) {
     try {
       await executePlan(run, v, slug)
     } catch (e) {
-      if (v.json && e instanceof CliError) print(io, true, { ...state, error: e.message }, () => '')
+      if (v.json && e instanceof CliError) {
+        print(io, true, { ...state, error: e.message }, () => '')
+        e.printed = true
+      }
       throw e
     }
     return

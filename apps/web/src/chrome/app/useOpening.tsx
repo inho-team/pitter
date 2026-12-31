@@ -111,6 +111,7 @@ export function useOpening(model: PanelsModel) {
       worktreeOptions(hosts, trees).map(({ hostId, worktreeId, host, repo, w }) => ({
         hostId,
         worktreeId,
+        primary: w.isMain || !repo.worktrees.some((tree) => tree.isMain),
         name: repo.name === w.displayName ? repo.name : repo.name + ' / ' + w.displayName,
         host: host.name,
         location: `${repo.name} · ${w.displayName}`,

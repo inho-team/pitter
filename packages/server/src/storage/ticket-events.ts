@@ -25,24 +25,24 @@ export function migrateTicketEvents(db: DatabaseSync) {
   }
 }
 
-export function commentActivity(
-  comment: TicketComment & { authorId?: string; authorKind?: string },
-  fallback?: Actor,
-): Activity {
-  const { authorId, authorKind, authorName } = comment
-  const kind =
-    authorKind === 'bot' || authorKind === 'cli' || authorKind === 'user'
-      ? authorKind
-      : (fallback?.kind ?? (authorName === 'CLI' ? 'cli' : authorName === 'Pitter' ? 'user' : 'unknown'))
+export function activityActor({
+  authorId,
+  authorKind,
+  authorName,
+}: Pick<TicketComment, 'authorId' | 'authorKind' | 'authorName'>): Actor {
+  return {
+    kind: authorKind ?? (authorName === 'CLI' ? 'cli' : authorName === 'Pitter' ? 'user' : 'unknown'),
+    ...(authorName ? { name: authorName } : {}),
+    ...(authorId ? { id: authorId } : {}),
+  }
+}
+
+export function commentActivity(comment: TicketComment): Activity {
   return {
     kind: 'commented',
     createdAt: comment.createdAt,
-    actor: {
-      kind,
-      ...(authorName ? { name: authorName } : {}),
-      ...(authorId || fallback?.id ? { id: authorId ?? fallback?.id } : {}),
-    },
-    data: { commentId: comment.id, body: comment.body },
+    actor: activityActor(comment),
+    data: { commentId: comment.id, body: comment.body, replyTo: comment.replyTo, mentions: comment.mentions },
   }
 }
 

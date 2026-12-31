@@ -15,7 +15,7 @@ import { createCliRoutes, type CliServices } from './cli-access.js'
 import { readInstallFiles, type InstallFiles } from './cli-bundle.js'
 import type { CliDevices } from './cli-devices.js'
 import type { HostsService } from '../hosts/hosts-service.js'
-import { toApiError } from '../shared/http.js'
+import { claimBodyLimit, toApiError } from '../shared/http.js'
 import { ClaimRefused } from '../shared/one-time-codes.js'
 import type { Store } from '../storage/store.js'
 import type { Tailscale } from '../remote/tailscale.js'
@@ -216,7 +216,7 @@ export class CliRemote {
       await next()
       c.header('Cache-Control', 'no-store')
     })
-    app.post('/claim', async (c) => {
+    app.post('/claim', claimBodyLimit, async (c) => {
       const body = z.object({ code: z.string() }).safeParse(await c.req.json().catch(() => null))
       if (!body.success) return c.json({ code: 'bad_request', message: 'A code is required.' } satisfies ApiError, 400)
       try {

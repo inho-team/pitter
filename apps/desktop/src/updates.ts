@@ -7,6 +7,7 @@ import { readReceipt, writeReceipt } from './verified-release.js'
 import { unlinkSync } from 'node:fs'
 import { mkdtemp, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { unattendedUpdate, unused } from './unattended-update.js'
 import { UPDATE_NEWS } from './commands.js'
 import { download } from './update-download.js'
 import { authenticUpdate } from './update-signature.js'
@@ -95,7 +96,8 @@ function updateDialogs({
       ),
     }).catch(() => {})
   }
-  async function install(update: Update, file: string | undefined) {
+  /** still: nobody is there to answer, so it shows nothing, and asks again after the slow part whether it may go on. */
+  async function install(update: Update, file: string | undefined, still?: () => Promise<boolean>) {
     if (!active(update)) return
     const mac = platform === 'darwin'
     let pending = false
@@ -107,6 +109,11 @@ function updateDialogs({
       const replaces = mac && (await installer?.prepare(file, update.next))
       // Otherwise the copy that is ready would be installed at some later quit.
       if (!active(update)) return installer?.forget()
+      if (still && ((mac && !replaces) || !(await still()))) {
+        installer?.forget()
+        report(update, 'verified')
+        return
+      }
       writeReceipt(receipt, update.next)
       pending = true
       if (replaces) {
@@ -127,7 +134,7 @@ function updateDialogs({
       installer?.forget()
       if (pending) await rm(receipt, { force: true }).catch(() => {})
       report(update, 'available')
-      await offerReleases()
+      if (!still) await offerReleases()
     }
   }
   async function offerReleases(w?: BrowserWindow) {
@@ -403,7 +410,7 @@ export function createUpdates({
       busy = false
     }
   }
-  async function act(action: DesktopUpdateAction, version: string) {
+  async function act(action: DesktopUpdateAction, version: string, still?: () => Promise<boolean>) {
     const update = candidate
     if (!update || !active(update) || update.next !== version || !last) return false
     if (action === 'openRelease') {
@@ -423,7 +430,7 @@ export function createUpdates({
         await receive(update)
         if (active(update)) announce(...received)
       } else if (action === 'install' && last.phase === 'verified') {
-        await install(update, verified.saved(update.digest))
+        await install(update, verified.saved(update.digest), still)
       } else return false
       return true
     } catch {
@@ -461,6 +468,8 @@ export function startUpdates(
   show: () => void,
   get: UpdateDeps['window'],
   origin?: () => string,
+  /** Quitting now would interrupt work on this computer. */
+  busy: () => Promise<boolean> = async () => false,
 ) {
   // Desktop Bridge owns updates. Do not create a release client, timers, news or installer callbacks.
   if (isStoreBuild()) return undefined
@@ -491,9 +500,16 @@ export function startUpdates(
   const check = createUpdates({ ko, options, window, current: get, tell, changed, installer })
   setTimeout(() => void check(false), 15000).unref()
   setInterval(() => void check(false), CHECK_INTERVAL).unref()
+  const unattended = unattendedUpdate({
+    options,
+    news: () => news,
+    free: () => unused(get, busy),
+    install: (version, still) => check.act('install', version, still),
+  })
+  setInterval(() => void unattended(), 60_000).unref()
   return Object.assign(() => void check(true), {
     news: () => news,
-    act: check.act,
+    act: (action: DesktopUpdateAction, version: string) => check.act(action, version),
     refresh: check.refresh,
     reset: check.reset,
     confirm: check.confirm,

@@ -432,3 +432,21 @@ export const AlertIcon = (p: P) => (
     <path d="M12 3 2 20h20zM12 10v4M12 17h.01" />
   </Svg>
 )
+
+export const HashIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 9h15M4 15h15M10 4 7 20M17 4l-3 16" />
+  </Svg>
+)
+export const TeamIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1" />
+  </Svg>
+)
+export const DatabaseIcon = (p: P) => (
+  <Svg {...p}>
+    <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+    <path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0" />
+  </Svg>
+)

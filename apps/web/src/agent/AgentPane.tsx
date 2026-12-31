@@ -363,7 +363,7 @@ function ChatInput(data: PaneModel) {
       {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
         key={tab.id}
-        handoff={!mobile && <ChatHandoff data={data} />}
+        handoff={<ChatHandoff data={data} />}
         memory={store.draftMemory(tab.id)}
         compareStore={local || tab.assistant || tab.memberId ? undefined : store}
         {...composerDetails(data)}
@@ -455,7 +455,7 @@ export function AgentPane(props: PaneProps) {
             </details>
           ),
       )}
-      {!data.retired && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
+      {!data.retired && data.tab.comparison && <ChatHandoff data={data} />}
       {canFork && (
         <button
           type="button"
