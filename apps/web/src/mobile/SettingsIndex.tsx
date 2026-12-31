@@ -7,6 +7,7 @@ import type { AdminKind } from './AdminScreen.js'
 const computer = ['conversation', 'terminal', 'editor', 'review', 'linkRouting', 'launch', 'general'] as const
 export const titles = {
   ai: 'settings.ai',
+  projects: 'projectHub.title',
   basics: 'settings.general',
   notifications: 'settings.notifications',
   newTab: 'settings.newTabMenuLayout',
@@ -34,12 +35,14 @@ export function SettingsIndex({
   open,
   admin,
   agent,
+  projects,
 }: {
   query: string
   change(value: string): void
   open(page: PhonePage): void
   admin?: (kind: AdminKind) => void
   agent: boolean
+  projects: boolean
 }) {
   const { lang, t } = useI18n()
   const { settings } = usePitterSettings()
@@ -77,8 +80,8 @@ export function SettingsIndex({
       </button>
     )
   }
-  const main = (['ai', 'basics', 'notifications', 'newTab', 'agent', 'fonts'] as const).filter(
-    (id) => (agent || id !== 'agent') && matches(id),
+  const main = (['ai', 'projects', 'basics', 'notifications', 'newTab', 'agent', 'fonts'] as const).filter(
+    (id) => (agent || id !== 'agent') && (projects || id !== 'projects') && matches(id),
   )
   const devices = admin ? (['hosts', 'remote'] as const).filter(matches) : []
   const shared = computer.filter(matches)

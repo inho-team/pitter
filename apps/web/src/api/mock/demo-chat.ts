@@ -79,6 +79,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
   )
   const check = user(t('안내 문서의 링크를 검사해 주세요.', 'Check the links in the guides.'))
   switch (key) {
+    case 'projects':
     case 'empty':
     case 'empty-list':
     case 'loading':

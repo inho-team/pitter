@@ -58,6 +58,9 @@ import type {
   ProjectActionEdit,
   ProjectActionState,
   ProjectChange,
+  ProjectCatalog,
+  ProjectDefaults,
+  ProjectSettings,
   ProjectPreferences,
   HostPreferenceChange,
   TerminalShellInfo,
@@ -116,6 +119,11 @@ export interface PreferencesClient {
     templates(target: DraftTarget): Promise<DraftLayers>
     saveTemplate(edit: DraftEdit): Promise<DraftLayers>
     projects(id: string): Promise<ProjectPreferences[]>
+    projectCatalog(host: string): Promise<ProjectCatalog>
+    projectSettings(host: string, project: string): Promise<ProjectSettings>
+    saveProjectDefaults(host: string, project: string, values: ProjectDefaults): Promise<ProjectDefaults>
+    registerProject(host: string, path: string): Promise<{ id: string }>
+    removeProject(host: string, project: string): Promise<{ id: string }>
     changeProject(id: string, change: ProjectChange): Promise<ProjectPreferences>
     changeHost(id: string, change: HostPreferenceChange): Promise<HostPreferenceState>
     get(): Promise<PitterSettings>

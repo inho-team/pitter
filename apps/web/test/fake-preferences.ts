@@ -71,6 +71,11 @@ export function fakePreferences() {
       templates: async () => ({}),
       saveTemplate: async () => ({}),
       projects: async () => [],
+      projectCatalog: async () => ({ projects: [], teams: [], bots: [], canRegister: false }),
+      projectSettings: async () => ({ defaults: {}, effective: {} }),
+      saveProjectDefaults: async (_, __, values) => values,
+      registerProject: async (_, path) => ({ id: path }),
+      removeProject: async (_, id) => ({ id }),
       visibility: async () => Promise.reject(new Error()),
       changeVisibility: async () => Promise.reject(new Error()),
       projectHooks: async () => ({
