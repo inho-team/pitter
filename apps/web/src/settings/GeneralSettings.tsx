@@ -1,3 +1,4 @@
+import { useRailTools, railTools, toolLabels } from '../chrome/rail-tools.js'
 import { HiddenProjects } from './HiddenProjects.js'
 import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { QuietHours } from './QuietHours.js'
@@ -19,6 +20,7 @@ import { card, Row, Segment, type Props } from './SettingsControls.js'
 export function General({ hosts, store, focusAgentMenu = false, local, lang, onLang, client }: Props) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
+  const rail = useRailTools()
   const { keys, alternate, breakLine } = chatKeys(settings)
   return (
     <>
@@ -59,6 +61,24 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
         </Row>
       </div>
       <div style={{ ...card, marginTop: 12 }}>
+        <h3 className="settings-caption">{t('rail.label')}</h3>
+        {railTools.map((id) => (
+          <Row key={id} title={t(toolLabels[id])}>
+            <input
+              type="checkbox"
+              style={{ accentColor: 'var(--accent)' }}
+              aria-label={t(toolLabels[id])}
+              checked={rail.enabled.includes(id)}
+              onChange={(e) => {
+                try {
+                  rail.toggle(id, e.target.checked)
+                } catch {
+                  store?.notify(t('space.saveFailed'))
+                }
+              }}
+            />
+          </Row>
+        ))}
         <Row title={t('settings.appRailAutoHide')} desc={t('settings.railHint')}>
           <input
             type="checkbox"
@@ -287,7 +307,18 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
 export function Notifications() {
   const { t } = useI18n()
   const { settings, patch, hasNotificationLevel } = usePitterSettings()
-  const keys = ['needsYou', 'workDone', 'failed', 'inbox', 'pushPr', 'prChecks', 'prPassed', 'bell', 'dnd'] as const
+  const keys = [
+    'needsYou',
+    'workDone',
+    'channelMessages',
+    'failed',
+    'inbox',
+    'pushPr',
+    'prChecks',
+    'prPassed',
+    'bell',
+    'dnd',
+  ] as const
   return (
     <>
       <NotificationLevel />
@@ -299,7 +330,7 @@ export function Notifications() {
               <Check
                 key={k}
                 label={t(`settings.notify.${k}`)}
-                checked={settings.notify[k]}
+                checked={settings.notify[k] ?? false}
                 onChange={(v) => void patch({ notify: { [k]: v } })}
               />
             ))}

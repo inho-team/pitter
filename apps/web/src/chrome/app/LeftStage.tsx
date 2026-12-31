@@ -1,3 +1,5 @@
+import { WorkspaceList, useWorkspaceList } from '../WorkspaceList.js'
+import { workspaceKey } from '../panel-routing.js'
 import { BrowserSpaces } from '../../browser/SpaceList.js'
 import { useState } from 'react'
 import { RowMenus } from '../RowMenu.js'
@@ -22,7 +24,6 @@ import { type AppModel } from './model.js'
 
 function channelProjects({ advanced, spaces, hosts }: AppModel) {
   if (advanced) return spaces
-  if (!window.pitter?.openLocalProject) return []
   return spaces.filter((s) => hosts.some((h) => h.isLocal && h.id === s.hostId))
 }
 
@@ -87,8 +88,6 @@ export function LeftStage({ model }: { model: AppModel }) {
     chooseChannel,
     workAgents,
     browserSpaces,
-    teams,
-    bots,
     setTeamAt,
     openMember,
     chats,
@@ -100,6 +99,7 @@ export function LeftStage({ model }: { model: AppModel }) {
     roomProps,
     who,
   } = model
+  const { list, scope, here, groups, visibleBots } = useWorkspaceScope(model)
   return (
     <RowMenus.Provider value={setCtx}>
       {(docked('left') || drawer === 'left') && (
@@ -117,12 +117,17 @@ export function LeftStage({ model }: { model: AppModel }) {
             label={t('panel.closeLeft')}
             onClose={() => hidePanel('left')}
           />
-          {leftTab === 'spaces' ? (
+          {leftTab === 'workspaces' ? (
+            <WorkspaceList model={model} list={list} />
+          ) : leftTab === 'spaces' ? (
             <Channels
-              spaces={channelProjects(model)}
-              chats={chats}
+              spaces={list.rows.filter(here)}
+              scope={scope}
+              switchWorkspace={() => model.setLeftTab('workspaces')}
+              showWork={model.enabledRailTools.includes('work')}
+              chats={chats.filter(here)}
               agents={workAgents}
-              members={bots}
+              members={visibleBots}
               toolWaiting={toolWaiting}
               query={filter}
               selected={selected}
@@ -187,8 +192,10 @@ export function LeftStage({ model }: { model: AppModel }) {
             </Channels>
           ) : leftTab === 'notifications' ? (
             <NotificationsPanel model={model} />
-          ) : leftTab === 'connections' ? (
+          ) : leftTab !== 'agents' ? (
             <ConnectionsPanel
+              key={leftTab}
+              mode={leftTab === 'connections' ? undefined : leftTab}
               store={store}
               onOpened={opening(() => setOverview(false))}
               onMenu={(items, x, y, keyboard) => setCtx({ items, x, y, keyboard })}
@@ -197,7 +204,7 @@ export function LeftStage({ model }: { model: AppModel }) {
             <>
               <div className="workspace-heading">
                 <h2>
-                  {t('left.agents')} <span>{bots.length + 1}</span>
+                  {t('rail.team')} <span>{visibleBots.length + 1}</span>
                 </h2>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <button
@@ -221,8 +228,8 @@ export function LeftStage({ model }: { model: AppModel }) {
               <AgentsPanel
                 defaultBot={<DefaultBotRow store={store} onEdit={() => setEditing(ASSISTANT_ID)} />}
                 agents={workAgents}
-                teams={teams}
-                members={bots}
+                teams={groups}
+                members={visibleBots}
                 spaces={browserSpaces}
                 onSpace={opening(store.openSpace)}
                 onMember={opening(openMember)}
@@ -252,4 +259,16 @@ function projectMenu({ setCtx, store, t }: AppModel) {
     }
     setCtx({ x, y, keyboard, items: [{ label: t('space.hideProject'), run }] })
   }
+}
+
+function useWorkspaceScope(model: AppModel) {
+  const { teams, bots } = model
+  const list = useWorkspaceList(channelProjects(model), model)
+  const scope = list.current
+  const here = (at: WorktreeRef) => !scope || workspaceKey(at) === workspaceKey(scope)
+  const groups = teams.filter((g) => !g.defaultSpace || here(g.defaultSpace))
+  const visibleBots = bots.filter(
+    (b) => !scope || groups.some((g) => g.memberIds.includes(b.id)) || !teams.some((g) => g.memberIds.includes(b.id)),
+  )
+  return { list, scope, here, groups, visibleBots }
 }

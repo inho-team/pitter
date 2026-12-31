@@ -49,6 +49,8 @@ test('unknown commands and high-risk switches fail closed', () => {
   expect(cliRisk('future command')).toBe('irreversible')
   expect(cliRisk('plan run', ['--ship'])).toBe('irreversible')
   expect(cliRisk('plan run', ['--approve-merge=sha'])).toBe('irreversible')
+  expect(cliRisk('task send', ['tk_1', '--interrupt'])).toBe('irreversible')
+  expect(cliRisk('task send', ['tk_1'])).toBe('change')
   expect(cliRisk('goal show')).toBe('read')
   expect(cliRisk('goal resume')).toBe('read')
   expect(cliRisk('goal verify')).toBe('change')

@@ -53,6 +53,9 @@ export function registerComposerLayoutTests() {
       const checkpoint = pane.getByRole('button', { name: 'Before this turn…' }).last()
       await expect(checkpoint).toHaveCSS('height', width === 390 ? '44px' : '24px')
       await expect(handoff).toBeInViewport({ ratio: 1 })
+      await expect(pane.locator('[data-composer]').getByRole('button', { name: 'Hand off to agent' })).toHaveCount(1)
+      const stash = (await pane.getByRole('button', { name: 'Draft stash' }).boundingBox())!
+      expect((await handoff.boundingBox())!.x - stash.x - stash.width).toBeGreaterThanOrEqual(4)
       await handoff.press('Enter')
       const dialog = page.getByRole('dialog', { name: 'Hand off to another agent' })
       await expect(dialog.getByLabel('Preview context')).toHaveValue(/Review the parser change/)

@@ -27,7 +27,8 @@ import { toApiError } from '../shared/http.js'
 import { Leaders, ViewerControl } from './viewer-control.js'
 import { type FitEvent } from '../terminals/phone-fit.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
-import { isSshTerminal } from '../shared/terminal-id.js'
+import { ProjectAccessDenied } from '../shared/errors.js'
+import { isSshTerminal, TERMINAL_PREFIX } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
 
@@ -361,6 +362,14 @@ function socketViewer(ws: WebSocket, connected: () => boolean): Viewer {
   }
 }
 
+async function checkPhoneRoot(opts: WsOptions, hostId: string, worktreeId: string, cwd: string) {
+  const projects = opts.hosts.localProjects(hostId)
+  const root = projects
+    ? await projects.root(worktreeId)
+    : (await opts.terminals.sessions(hostId)).find((s) => TERMINAL_PREFIX + s.cwd === worktreeId)?.cwd
+  if (root !== cwd) throw new ProjectAccessDenied('Choose the project folder again.')
+}
+
 function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leaders: Leaders, connected: () => boolean) {
   const device = who.kind === 'device'
   const { send } = viewer
@@ -412,6 +421,10 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
   const stream = async (m: ClientMessage) => {
     switch (m.type) {
       case 'terminal.open': {
+        if (device && m.cwd !== undefined) {
+          await checkPhoneRoot(opts, m.hostId, m.worktreeId, m.cwd)
+          if (!connected()) return
+        }
         const terminalId = await opts.terminals.open(m.hostId, m.worktreeId)
         send({ v: 1, type: 'terminal.opened', reqId: m.reqId, hostId: m.hostId, terminalId })
         return

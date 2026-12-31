@@ -152,6 +152,16 @@ test('shows stop while working', async () => {
   expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
 })
 
+test('an accepted stop is reported as information, not an error', async () => {
+  const { fake, store } = await setup(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Stop Claude Code' }))
+  const request = fake.sent.at(-1)
+  if (request?.type !== 'agent.stop' || !request.reqId) throw new Error('missing stop request')
+  const { reqId } = request
+  await act(async () => fake.emit({ v: 1, type: 'agent.done', reqId }))
+  expect(store.get().notices.at(-1)).toMatchObject({ message: 'Stop request accepted.', tone: 'info' })
+})
+
 test('unknown item is visible', async () => {
   await setup()
   expect(screen.getByText('Unknown item: orca-card')).toBeTruthy()

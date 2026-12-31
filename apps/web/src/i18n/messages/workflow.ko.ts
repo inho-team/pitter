@@ -141,6 +141,7 @@ export const workflow = {
   'wf.event': '사건',
   'wf.event.created': '티켓 생성',
   'wf.event.status': '상태 변경',
+  'wf.event.comment': '댓글 작성',
   'wf.event.assigned': '담당 지정',
   'wf.status': '상태',
   'wf.anyStatus': '모든 상태',

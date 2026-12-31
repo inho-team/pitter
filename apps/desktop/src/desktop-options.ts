@@ -36,7 +36,7 @@ export function releaseAction(options: DesktopOptions, published: unknown, manua
     const timestamp = typeof published === 'string' ? Date.parse(published) : NaN
     if (!Number.isFinite(timestamp) || now < timestamp + options.updateDelayDays * 86400000) return 'off'
   }
-  return options.automaticUpdateMode
+  return options.automaticUpdateMode === 'install' ? 'auto' : options.automaticUpdateMode
 }
 
 export { verifiedRelease } from './verified-release.js'

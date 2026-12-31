@@ -212,6 +212,7 @@ export const settingsAgents = {
   'settings.connectRemote': '+ 원격 컴퓨터 연결',
   'settings.pairingQr': '페어링 QR 보기',
   'settings.notify.needsYou': '답 필요 알림(질문·승인 요청, 브라우저 로그인·권한 요청, 앱 조작 요청)',
+  'settings.notify.channelMessages': '채널의 다른 답변도 알림 받기',
   'settings.notify.workDone': '일이 끝나면 알림',
   'settings.notify.inbox': '워크플로 승인 요청',
   'settings.notify.prChecks': 'PR 검사 실패',

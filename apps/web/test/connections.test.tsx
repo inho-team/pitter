@@ -212,3 +212,18 @@ test('창을 다시 읽으면 살아 있는 SSH 터미널의 탭만 돌아온다
   await flush()
   expect(restarted.get().tabs).toEqual([])
 })
+
+test('SFTP opens the file browser even when the server has an open terminal', async () => {
+  const { store } = await setup()
+  await store.openConnection('c-dev')
+  const files = vi.spyOn(store, 'openFilesTab')
+  render(
+    <I18nProvider lang="en">
+      <ConnectionsPanel mode="sftp" store={store} onOpened={() => {}} onMenu={() => {}} />
+    </I18nProvider>,
+  )
+  fireEvent.click(document.querySelector('[data-connection="c-dev"] .cn-open')!)
+  expect(files).toHaveBeenCalledWith('c-dev')
+  expect(store.get().tabs.find((t) => t.id === store.get().activeTabId)?.kind).toBe('files')
+  await flush()
+})

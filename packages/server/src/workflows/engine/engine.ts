@@ -117,6 +117,14 @@ export class WorkflowEngine extends WorkflowSteps {
   }
   /** Return the last successful ID, null if all matches were busy or failed, undefined for no match. */
   onTicket(ev: TicketEvent): string | null | undefined {
+    if (
+      ev.silent ||
+      (ev.kind === 'comment' &&
+        (ev.ticket.source === 'external' ||
+          ev.ticket.status === 'done' ||
+          (ev.comment?.authorId && ev.comment.authorId === ev.ticket.assigneeId)))
+    )
+      return
     let started: string | null | undefined
     const by = ev.by ? this.workflowOfRun(ev.by) : undefined
     // Count the chain length so workflows do not trigger each other forever through ticket states.

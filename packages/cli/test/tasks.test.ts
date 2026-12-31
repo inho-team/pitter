@@ -400,3 +400,38 @@ test('group messaging skips permission requests, other groups and waiting tasks'
   expect(r.calls).toHaveLength(2)
   expect(r.calls[1]?.url).toContain('/messages')
 })
+
+test('send --interrupt asks for the stop in the same request and says that the turn was stopped', async () => {
+  const r = rig({ stdin: 'Change course', reply: { task: work, interrupt: 'halted' } })
+  expect(await run([...send, '--interrupt'], r.io)).toBe(0)
+  expect(r.calls).toHaveLength(1)
+  expect(r.calls[0]).toMatchObject({ url: `${BASE}/tasks/${ID}/messages`, body: { interrupt: true } })
+  expect(r.out()).toContain(`Stopped the turn and sent: ${work.title}\n`)
+  const json = rig({ stdin: 'a', reply: { task: work, interrupt: 'halted' } })
+  expect(await run([...send, '--interrupt', '--retry', OTHER, '--json'], json.io)).toBe(0)
+  expect(json.calls[0]!.body).toMatchObject({ interrupt: true, requestId: OTHER })
+  expect(JSON.parse(json.out())).toMatchObject({ interrupt: 'halted', task: { id: ID } })
+})
+
+test('send --interrupt fails with the reason when the text was not sent', async () => {
+  const message = 'The stop could not be confirmed. This text was not sent.'
+  const r = rig({ stdin: 'a', status: 409, reply: { code: 'conflict', message } })
+  expect(await run([...send, '--interrupt'], r.io)).toBe(1)
+  expect(r.err()).toBe(`${message}\n`)
+})
+
+test.each([
+  ['halted', false, true],
+  ['halted', true, false],
+  ['settled', false, false],
+  ['unconfirmed', false, false],
+] as const)('group --interrupt: a stop that is %s with queued %s sends %s', async (outcome, queued, sent) => {
+  const one = { ...work, group: 'release' }
+  const r = rig({
+    stdin: 'check',
+    replies: [() => ({ tasks: [one] }), () => ({ task: one, outcome, queued }), () => ({ task: one })],
+  })
+  expect(await run(['task', 'group', 'release', ...body, '--interrupt', '--json'], r.io)).toBe(sent ? 0 : 1)
+  expect(r.calls.map((c) => c.url.split('/').at(-1))).toEqual(['tasks', 'stop', ...(sent ? ['messages'] : [])])
+  expect(JSON.parse(r.out())).toMatchObject({ results: [{ id: ID, sent }] })
+})

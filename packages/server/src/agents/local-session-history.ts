@@ -18,6 +18,7 @@ export type Session = {
   profile?: import('../hosts/local-profile-files.js').ProfileRef
   continuation?: boolean
   limit?: Limit
+  directTurn?: boolean
   automation?: string
   queue?: LocalQueue
   summary: AgentSummary

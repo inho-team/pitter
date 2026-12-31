@@ -21,6 +21,7 @@ export function createControl(
   | 'copyLogin'
   | 'resetLogin'
   | 'flush'
+  | 'busy'
   | 'listed'
 > {
   return {
@@ -163,6 +164,9 @@ export function createControl(
     resetLogin: () => runtime.logins.forEach((l) => l.reset()),
     flush: async () =>
       void (await Promise.all([runtime.ext.close(), ...[...runtime.logins.values()].map((l) => l.flush())])),
+    busy: () =>
+      [...runtime.downloads.values()].some((d) => d.view.state === 'active') ||
+      [...runtime.pages.values()].some((p) => runtime.unfinished(p)),
     listed: runtime.ext.listed,
   }
 }
