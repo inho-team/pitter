@@ -46,6 +46,7 @@ pitter task start --agent codex --title "Fix the order API tests" --body-file ta
 
 - [Set up a development environment](development.md) and check the [design system](../DESIGN.md).
 - [Report a problem or propose a change](contributing.md). Check the [rights notice](../RIGHTS.md) and [third-party notices](../README.md#라이선스).
+- [Check demo screens automatically](qa-engine.md) and read the evidence of a run.
 - [Inspect CI runs](ci.md), [publish desktop releases](desktop-release.md), or [prepare mobile updates](mobile-updates.md).
 - Check the [Windows Store plan](windows-store/README.md) and [mobile store review draft](mobile-store/README.md) before preparing a submission.
 - [Connect a GitHub account](github-account.md) to submit a report on a configured server.

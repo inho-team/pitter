@@ -75,9 +75,16 @@ export const QaNewFinding = z
   })
   .strict()
 export type QaNewFinding = z.infer<typeof QaNewFinding>
+/** What one check reports. The caller knows the view, the steps and the pictures. */
+export type QaCheckFinding = Omit<QaNewFinding, 'view' | 'steps' | 'shots'>
 
 /** Names the same problem across runs, whatever its severity, wording or measured value. */
-export const fingerprint = ({ view, category, rule, where }: QaNewFinding) =>
+export const fingerprint = ({
+  view,
+  category,
+  rule,
+  where,
+}: Pick<QaNewFinding, 'view' | 'category' | 'rule' | 'where'>) =>
   createHash('sha256')
     .update(JSON.stringify([view, category, rule, where]))
     .digest('hex')
