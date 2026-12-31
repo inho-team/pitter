@@ -120,7 +120,13 @@ jobs:
           fi
       # The desktop tests open Electron windows and run in the mac job. An exclusion also selects the root
       # package, whose test script only looks for uncommitted changes.
-      - run: pnpm -r --filter '!@pitter/desktop' --filter '!pitter' test
+      - name: Test affected packages on PRs and all Linux packages otherwise
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            node scripts/test-affected.mjs --pr
+          else
+            pnpm -r --filter '!@pitter/desktop' --filter '!pitter' test
+          fi
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
           VITEST_MAX_WORKERS: '2'

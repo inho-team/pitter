@@ -18,7 +18,9 @@ function workspace() {
   return packages
 }
 
-function packageTests(files) {
+const linuxSuite = [['pnpm', '-r', '--filter', '!@pitter/desktop', '--filter', '!pitter', 'test']]
+
+function packageTests(files, linux = false) {
   if (!files.length) return []
   const packages = workspace()
   const affected = new Set()
@@ -26,7 +28,7 @@ function packageTests(files) {
   for (const file of files) {
     const [base, dir, part] = file.split('/')
     const pkg = packages.get(base + '/' + dir)
-    if (!pkg || part === 'package.json') return [['pnpm', '-r', 'test']]
+    if (!pkg || part === 'package.json') return linux ? linuxSuite : [['pnpm', '-r', 'test']]
     affected.add(pkg.name)
     if (part !== 'e2e' && (part !== 'test' || !/\.(test|spec)\./.test(file))) seeds.add(pkg.name)
   }
@@ -38,6 +40,7 @@ function packageTests(files) {
     affected.add(name)
   }
 
+  if (linux) affected.delete('@pitter/desktop')
   const filters = [...packages.values()].filter((pkg) => pkg.test && affected.has(pkg.name))
   const commands = filters.length ? [['pnpm', ...filters.flatMap((pkg) => ['--filter', pkg.name]), 'test']] : []
   // These tests import source files outside their package's declared dependencies.
@@ -91,6 +94,26 @@ function gitPaths(...args) {
     .filter(Boolean)
 }
 
+// CI checks out a clean merge commit. Its first parent is the tested base, not the PR tip.
+export function linuxPlan(paths) {
+  if (!paths.length || paths.some((file) => /^packages\/(protocol|app-core|core-runtime)\//.test(file)))
+    return linuxSuite
+  const files = paths.filter((file) => !file.startsWith('docs/') && !/^[^/]+\.md$/.test(file))
+  if (!files.length) return []
+  const commands = packageTests(files, true)
+  // A package with no runnable tests can still affect other suites through undeclared imports.
+  return commands.length ? commands : linuxSuite
+}
+
+function pullRequestTests() {
+  try {
+    return linuxPlan(gitPaths('diff', '--name-only', '--no-renames', 'HEAD^1', 'HEAD'))
+  } catch {
+    console.warn('Could not determine affected packages. Running the full Linux suite.')
+    return linuxSuite
+  }
+}
+
 export function changes(staged) {
   const files = gitPaths('diff', '--cached', '--name-only', '--no-renames')
   if (!staged) {
@@ -103,7 +126,7 @@ export function changes(staged) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const commands = plan(changes(process.argv.includes('--staged')))
+  const commands = process.argv.includes('--pr') ? pullRequestTests() : plan(changes(process.argv.includes('--staged')))
   if (!commands.length) console.log('No affected tests.')
   // Tests that create Git repositories must not inherit the hook's index or worktree.
   const env = { ...process.env }

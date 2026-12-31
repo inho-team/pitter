@@ -47,6 +47,12 @@ The Windows installer step took 570 seconds on main, 564 and 438 seconds on the 
 
 After merging, compare a cold and warm main run plus a docs and an app PR. Use `gh run view RUN_ID --attempt 1 --json createdAt,jobs` and `gh run view RUN_ID --attempt 1 --log`. Compare the same steps separately, record cache hits and exclude failed steps from speedup calculations. Do not combine rerun start times with the original creation time. No post-change timing has been measured yet.
 
+## Package tests on Linux
+
+On a pull request, `node scripts/test-affected.mjs --pr` compares the checked-out merge with its first parent. It checks both sides of moves and runs tests for changed packages and their direct and transitive consumers. It also includes the cross-package voice tests. Use `--dry-run` to inspect the commands on a merge checkout.
+
+Root configuration, workflow or script changes, package manifests, protocol, app-core, core-runtime, unknown paths and an unavailable or empty comparison select the full Linux suite. Documentation alone needs no package tests. The separate documentation guards still run whenever the check job runs. Desktop Electron tests stay on macOS. Main pushes, scheduled checks and manual runs retain all Linux package tests.
+
 ## Electron stability
 
 The [original retry change](https://github.com/inho-team/pitter/pull/144) reported timeouts in browser-phone, quit, browser-ui and browser-agent. In [51506646707](https://github.com/inho-team/pitter/actions/runs/51506646707) and [51651836429](https://github.com/inho-team/pitter/actions/runs/51651836429) the element picker timed out waiting for an image. [51592408048](https://github.com/inho-team/pitter/actions/runs/51592408048) timed out filling a phone sign-in field. [51689736190](https://github.com/inho-team/pitter/actions/runs/51689736190) retried the picker and failed at a different step. [52249824870](https://github.com/inho-team/pitter/actions/runs/52249824870) measured missing title-bar controls and retried the remote setup with an app already running. None of the three first attempts above logged a desktop pass after retry.

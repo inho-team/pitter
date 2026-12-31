@@ -4,7 +4,40 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { plan } from './test-affected.mjs'
+import { linuxPlan, plan } from './test-affected.mjs'
+
+const full = [['pnpm', '-r', '--filter', '!@pitter/desktop', '--filter', '!pitter', 'test']]
+
+test('Linux PRs run consumers and direct imports without starting native commands', () => {
+  assert.deepEqual(linuxPlan(['apps/mobile/src/ui/view.tsx']), [['pnpm', '--filter', '@pitter/mobile', 'test']])
+  const [args] = linuxPlan(['packages/recovery/src/index.ts'])
+  for (const name of ['web', 'mobile']) assert.ok(args.includes('@pitter/' + name))
+  assert.ok(!args.includes('@pitter/desktop'))
+  assert.ok(!args.includes('@pitter/cli'))
+  assert.ok(linuxPlan(['apps/desktop/src/voice-session.ts']).flat().includes('test/assistant-dictation.test.tsx'))
+  assert.ok(linuxPlan(['apps/mobile/src/state/push.ts']).flat().includes('test/voice-approval.test.mjs'))
+  assert.deepEqual(linuxPlan(['docs/setup.md', 'README.md']), [])
+  assert.deepEqual(linuxPlan([]), full)
+})
+
+test('shared inputs, native paths and unknown packages keep all Linux tests', () => {
+  for (const file of [
+    'package.json',
+    'pnpm-lock.yaml',
+    'tsconfig.base.json',
+    '.github/workflows/ci.yml',
+    'scripts/check.mjs',
+    'packages/protocol/src/index.ts',
+    'packages/core-runtime/src/index.ts',
+    'packages/app-core/src/index.ts',
+    'packages/removed/src/main.ts',
+    'apps/web/package.json',
+    'packages/screen-mac/Package.swift',
+    'packages/video-engine/Cargo.toml',
+    'engine/src/lib.rs',
+  ])
+    assert.deepEqual(linuxPlan(['apps/mobile/src/ui/view.tsx', file]), full, file)
+})
 
 test('trading checks do not require a separate experimental workspace', () => {
   const probe = 'spikes/trading-probe/engine/src/main.rs'
@@ -79,6 +112,18 @@ test('staged selection includes both sides of a move and excludes untracked and 
   writeFileSync(join(cwd, 'apps/three/foo.ts'), 'edited')
   writeFileSync(join(cwd, 'apps/four/new.ts'), 'untracked')
   const preview = (...args) => run(process.execPath, resolve('scripts/test-affected.mjs'), '--dry-run', ...args)
+  const pr = () => preview('--pr')
+  assert.equal(pr(), full[0].join(' '))
   assert.equal(preview('--staged'), 'pnpm --filter one --filter two test')
   assert.equal(preview(), 'pnpm --filter four --filter one --filter three --filter two test')
+  run('git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'move')
+  assert.equal(pr(), 'pnpm --filter one --filter two test')
+
+  // The merge checkout supplies the graph, including consumers that do not have tests themselves.
+  writeFileSync(join(cwd, 'apps/three/package.json'), JSON.stringify({ name: 'three', dependencies: { two: '*' } }))
+  writeFileSync(
+    join(cwd, 'apps/four/package.json'),
+    JSON.stringify({ name: 'four', devDependencies: { three: '*' }, scripts: { test: 'vitest' } }),
+  )
+  assert.equal(pr(), 'pnpm --filter four --filter one --filter two test')
 })
