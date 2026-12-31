@@ -391,6 +391,7 @@ export const agent = {
   'question.send': '답 보내기',
   'question.sending': '보내는 중…',
   'question.other': '직접 쓰기',
+  'question.answerFirst': '위 질문에 먼저 답해 주세요',
   'question.multi': '여러 개 고를 수 있어요',
   'question.skipped': '건너뜀',
   'question.cancelled': '답하기 전에 끝난 질문이에요',

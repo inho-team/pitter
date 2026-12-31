@@ -169,3 +169,8 @@
 .question-surface[data-mobile] .question-title {
   min-width: 12ch;
 }
+/* One place looks ready to type while a question waits. The composer keeps its size, stop button and draft. */
+.chat [data-composer][data-answer-first]:not(:focus-within) {
+  background: transparent !important;
+  box-shadow: none !important;
+}

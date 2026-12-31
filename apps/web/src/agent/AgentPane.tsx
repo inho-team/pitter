@@ -280,6 +280,9 @@ function modelLabels({ model, modelId, effort, effortShort }: PaneModel) {
     ...(effortShort ? { effortShort } : {}),
   }
 }
+function questionWaits({ offline, ended, pending }: PaneModel) {
+  return !offline && !ended && pending.some((i) => i.kind === 'question')
+}
 function composerDetails(data: PaneModel) {
   const { tree, wantsSuggestions, menuOpen, transcript, t, sessionId, pending, active, ended, offline, tab, view } =
     data
@@ -294,6 +297,7 @@ function composerDetails(data: PaneModel) {
     agentName: tab.assistant ? assistantName(tab.title, t) : tab.memberId ? tab.title : engineOf(tab.agent).name,
     working: !offline && !ended && !!(view.working || view.sending || view.stopping),
     escapeStops: active && pending.length === 0,
+    answerFirst: questionWaits(data),
     busy: offline || !!ended || tab.pendingText !== undefined,
     ...(view.contextPercent !== undefined ? { contextPercent: view.contextPercent } : {}),
     ...modelLabels(data),
