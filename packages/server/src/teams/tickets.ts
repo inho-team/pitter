@@ -12,11 +12,16 @@ import {
   type TicketPatch,
   type TicketsSnapshot,
 } from '@pitter/protocol'
+import { ticketChanges } from '../storage/ticket-activity.js'
+import { activityActor, commentActivity, type Activity } from '../storage/ticket-events.js'
 import type { Store } from '../storage/store.js'
 import { stage, type Actor } from './ticket-delivery.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
 
-type DocStore = Pick<Store, 'tickets' | 'counters' | 'transaction' | 'afterCommit' | 'getSetting' | 'setSetting'>
+type DocStore = Pick<
+  Store,
+  'tickets' | 'ticketEvents' | 'counters' | 'transaction' | 'afterCommit' | 'getSetting' | 'setSetting'
+>
 /** Checks the assignee (whether the member exists). */
 type Members = { member(id: string): unknown; snapshot?(): TeamsSnapshot }
 
@@ -36,13 +41,22 @@ export class TicketsService extends EventEmitter {
     private readonly newId: () => string = randomUUID,
   ) {
     super()
-    this.tickets = store.tickets.list()
+    this.tickets = this.load()
     const saved = store.counters.list().find((c) => c.id === 'ticket')
     this.next = Math.max(saved?.next ?? 1, ...this.tickets.map((t) => t.number + 1))
   }
 
+  events(id: string, after = 0) {
+    this.ticket(id)
+    return this.store.ticketEvents.page(id, after)
+  }
+
+  private load() {
+    return this.store.tickets.list().map((t) => ({ ...t, ...this.store.ticketEvents.cursors(t.id) }))
+  }
+
   reload() {
-    this.tickets = this.store.tickets.list()
+    this.tickets = this.load()
     this.next = Math.max(
       this.next,
       ...this.tickets.map((t) => t.number + 1),
@@ -95,7 +109,7 @@ export class TicketsService extends EventEmitter {
     this.store.transaction(() => {
       if (this.members.snapshot) silent = !stage(this.store, this.members.snapshot(), ticket, undefined, actor)
       this.store.counters.save('ticket', { id: 'ticket', next: this.next + 1 }, 0)
-      this.save(ticket)
+      this.save(ticket, ticketChanges(undefined, ticket, activityActor(actor)))
     })
     this.next += 1
     this.tickets.push(ticket)
@@ -111,7 +125,7 @@ export class TicketsService extends EventEmitter {
     if (!ticket) return
     const next = { ...ticket, ...state, updatedAt: this.now() }
     if (!state.dispatch) delete next.dispatch
-    this.replace(next)
+    this.replace(next, ticketChanges(ticket, next, { kind: 'system' }))
     this.changed()
   }
 
@@ -129,7 +143,7 @@ export class TicketsService extends EventEmitter {
     p: TicketPatch,
     by?: string,
     automatic = false,
-    actor: Actor = by ? { authorKind: 'member' } : { authorKind: 'user' },
+    source: Actor | 'pickup' = by ? { authorKind: 'member' } : { authorKind: 'user' },
   ): TicketsSnapshot {
     const t = this.ticket(id)
     this.checkAssignee(p.assigneeId)
@@ -139,7 +153,14 @@ export class TicketsService extends EventEmitter {
         ? Math.max(-1, ...this.tickets.filter((x) => x.status === p.status).map((x) => x.order)) + 1
         : (p.order ?? t.order)
     const next: Ticket = { ...t, ...p, order, updatedAt: this.now() }
-    const silent = this.replace(next, t, actor)
+    // Pickup keeps its existing routing rules but is not a manual edit in the activity feed.
+    const actor: Actor = source === 'pickup' ? { authorKind: 'user' } : source
+    const author: Activity['actor'] = by
+      ? { kind: 'workflow', id: by }
+      : source === 'pickup' || automatic
+        ? { kind: 'system' }
+        : activityActor(actor)
+    const silent = this.replace(next, ticketChanges(t, next, author), t, actor)
     this.changed()
     if (silent) return this.snapshot()
     const tag = by ? { by } : {}
@@ -170,7 +191,7 @@ export class TicketsService extends EventEmitter {
     if (!comments.success) throw new TeamBadInput('Check the comment or the ticket comment limit.')
     const ticket = { ...t, comments: comments.data, updatedAt }
     const comment = comments.data.at(-1)!
-    const silent = this.replace(ticket, t, actor, comment)
+    const silent = this.replace(ticket, [commentActivity(comment)], t, actor, comment)
     this.changed()
     this.emit('ticketEvent', { kind: 'comment', ticket, comment, silent })
     return this.snapshot()
@@ -190,7 +211,8 @@ export class TicketsService extends EventEmitter {
     const next = this.tickets.map((t) =>
       t.assigneeId === memberId ? { ...t, assigneeId: null, updatedAt: this.now() } : t,
     )
-    for (const [i, t] of next.entries()) if (t !== this.tickets[i]) this.save(t)
+    for (const [i, t] of next.entries())
+      if (t !== this.tickets[i]) this.save(t, ticketChanges(this.tickets[i], t, { kind: 'system' }))
     this.store.afterCommit(() => {
       this.tickets = next
       this.changed()
@@ -212,20 +234,30 @@ export class TicketsService extends EventEmitter {
     return t
   }
 
-  private replace(t: Ticket, old?: Ticket, actor?: Actor, comment?: import('@pitter/protocol').TicketComment) {
+  private replace(
+    t: Ticket,
+    events: Activity[],
+    old?: Ticket,
+    actor?: Actor,
+    comment?: import('@pitter/protocol').TicketComment,
+  ) {
     let silent = false
-    if (old && actor)
-      this.store.transaction(() => {
-        this.save(t)
-        if (this.members.snapshot) silent = !stage(this.store, this.members.snapshot(), t, old, actor, comment)
-      })
-    else this.save(t)
+    this.store.transaction(() => {
+      this.save(t, events)
+      if (old && actor && this.members.snapshot)
+        silent = !stage(this.store, this.members.snapshot(), t, old, actor, comment)
+    })
     this.tickets = this.tickets.map((x) => (x.id === t.id ? t : x))
     return silent
   }
 
-  private save(t: Ticket): void {
-    this.store.tickets.save(t.id, t, t.createdAt)
+  private save(t: Ticket, events: Activity[]): void {
+    const document = { ...t }
+    delete document.lastEventId
+    delete document.othersLastEventId
+    this.store.tickets.save(t.id, document, t.createdAt)
+    for (const event of events) this.store.ticketEvents.append(t.id, event)
+    Object.assign(t, this.store.ticketEvents.cursors(t.id))
   }
 
   private changed(): TicketsSnapshot {

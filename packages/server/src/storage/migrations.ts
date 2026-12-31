@@ -1,3 +1,4 @@
+import { migrateTicketEvents } from './ticket-events.js'
 import { channelKey } from './replica-channels.js'
 import type { ChannelSnapshot } from '@pitter/protocol'
 import type { DatabaseSync } from 'node:sqlite'
@@ -184,6 +185,7 @@ const migrations = [
   version11,
   version12,
   version13,
+  migrateTicketEvents,
 ]
 export function migrationVersion(db: DatabaseSync) {
   const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)
