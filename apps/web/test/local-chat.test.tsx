@@ -99,6 +99,8 @@ test('local chat offers delegation and handoff while preserving drafts during a 
   expect(fake.client.tickets.delegation).toHaveBeenCalledWith('h1', 's1', undefined, true)
   for (const label of ['Fork in terminal', 'Automatic delegation', 'Hand off to agent'])
     expect(screen.getByText(label)).toBeTruthy()
+  const handoff = screen.getByRole('button', { name: 'Hand off to agent' })
+  expect(handoff.closest('[data-composer]')).toBeTruthy()
   snapshot(true)
   const box = screen.getByRole('textbox')
   fireEvent.change(box, { target: { value: 'Next' } })

@@ -342,7 +342,8 @@ test.each(['cancel', 'new run', 'session', 'new state'])('queued ticket release:
   const before = tickets.find(id)
   await lease.ready
   if (mode === 'cancel') {
-    expect((await f.ticket(id)).dispatch).toBe('failed')
+    // The pickup also looks up the folder, so it can notice the release a little later.
+    await expect.poll(async () => (await f.ticket(id)).dispatch).toBe('failed')
     await f.start(id)
     expect((await f.ticket(id)).dispatch).toBe('waiting')
   } else expect(await f.ticket(id)).toEqual(before)
