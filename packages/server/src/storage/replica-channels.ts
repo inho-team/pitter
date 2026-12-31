@@ -52,7 +52,7 @@ export function channelContext(db: DatabaseSync, msg: ChannelMessage) {
     ? 'AND (at,id)<(?,?) ORDER BY at DESC,id DESC'
     : 'AND rowid<(SELECT rowid FROM channel_messages WHERE id=?) ORDER BY rowid DESC'
   return db
-    .prepare(`SELECT value FROM channel_messages WHERE room_id=? AND thread_id=? ${query} LIMIT 10`)
+    .prepare(`SELECT value FROM channel_messages WHERE room_id=? AND thread_id=? ${query} LIMIT 40`)
     .all(msg.roomId, msg.threadId, ...(synced ? [msg.at, msg.id] : [msg.id]))
     .reverse()
     .map((row) => JSON.parse(String(row.value)) as ChannelMessage)

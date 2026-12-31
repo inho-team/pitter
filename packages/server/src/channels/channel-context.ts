@@ -21,7 +21,7 @@ export type Options = {
   /** Tool guide for the bot of a worktree session. */
   toolGuide?: (memberId: string) => string
   /** Bot folders and the tasks bots started. Without them, bots work directly in the linked worktree. */
-  homes?: Pick<BotHomes, 'open'>
+  homes?: Pick<BotHomes, 'open'> & Partial<Pick<BotHomes, 'memory'>>
   turnContext?: (owner: string, session?: string) => string
   tasks?: () => SavedTask[]
   /** Whether the worker is waiting for a person. */

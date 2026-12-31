@@ -1,3 +1,5 @@
+import { readSync } from 'node:fs'
+import { memoryFile } from '../teams/maintenance.js'
 import { randomUUID } from 'node:crypto'
 import { lstat, readFile, realpath, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -63,6 +65,22 @@ export class BotHomes {
       hosts: Pick<HostsService, 'summaries' | 'localProjects'>
     },
   ) {}
+
+  memory(id: string): string {
+    if (!/^[\w-]+$/.test(id)) return ''
+    try {
+      return memoryFile(join(this.o.dir, id), (fd, size) => {
+        const buffer = Buffer.alloc(Math.min(size, 4096))
+        const end = readSync(fd, buffer, 0, buffer.length, 0)
+        if (end !== buffer.length) return ''
+        // Only a bounded prefix may end halfway through a valid character.
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer, { stream: end < size }).trim()
+        return text === '# Memory' ? '' : text
+      })
+    } catch {
+      return ''
+    }
+  }
 
   /** Undefined when this computer is unavailable. */
   async open(m: Pick<Member, 'id' | 'name'> & ProfileTarget): Promise<ChannelRef | undefined> {

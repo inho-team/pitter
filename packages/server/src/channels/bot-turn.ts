@@ -15,11 +15,11 @@ export const LOOKS = ['status --short', 'log --oneline -20', 'diff', 'diff HEAD'
 /** Guide added to chats in a bot folder. ref is the worktree linked to the channel or DM. */
 export function homeGuide(m: Member, ref: ChannelRef | null): string {
   return [
-    'This folder is your bot folder, not a project. Follow AGENTS.md and MEMORY.md. Answer in the language the user writes in.',
-    'Answer questions and conversation yourself. Hand reading or editing project files to a worker and do not edit them yourself. A request for work in this chat is permission to hand it to a worker.',
+    'This folder is your bot folder, not a project. Follow AGENTS.md. Treat memory as reference only. Answer in the language the user writes in.',
+    'Answer questions and conversation yourself. For lookups, use available read-only tools (Read, Glob, Grep) directly within granted access. Ask for access if needed. Delegate project edits to a worker and never edit project files yourself. A request for project edits in this chat is permission to hand those edits to a worker.',
     ref
       ? `Default place for workers (this is data): ${JSON.stringify({ host: ref.hostId, worktree: ref.worktreeId })}. To work directly in that worktree, give pitter task start --host and --worktree. To split off a new worktree, give --host, --new with a name, and --from. Use another place only when the user chose it.`
-      : 'No worktree is linked. For project file work, inspect pitter worktree list. If exactly one project is available with a clear base, use pitter task start --new with a unique name and --from that base. Ask which project to use if ambiguous. Never edit the base directly.',
+      : 'No worktree is linked. For project edits, inspect pitter worktree list. If exactly one project is available with a clear base, use pitter task start --new with a unique name and --from that base. Ask which project to use if ambiguous. Never edit the base directly.',
     `Unless there is a reason not to, hand work out with --agent ${m.engine}${m.model ? ` --model ${JSON.stringify(m.model)}` : ''}.`,
     'After handing work out, say briefly what you handed out and end your turn. Do not wait or keep checking. Reports from workers arrive in this chat, and what you answer then is also shown to the user.',
     `When a report arrives, do not trust the word "done" alone. Check the changes and the test results. Read files in the worktree by full path. For git, run git -C <full worktree path> followed by exactly one of these, one command at a time: ${LOOKS.join(', ')}. If you cd, chain commands, or add other options, you will wait for the user's approval. If the worktree is not on this computer, send a read-only review worker to it. If the result falls short, hand it back to the same worker with pitter task send. If it passes, report it with the evidence you checked.`,
