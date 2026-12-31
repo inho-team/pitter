@@ -24,7 +24,8 @@ export function hostAddress(dir: string): HostAddress {
   return { endpoint, tokenPath: join(full, 'host.token') }
 }
 
-function connectOnce(endpoint: string): Promise<Socket> {
+/** Connects without waiting for a host that is still starting. */
+export function connectOnce(endpoint: string): Promise<Socket> {
   return new Promise((ok, fail) => {
     const socket = createConnection(endpoint)
     socket.once('error', fail)
@@ -54,11 +55,11 @@ export async function connectHost(
   }
 }
 
-function ensureToken(path: string): void {
+async function ensureToken(path: string): Promise<void> {
   try {
     if (process.platform === 'win32' && existsSync(path)) {
       if (!lstatSync(path).isFile()) throw new Error('Expected a host token file.')
-      restrictExistingToken(path)
+      await restrictExistingToken(path)
       return
     }
     createPrivateToken(path, randomBytes(32).toString('hex'))
@@ -78,7 +79,7 @@ export async function startHost(opts: {
 }): Promise<HostAddress> {
   const { endpoint, tokenPath } = hostAddress(opts.dir)
   mkdirSync(opts.dir, { recursive: true, mode: 0o700 })
-  ensureToken(tokenPath)
+  await ensureToken(tokenPath)
 
   const running = await connectOnce(endpoint).catch((error: NodeJS.ErrnoException) => {
     // A hard crash can leave the socket inode behind. Never replace a file or a busy listener.

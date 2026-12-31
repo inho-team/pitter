@@ -14,7 +14,7 @@ import { dayIn } from '../state/schedule'
 import { findSession, sessionStatus, type SpaceRef } from '../state/views'
 import { Icon, type IconName } from './icons'
 import { RoomBubble } from './room-bubble'
-import { RoomJump } from './room-surface'
+import { RoomEdges, RoomJump } from './room-surface'
 import { awayFromLatest } from '../state/talk'
 import { useAccessibility } from './accessibility'
 import { PlacePicker } from './place-picker'
@@ -82,7 +82,7 @@ export function RoomList({
     }
   })
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <FlatList
         ref={list}
         onScroll={({ nativeEvent }) => {
@@ -112,6 +112,7 @@ export function RoomList({
           alignSelf: 'center',
         }}
       />
+      <RoomEdges />
       {seen && latest && latest.message.id !== seen && (
         <RoomJump
           line={latest}
@@ -121,7 +122,7 @@ export function RoomList({
           }}
         />
       )}
-    </>
+    </View>
   )
 }
 

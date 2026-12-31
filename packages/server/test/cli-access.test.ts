@@ -291,3 +291,28 @@ test('assigns by name or id, validates changes and shares comments with the boar
   await t.ui('POST', '/api/v1/tickets/' + tickets[0]!.id + '/comments', { body: 'Review' })
   expect((await t.cli('GET', key)).body.ticket.comments?.map((x) => x.body)).toEqual(['Start', 'Review'])
 })
+
+test('with a window waiting, the command is published in the background and still removed at shutdown', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'krill-cli-srv-'))
+  const file = join(dataDir, 'cli.json')
+  const start = () =>
+    startPitterServer({
+      dataDir,
+      sessionToken: TOKEN,
+      port: 0,
+      externalPort: 0,
+      tailscale: null,
+      localProviders: [],
+      log: () => {},
+      firstPaint: Promise.resolve(),
+    })
+  const server = await start()
+  close = server.close
+  await vi.waitFor(() => expect(existsSync(file)).toBe(true), 10_000)
+  await server.close()
+  // Closing right away must not leave a file that is written afterwards.
+  close = (await start()).close
+  await close()
+  close = undefined
+  expect(existsSync(file)).toBe(false)
+})

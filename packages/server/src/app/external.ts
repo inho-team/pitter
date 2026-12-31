@@ -104,6 +104,7 @@ type WsHandler = {
 export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string; path: string }[]) => void
 
 export type ExternalOptions = {
+  approveLocalProject?: ((path: string) => Promise<boolean>) | undefined
   phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
   tunnelListener?: (() => import('./execution-tunnels.js').TunnelListener) | undefined
   mountPeers?: (app: Hono) => void
@@ -324,6 +325,7 @@ export class ExternalAccess {
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
+      approveLocalProject: this.opts.approveLocalProject,
       unityStudio: this.opts.unityStudio,
       previewDevice: deviceOf,
       onPreviewRevoker: (revoke) => {

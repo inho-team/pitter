@@ -1,0 +1,21 @@
+appId: dev.pitter.mobile
+name: Tour
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- tapOn: Try a demo without a computer
+- tapOn: Review changes
+- scrollUntilVisible:
+    element: Allow test run \(demo\)
+- tapOn: Allow test run \(demo\)
+- assertVisible: All 3 example tests passed\. The empty query now returns no results\.
+- takeScreenshot: tour-done
+- scrollUntilVisible:
+    element: Restart demo
+- tapOn: Restart demo
+- assertNotVisible: All 3 example tests passed\. The empty query now returns no results\.
+- scrollUntilVisible:
+    element: Return to pairing
+- tapOn: Return to pairing
+- assertVisible: Try a demo without a computer
