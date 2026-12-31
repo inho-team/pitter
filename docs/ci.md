@@ -9,9 +9,9 @@ Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [develo
 | Event | Jobs |
 | --- | --- |
 | Pull request, push to main | `secrets`, `cargo-audit`, `check` and `smoke` on Linux |
-| Every day at 15:41 UTC, or by hand | All of the above, plus `mac`, `video-engine` and `windows` |
+| Monday, Wednesday and Friday at 15:41 UTC, or by hand | All of the above, plus `mac`, `video-engine` and `windows` |
 
-Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. The desktop tests open Electron windows, so they run only in the `mac` job. A macOS or Windows problem can therefore reach main and show up in the next daily run.
+Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. The desktop tests open Electron windows, so they run only in the `mac` job. A macOS or Windows problem can therefore reach main and stay unnoticed until the next scheduled run, up to three days later.
 
 Start a full run on a branch that changes the desktop app, native code, the video engine or an installer:
 
@@ -19,7 +19,9 @@ Start a full run on a branch that changes the desktop app, native code, the vide
 gh workflow run ci.yml --ref BRANCH
 ```
 
-Do the same with `--ref main` before tagging a release. See the [release procedure](desktop-release.md).
+Do the same with `--ref main` before tagging a release. The scheduled runs do not cover every main commit, and the release check accepts only a full run on the exact commit. See the [release procedure](desktop-release.md).
+
+`nightly.yml` uses the same weekdays because it needs that full run too. Change both schedules together. Return to a daily run once the macOS and Windows jobs all run on self-hosted runners (#844, #949). If only some of them move, keep three runs a week for the jobs that still use hosted runners.
 
 ## Timing and cache baseline
 
