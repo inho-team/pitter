@@ -1,0 +1,70 @@
+# Checks the static demo on every pull request that can change what it shows. Slow QA layers do not belong here.
+name: QA
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/app-core/**'
+      - 'packages/core-runtime/**'
+      - 'packages/game-unity/**'
+      - 'packages/protocol/**'
+      - 'packages/recovery/**'
+      - 'packages/scene/**'
+      # The checks themselves
+      - 'packages/browser/**'
+      - 'packages/design/**'
+      - 'packages/qa-engine/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PITTER_DEMO_URL: http://127.0.0.1:4178/pitter/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm --filter @pitter/web... install --frozen-lockfile
+      - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm --filter @pitter/web build:demo
+
+      - name: Serve the demo
+        run: |
+          node apps/web/scripts/serve-demo.mjs &
+          curl -sSf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "$PITTER_DEMO_URL"
+
+      - name: Check screens
+        run: pnpm --filter @pitter/web exec playwright test --config e2e/qa/qa.config.ts
+
+      - name: Check demo scenarios
+        if: ${{ !cancelled() }}
+        run: >-
+          pnpm --filter @pitter/web exec playwright test --config e2e/demo.config.ts
+          --workers 4 --fully-parallel --output test-results/demo
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-evidence
+          path: |
+            apps/web/test-results/qa-bundle/
+            apps/web/test-results/demo/
+          retention-days: 14

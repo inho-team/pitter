@@ -1,0 +1,18 @@
+[
+  {
+    "fingerprint": "21985c36026cacac293384cfb6ceb03039ff1af913faa5a03f3503c53d00ef00",
+    "view": "stream-390x844-dark-ko",
+    "category": "a11y",
+    "rule": "scrollable-region-focusable",
+    "where": "pre",
+    "issue": 1020
+  },
+  {
+    "fingerprint": "51abf1b71668097e526a2fff91e37f8c4f88c3ace6adf194f465cbca7ad94a5e",
+    "view": "stream-390x844-light-ko",
+    "category": "a11y",
+    "rule": "scrollable-region-focusable",
+    "where": "pre",
+    "issue": 1020
+  }
+]

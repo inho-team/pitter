@@ -1,5 +1,6 @@
 export type { Cdp } from './cdp.js'
 export { ActionError, type ActionErrorCode } from './errors.js'
+export { measurePage, type Probe } from './measure.js'
 export { PageDriver, type ActionResult, type AttachOptions } from './page.js'
 export {
   markElements,
@@ -13,3 +14,4 @@ export {
 } from './pick.js'
 export type { PickedAt } from './pick-at.js'
 export type { Operator, PageInput } from './remote.js'
+export { parseTarget, type Target } from './target.js'
