@@ -4,6 +4,7 @@ import { usePitter } from '../api/store.js'
 import { channelStatus } from '../workflow/request-runs.js'
 import { ChatVideo } from './ChatVideo.js'
 import { ArchiveLink } from '../worktree/ArchiveReview.js'
+import { RoomReference } from './RoomReference.js'
 import { RoomText } from './RoomText.js'
 import { canRunInChat, hasFinalReview, isPending, messagePlace, messageSession } from '@pitter/protocol'
 import { MessageTickets, messageAnchor } from '../ticket/room-tickets.js'
@@ -219,14 +220,20 @@ function recheckButton(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun)
   )
 }
 
-export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
-  const { p, r, members, spaces, data, t, lang, participants, log, byRun, jobs } = model
+export function messageLine(model: RoomViewModel, msg: ChannelMessage, grouped: boolean) {
+  const { p, r, members, spaces, data, t, participants, log, byRun, jobs } = model
   const author = participants.find((m) => m.id === msg.author)
   const run = msg.runId ? byRun.get(msg.runId) : undefined
   const session = messageSession(data, msg)
   const runs = jobs.get(msg.id) ?? []
   return (
-    <article id={messageAnchor(msg)} key={msg.id} className="room-line">
+    <article
+      id={messageAnchor(msg)}
+      key={msg.id}
+      className="room-line"
+      data-own={msg.author === null}
+      data-grouped={grouped}
+    >
       {author ? (
         <button className="room-face" onClick={() => r.edit({ person: author.id })} aria-label={author.name}>
           <Avatar m={author} size={36} font={16} />
@@ -235,11 +242,9 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
         <span className="ch-face">{(msg.name || t('channel.me'))[0]}</span>
       )}
       <div>
-        <b>{msg.name || t('channel.me')}</b>{' '}
-        <time dateTime={new Date(msg.at).toISOString()} title={new Date(msg.at).toLocaleString(lang)}>
-          {new Date(msg.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
-        </time>
+        <Byline model={model} msg={msg} grouped={grouped} />
         <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
+        <RoomReference text={msg.text} />
         {run?.state === 'done' && run.videoJobId && <ChatVideo store={p.store} id={run.videoJobId} />}
         {!!msg.unassigned?.length && (
           <small>
@@ -269,5 +274,20 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage) {
         )}
       </div>
     </article>
+  )
+}
+
+function Byline({ model, msg, grouped }: { model: RoomViewModel; msg: ChannelMessage; grouped: boolean }) {
+  const { t, lang, members } = model
+  if (grouped) return null
+  const author = members.find((m) => m.id === msg.author)
+  return (
+    <div className="room-byline">
+      <b>{msg.name || t('channel.me')}</b>
+      {author?.role && <small className="room-role">{author.role}</small>}
+      <time dateTime={new Date(msg.at).toISOString()} title={new Date(msg.at).toLocaleString(lang)}>
+        {new Date(msg.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
+      </time>
+    </div>
   )
 }

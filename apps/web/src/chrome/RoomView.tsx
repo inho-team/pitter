@@ -8,7 +8,7 @@ import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from 
 import { DagStarter } from './RoomWorkflows.js'
 import { EmptyState } from './EmptyState.js'
 import { Configure } from './ChannelSetup.js'
-import { memberLabel, defaultRecipient, mentions } from '@pitter/protocol'
+import { isPending, memberLabel, defaultRecipient, mentions } from '@pitter/protocol'
 import type { ChannelMessage } from '@pitter/protocol'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
@@ -80,6 +80,8 @@ export function RoomView(props: RoomViewProps) {
 
 function roomHeader(model: RoomViewModel, title: string) {
   const { p, r, room, thread, t, dm, participants, closeThread } = model
+  const active = model.messages.flatMap((m) => model.jobs.get(m.id) ?? []).filter(isPending)
+  const current = active.find((run) => run.state === 'waiting') ?? active[0]
   return (
     <div className="ch-head">
       {p.start}
@@ -92,6 +94,11 @@ function roomHeader(model: RoomViewModel, title: string) {
         {title}
         {thread ? ' / ' + t('room.thread') : ''}
       </button>
+      {current && (
+        <span className="room-activity">
+          {t(`room.${current.state}`)} · {active.length}
+        </span>
+      )}
       <div className="room-people">
         {participants.slice(0, 5).map((m) => (
           <button key={m.id} title={m.name} aria-label={m.name} onClick={() => r.edit({ person: m.id })}>
@@ -203,7 +210,17 @@ function roomDetails(model: RoomViewModel) {
 
 export function roomLog(model: RoomViewModel, title: string) {
   const { p, thread, t, dm, lead, log, lines, stickRef, scrolled, messages, byThread, isShown, openThread } = model
-  const line = (msg: ChannelMessage) => messageLine(model, msg)
+  let previous: ChannelMessage | undefined
+  const line = (msg: ChannelMessage) => {
+    const grouped =
+      !!previous &&
+      previous.author === msg.author &&
+      previous.id !== thread &&
+      Math.abs(msg.at - previous.at) <= 300000 &&
+      new Date(msg.at).toDateString() === new Date(previous.at).toDateString()
+    previous = msg
+    return messageLine(model, msg, grouped)
+  }
   return (
     <div
       role="log"
@@ -214,6 +231,7 @@ export function roomLog(model: RoomViewModel, title: string) {
         if (!el.clientHeight) return
         scrolled.current = el.scrollTop
         stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72
+        model.setAway(!stickRef.current)
       }}
     >
       {!messages.length && (
@@ -265,6 +283,21 @@ export function roomLog(model: RoomViewModel, title: string) {
   )
 }
 
+function RoomJump({ model }: { model: RoomViewModel }) {
+  const { seen, messages, members, t, jump } = model
+  const last = messages.at(-1)
+  if (!last || !seen || seen === last.id) return null
+  const author = members.find((m) => m.id === last.author)
+  return (
+    <button type="button" className="room-jump" aria-label={t('room.latest')} onClick={jump}>
+      {author && <Avatar m={author} size={24} font={12} />}
+      <span>
+        {last.name || t('channel.me')} · {last.text.slice(0, 120)}
+      </span>
+    </button>
+  )
+}
+
 export function roomComposer(model: RoomViewModel, title: string) {
   const { r, members, room, thread, t, dm, participants, lead, busy, error, input, invited, menu, messages, at, send } =
     model
@@ -290,6 +323,12 @@ export function roomComposer(model: RoomViewModel, title: string) {
         void send()
       }}
     >
+      <RoomJump model={model} />
+      {root && (
+        <blockquote>
+          {root.name || t('channel.me')} · {root.text.slice(0, 160)}
+        </blockquote>
+      )}
       {error && <div role="alert">{error}</div>}
       {missing.length > 0 && (
         <small>

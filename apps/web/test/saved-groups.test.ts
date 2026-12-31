@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { newGroupId } from '../src/api/group-tools.js'
 import { savedGroups } from '../src/api/saved-groups.js'
 import type { PitterState } from '../src/api/store.js'
@@ -51,6 +51,14 @@ test('if split anew meanwhile, keeps groups that have not returned by adding the
 })
 
 test('names of new groups do not clash after a restart', () => {
-  expect(new Set(Array.from({ length: 100 }, newGroupId)).size).toBe(100)
-  expect(newGroupId()).not.toMatch(/^group-\d+$/)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1234)
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  try {
+    const ids = Array.from({ length: 100 }, newGroupId)
+    expect(new Set(ids).size).toBe(100)
+    expect(ids.every((id) => id.startsWith('group-') && !/^group-\d+$/.test(id))).toBe(true)
+  } finally {
+    random.mockRestore()
+    clock.mockRestore()
+  }
 })
