@@ -16,9 +16,11 @@ import { isRetiredAgent } from '@pitter/protocol'
 import type { Store } from '../storage/store.js'
 import type { PromptProfiles } from './prompt-profiles.js'
 
-function memoryFile<T>(folder: string, read: (fd: number, size: number) => T) {
+export function memoryFile<T>(folder: string, read: (fd: number, size: number) => T) {
   if (!lstatSync(folder).isDirectory()) throw new Error('Invalid bot folder.')
-  const fd = openSync(join(folder, 'MEMORY.md'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  const file = join(folder, 'MEMORY.md')
+  if (!lstatSync(file).isFile()) throw new Error('Invalid memory file.')
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = fstatSync(fd)
     if (!stat.isFile() || stat.nlink !== 1) throw new Error('Invalid memory file.')

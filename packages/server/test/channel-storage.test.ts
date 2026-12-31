@@ -46,7 +46,7 @@ test.each([channelKey, 'krill.channels.v1'])('splits %s once and only writes cha
       backup.close()
     }
     expect(store.getSetting(channelKey, null)).toEqual(snapshot)
-    expect(store.channelContext(message(998))).toEqual(snapshot.messages.slice(988, 998))
+    expect(store.channelContext(message(998))).toEqual(snapshot.messages.slice(958, 998))
     expect(Number(db.prepare('SELECT length(value) AS n FROM settings WHERE key=?').get(channelKey)?.n)).toBeLessThan(
       200,
     )
