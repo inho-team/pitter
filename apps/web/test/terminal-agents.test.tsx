@@ -69,8 +69,9 @@ test('a phone worktree shows a single terminal row, with a dot', async () => {
   expect(row.querySelector('[data-dot="attention"]')).toBeTruthy()
   fireEvent.click(screen.getByText('Job krill:s1'))
   expect(store.get().tabs[0]).toMatchObject({ kind: 'terminal' })
-  // The tab in the session screen has a dot too.
-  expect(document.querySelector('[data-mobile-tab] [data-dot="attention"]')).toBeTruthy()
+  // With a single tab the header carries the dot, and no strip repeats the title.
+  expect(document.querySelector('[data-mobile-tab]')).toBeNull()
+  expect(document.querySelectorAll('[data-dot="attention"]')).toHaveLength(1)
 })
 
 test('terminal agents are not listed among chats that can receive a page element', async () => {
