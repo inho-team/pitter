@@ -3,11 +3,22 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 // Auto-scroll resumes only at the very bottom, and the button stays hidden when scrolled up by just a line or two.
 const FOLLOW_PX = 4
 const JUMP_PX = 48
-/** An upward scroll this soon after any input can be the user's, or a jump they asked for. */
+/** An upward scroll this soon after input that can cause one is the reader's, or a jump they asked for. */
 const INPUT_MS = 1000
 /** How late the scroll event for a content change can arrive on a busy device. */
 const CHANGE_MS = 500
 const INPUTS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+/** Keys that scroll up, and keys that press a button which can jump to a message. */
+const UP_KEYS = ['ArrowUp', 'PageUp', 'Home', 'Enter', ' ']
+/** Whether this input can move the chat up. Typing, shortcuts and a downward wheel cannot. */
+function canMoveUp(event: Event) {
+  if (event.type === 'wheel') return !((event as WheelEvent).deltaY >= 0)
+  if (event.type !== 'keydown') return true
+  const { key } = event as KeyboardEvent
+  const field = (event.target as Element | null)?.closest?.('input, textarea, [contenteditable]')
+  // Keys in a text field move its caret. Only Enter in a one-line field, such as message search, can jump.
+  return field ? key === 'Enter' && field.tagName === 'INPUT' : UP_KEYS.includes(key)
+}
 const distance = (el: HTMLElement) => Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)
 
 export type Stick = {
@@ -174,7 +185,9 @@ export function useStick(
 
   useEffect(() => {
     if (!mounted || !contentRef.current) return
-    const note = () => void (lastInput.current = performance.now())
+    const note = (event: Event) => {
+      if (canMoveUp(event)) lastInput.current = performance.now()
+    }
     // The whole page counts because the composer can also jump to a message.
     for (const name of INPUTS) window.addEventListener(name, note, { capture: true, passive: true })
     const observer = new MutationObserver(() => void (lastChange.current = performance.now()))

@@ -123,6 +123,66 @@ test.each([
   expect(el.scrollTop).toBe(560)
 })
 
+const key = (on: 'composer' | 'chat', init: KeyboardEventInit) => (el: HTMLElement) => {
+  const box = document.body.appendChild(document.createElement('textarea'))
+  const target = on === 'composer' ? box : el.querySelector('p')!
+  target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
+  box.remove()
+}
+const wheel = (deltaY: number) => (el: HTMLElement) =>
+  void el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY }))
+
+test.each([
+  ['a letter is typed in the composer', key('composer', { key: 'a' })],
+  ['a Korean syllable is composed in the composer', key('composer', { key: 'Process', isComposing: true })],
+  ['a space is typed in the composer', key('composer', { key: ' ' })],
+  ['a line break is typed in the composer', key('composer', { key: 'Enter', shiftKey: true })],
+  ['the caret moves up in the composer', key('composer', { key: 'ArrowUp' })],
+  ['text is copied', key('chat', { key: 'c', metaKey: true })],
+  ['the wheel turns down', wheel(40)],
+])('stays at the bottom when %s and the answer then shrinks', async (_, input) => {
+  const { el, scroll } = open()
+  act(() => stick.settle())
+  input(el)
+  await replace(el, 1000)
+  scroll()
+  expect(el.scrollTop).toBe(600)
+})
+
+test.each([
+  ['the wheel turns up', wheel(-40)],
+  ['a finger drags', (el: HTMLElement) => void el.dispatchEvent(new Event('touchmove', { bubbles: true }))],
+  ['the scrollbar is pressed', (el: HTMLElement) => void el.dispatchEvent(new Event('pointerdown', { bubbles: true }))],
+  ['Arrow Up is pressed in the chat', key('chat', { key: 'ArrowUp' })],
+  ['Page Up is pressed in the chat', key('chat', { key: 'PageUp' })],
+  ['Home is pressed in the chat', key('chat', { key: 'Home' })],
+  ['Shift and Space are pressed in the chat', key('chat', { key: ' ', shiftKey: true })],
+])('lets go at once when %s while content changes', async (_, input) => {
+  const { el, scrollTo } = open()
+  act(() => stick.settle())
+  el.querySelector('p')!.append('more')
+  await Promise.resolve()
+  input(el)
+  scrollTo(560)
+  height = 1300
+  grow()
+  expect(el.scrollTop).toBe(560)
+})
+
+test('lets go when Enter in a search field jumps to a message while content changes', async () => {
+  const { el, scrollTo } = open()
+  act(() => stick.settle())
+  el.querySelector('p')!.append('more')
+  await Promise.resolve()
+  const field = document.body.appendChild(document.createElement('input'))
+  field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+  field.remove()
+  scrollTo(200)
+  height = 1300
+  grow()
+  expect(el.scrollTop).toBe(200)
+})
+
 test('lets go without any input when content changed long ago', async () => {
   const { el, scrollTo } = open()
   act(() => stick.settle())
