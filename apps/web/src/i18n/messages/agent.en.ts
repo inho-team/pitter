@@ -1,4 +1,6 @@
+import { pulse } from './pulse.en.js'
 export const agent = {
+  ...pulse,
   'compareModels.title': 'Compare models',
   'compareModels.hint':
     'Choose 2 or 3 models that support approval prompts. Only the current text is sent. Remove attachments and replies first.',
@@ -19,6 +21,12 @@ export const agent = {
   'stash.occupied': 'Stash or clear the current draft first.',
   'stash.error': 'Cannot access the draft stash. Check device storage and permissions.',
   'stash.files': 'Reattach these files.',
+  'stash.sending': 'Wait for the message to finish sending before saving a draft.',
+  'stash.listening': 'Finish voice input before saving a draft.',
+  'stash.busy': 'Answer any pending request or wait for the bot to finish.',
+  'stash.reply': 'Send or cancel your reply before saving a draft.',
+  'stash.needDraft': 'Write a message or attach a file.',
+  'stash.needName': 'Enter a draft name.',
   'stash.full': 'Stash full. Delete a draft to make room.',
   'maintenance.title': 'New model · {model}',
   'maintenance.body':

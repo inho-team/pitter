@@ -1,3 +1,4 @@
+import { pulseChat } from './mock/pulse.js'
 import { demoChat } from './mock/demo-chat.js'
 import type { AgentImage, AgentItem, AgentPart, AgentQueue, AgentVisual, QueuedMessage } from '@pitter/protocol'
 
@@ -214,6 +215,7 @@ export function mockImage(index: number): AgentImage {
 export function mockChat(kind: string | null, lang: 'ko' | 'en' = 'ko'): MockChat | undefined {
   if (kind === 'empty' || kind?.startsWith('demo-'))
     return demoChat(kind.replace(/^demo-/, ''), lang, structuredClone(queue))
+  if (kind === 'pulse') return pulseChat(user)
   if (kind === 'suggestions')
     return {
       working: false,

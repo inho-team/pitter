@@ -15,16 +15,18 @@
     <title>Pitter</title>
     <!-- Applies the last skin and theme before the first paint (settings/look.ts). -->
     <script>
+      let look
       try {
-        const look = JSON.parse(localStorage.getItem('pitter.look'))
-        const light =
-          look.theme === 'light' || (look.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
-        document.documentElement.dataset.skin = look.skin
-        document.documentElement.classList.toggle('light', light)
-        document.querySelector('meta[name="theme-color"]').content = look.ground[light ? 1 : 0]
+        look = JSON.parse(localStorage.getItem('pitter.look'))
       } catch {
-        // On the first launch, or when storage is blocked, starts with the dark theme of the default skin.
+        // Unavailable or invalid storage uses the same theme as a first visit.
       }
+      const light =
+        look?.theme === 'light' || (look?.theme !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches)
+      if (look?.skin) document.documentElement.dataset.skin = look.skin
+      document.documentElement.classList.toggle('light', light)
+      document.querySelector('meta[name="theme-color"]').content =
+        look?.ground?.[light ? 1 : 0] ?? (light ? '#ffffff' : '#111827')
     </script>
   </head>
   <body>

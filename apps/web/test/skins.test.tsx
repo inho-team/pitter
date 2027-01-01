@@ -147,8 +147,19 @@ test('index.html의 첫 스크립트가 화면을 그리기 전에 남긴 색을
   localStorage.clear()
   const first = page()
   run(first, () => ({ matches: true }))
-  expect(first.documentElement.classList.contains('light')).toBe(false)
-  expect(first.querySelector('meta')!.content).toBe('#111827')
+  expect(first.documentElement.classList.contains('light')).toBe(true)
+  expect(first.querySelector('meta')!.content).toBe(skinTokens('pitter', 'light')['--bg'])
+  const dark = page()
+  run(dark, () => ({ matches: false }))
+  expect(dark.documentElement.classList.contains('light')).toBe(false)
+  expect(dark.querySelector('meta')!.content).toBe(skinTokens('pitter', 'dark')['--bg'])
+  for (const theme of ['light', 'dark'] as const) {
+    rememberLook({ ...DEFAULT_SETTINGS, theme })
+    const saved = page()
+    run(saved, () => ({ matches: theme === 'dark' }))
+    expect(saved.documentElement.classList.contains('light')).toBe(theme === 'light')
+    expect(saved.querySelector('meta')!.content).toBe(skinTokens('pitter', theme)['--bg'])
+  }
 })
 
 test('설정에서 스킨 6개를 보고 고르면 화면과 저장된 값이 바뀐다', async () => {

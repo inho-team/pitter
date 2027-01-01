@@ -68,7 +68,8 @@ async function authorize(client: Client, scope: string, { open, ko }: Pick<Optio
       code_challenge_method: 'S256',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     })
-    void open('https://accounts.google.com/o/oauth2/v2/auth?' + params).catch(result.reject)
+    // A browser that will not take the sign-in page is the same as a sign-in that did not finish.
+    void open('https://accounts.google.com/o/oauth2/v2/auth?' + params).catch(() => result.reject(signIn(scope)))
     const code = await result.promise
     return { code, code_verifier: verifier, redirect_uri, grant_type: 'authorization_code' }
   } finally {

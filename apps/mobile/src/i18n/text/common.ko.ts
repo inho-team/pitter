@@ -212,7 +212,7 @@ export const common = {
   'floor.details': '작업 정보 보기',
   'floor.hide': '작업 정보 접기',
   'more.tickets': '할 일과 진행 상황',
-  'more.settings': '연결, 버전, 업데이트',
+  'more.settings': '알림, 화면, 앱 잠금, 컴퓨터 연결',
   'more.knowledge': '자료를 모으고 출처 있는 답 받기',
   'more.connections': 'SSH로 붙을 서버와 열린 터미널',
 } as const

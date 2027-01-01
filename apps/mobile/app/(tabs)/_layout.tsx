@@ -9,7 +9,8 @@ import { useColumns } from '../../src/ui/columns'
 import { Icon } from '../../src/ui/icons'
 import { TAB_ITEMS } from '../../src/ui/rail'
 import { Text, useColors } from '../../src/ui/theme'
-import { SIZES } from '../../src/ui/tokens'
+import { useAccessibility } from '../../src/ui/accessibility'
+import { MOTION, SIZES } from '../../src/ui/tokens'
 
 /** 세 칸 배치에서 아직 아무것도 고르지 않은 작업 화면. */
 function Blank() {
@@ -33,6 +34,7 @@ export default function TabsLayout() {
   const needs = needsOf(lists)
   // 폭 640까지는 하단 탭이다. 그보다 넓으면 바깥의 레일이 탭을 바꾼다(설계 4.2절).
   const columns = useColumns()
+  const { reduced } = useAccessibility()
   return (
     <Tabs
       {...(columns === 'one' ? {} : { tabBar: () => null })}
@@ -40,6 +42,11 @@ export default function TabsLayout() {
       screenLayout={({ children }) => (columns === 'split' ? <Blank /> : children)}
       screenOptions={{
         headerShown: false,
+        animation: columns === 'split' ? 'none' : 'fade',
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: reduced ? MOTION.reduced : MOTION.change },
+        },
         tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: colors.strong,
         tabBarInactiveTintColor: colors.muted,

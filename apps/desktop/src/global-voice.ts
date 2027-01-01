@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, systemPreferences } from 'electron'
+import { openExternalLink } from './open-external.js'
 import { GlobalVoiceOptions, voiceDefaults, VoiceReply, type VoiceStatus } from '@pitter/protocol'
 import { writeJsonAtomic } from './atomic-json.js'
 import { macVoice, windowsVoice } from './voice-native.js'
@@ -18,11 +19,19 @@ const mac = process.platform === 'darwin'
 const access = () => !mac || systemPreferences.isTrustedAccessibilityClient(false)
 const microphone = () => systemPreferences.getMediaAccessStatus('microphone')
 const allowed = () => access() && !['denied', 'restricted'].includes(microphone())
+/** The screen tells the person when the pane does not open, so a refusal has to come back as one. */
+async function openPane(url: string, scheme: string) {
+  if (!(await openExternalLink(url, [scheme]))) throw Error('Could not open the privacy settings')
+}
 function privacy(action: 'access' | 'microphone') {
-  if (!mac) return shell.openExternal('ms-settings:privacy-microphone')
+  // Windows and macOS each open their own privacy pane, which is not a web address.
+  if (!mac) return openPane('ms-settings:privacy-microphone', 'ms-settings:')
   if (action === 'access') systemPreferences.isTrustedAccessibilityClient(true)
   const section = action === 'access' ? 'Accessibility' : 'Microphone'
-  return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_' + section)
+  return openPane(
+    'x-apple.systempreferences:com.apple.preference.security?Privacy_' + section,
+    'x-apple.systempreferences:',
+  )
 }
 
 export function installVoice(
