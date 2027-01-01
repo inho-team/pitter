@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../../theme/exit.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type WorktreeRef } from '../../api/store.js'
 import { useKeyboardInset } from '../../theme/keyboard-inset.js'
@@ -40,6 +41,10 @@ export function usePanels(model: DialogsModel) {
     }
   }
   const hidePanel = (side: 'left' | 'right') => {
+    const panel = document.querySelector<HTMLElement>(`aside[data-region="${side}"]`)
+    dismissAfterExit(panel, () => finishHide(side))
+  }
+  const finishHide = (side: 'left' | 'right') => {
     if (layout[side] === 'drawer') closeDrawer()
     else fold(side, true)
     const opener = layout[side] === 'drawer' ? caller.current : null

@@ -1,3 +1,4 @@
+import { dismissAfterExit } from './exit.js'
 import type { Layer } from './layers.js'
 import { useRef, type ReactNode } from 'react'
 import { trapTab, useReturnFocus } from '../knowledge/use-focus.js'
@@ -24,9 +25,9 @@ export function DialogFrame(p: {
   height?: number
 }) {
   const { t } = useI18n()
-  const { onClose } = p
   const root = useRef<HTMLDivElement>(null)
   useReturnFocus(root)
+  const onClose = () => dismissAfterExit(root.current, p.onClose)
   useEscape(onClose)
   return (
     <div
