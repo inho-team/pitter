@@ -6,7 +6,7 @@ import type { Address, Event, Message, Scope } from '../storage/bot-messages.js'
 export type FleetInbox = {
   inbox: Pick<BotInbox, 'status' | 'inspect'>
   allowed: Scope
-  reason(project: string, recipient: Address): WaitReason
+  reason(project: string, recipient: Address): WaitReason | undefined
   now?: () => number
 }
 
@@ -36,8 +36,10 @@ function scoped(port: FleetInbox, { project, recipient }: z.infer<typeof target>
     m.recipient.hostId === recipient.hostId &&
     m.recipient.sessionId === recipient.sessionId &&
     port.allowed(m)
-  const status = port.inbox.status(project, recipient, allowed, port.reason(project, recipient))
-  return { status, inspect: (id: string) => port.inbox.inspect(id, allowed) }
+  const reason = port.reason(project, recipient)
+  if (!reason) return
+  const status = port.inbox.status(project, recipient, allowed, reason)
+  return { status, reason, inspect: (id: string) => port.inbox.inspect(id, allowed) }
 }
 
 function distribution(values: number[]) {
@@ -83,7 +85,7 @@ function queued(message: Message) {
   return message.kind === 'request' && message.phase === 'stored' && !message.review
 }
 
-function summarize({ status, inspect }: ReturnType<typeof scoped>, now: number) {
+function summarize({ status, inspect }: NonNullable<ReturnType<typeof scoped>>, now: number) {
   const latency = samples(now)
   const batches = new Set<string>()
   let oldest: number | undefined
@@ -119,13 +121,29 @@ function summarize({ status, inspect }: ReturnType<typeof scoped>, now: number) 
   }
 }
 
+function read<T>(
+  port: FleetInbox,
+  input: z.infer<typeof target>,
+  select: (view: NonNullable<ReturnType<typeof scoped>>) => T,
+) {
+  try {
+    const view = scoped(port, input)
+    if (!view) return
+    const result = select(view)
+    if (port.reason(input.project, input.recipient) === view.reason) return result
+  } catch {
+    // A closed session or unavailable authority must be indistinguishable from a denied request.
+    return
+  }
+}
+
 // Mounted only on the authenticated local API. Keep sender-derived IDs out of URLs.
 export function mountFleetInbox(app: Hono, port: FleetInbox) {
   app.post('/api/v1/fleet/inbox/summary', async (c) => {
     c.header('Cache-Control', 'no-store')
     const input = target.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.body(null, 400)
-    const result = summarize(scoped(port, input.data), port.now?.() ?? Date.now())
+    const result = read(port, input.data, (view) => summarize(view, port.now?.() ?? Date.now()))
     return result ? c.json(result) : c.body(null, 404)
   })
   app.post('/api/v1/fleet/inbox/history', async (c) => {
@@ -133,9 +151,9 @@ export function mountFleetInbox(app: Hono, port: FleetInbox) {
     const input = detail.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.body(null, 400)
     const { id } = input.data
-    const { status, inspect } = scoped(port, input.data)
-    if (!status.messages.some((m) => m.id === id)) return c.body(null, 404)
-    const item = inspect(id)
+    const item = read(port, input.data, ({ status, inspect }) =>
+      status.messages.some((m) => m.id === id) ? inspect(id) : undefined,
+    )
     if (!item) return c.body(null, 404)
     const history = item.history
       .filter((e) => visible.has(e.action) && Number.isSafeInteger(e.at) && e.at >= 0)
