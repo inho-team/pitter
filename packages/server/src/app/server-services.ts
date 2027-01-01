@@ -51,7 +51,7 @@ export function createServerServices(opts: PitterServerOptions) {
     store.close()
     throw error
   }
-  const daemons = new DaemonLinks(store, log, opts.daemonFile)
+  const daemons = new DaemonLinks(store, log, opts.daemonFile, undefined, opts.secrets)
   const hosts = new HostsService(store, log, undefined, daemons)
   const checkpoint = checkpointHosts(hosts, log, opts.dataDir)
   const { teams, live } = createTeamRuntime(store, hosts, opts)

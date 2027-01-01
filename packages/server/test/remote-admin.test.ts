@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { request } from 'node:http'
 import { phoneFetch } from './socket-ticket.js'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
@@ -254,6 +255,7 @@ test('confirms when a phone attached over Cloudflare changes that access, and do
   const key = accessKey('k1')
   const calls: string[] = []
   const { t } = await setup({
+    secrets: tokenBox,
     cloudflarePort: 0,
     cloudflared: {
       start: () => void calls.push('start'),

@@ -5,7 +5,7 @@ import { readSettings, type SettingsStore } from '../hosts/settings-routes.js'
 import { agentsBusy } from './server-busy.js'
 
 /** Connects to the linked computers and keeps their daemon current if the user turned that on. Returns how to stop both. */
-export function runDaemons({
+export async function runDaemons({
   links,
   store,
   watcher,
@@ -15,8 +15,8 @@ export function runDaemons({
   store: SettingsStore
   watcher: Pick<AgentStatusWatcher, 'list'>
   log: (line: string) => void
-}): () => void {
-  links.start()
+}): Promise<() => void> {
+  await links.start()
   const stopUpdates = autoUpdateDaemons({
     links,
     enabled: () => readSettings(store).updateLinkedComputers,

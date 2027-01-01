@@ -191,6 +191,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     log,
   })
   const cloudflare = new CloudflareAccess({
+    box: opts.secrets,
     store,
     ext: external,
     cloudflared:
@@ -230,7 +231,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   mail?.start()
   taskWatch.start()
   agentTeams.start()
-  const stopDaemons = runDaemons({ links: daemons, store, watcher, log })
+  const stopDaemons = await runDaemons({ links: daemons, store, watcher, log })
   cliDevices.start()
   // The first window does not need the command, which takes a while to publish on Windows.
   if (!opts.firstPaint) await published
@@ -248,9 +249,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     openLocalProject: (path: string) => hosts.openLocalProject(path),
     localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
-      await connections.reseal(reseal)
-      await peers.reseal(reseal)
-      await flows.push.reseal(reseal)
+      for (const service of [connections, peers, flows.push, cloudflare, daemons]) await service.reseal(reseal)
     },
     wake: () => mail?.wake(),
     busy: () => serverBusy({ ...services, video }),

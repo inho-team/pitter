@@ -1,5 +1,7 @@
 // Cloudflare publishing (design 6.2). Runs cloudflared with the user's tunnel token; the dedicated external port
 // checks the Cloudflare Access JWT on every request and then requires a device cookie, as on the Tailscale route.
+import type { SecretBox } from '../shared/secret-box.js'
+import { openToken, sealToken, rotateToken, type ProtectedToken, type RotateToken } from '../shared/protected-token.js'
 import { CloudflarePatch, cloudflareIssue, type ApiError, type CloudflareStatus } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import { createAccessVerifier, type AccessVerifier } from '../shared/access-jwt.js'
@@ -41,6 +43,7 @@ export class CloudflareAccess {
   constructor(
     private readonly opts: {
       store: Store
+      box?: SecretBox | undefined
       ext: ExternalPort
       cloudflared: Cloudflared
       /** Local port the tunnel service points to (default 47802, 0 for a free port). */
@@ -56,8 +59,31 @@ export class CloudflareAccess {
     return this.opts.store.getSetting<Saved>(KEY, {})
   }
 
-  private token(): string | undefined {
-    return this.opts.store.getSetting<string | undefined>(TOKEN_KEY, undefined)
+  private stored() {
+    return this.opts.store.getSetting<string | ProtectedToken | undefined>(TOKEN_KEY, undefined)
+  }
+
+  private async readToken() {
+    const value = this.stored()
+    if (typeof value !== 'string') return value ? openToken(this.opts.box, TOKEN_KEY, value) : undefined
+    if (this.opts.box && value) {
+      const sealed = await sealToken(this.opts.box, TOKEN_KEY, value)
+      if (this.stored() !== value) throw new CloudflareRefused('The tunnel settings changed. Try again.')
+      this.opts.store.setSetting(TOKEN_KEY, sealed)
+    }
+    return value
+  }
+
+  reseal(change: RotateToken) {
+    return this.serial(async () => {
+      const before = this.stored()
+      if (!before || typeof before === 'string') return
+      const next = await rotateToken(this.opts.box, TOKEN_KEY, before, change)
+      const current = this.stored()
+      if (!next || !current || typeof current === 'string' || current.sealed !== before.sealed) return
+      this.opts.store.setSetting(TOKEN_KEY, next.value)
+      if (this.saved().enabled && !this.listener) await this.open(next.token)
+    })
   }
 
   /** The public address when it is on and the port is open. */
@@ -68,7 +94,13 @@ export class CloudflareAccess {
 
   async resume(): Promise<void> {
     await this.serial(async () => {
-      if (this.saved().enabled) await this.open()
+      try {
+        const token = await this.readToken()
+        if (this.saved().enabled && !this.listener) await this.open(token)
+      } catch {
+        this.openError = 'Could not open the tunnel token. Unlock the keychain and try again.'
+        this.opts.log(this.openError)
+      }
     })
   }
 
@@ -84,7 +116,7 @@ export class CloudflareAccess {
       ...(s.hostname ? { hostname: s.hostname } : {}),
       ...(s.team ? { team: s.team } : {}),
       ...(s.aud ? { aud: s.aud } : {}),
-      tokenSet: !!this.token(),
+      tokenSet: !!this.stored(),
       state,
       ...(error ? { error } : {}),
       ...(url ? { url } : {}),
@@ -98,22 +130,28 @@ export class CloudflareAccess {
 
   private async apply(p: CloudflarePatch): Promise<CloudflareStatus> {
     const prev = this.saved()
-    const prevToken = this.token()
     const { token, enabled, ...fields } = p as Omit<CloudflarePatch, 'enabled'> & { enabled?: boolean }
     const next: Saved = { ...prev, ...fields, ...(enabled !== undefined ? { enabled } : {}) }
-    const nextToken = token ?? prevToken
+    let nextToken: string | undefined
+    let sealed: ProtectedToken | undefined
+    try {
+      if (token !== undefined) sealed = await sealToken(this.opts.box, TOKEN_KEY, token)
+      nextToken = token ?? (next.enabled ? await this.readToken() : undefined)
+    } catch {
+      throw new CloudflareRefused('Could not access the tunnel token. Unlock the keychain and try again.')
+    }
     if (next.enabled && (!next.hostname || !next.team || !next.aud || !nextToken))
       throw new CloudflareRefused('The host name, team name, AUD tag and tunnel token are all required to turn it on.')
     this.opts.store.transaction(() => {
       this.opts.store.setSetting(KEY, next)
-      if (token !== undefined) this.opts.store.setSetting(TOKEN_KEY, token)
+      if (sealed) this.opts.store.setSetting(TOKEN_KEY, sealed)
     })
     if (!next.enabled) await this.shut()
-    else if (!this.listener) await this.open()
+    else if (!this.listener) await this.open(nextToken)
     else {
       // If changed while on, switch the verifier and tunnel to the new values.
       if (next.team !== prev.team || next.aud !== prev.aud) this.verifier = this.makeVerifier(next)
-      if (nextToken !== prevToken) this.opts.cloudflared.start(nextToken!)
+      if (token !== undefined) this.opts.cloudflared.start(token)
     }
     return this.status()
   }
@@ -133,9 +171,8 @@ export class CloudflareAccess {
     return createAccessVerifier({ team: s.team!, aud: s.aud!, ...(this.opts.fetch ? { fetch: this.opts.fetch } : {}) })
   }
 
-  private async open(): Promise<void> {
+  private async open(token: string | undefined): Promise<void> {
     const s = this.saved()
-    const token = this.token()
     if (!s.hostname || !s.team || !s.aud || !token) return
     this.verifier = this.makeVerifier(s)
     try {

@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { phoneFetch } from './socket-ticket.js'
 import { createServer, type AddressInfo } from 'node:net'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -63,6 +64,7 @@ async function start(
   const runs: string[][] = []
   const logs: string[] = []
   const server = await startPitterServer({
+    secrets: tokenBox,
     dataDir,
     sessionToken: TOKEN,
     port: 0,

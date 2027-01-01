@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { CliLookup } from '../src/callers/cli-lookup.js'
 import { SshTerminals } from '../src/connections/ssh-terminals.js'
 import { ConnectionsStore } from '../src/connections/connections-store.js'
@@ -22,7 +23,7 @@ export async function setup(daemonOver: NonNullable<Parameters<typeof fakeDaemon
   daemon.state.shells = { posixShells, supportsWslDistro, windowsShells }
   const dir = mkdtempSync(join(tmpdir(), 'krill-terms-'))
   const store = openStore(dir)
-  const daemons = new DaemonLinks(store, () => undefined)
+  const daemons = new DaemonLinks(store, () => undefined, undefined, undefined, tokenBox)
   const hosts = new HostsService(store, () => undefined, 60_000, daemons)
   const trees: string[] = []
   hosts.on('tree', (id: string) => trees.push(id))
