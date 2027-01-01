@@ -10,6 +10,8 @@ import {
   CLI_SESSION_STATUSES,
   optionFix,
   CliTicket,
+  TicketEventCursor,
+  TicketEventPage,
   TICKET_STATUSES,
   type CliTicketCreate,
   type CliTicketUpdate,
@@ -60,7 +62,8 @@ export const USAGE = `Usage:
   pitter export verify <file>
   pitter batch --json [--file plan.json|-]
   pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
-  pitter ticket show PIT-12 [--json]
+  pitter ticket show PIT-12 [--after e41] [--json]
+  pitter ticket events PIT-12 [--after e41] [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
   pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
@@ -313,6 +316,30 @@ async function listTickets(argv: string[], io: Io) {
   return
 }
 
+async function activity(io: Io, id: string, after = '0', asJson = false) {
+  const cursor = TicketEventCursor.safeParse(after)
+  if (!cursor.success) throw new UsageError('Use an event number such as e41 with --after.')
+  const page = await call(io, 'GET', '/tickets/' + id + '/events?after=' + cursor.data, TicketEventPage)
+  if (asJson) return io.out(JSON.stringify(page) + '\n')
+  for (const e of page.events) {
+    const actor = flat(e.actor.name ?? (e.actor.kind === 'user' ? 'You' : 'Contributor'))
+    const label = {
+      made: 'Created ticket',
+      edited: 'Edited ticket',
+      status: 'Changed status',
+      commented: 'Commented',
+      linked: 'Changed link',
+      reassigned: 'Changed assignee',
+      dispatch: 'Updated bot assignment',
+    }[e.kind]
+    const value = e.data.body ?? e.data.title ?? (e.kind === 'status' || e.kind === 'linked' ? e.data.to : '')
+    const detail = typeof value === 'string' && value ? '  ' + flat(value) : ''
+    io.out(`e${e.id}  ${new Date(e.createdAt).toISOString()}  ${actor}  ${label}${detail}\n`)
+  }
+  if (!page.events.length) io.out('No new activity.\n')
+  io.out(`${page.hasMore ? 'More events' : 'Check for updates'}: --after e${page.nextAfter}\n`)
+}
+
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const me = agentSessionId(io.env)
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
@@ -320,9 +347,12 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
   switch (command) {
     case 'list':
       return listTickets(argv, io)
+    case 'events':
     case 'show': {
-      const { values, positionals } = args(argv, { json }, 1)
-      const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
+      const { values, positionals } = args(argv, { after: text, json }, 1)
+      const id = key(positionals[0]!)
+      if (command === 'events' || values.after !== undefined) return activity(io, id, values.after, values.json)
+      const r = await call(io, 'GET', `/tickets/${id}`, One)
       return show(values.json, r.ticket, detail)
     }
     case 'import': {
