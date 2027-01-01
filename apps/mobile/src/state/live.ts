@@ -306,13 +306,13 @@ export class Live {
     )
   }
 
-  approve(ref: SessionRef, item: AgentItem, optionId: string): Promise<AnswerOutcome> {
+  approve(ref: SessionRef, item: AgentItem, optionId: string): Promise<ReplyOutcome> {
     return outcome(
       this.request({ type: 'agent.approve', ...only(ref), itemId: item.id, revision: item.revision, optionId }),
     )
   }
 
-  answer(ref: SessionRef, item: AgentItem, answers: AgentAnswer[]): Promise<AnswerOutcome> {
+  answer(ref: SessionRef, item: AgentItem, answers: AgentAnswer[]): Promise<ReplyOutcome> {
     return outcome(
       this.request({ type: 'agent.answer', ...only(ref), itemId: item.id, revision: item.revision, answers }),
     )
@@ -473,7 +473,10 @@ function created(m: ServerMessage): SessionRef {
   return { hostId: m.hostId, sessionId: m.sessionId }
 }
 
-function outcome(p: Promise<unknown>): Promise<AnswerOutcome> {
+/** locked: this phone may not answer until the person opens the admin lock. */
+export type ReplyOutcome = AnswerOutcome | 'locked'
+
+function outcome(p: Promise<unknown>): Promise<ReplyOutcome> {
   return p.then(
     () => 'sent' as const,
     (e: unknown) => {
@@ -481,6 +484,7 @@ function outcome(p: Promise<unknown>): Promise<AnswerOutcome> {
       if (code === 'outcome_unknown') return 'unknown'
       if (code === 'request_gone') return 'gone'
       if (code === 'answer_unsupported') return 'unsupported'
+      if (code === 'locked') return 'locked'
       return 'failed'
     },
   )

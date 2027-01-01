@@ -1,9 +1,7 @@
 appId: dev.pitter.mobile
 name: Tour
 ---
-- launchApp:
-    clearState: true
-    clearKeychain: true
+- runFlow: shared/launch.yaml
 - tapOn: Try a demo without a computer
 - tapOn: Review changes
 - scrollUntilVisible:
