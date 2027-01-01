@@ -11,6 +11,7 @@
     "./wake-probe": "./src/api/wake-probe.ts",
     "./ticket-socket": "./src/api/ticket-socket.ts",
     "./terminal-id": "./src/api/terminal-id.ts",
+    "./terminal-foreground": "./src/terminal/foreground.ts",
     "./input": "./src/terminal/input.ts",
     "./jamo-input": "./src/terminal/jamo-input.ts",
     "./mute-replies": "./src/terminal/mute-replies.ts",

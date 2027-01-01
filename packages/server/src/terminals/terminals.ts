@@ -93,8 +93,9 @@ export class Terminals {
       (id) => projects.root(id),
       (agent, provider) => hosts.localSessions?.providerBusy?.(hostId, agent, provider) ?? false,
       () => {
-        this.notes.get(hostId)?.update(this.localOwner?.sessions ?? [])
-        hosts.emit('tree', hostId)
+        const sessions = this.localOwner?.sessions ?? []
+        this.notes.get(hostId)?.update(sessions)
+        hosts.localTerminalsChanged(hostId, sessions)
         this.refresh(hostId, false)
       },
     ))

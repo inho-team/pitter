@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { SessionManager, type Shell } from '../src/index.js'
@@ -178,7 +178,7 @@ const powershells = [...(pwsh ? [pwsh] : []), ...(win ? [testShell().file] : [])
 
 /** Opens a PowerShell with a customized prompt and watches the output after sending a command. */
 async function customShell(onFinished: OnFinished, file: string, setup: string) {
-  const { manager, create } = await open(onFinished)
+  const { dir, manager, create } = await open(onFinished)
   const { args } = await pickShell((f) => Promise.resolve(f === file || f.endsWith('pwsh.exe')))
   const s = await create({
     file,
@@ -197,7 +197,7 @@ async function customShell(onFinished: OnFinished, file: string, setup: string) 
     text = ''
     manager.write(s.id, `${line}\r`)
   }
-  return { run, shows }
+  return { dir, run, shows }
 }
 test.for(powershells)(
   'keeps $? of a customized prompt as is and sends the mark: %s',
@@ -209,6 +209,17 @@ test.for(powershells)(
     await shows('\x1b]133;A')
     run('1+1')
     await shows('myTrue> ')
+  },
+)
+
+test.for(win ? powershells : [])(
+  'reports an encoded directory after changing folders: %s',
+  async (file, { onTestFinished }) => {
+    const { dir, run, shows } = await customShell(onTestFinished, file, '')
+    await shows('\x1b]133;A')
+    mkdirSync(join(dir, 'my folder %'))
+    run("Set-Location -LiteralPath 'my folder %'")
+    await shows('/my%20folder%20%25\x07')
   },
 )
 

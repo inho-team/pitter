@@ -1,5 +1,6 @@
 import { TICKET_STATUSES } from './ticket.js'
 import { ProjectIcon } from './project-icon.js'
+import { terminalForegroundFields } from './terminal-foreground.js'
 import * as z from 'zod'
 
 export const TreeTerminal = z.object({
@@ -10,6 +11,7 @@ export const TreeTerminal = z.object({
   keep: z.boolean().optional(),
   detectTitle: z.boolean().optional(),
   recoveryError: z.string().optional(),
+  ...terminalForegroundFields,
   /** The shell ended and only the last screen remains (Pitter daemon terminals). */
   ended: z.literal(true).optional(),
 })

@@ -62,6 +62,16 @@ test('an agent, a failed check or an ended session blocks typing and closing', a
   conn.sessions = [session('s1', { agent: { state: 'working', at: 1 } })]
   await expect(cli.send(id, enter('ls'), me)).rejects.toThrow('An agent is running')
   await expect(cli.close(id, undefined, me)).rejects.toThrow('An agent is running')
+  conn.sessions = [
+    { ...session('s1'), agentInputGuard: true, foreground: { pid: 1, name: 'sh', argv: ['sh'], cwd: '/tmp' } },
+  ]
+  await expect(cli.send(id, enter('ls'), me)).rejects.toThrow('Could not check')
+  await expect(cli.close(id, undefined, me)).rejects.toThrow('Could not check')
+  expect((await cli.list({})).terminals.find((t) => t.id === id)).toMatchObject({
+    program: 'sh',
+    cwd: '/tmp',
+    agent: null,
+  })
   vi.spyOn(terminals, 'sessions').mockResolvedValueOnce(conn.sessions).mockRejectedValueOnce(new Error('lost'))
   await expect(cli.send(id, { ...enter('ls'), host: 'win' }, me)).rejects.toMatchObject({ status: 502 })
   conn.sessions = [session('s1', { alive: false })]
