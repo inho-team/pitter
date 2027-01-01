@@ -1,5 +1,5 @@
 import { visualFolder } from './local-visual-files.js'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from '../diagnostics/sync-fs.js'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

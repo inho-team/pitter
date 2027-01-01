@@ -1,5 +1,5 @@
 import { sign } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import * as z from 'zod'
 import { reportRepository as repository } from '@pitter/recovery'
 import type { ReportReceipt } from '@pitter/protocol'

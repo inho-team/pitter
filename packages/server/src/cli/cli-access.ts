@@ -2,7 +2,7 @@ import { mountTickets } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
 import { randomUUID } from 'node:crypto'
-import { readFileSync, renameSync, rmSync } from 'node:fs'
+import { readFileSync, renameSync, rmSync } from '../diagnostics/sync-fs.js'
 import { createConnectionFile } from './connection-file.js'
 import { join } from 'node:path'
 import {

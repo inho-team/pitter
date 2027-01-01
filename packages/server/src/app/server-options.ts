@@ -13,6 +13,7 @@ import { type TailscaleExec } from '../remote/tailscale.js'
 import type { Post } from '../remote/native-push.js'
 import { type DesktopAlert } from '../remote/alerts.js'
 import { type Cloudflared } from '../remote/cloudflared.js'
+import type { SleepEvents } from '../diagnostics/event-loop-stall.js'
 export type PitterServerOptions = {
   /** Read-only local dashboard, enabled only with a trusted inbox and live permission checks. */
   fleetInbox?: import('../hosts/fleet-inbox.js').FleetInbox
@@ -66,6 +67,8 @@ export type PitterServerOptions = {
   onAlert?: (a: DesktopAlert) => void
   /** When the number of agents working on this computer changes. Used to prevent sleep. */
   onLocalWork?: (working: number) => void
+  /** System suspend and resume notifications from the desktop app. */
+  sleepEvents?: SleepEvents
   /** Sleep prevention on this computer. When passed, phones can see and change it too. */
   awake?: Awake
   /** Language of the macOS notification text. Default en. */
