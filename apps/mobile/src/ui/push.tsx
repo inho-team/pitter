@@ -150,23 +150,35 @@ export function PushCard() {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ key: TextKey; bad: boolean; settings?: boolean }>()
   const turn = useRef(0)
+  const [failedAttempt, setFailedAttempt] = useState<number>()
+  const [attempt, retry] = useState(0)
   const on = !!status?.subscribed && pushOn()
 
   useFocusEffect(
     useCallback(() => {
       if (!api || !connected) return
       const mine = ++turn.current
+      let active = true
+      setFailedAttempt(undefined)
       setPreferences(undefined)
       api.preferences().then(
-        (p) => mine === turn.current && setPreferences(p),
+        (p) => active && setPreferences(p),
         () => {},
       )
       api.status().then(
         (s) => mine === turn.current && setStatus(s),
-        // An old server, or briefly disconnected. It asks again on the next visit.
-        () => {},
+        () => {
+          if (mine === turn.current) {
+            setStatus(undefined)
+            setFailedAttempt(attempt)
+          }
+        },
       )
-    }, [api, connected]),
+      return () => {
+        active = false
+        ++turn.current
+      }
+    }, [api, connected, attempt]),
   )
 
   const run = async (work: () => Promise<void>, failed: TextKey) => {
@@ -203,7 +215,16 @@ export function PushCard() {
     setNote({ key: 'push.sent', bad: false })
   }
 
-  if (!api || !status) return null
+  if (!api || (!status && !connected)) return null
+  if (!status)
+    return failedAttempt === attempt ? (
+      <View style={{ gap: SIZES['space.3'] }}>
+        <Text accessibilityRole="alert">{t('push.readFailed')}</Text>
+        <Button label={t('update.retry')} onPress={() => retry((n) => n + 1)} />
+      </View>
+    ) : (
+      <Text color="muted">{t('common.loading')}</Text>
+    )
   const ready = status.ready[platform]
   return (
     <Card>
@@ -212,7 +233,7 @@ export function PushCard() {
         label={t('push.title')}
         help={t('push.help')}
         on={on}
-        disabled={busy || !connected}
+        disabled={busy || !connected || (!ready && !on)}
         onPress={() => void run(on ? turnOff : turnOn, 'push.failed')}
       />
       {preferences && (
