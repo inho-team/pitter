@@ -26,6 +26,12 @@ pub const EPISODE: &[Field] = &[
         false,
         "New episodes set lead_in to 0, and shorts set outro to 0 as well. When omitted, the old defaults of 0.6 and 2.2 seconds are used. gap (seconds) is added only when add_gap is true",
     ),
+    f(
+        "beat_grid",
+        "{bpm, offset?}",
+        false,
+        "60 to 180 BPM. Offset is the first beat in seconds. Use b1, b2+0.25 or {time, snap: 'beat'} in time fields.",
+    ),
     f("lines", "array", true, "Sentences (`vengine schema line`)"),
     f(
         "scenes",
@@ -273,7 +279,7 @@ mod tests {
     #[test]
     fn episode_and_line_tables_match_model() {
         let ep: vengine_core::Episode = serde_json::from_value(json!({
-            "channel": "c", "format": {"aspect": "16:9", "fps": 30}, "timing": {},
+            "channel": "c", "format": {"aspect": "16:9", "fps": 30}, "timing": {}, "beat_grid":{"bpm":120},
             "lines": [{"id": "n01", "narration": "가", "caption": [["가", "w"]], "question": "main", "beat": "hook"}],
             "scenes": [], "audio": {"sfx": []}, "audio_dir": "a", "base_dir": "b", "overlays": [{}],
         }))
