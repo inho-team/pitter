@@ -17,10 +17,11 @@ import { type AppModel, useAppModel } from './chrome/app/model.js'
 import { LeftStage } from './chrome/app/LeftStage.js'
 import { CenterStage } from './chrome/app/CenterStage.js'
 import { RightStage } from './chrome/app/RightStage.js'
-import { AppDialogs } from './chrome/app/AppDialogs.js'
-import { SettingsDialogs } from './chrome/app/SettingsDialogs.js'
+import { AppDialogs, closeAppDialogs } from './chrome/app/AppDialogs.js'
+import { SettingsDialogs, closeSettingsDialogs } from './chrome/app/SettingsDialogs.js'
 import { MoveDialog } from './chrome/app/MoveDialog.js'
-import { FileDialogs } from './chrome/app/FileDialogs.js'
+import { FileDialogs, closeFileDialogs } from './chrome/app/FileDialogs.js'
+import { Recovery } from './errors/recovery.js'
 
 import './chrome/panels.css'
 export { worktreeTitle, type AppProps } from './chrome/app/shared.js'
@@ -84,72 +85,96 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
         fontSize: 'var(--app-size, 13px)',
       }}
     >
-      <ChannelTop model={model} />
+      <Recovery area="chrome">
+        <ChannelTop model={model} />
+      </Recovery>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        <AppRail
-          tools={model.enabledRailTools}
-          autoHide={usage.settings.appRailAutoHide}
-          panel={docked('left') || drawer === 'left' ? leftTab : undefined}
-          needsYou={needsYou}
-          onPanel={(panel) => {
-            setLeftTab(panel)
-            showPanel('left')
-          }}
-          onSettings={() => openSettings()}
-          onWork={() => model.openView('work')}
-          onMove={() => setMoving(true)}
-        />
+        <Recovery area="chrome">
+          <AppRail
+            tools={model.enabledRailTools}
+            autoHide={usage.settings.appRailAutoHide}
+            panel={docked('left') || drawer === 'left' ? leftTab : undefined}
+            needsYou={needsYou}
+            onPanel={(panel) => {
+              setLeftTab(panel)
+              showPanel('left')
+            }}
+            onSettings={() => openSettings()}
+            onWork={() => model.openView('work')}
+            onMove={() => setMoving(true)}
+          />
+        </Recovery>
         {/* 서랍은 레일을 덮지 않는다. */}
         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
-          <LeftStage model={model} />
-          <CenterStage model={model} />
-          <RightStage model={model} />
+          <Recovery area="chrome">
+            <LeftStage model={model} />
+          </Recovery>
+          <Recovery area="chrome">
+            <CenterStage model={model} />
+          </Recovery>
+          <Recovery area="chrome">
+            <RightStage model={model} />
+          </Recovery>
         </div>
       </div>
       {who?.kind !== 'device' && floating.corner}
-      <UpdateBanner
-        terminals={openTerminals}
-        daemonOnly={
-          openTerminals > 0 &&
-          model.tabs.every(
-            (tab) => tab.kind !== 'terminal' || tab.panes.every((pane) => isDaemonTerminal(pane.terminalId)),
-          )
-        }
-        sessions={model.allSessions}
-        unsaved={model.unsavedTabs.length}
-        notify={store.notify}
-      />
-      {notice}
-      <AppStatusBar
-        hosts={hosts}
-        floating={who?.kind !== 'device' && floating.status}
-        tools={
-          <>
-            <MachineTools
-              client={store.client}
-              hosts={hosts}
-              checkUpdates={usage.loaded && usage.settings.checkAgentCliUpdates}
-              openTerminals={openTerminals}
-              notify={store.notify}
-              onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
-              nameOf={(hostId, worktreeId) => {
-                const owner = trees[hostId]?.find((r) => r.worktrees.some((w) => w.id === worktreeId))
-                const at = owner?.worktrees.find((w) => w.id === worktreeId)
-                return owner && at && `${owner.name} / ${at.displayName}`
-              }}
-            />
-            {tool}
-          </>
-        }
-        remoteConnected={remoteConnected}
-        onUsage={() => openSettings('ai')}
-        onDaemons={() => openSettings('daemons')}
-        onPhone={() => setRemoteOpen(true)}
-      />
-      <AppDialogs model={model} />
-      <SettingsDialogs model={model} />
-      <MoveDialog model={model} />
-      <FileDialogs model={model} />
+      <Recovery area="chrome">
+        <UpdateBanner
+          terminals={openTerminals}
+          daemonOnly={
+            openTerminals > 0 &&
+            model.tabs.every(
+              (tab) => tab.kind !== 'terminal' || tab.panes.every((pane) => isDaemonTerminal(pane.terminalId)),
+            )
+          }
+          sessions={model.allSessions}
+          unsaved={model.unsavedTabs.length}
+          notify={store.notify}
+        />
+      </Recovery>
+      <Recovery area="chrome">{notice}</Recovery>
+      <Recovery area="chrome">
+        <AppStatusBar
+          hosts={hosts}
+          floating={who?.kind !== 'device' && floating.status}
+          tools={
+            <>
+              <Recovery area="chrome">
+                <MachineTools
+                  client={store.client}
+                  hosts={hosts}
+                  checkUpdates={usage.loaded && usage.settings.checkAgentCliUpdates}
+                  openTerminals={openTerminals}
+                  notify={store.notify}
+                  onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
+                  nameOf={(hostId, worktreeId) => {
+                    const owner = trees[hostId]?.find((r) => r.worktrees.some((w) => w.id === worktreeId))
+                    const at = owner?.worktrees.find((w) => w.id === worktreeId)
+                    return owner && at && `${owner.name} / ${at.displayName}`
+                  }}
+                />
+              </Recovery>
+              <Recovery area="chrome">{tool}</Recovery>
+            </>
+          }
+          remoteConnected={remoteConnected}
+          onUsage={() => openSettings('ai')}
+          onDaemons={() => openSettings('daemons')}
+          onPhone={() => setRemoteOpen(true)}
+        />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={() => closeAppDialogs(model)}>
+        <AppDialogs model={model} />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={() => closeSettingsDialogs(model)}>
+        <SettingsDialogs model={model} />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={model.closeMove}>
+        <MoveDialog model={model} />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={() => closeFileDialogs(model)}>
+        <FileDialogs model={model} />
+      </Recovery>
     </div>
   )
 }
