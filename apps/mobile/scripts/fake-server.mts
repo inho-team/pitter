@@ -374,6 +374,10 @@ createServer(async (req, res) => {
       inner.write([`${req.method} ${req.url} HTTP/1.1`, ...lines, '', ''].join('\r\n'))
       inner.write(head)
       socket.pipe(inner).pipe(socket)
+      // The app turns a refusal into plain words, so keep the reason here. Small messages arrive in one piece.
+      inner.on('data', (data: Buffer) => {
+        for (const [refusal] of String(data).matchAll(/\{"v":1,"type":"error"[^}]*\}/g)) console.log('refused', refusal)
+      })
     })
     inner.on('error', () => socket.destroy())
     socket.on('error', () => inner.destroy())

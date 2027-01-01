@@ -1,5 +1,8 @@
 export const connections = {
   'hosts.empty': '연결된 컴퓨터가 없어요. 컴퓨터의 Pitter에서 추가하세요.',
+  'computers.current': '지금 쓰는 컴퓨터',
+  'computers.others': '등록한 다른 컴퓨터',
+  'computers.othersHelp': '지금 컴퓨터와 연결이 끊기면 이 중 한 대로 연결해요.',
   'host.connected': '연결됨',
   'host.connecting': '연결 중',
   'host.lastSeen': '마지막 연결 {when}',

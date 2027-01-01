@@ -1,0 +1,10 @@
+# Starts as a new installation and waits for the first screen.
+appId: dev.pitter.mobile
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+# A development build loads its code first, which took over 20 seconds on a hosted emulator.
+- extendedWaitUntil:
+    visible: Try a demo without a computer
+    timeout: 90000

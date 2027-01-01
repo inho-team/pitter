@@ -83,9 +83,12 @@ test('an agent, a failed check or an ended session blocks typing and closing', a
 test('live terminal list and screen reflect the device, with no duplicate command or resize', async () => {
   const { cli, me, daemon } = await cliFixture()
   const { id } = await cli.create(q, me)
-  expect((await cli.list({ worktree: WT.id })).terminals).toMatchObject([
-    { id, made: true, agent: false, worktreeId: WT.id },
-  ])
+  // The daemon sends its new list after the reply to the create.
+  await vi.waitFor(async () =>
+    expect((await cli.list({ worktree: WT.id })).terminals).toMatchObject([
+      { id, made: true, agent: false, worktreeId: WT.id },
+    ]),
+  )
   expect((await cli.list({ worktree: 'missing' })).terminals).toEqual([])
   expect(await cli.read(id, { limit: 5, screen: true }, me)).toMatchObject({
     lines: ['screen s1'],
