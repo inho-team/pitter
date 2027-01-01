@@ -1,6 +1,6 @@
-import { closeSync, existsSync, openSync, readdirSync, renameSync, unlinkSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, renameSync, unlinkSync } from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 
 const tails = ['-journal', '-wal', '-shm']
 

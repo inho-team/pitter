@@ -253,7 +253,13 @@ export class CliRemote {
 }
 
 /** Installing the command on other devices, its permitted scope, and revoking it. Phones must open the lock. */
-export function mountCliDeviceRoutes(app: Hono, hosts: HostsService, devices: CliDevices, remote: CliRemote): void {
+export function mountCliDeviceRoutes(
+  app: Hono,
+  hosts: HostsService,
+  devices: CliDevices,
+  remote: CliRemote,
+  local: boolean,
+): void {
   const path = '/api/v1/hosts/:id/cli'
   app.get('/api/v1/cli-devices', (c) => c.json({ devices: devices.list() }))
   app.post(path, async (c) => {
@@ -270,13 +276,20 @@ export function mountCliDeviceRoutes(app: Hono, hosts: HostsService, devices: Cl
     }
   })
   app.patch(path, async (c) => {
+    if (!local)
+      return c.json(
+        {
+          code: 'forbidden',
+          message: 'Change these permissions in Pitter Settings on the server computer.',
+        } satisfies ApiError,
+        403,
+      )
     const body = z
-      .object({ everywhere: z.boolean() })
-      .strict()
+      .union([z.strictObject({ everywhere: z.boolean() }), z.strictObject({ otherChats: z.boolean() })])
       .safeParse(await c.req.json().catch(() => null))
     if (!body.success)
       return c.json({ code: 'bad_request', message: 'The setting value is not valid.' } satisfies ApiError, 400)
-    devices.setEverywhere(c.req.param('id'), body.data.everywhere)
+    devices.setPermission(c.req.param('id'), body.data)
     return c.json({ ok: true })
   })
   app.delete(path, async (c) => {

@@ -183,16 +183,18 @@ test('a phone adds and asks, but deleting and changing need the admin lock to be
   for (const [method, path, body] of locked)
     expect(await call(method, at + path, body), path).toMatchObject({ status: 403, body: { code: 'locked' } })
 
+  const question = { topicId: topic, question: '위약금은?' }
+  expect((await call('POST', `${at}/ask`, question)).status).toBe(403)
+  await t.mac('PUT', '/api/v1/admin-lock/pin', { pin: PIN })
+  const { token } = (await call<Unlocked>('POST', '/api/v1/unlock/pin', { pin: PIN })).body
   // Work knowledge starts out not being sent to the AI. It still shows in screen search.
   const { answer } = (
-    await call<{ answer: KnowledgeAnswer }>('POST', `${at}/ask`, { topicId: topic, question: '위약금은?' })
+    await call<{ answer: KnowledgeAnswer }>('POST', `${at}/ask`, question, { [UNLOCK_HEADER]: token })
   ).body
   expect(await t.ended(answer.id, call)).toMatchObject({ status: 'done', notFound: true, sent: [] })
   expect(t.prompts).toEqual([])
   await t.found('위약금', 1)
 
-  await t.mac('PUT', '/api/v1/admin-lock/pin', { pin: PIN })
-  const { token } = (await call<Unlocked>('POST', '/api/v1/unlock/pin', { pin: PIN })).body
   for (const [method, path, body] of locked)
     expect((await call(method, at + path, body, { [UNLOCK_HEADER]: token })).status, path).toBe(200)
   await t.found('위약금', 0)

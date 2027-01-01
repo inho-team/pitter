@@ -64,6 +64,13 @@ export async function pair(t: Awaited<ReturnType<typeof start>>, ext: string, he
   return { r, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]! }
 }
 
+export async function setPhoneRestriction(t: Awaited<ReturnType<typeof start>>, restricted: boolean) {
+  const [{ id }] = (await (await t.local('/api/v1/devices')).json()) as [{ id: string }]
+  const path = '/api/v1/admin-lock/devices/' + id + '/restriction'
+  expect((await t.local(path, { method: 'PUT', body: JSON.stringify({ restricted }) })).status).toBe(200)
+  return path
+}
+
 export function connect(url: string, headers: Record<string, string>) {
   return new Promise<{ ws: WebSocket; status: 'open' } | { status: number }>((resolve) => {
     const ws = new WebSocket(url, { headers })
@@ -91,4 +98,16 @@ export async function terminalDevice(url: string) {
     ),
   )
   return { id, daemon }
+}
+
+export async function unlockPhone(
+  t: Awaited<ReturnType<typeof start>>,
+  raw: (path: string, init: RequestInit) => Promise<Response>,
+  pin: string,
+) {
+  const body = JSON.stringify({ pin })
+  await t.local('/api/v1/admin-lock/pin', { method: 'PUT', body })
+  const result = await raw('/unlock/pin', { method: 'POST', headers: { 'content-type': 'application/json' }, body })
+  expect(result.status).toBe(200)
+  return ((await result.json()) as import('@pitter/protocol').Unlocked).token
 }

@@ -1,6 +1,6 @@
 import { projectPath } from './project-path.js'
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { join, dirname } from 'node:path'
 import type { VideoJob, VideoLink } from '@pitter/protocol'
 import { VideoError } from './engine-process.js'

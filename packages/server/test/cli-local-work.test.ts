@@ -128,7 +128,7 @@ it('starts, sends, waits, reads and closes a local session without invoking a re
   const { q, caller, messages, sessions, run } = await fixture()
   const sent = await messages.start(q, caller)
   expect(await messages.start(q, caller)).toEqual(sent)
-  const wait = (requestId: string) => messages.wait({ requestId, timeoutMs: 2000 })
+  const wait = (requestId: string) => messages.wait({ requestId, timeoutMs: 2000 }, caller)
   expect(await wait(q.requestId)).toEqual({
     hostId: sent.hostId,
     host: sent.host,
@@ -141,7 +141,7 @@ it('starts, sends, waits, reads and closes a local session without invoking a re
   await messages.send(sent.sessionId, next, caller)
   expect((await wait(next.requestId)).status).toBe('done')
   await expect(messages.send('another', next, caller)).rejects.toThrow()
-  expect((await messages.read(sent.sessionId, { limit: 1 })).entries).toMatchObject([
+  expect((await messages.read(sent.sessionId, { limit: 1 }, caller)).entries).toMatchObject([
     { kind: 'message', role: 'assistant', text: 'another answer\npitter: 못 끝냄' },
   ])
   expect((await sessions.close(sent.sessionId, { from: q.from, stop: false }, caller)).outcome).toBe('closed')
@@ -159,7 +159,7 @@ it('keeps private channel folders and their sessions out of CLI targets', async 
   expect(sessions.some((s) => s.id === sessionId)).toBe(false)
   await expect(messages.start({ ...q, worktreeId }, caller)).rejects.toMatchObject({ status: 404 })
   await expect(tasks.start({ ...q, title: 'Check', worktreeId }, caller)).rejects.toMatchObject({ status: 404 })
-  await expect(messages.read(sessionId, { limit: 5 })).rejects.toMatchObject({ status: 404 })
+  await expect(messages.read(sessionId, { limit: 5 }, caller)).rejects.toMatchObject({ status: 404 })
   await expect(messages.send(sessionId, q, caller)).rejects.toMatchObject({ status: 404 })
   expect(run).not.toHaveBeenCalled()
 })

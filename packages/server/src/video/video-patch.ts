@@ -1,4 +1,4 @@
-import { lstatSync } from 'node:fs'
+import { lstatSync } from '../diagnostics/sync-fs.js'
 import { join, dirname, isAbsolute } from 'node:path'
 import type { VideoJob, VideoJobCreate } from '@pitter/protocol'
 import { VideoError } from './engine-process.js'

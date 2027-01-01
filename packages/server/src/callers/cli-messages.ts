@@ -12,7 +12,7 @@ import {
   type Member,
   type TeamsSnapshot,
 } from '@pitter/protocol'
-import { allow, type CliCaller } from './cli-caller.js'
+import { allChats, allow, type CliCaller } from './cli-caller.js'
 import { only, type CliLookup } from './cli-lookup.js'
 import { LookupError } from '../shared/errors.js'
 import { type At } from './cli-caller.js'
@@ -29,6 +29,8 @@ export type Sender = {
 }
 
 const UNKNOWN = 'unknown'
+const CHAT_SCOPE =
+  'You can only use chats on this computer. In Pitter Settings on the server computer, select this computer and turn on “Allow chats on other computers”.'
 /** Number of headers remembered for repeated calls. */
 const HEADERS_MAX = 1000
 /**
@@ -68,7 +70,8 @@ export class CliMessages {
   async send(id: string, q: CliSend, caller: CliCaller): Promise<CliSent> {
     const self = () => new LookupError(400, 'You cannot send to yourself.')
     if (id === q.from.me) throw self()
-    const [to, from] = await Promise.all([this.target(id, q.host), this.sender(q.from, caller)])
+    const to = await this.chatTarget(id, q.host, caller)
+    const from = await this.sender(q.from, caller)
     if (await this.isSelf(to, id, q.from, from)) throw self()
     if (to.kind === 'terminal')
       throw new LookupError(400, 'Sending to an agent running in a terminal is not supported yet.')
@@ -132,9 +135,33 @@ export class CliMessages {
     }
   }
 
+  private chatHosts(host: string | undefined, caller: CliCaller) {
+    if (allChats(caller)) return this.lookup.pick(host)
+    if (!caller.hostId) throw new LookupError(403, CHAT_SCOPE)
+    const picked = this.lookup.pick(host ?? caller.hostId)
+    if (picked.some((h) => h.id !== caller.hostId)) throw new LookupError(403, CHAT_SCOPE)
+    return picked
+  }
+
+  private async chatTarget(id: string, host: string | undefined, caller: CliCaller) {
+    const scope = allChats(caller) ? host : this.chatHosts(host, caller)[0]!.id
+    try {
+      const to = await this.target(id, scope)
+      if (!allChats(caller) && to.hostId !== caller.hostId) throw new LookupError(403, CHAT_SCOPE)
+      return to
+    } catch (e) {
+      if (!host && !allChats(caller) && e instanceof LookupError && e.status === 404)
+        throw new LookupError(403, CHAT_SCOPE)
+      throw e
+    }
+  }
+
   /** Waits for the device that knows the request. Devices that do not know it say so right away. */
-  async wait(q: { requestId: string; timeoutMs: number; host?: string | undefined }): Promise<CliWait> {
-    const picked = this.lookup.pick(q.host)
+  async wait(
+    q: { requestId: string; timeoutMs: number; host?: string | undefined },
+    caller: CliCaller,
+  ): Promise<CliWait> {
+    const picked = this.chatHosts(q.host, caller)
     const missed: string[] = []
     const asks = picked.map(async (h): Promise<CliWait> => {
       if (h.state !== 'connected') {
@@ -163,6 +190,7 @@ export class CliMessages {
     } catch {
       if (missed.length === picked.length)
         throw new LookupError(502, `Could not ask the devices: ${missed.join(' / ')}`)
+      if (!q.host && !allChats(caller)) throw new LookupError(404, `Request not found on this computer. ${CHAT_SCOPE}`)
       throw new LookupError(
         404,
         `No device knows this request: ${q.requestId}${missed.length ? `. Devices not read: ${missed.join(' / ')}` : ''}`,
@@ -170,8 +198,10 @@ export class CliMessages {
     }
   }
 
-  async read(id: string, q: { limit: number; host?: string | undefined }): Promise<CliRead> {
-    const { hostId, host } = await this.target(id, q.host)
+  async read(id: string, q: { limit: number; host?: string | undefined }, caller: CliCaller): Promise<CliRead> {
+    const to = await this.chatTarget(id, q.host, caller)
+    if (to.kind === 'terminal') allow(caller, to)
+    const { hostId, host } = to
     try {
       const args = { id, limit: q.limit }
       const r = await requireLocalWork(this.hosts, hostId).readAgent(args)

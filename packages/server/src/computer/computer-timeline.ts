@@ -1,5 +1,5 @@
-import { DatabaseSync } from 'node:sqlite'
-import { chmodSync, closeSync, openSync } from 'node:fs'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
+import { chmodSync, closeSync, openSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { TimelineEvent, type TimelinePage, type TimelineChat, type ComputerUse } from '@pitter/protocol'

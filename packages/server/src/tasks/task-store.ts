@@ -135,7 +135,14 @@ export class TicketTaskStore extends TaskStore {
   }
 }
 
-export const taskView = (t: SavedTask, host: string, now: CliTask['now']): CliTask => ({
+export const taskView = (
+  t: SavedTask,
+  host: string,
+  now: CliTask['now'],
+  /** How the chain of tries is going, from task-chain. Left out where it is not counted. */
+  chain: Pick<CliTask, 'failures' | 'circuitBroken' | 'reopened'> = {},
+): CliTask => ({
+  ...chain,
   ...(t.delegationMax ? { delegationMax: t.delegationMax, depth: t.depth } : {}),
   ...(t.terminal ? { terminal: t.terminal.handle } : {}),
   ...(t.gate ? { gate: t.gate } : {}),

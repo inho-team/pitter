@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { dirname, join, delimiter } from 'node:path'
 
 export function videoPath(engine?: string) {

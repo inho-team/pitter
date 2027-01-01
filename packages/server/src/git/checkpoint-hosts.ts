@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { realpathSync } from '../diagnostics/sync-fs.js'
 import { isAbsolute } from 'node:path'
 import { CheckpointRequest } from '@pitter/protocol'
 import type { Hono } from 'hono'
