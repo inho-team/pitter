@@ -96,6 +96,14 @@ export const connections: Row[] = [
     'Pitter를 실행 중인 컴퓨터에서 Google Drive 연결을 관리하세요.',
   ],
   ['Check the database connection and SQL statement.', '데이터베이스 연결과 SQL 문을 확인하세요.'],
+  [
+    'Could not load database objects. Check the connection and try again.',
+    '데이터베이스 목록을 불러오지 못했어요. 연결을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'This database object is unavailable. Refresh the list and try again.',
+    '이 항목을 열 수 없어요. 목록을 새로고침하고 다시 시도하세요.',
+  ],
   // cli/cli-access.ts
   ['Authentication is required. Restart the Pitter app.', '인증이 필요하다. Pitter 앱을 다시 켠다.'],
   [
