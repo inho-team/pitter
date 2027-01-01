@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, systemPreferences } from 'electron'
+import { openExternalLink } from './open-external.js'
 import { GlobalVoiceOptions, voiceDefaults, VoiceReply, type VoiceStatus } from '@pitter/protocol'
 import { writeJsonAtomic } from './atomic-json.js'
 import { macVoice, windowsVoice } from './voice-native.js'
@@ -19,10 +20,14 @@ const access = () => !mac || systemPreferences.isTrustedAccessibilityClient(fals
 const microphone = () => systemPreferences.getMediaAccessStatus('microphone')
 const allowed = () => access() && !['denied', 'restricted'].includes(microphone())
 function privacy(action: 'access' | 'microphone') {
-  if (!mac) return shell.openExternal('ms-settings:privacy-microphone')
+  // Windows opens its own privacy page, which is not a web address.
+  if (!mac) return openExternalLink('ms-settings:privacy-microphone', ['ms-settings:'])
   if (action === 'access') systemPreferences.isTrustedAccessibilityClient(true)
   const section = action === 'access' ? 'Accessibility' : 'Microphone'
-  return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_' + section)
+  // macOS opens the privacy pane of System Settings, which is not a web address either.
+  return openExternalLink('x-apple.systempreferences:com.apple.preference.security?Privacy_' + section, [
+    'x-apple.systempreferences:',
+  ])
 }
 
 export function installVoice(

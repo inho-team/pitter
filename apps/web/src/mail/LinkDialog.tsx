@@ -1,4 +1,5 @@
 import { ActionButton } from '../theme/ActionButton.js'
+import { openLink } from '../open-link.js'
 import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import { useReturnFocus } from '../connections/use-return-focus.js'
@@ -30,7 +31,7 @@ export function LinkDialog({ url, onClose }: { url: string; onClose(): void }) {
             <ActionButton
               variant="primary"
               onClick={() => {
-                window.open(url, '_blank', 'noopener,noreferrer')
+                openLink(url)
                 onClose()
               }}
             >

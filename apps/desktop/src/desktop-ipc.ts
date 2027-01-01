@@ -1,5 +1,6 @@
 import { isStoreBuild } from './store-build.js'
 import { app, ipcMain, shell } from 'electron'
+import { openExternalLink } from './open-external.js'
 import type { desktopOptions } from './desktop-options.js'
 import type { startUpdates } from './updates.js'
 import { sameOrigin } from './remote.js'
@@ -64,7 +65,8 @@ function listenUpdates(
     if (!fromPitter(e) || !e.sender.isFocused() || typeof version !== 'string') return false
     if (isStoreBuild()) {
       if (action !== 'openStore') return false
-      await shell.openExternal('ms-windows-store://downloadsandupdates')
+      // The Microsoft Store app takes the update, so this is not a web address.
+      await openExternalLink('ms-windows-store://downloadsandupdates', ['ms-windows-store:'])
       return true
     }
     if (!update || (action !== 'openRelease' && action !== 'later' && action !== 'download' && action !== 'install'))

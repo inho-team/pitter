@@ -1,4 +1,5 @@
 import { isDaemonTerminal, isLocalTerminal } from '../api/terminal-id.js'
+import { openLink } from '../open-link.js'
 import {
   buildAgentSessionForkPrompt,
   buildBoundedSessionTranscript,
@@ -181,7 +182,7 @@ function useMenuActions({ point, term, tab, pane, chat, store, dismiss, fork }: 
       <>
         {window.pitter?.browser &&
           row(Globe, t('term.openInApp'), () => void store.openBrowser(link).catch(store.notify))}
-        {row(ExternalLink, t('term.openOutside'), () => void window.open(link, '_blank', 'noopener,noreferrer'))}
+        {row(ExternalLink, t('term.openOutside'), () => void openLink(link))}
         {row(Link, t('term.copyLink'), () => void copy(link))}
         <hr />
       </>
