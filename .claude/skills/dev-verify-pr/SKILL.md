@@ -1,0 +1,102 @@
+---
+name: dev-verify-pr
+description: Run the right checks before committing and opening or merging a pull request in Pitter — affected tests, static checks, gitleaks, protocol schema check, lint ratchets (lint-limits, sync-fs, type-escapes), coverage floors, guard registration, docs tests, PR body, and post-merge worktree and branch cleanup. Use when preparing a commit or PR, when a ratchet fails, when editing docs or rules, or when merging.
+---
+<!-- Generated mirror of .agents/skills/dev-verify-pr/SKILL.md. Edit the canonical file and run node scripts/lint-agent-skills.mjs --write. Do not edit. -->
+
+# Verify and prepare a PR
+
+## When to use
+
+- Before any commit or push, and before opening or merging a PR.
+- A ratchet failed (`lint-limits`, `lint-sync-fs`, `lint-type-escapes`) or you add a lint script.
+- You edited docs, guides, README, AGENTS.md, skills or release files.
+- You are the agent merging a PR (cleanup is part of done).
+
+## One-time setup per clone
+
+```sh
+git config core.hooksPath .githooks
+pnpm install --frozen-lockfile
+pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
+```
+
+Without `core.hooksPath` the guard and affected tests never run on commit or push. Claude Code also gets `scripts/agent-guard.mjs` from `.claude/settings.json`; Codex and people rely on the git hooks.
+
+## Commands by change
+
+| Change | Command (repo root unless noted) |
+| --- | --- |
+| Before every commit | review the staged diff; `gitleaks git --staged --redact` |
+| Types, lint, format | `pnpm check:static` (= `pnpm -r typecheck`, `pnpm lint`, `prettier --check .`) |
+| Affected tests after staging | `pnpm test:affected --staged` (or the pre-commit hook); preview with `pnpm test:affected --dry-run` |
+| Full local gate | `pnpm check` = typecheck + lint + prettier + `pnpm -r test` + `pnpm check:engine` |
+| Docs, guides, rules, skills | `node --test "scripts/*.test.mjs" "docs/**/*.test.mjs"` and `pnpm lint` |
+| `packages/protocol` Zod schemas | `pnpm api:schema --check`; regenerate with `pnpm api:schema`; `--release` only when cutting a release |
+| Trading engine `engine/` | `pnpm check:engine` |
+| Video engine `packages/video-engine/` | in that folder `cargo fmt --all --check`, `cargo clippy --locked --all-targets --target-dir out/target -- -D warnings`, `cargo test --release --locked --target-dir out/target`; `node --test packages/video-engine/scripts/notices.test.mjs`; build `node packages/video-engine/scripts/build.mjs` |
+| Coverage | `node scripts/coverage.mjs` (floors: protocol 89, server 93, daemon 91, cli 93, browser 89, scene 80, mobile 55, desktop 80, web 60) |
+| New guard script | list it in `scripts/guards.json` |
+
+Electron desktop tests open windows and are reliable on macOS. CI runs Linux jobs on PRs and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
+
+## What test-affected picks
+
+Changed packages plus every workspace consumer (a web source change also runs the desktop build). `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
+
+## Lint ratchets (never grow a baseline silently)
+
+- **lint-limits** — `.oxlintrc.limits.json`: max-lines 500 (blank/comment lines skipped), max-lines-per-function 200, complexity 20. Exceptions in `scripts/lint-limits.json` (production only; production budget 30, test/script budget 0). New violation fails. After reducing: `node scripts/lint-limits.mjs --ratchet` (or `--prune`). To grow an exception: `node scripts/lint-limits.mjs --raise '<exact key>'`, add a separate PR body line `--raise <exact key>: <reason>`, and remove another exception in the same PR. Touch rules → `node --test scripts/lint-limits.test.mjs`.
+- **sync-fs** — `scripts/sync-fs.json` counts synchronous `node:fs` calls per file in `packages/server/src`. A file may shrink, never grow; new files use `node:fs/promises`. After removing calls run `node scripts/lint-sync-fs.mjs --ratchet`. An unavoidable call goes through `packages/server/src/diagnostics/sync-fs.ts`, its number is raised by hand, and the PR description gives the reason. `packages/server/src/storage` is synchronous by design.
+- **type-escapes** — `scripts/type-escapes.json`: `as unknown as` and `@ts-ignore` need a reviewed entry with a non-empty `reason`; remove obsolete entries or the lint fails.
+
+## Adding a guard script
+
+- Name it `scripts/lint-<topic>.mjs` and add `scripts/lint-<topic>.test.mjs` with `node:test`.
+- List every `scripts/lint-*.mjs` and `scripts/*.test.mjs` exactly once in `scripts/guards.json`; `scripts/guards.test.mjs` fails otherwise.
+- Add the script to the `lint` script in root `package.json` so `pnpm check:static` runs it.
+
+## Commit and pull request
+
+- Commit subject `type(scope): summary`, English.
+- PR body follows `.github/PULL_REQUEST_TEMPLATE.md`: Summary, `Closes #<n>` or `Refs #<n>`, change type, the five self-check items (UI copy, Chat-first, Secrets and personal data, Storage and compatibility, Verification), and Verification with the checks you ran and their results. Mark `N/A` only where inapplicable; if a platform or check was not run, say so and why.
+- External contributors need a maintainer's agreement in the issue before opening a PR. AGENTS.md rules also apply (`Fixes #`/`Refs #`, `DIRTY` PRs older than 48 hours, one of every three merged PRs a bug fix, security, refactor or test).
+
+## Docs and rules changes
+
+- Link a new guide from `docs/README.md` and back; a new design record goes under `docs/superpowers/specs/` with a dated file name and title, date, status and scope.
+- Run `node --test "scripts/*.test.mjs" "docs/**/*.test.mjs"` (README links, layout table, design records, offline encyclopedias). README Korean and English steps change together.
+- Skills: repo skills live in `.agents/skills/<name>/SKILL.md`. Edit the canonical file, then run `node scripts/lint-agent-skills.mjs --write` to regenerate `.claude/skills/<name>/SKILL.md`; never edit a mirror. `pnpm lint` fails on a drifted mirror or a table mismatch in AGENTS.md.
+
+## Reclaim completed worktrees
+
+The task owner cleans up dedicated worktrees when work finishes, including investigations and verification runs without a PR. For merged PRs, the merging agent applies these checks before the steps below. A finished session alone does not prove completion.
+
+1. Fetch `origin/main`. Check the task result, branch, HEAD, open PRs, handoffs, locks, sessions, processes and shared dependencies. Keep the primary checkout, explicitly retained copies and work still in use.
+2. Investigate a dirty status. Compare staged, unstaged and untracked changes, including deletions and file modes, with the actual merged files and current main. Inspect ignored assets and local patches too. For squash merges, rebases or later edits, compare the relevant hunks and history. An ancestor check alone says nothing about uncommitted edits.
+3. If every change is already integrated, do not create another backup or defer cleanup just because Git reports changes. Recheck the exact paths and contents immediately before clearing only verified duplicates and disposable task outputs. Never use a blanket reset, clean or forced removal. Preserve unique work and identify the specific remaining difference or dependency.
+4. Remove the released worktree with `orca worktree rm` for Orca or `git worktree remove` for ordinary linked worktrees. Verify the path and applicable Git and Orca lists. Report removals and concrete blockers, then revisit deferred worktrees when released.
+
+## After merging a pull request
+
+The agent that merges the PR owns cleanup. Finish these steps before reporting completion. Limit cleanup to the merged task. A repository-wide sweep needs a separate request.
+
+1. Fetch the latest `origin/main`. Confirm that the PR was merged into `main`, its merge commit is reachable from that ref, and its head belongs to this repository. For a squash or rebase, also compare the merged changes with the PR diff. Stop on missing or conflicting evidence.
+2. Inspect the linked worktree, its branch and HEAD, uncommitted and untracked files, ignored local assets, and active sessions or processes. Keep the primary worktree and anything in use, ahead of the merged work, or holding local material. Recheck immediately before removal. Use Orca for an Orca-managed worktree and `git worktree remove` otherwise. Never force removal. Verify the worktree list. Then delete the task's local branch. Leftover local branches and worktrees seriously slow the computer down, so keep only what is needed. Delete a local branch only when no worktree or session uses it and either `origin/main` contains all its commits or its tip matches the head SHA of the merged PR. Keep the default branch and any branch with unmerged commits, and report why each one stays.
+3. Remove the completed task's remote branch once it is unused. Skip default, protected, shared and long-lived branches, branches used as the head or base of any open PR, and branches still in use by another checkout or session. Check the live remote tip against the exact head SHA recorded on the merged PR. If the branch is already gone, cleanup is complete. If the SHA changed or the checks cannot be completed, keep the branch.
+4. Print the remote, branch and verified SHA before deletion. Use an explicit lease so a concurrent push prevents deletion. With `branch` set to the short branch name and `head` to the verified full PR head SHA, run `git push --force-with-lease="refs/heads/$branch:$head" origin ":refs/heads/$branch"`. On rejection, recheck and report the reason. Never retry with an unconditional delete.
+5. Verify absence with `git ls-remote --exit-code --heads origin "refs/heads/$branch"` (exit 2 means no match). Report what was removed and what remains, including the reason for each exception. Revisit deferred cleanup when the worktree or session is released.
+
+## Verify
+
+```sh
+node scripts/lint-agent-skills.mjs
+node --test "scripts/*.test.mjs" "docs/**/*.test.mjs"
+pnpm lint
+```
+
+## Forbidden
+
+- `--no-verify`, `git commit -n`, `-c core.hooksPath=...`, editing `.git/hooks`; `AGENT_GUARD_SKIP=1` except an emergency explained in the commit or PR.
+- Pushing `main` or `master`; growing a baseline without `--raise` and a reason.
+- Claiming a check passed when it was not run.
