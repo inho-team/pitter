@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { DeviceSummary } from '@pitter/protocol'
 import { ClaimRefused, OneTimeCodes } from '../shared/one-time-codes.js'
-import { deviceThumbprint } from '../storage/devices.js'
+import { deviceRestriction, deviceThumbprint } from '../storage/devices.js'
 import type { Store } from '../storage/store.js'
 
 export { ClaimRefused }
@@ -16,8 +16,11 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 export class RemoteAccess extends EventEmitter {
   private readonly codes = new OneTimeCodes<true>()
 
+  private readonly restrictions = new Map<string, boolean>()
   constructor(private readonly store: Store) {
     super()
+    // Registrations predating profiles retain their original access.
+    for (const { id } of store.listDevices()) this.restrictions.set(id, store.getSetting(deviceRestriction(id), false))
   }
 
   createCode(): { code: string; expiresAt: number } {
@@ -33,11 +36,13 @@ export class RemoteAccess extends EventEmitter {
     if (!this.codes.take(code, source, jkt))
       throw new ClaimRefused('The code is wrong or has expired. Show a new code on the desktop.')
     const token = randomBytes(32).toString('base64url')
-    const device: DeviceSummary = { id: randomUUID(), name, createdAt: Date.now() }
+    const device: DeviceSummary = { id: randomUUID(), name, createdAt: Date.now(), restricted: true }
     this.store.transaction(() => {
       this.store.saveDevice({ ...device, tokenHash: hash(token) })
+      this.store.setSetting(deviceRestriction(device.id), true)
       if (jkt) this.store.setSetting(deviceThumbprint(device.id), jkt)
     })
+    this.restrictions.set(device.id, true)
     this.emit('changed')
     return { token, device }
   }
@@ -60,11 +65,25 @@ export class RemoteAccess extends EventEmitter {
   }
 
   list(): DeviceSummary[] {
-    return this.store.listDevices()
+    return this.store.listDevices().map((d) => ({ ...d, restricted: this.restrictions.get(d.id) ?? true }))
+  }
+
+  canExecute(id: string, unlocked: boolean) {
+    const restricted = this.restrictions.get(id)
+    return restricted === false || (restricted === true && unlocked)
+  }
+
+  restrict(id: string, restricted: boolean) {
+    if (!this.restrictions.has(id)) return false
+    this.store.setSetting(deviceRestriction(id), restricted)
+    this.restrictions.set(id, restricted)
+    this.emit('changed')
+    return true
   }
 
   revoke(id: string): void {
     this.store.deleteDevice(id)
+    this.restrictions.delete(id)
     this.emit('revoked', id)
     this.emit('changed')
   }

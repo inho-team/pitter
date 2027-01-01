@@ -41,3 +41,24 @@ test.each(['approve', 'deny'] as const)('a lock or disconnect during preview can
   await notificationDecision(send, c, id, decision, () => active)
   expect(send).toHaveBeenCalledTimes(1)
 })
+
+test('unlock does not replay a failed notification and an explicit retry reads a fresh preview', async () => {
+  const preview = (token: string) =>
+    Response.json({ id, token, digest: 'hash', state: 'pending', risk: 'irreversible', quick: true })
+  const send = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(preview('old'))
+    .mockResolvedValueOnce(Response.json({ code: 'locked' }, { status: 403 }))
+    .mockResolvedValueOnce(preview('new'))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+  const { unlock } = await import('../src/state/admin')
+  try {
+    await expect(notificationDecision(send, c, id, 'approve', () => true)).rejects.toThrow()
+    unlock.put({ token: 'fixture', expiresAt: Date.now() + 600000 })
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(await notificationDecision(send, c, id, 'approve', () => true)).toBe(true)
+    expect(send.mock.calls[3]?.[1]?.body).toContain('"token":"new"')
+  } finally {
+    unlock.clear()
+  }
+})

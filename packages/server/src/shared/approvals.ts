@@ -17,6 +17,7 @@ type Plan = Pick<ApprovalRequest, 'summary' | 'target' | 'impact' | 'session' | 
 }
 type Entry = {
   request: ApprovalRequest
+  practice: boolean
   tokens: Map<string, string>
   snapshot: () => Promise<string>
   finish: (state: ApprovalRequest['state']) => void
@@ -93,7 +94,7 @@ export class Approvals {
       const timer = setTimeout(() => finish('expired'), 600000)
       timer.unref()
       signal.addEventListener('abort', abort, { once: true })
-      this.entries.set(id, { request, tokens: new Map(), snapshot, finish })
+      this.entries.set(id, { request, practice: operation === 'practice', tokens: new Map(), snapshot, finish })
       this.publish()
       if (!localOnly && operation !== 'practice') this.notify(id, quick, request.session)
     })
@@ -108,6 +109,9 @@ export class Approvals {
     const token = e.tokens.get(device) ?? randomUUID()
     e.tokens.set(device, token)
     return { ...e.request, token }
+  }
+  requiresUnlock(id: string) {
+    return this.entries.get(id)?.practice === false
   }
   async decide(id: string, device: string, d: ApprovalDecision, authorized = () => true) {
     const e = this.entries.get(id)
@@ -153,7 +157,12 @@ export function mountPracticeApproval(app: Hono, approvals: Approvals) {
   })
 }
 
-export function mountApprovals(app: Hono, approvals: Approvals, identity: (c: Context) => string) {
+export function mountApprovals(
+  app: Hono,
+  approvals: Approvals,
+  identity: (c: Context) => string,
+  canExecute?: (c: Context) => boolean,
+) {
   app.get('/api/v1/approvals/:id', (c) => {
     c.header('Cache-Control', 'no-store')
     const device = identity(c)
@@ -163,8 +172,15 @@ export function mountApprovals(app: Hono, approvals: Approvals, identity: (c: Co
   app.post('/api/v1/approvals/:id/decision', async (c) => {
     const body = ApprovalDecision.safeParse(await c.req.json().catch(() => null))
     const device = identity(c)
-    if (!body.success || !(await approvals.decide(c.req.param('id'), device, body.data, () => identity(c) === device)))
+    const id = c.req.param('id')
+    const allowed = () =>
+      body.data?.decision !== 'approve' || !approvals.requiresUnlock(id) || !canExecute || canExecute(c)
+    const locked = () => c.json({ code: 'locked', message: 'Unlock admin access, then review the request again.' }, 403)
+    if (!allowed()) return locked()
+    if (!body.success || !(await approvals.decide(id, device, body.data, () => identity(c) === device && allowed()))) {
+      if (!allowed()) return locked()
       return c.json({ code: 'conflict', message: 'Approval unavailable' }, 409)
+    }
     return c.json({ ok: true })
   })
 }

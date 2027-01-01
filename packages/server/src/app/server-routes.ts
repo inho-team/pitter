@@ -130,6 +130,7 @@ export function createServerRoutes(
   const wsDeps = {
     ...(tools.homes ? { homes: tools.homes } : {}),
     remote,
+    canExecute: (id: string, token?: string) => remote.canExecute(id, lock.isUnlocked(id, token)),
     leases: flows.leases,
     approvals,
     hosts,

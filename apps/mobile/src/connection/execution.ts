@@ -1,3 +1,4 @@
+import { executionHeaders } from '../state/admin'
 import type { AgentItem } from '@pitter/protocol'
 import { newId } from '../state/rooms'
 import { call, RequestFailed, type Credentials } from './api'
@@ -26,7 +27,11 @@ export async function available(c: Credentials) {
 export async function execute(c: Credentials, { grant, mode }: Target, mutation?: Mutation) {
   const path = '/api/v1/execution/' + encodeURIComponent(grant.id) + '/command'
   const body = mutation ? { ...mutation, requestId: newId() } : { op: mode + '.read' }
-  const result = (await call(fetch, c, path, { method: 'POST', body })) as Snapshot
+  const result = (await call(fetch, c, path, {
+    method: 'POST',
+    body,
+    ...(mutation?.op === 'terminal.input' || mutation?.op === 'chat.approve' ? executionHeaders() : {}),
+  })) as Snapshot
   if (typeof result?.open !== 'boolean') throw new RequestFailed('refused')
   if (mode === 'terminal' && 'output' in result && typeof result.output === 'string') return result
   if (mode === 'chat' && 'items' in result && Array.isArray(result.items)) return result
