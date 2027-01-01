@@ -714,3 +714,92 @@ a,
 .light .ch-mode [data-engine='dsh'] > img {
   filter: grayscale(1) brightness(0.7) contrast(2.5);
 }
+
+:root {
+  --dur-instant: 120ms;
+  --dur-fast: 160ms;
+  --dur-normal: 200ms;
+  --dur-panel: 240ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0ms;
+    --dur-fast: 0ms;
+    --dur-normal: 0ms;
+    --dur-panel: 0ms;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ui-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes ui-reveal {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+      scale: 0.985;
+    }
+  }
+  @keyframes ui-panel {
+    from {
+      opacity: 0;
+      translate: var(--panel-offset) 0;
+    }
+  }
+  @keyframes ui-rise {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  .ui-backdrop,
+  [data-drawer-backdrop],
+  .media-viewer,
+  .update-dialog {
+    animation: ui-fade var(--dur-fast) var(--ease-out);
+  }
+  .ui-dialog,
+  .update-card,
+  .kr [role='menu'],
+  .chat-preview {
+    animation: ui-reveal var(--dur-fast) var(--ease-out);
+  }
+  .notice,
+  .pwa-reload,
+  [data-message-id].message-enter {
+    animation: ui-rise var(--dur-fast) var(--ease-out);
+  }
+
+  aside[data-region='left'] {
+    --panel-offset: -16px;
+  }
+  aside[data-region='right'] {
+    --panel-offset: 16px;
+  }
+  aside:is([data-region='left'], [data-region='right']) {
+    animation: ui-panel var(--dur-panel) var(--ease-out);
+  }
+
+  /* The panel stays mounted. Changing display from none starts a new fade. */
+  .tab-area-panel:not(:has([data-terminal])),
+  .phone-screen > :first-child {
+    animation: ui-fade var(--dur-normal) var(--ease-out);
+  }
+
+  .kr :where(.ui-btn, .ui-tool, .ui-close, .ui-input, .room-tab, [role='tab'], [role='menuitem'], [role='treeitem']) {
+    transition:
+      background-color var(--dur-instant) var(--ease-out),
+      border-color var(--dur-instant) var(--ease-out),
+      color var(--dur-instant) var(--ease-out),
+      scale var(--dur-instant) var(--ease-out);
+  }
+  .kr :where(.ui-btn, .ui-tool, .ui-close):enabled:active {
+    scale: 0.985;
+  }
+}

@@ -11,7 +11,7 @@ import { readCurrent, writeCurrent } from '../src/install/current.js'
 import { buildOf } from '../src/protocol.js'
 import { cleanup, hostBinary, root as packageRoot, testDir, waitFor } from './helpers.js'
 import { daemonFile, installed } from './installed.js'
-import { counter, numbers } from './scenario.js'
+import { counter, numbers, screenStart, shellReady } from './scenario.js'
 
 type OnFinished = (fn: () => Promise<void> | void) => void
 
@@ -283,9 +283,10 @@ test('the same shell continues after updating a real daemon, and a version that 
   /** Checks that the numbers on screen continue past from with none missing. */
   const counting = async (daemon: Awaited<ReturnType<typeof krill.connect>>, id: string, from: number) =>
     await waitFor(async () => {
-      const seen = numbers(await daemon.text(id))
+      const text = await daemon.text(id)
+      const seen = numbers(text)
       expect(seen.length).toBeGreaterThan(from)
-      expect(seen).toEqual(seen.map((_, i) => i + 1))
+      expect(seen, screenStart(text)).toEqual(seen.map((_, i) => i + 1))
       return seen.length
     })
 
@@ -295,6 +296,10 @@ test('the same shell continues after updating a real daemon, and a version that 
   expect(first.hello.build).toBe(buildOf(daemonFile()))
   const { id, pid } = await first.create()
   first.send({ type: 'attach', id })
+  await shellReady(
+    (data) => first.send({ type: 'input', id, data }),
+    () => first.text(id),
+  )
   first.send({ type: 'input', id, data: counter })
   let seen = await counting(first, id, 20)
 

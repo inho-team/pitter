@@ -64,7 +64,12 @@ type TextProps = FieldProps & {
 const RAW = { autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off', spellCheck: false } as const
 
 export function TextInput(
-  p: TextProps & { raw?: boolean; type?: 'text' | 'password'; inputMode?: 'url' | 'email' | 'numeric' },
+  p: TextProps & {
+    onKeyDown?(event: KeyboardEvent<HTMLInputElement>): void
+    raw?: boolean
+    type?: 'text' | 'password'
+    inputMode?: 'url' | 'email' | 'numeric'
+  },
 ) {
   return (
     <TextField
@@ -82,6 +87,7 @@ export function TextInput(
       <FieldLabel label={p.label} aside={p.aside} />
       <Input
         className="ui-input"
+        {...(p.onKeyDown ? { onKeyDown: p.onKeyDown } : {})}
         placeholder={p.placeholder}
         {...(p.raw ? RAW : {})}
         // Keeps the browser from offering to save this as the app's password.

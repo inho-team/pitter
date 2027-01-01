@@ -18,10 +18,10 @@ test('opens only while the switch is on and an assistant is connected', async ()
   const { connection, key } = await t.add()
   expect(await t.access()).toEqual({ enabled: true, address: ADDRESS, connections: [connection] })
   const local = t.base()
-  expect(t.ts.changes).toEqual([['funnel', '--bg', '--https=10000', local]])
+  expect(t.ts.changes).toEqual([['funnel', '--bg', '--https=443', local]])
   expect((await t.call('/v1/tasks', {}, key)).status).toBe(200)
   await t.enable(false)
-  expect(t.ts.changes.at(-1)).toEqual(['funnel', '--https=10000', 'off'])
+  expect(t.ts.changes.at(-1)).toEqual(['funnel', '--https=443', 'off'])
   await expect(fetch(local)).rejects.toThrow()
   await t.enable()
   expect((await t.call('/v1/tasks', {}, key)).status).toBe(200)
@@ -77,18 +77,52 @@ test('takes back its own entry after a crash, even when the local port changed',
   expect((await again.call('/v1/tasks', {}, key)).status).toBe(200)
 })
 
+test.each(['opens', 'stays closed'])(
+  'removes the address an earlier version left on port 10000 when it %s',
+  async (how) => {
+    const ts = fakeTailscale()
+    const t = await start({ tailscale: ts })
+    await t.enable()
+    await t.add()
+    const target = t.base()
+    if (how === 'stays closed') await t.enable(false)
+    await t.stop()
+    const db = new DatabaseSync(join(t.dataDir, 'pitter.db'))
+    db.prepare("UPDATE settings SET value = ? WHERE key = 'assistantFunnel'").run(JSON.stringify(target))
+    db.close()
+    ts.config = proxy(target, true, 10000)
+    ts.changes.length = 0
+    const again = await start({ tailscale: ts, dataDir: t.dataDir })
+    expect(ts.changes[0]).toEqual(['funnel', '--https=10000', 'off'])
+    expect((await again.access()).address).toBe(how === 'opens' ? ADDRESS : undefined)
+    expect(Object.keys(ts.config.TCP ?? {})).toEqual(how === 'opens' ? ['443'] : [])
+  },
+)
+
+test("leaves someone else's entry on port 10000 alone", async () => {
+  const t = await start()
+  await t.enable()
+  await t.add()
+  await t.stop()
+  const theirs = proxy('http://127.0.0.1:9999', true, 10000)
+  t.ts.config = theirs
+  t.ts.changes.length = 0
+  await start({ tailscale: t.ts, dataDir: t.dataDir })
+  expect(t.ts.changes.every((c) => !c.includes('--https=10000'))).toBe(true)
+})
+
 test.each([
   ['a serve entry', proxy('http://127.0.0.1:9999', false)],
   ['a funnel entry', proxy('http://127.0.0.1:9999')],
-  ['a TCP forwarder', { TCP: { 10000: { TCPForward: '127.0.0.1:22' } } }],
+  ['a TCP forwarder', { TCP: { 443: { TCPForward: '127.0.0.1:22' } } }],
   ['a foreground session', { Foreground: { abc: proxy('http://127.0.0.1:9999') } }],
   ['several paths', { ...proxy('x'), Web: { [SITE]: { Handlers: { '/a': { Text: 'a' }, '/': { Text: 'b' } } } } }],
-])('leaves port 10000 alone when %s holds it', async (_name, config) => {
+])('leaves port 443 alone when %s holds it', async (_name, config) => {
   const t = await start()
   t.ts.config = config
   await t.enable()
   await t.add()
-  expect(await t.access()).toMatchObject({ problem: expect.stringContaining('port 10000') })
+  expect(await t.access()).toMatchObject({ problem: expect.stringContaining('port 443') })
   expect((await t.access()).address).toBeUndefined()
   await t.enable(false)
   await t.stop()

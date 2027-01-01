@@ -13,7 +13,7 @@ export function hostsApi(
   let assistants: AssistantAccess = { enabled: false, connections: [] }
   const assistantAccess = () => {
     const { enabled, connections } = assistants
-    return enabled && connections.length ? { ...assistants, address: 'https://mac.example.ts.net:10000' } : assistants
+    return enabled && connections.length ? { ...assistants, address: 'https://mac.example.ts.net' } : assistants
   }
   return {
     listHosts: async () => [...hosts],

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { expect, test, vi } from 'vitest'
-import { alert, button, click, pending, render, type, input } from './native'
+import { alert, button, click, pending, render, type, input, route } from './native'
 
 const address = 'https://studio.invalid'
 const removeComputer = vi.fn()
@@ -33,14 +33,14 @@ vi.mock('../src/ui/skin', () => ({ SkinCard: () => null }))
 vi.mock('../src/ui/update', () => ({ UpdateCheck: () => null, UpdateFact: () => null }))
 
 test('phone project selection saves only the chosen project and clears incompatible choices', async () => {
-  const { default: Settings } = await import('../app/settings')
+  const { ProjectSettingsCard } = await import('../src/ui/project-settings')
   const projects = ['Art', 'Notes'].map((name) => ({ name, id: name, folders: [] }))
   request.mockImplementation(async (_, __, path, init) => {
     if (path.endsWith('project-hub')) return { projects, teams: [], bots: [], canRegister: true }
     if (init.method === 'PUT') return init.body
     return { defaults: { engine: 'claude', model: 'original', effort: 'high' } }
   })
-  await render(<Settings />)
+  await render(<ProjectSettingsCard />)
   await click('projectHub.title')
   await click('Notes')
   expect(input('projectHub.model').value).toBe('original')
@@ -58,6 +58,7 @@ test('phone project selection saves only the chosen project and clears incompati
 
 test('alternate computer removal asks for its address and waits for destructive confirmation', async () => {
   const { default: Settings } = await import('../app/settings')
+  route.params = { page: 'connection' }
   const response = pending()
   removeComputer.mockReturnValue(response.promise)
   await render(<Settings />)

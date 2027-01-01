@@ -49,6 +49,7 @@ Use the [repository layout](docs/development.md#repository-layout) to locate pac
 - [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
 - Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
+- A link that came from a message, a page, a terminal or a bot is opened only through `externalUrl` in `@pitter/protocol/external-url`: `openLink` in the web app, `openExternalLink` in the desktop app. Do not call `window.open` or `shell.openExternal` with such a link directly. A call site that opens a screen of the operating system lists that scheme itself, such as `['ms-settings:']`.
 
 ## Commits
 
