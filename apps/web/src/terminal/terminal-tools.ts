@@ -23,6 +23,8 @@ export type TerminalTools = {
   pasteImage(): Promise<boolean>
   /** Attaches files and then pastes the text, if any. */
   insert(files: File[], text?: string): Promise<void>
+  /** Files are still on their way to the command line. */
+  busy(): boolean
   dispose(): void
 }
 
@@ -48,6 +50,7 @@ export function attachTools({
 }: Options): TerminalTools {
   const { hostId, terminalId } = pane
   let disposed = false
+  let uploads = 0
   const mac = navigator.platform.startsWith('Mac')
 
   const onKey = (e: KeyboardEvent) => {
@@ -72,6 +75,7 @@ export function attachTools({
     if (isSshTerminal(terminalId)) return store.notify(new Error(noFiles()))
     const local = store.get().hosts.find((h) => h.id === hostId)?.isLocal === true
     const worktreeId = worktreeOf(store.get(), hostId, terminalId)?.worktreeId ?? pane.worktreeId
+    uploads++
     try {
       const paths: string[] = []
       for (const file of files) {
@@ -85,6 +89,8 @@ export function attachTools({
       term.focus()
     } catch (e) {
       store.notify(e)
+    } finally {
+      uploads--
     }
   }
   const onPaste = (e: ClipboardEvent) => {
@@ -144,6 +150,7 @@ export function attachTools({
   return {
     pasteImage,
     insert: (files, text) => insertFiles(files, false, text),
+    busy: () => uploads > 0,
     dispose: () => {
       disposed = true
       osc.dispose()
