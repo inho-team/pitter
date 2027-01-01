@@ -14,7 +14,8 @@ for (const base of ['apps', 'packages']) {
     for (const [name, target] of Object.entries(paths ?? {})) {
       if (typeof target === 'string') entries.set(pkg.name + name.slice(1), join(root, target))
     }
-    for (const sub of ['src', 'app']) {
+    for (const file of readdirSync(root)) if (/\.tsx?$/.test(file)) files.add(join(root, file))
+    for (const sub of ['src', 'app', 'test', 'scripts', 'conformance', 'e2e', 'e2e-pwa']) {
       const src = join(root, sub)
       if (!existsSync(src)) continue
       for (const file of readdirSync(src, { recursive: true })) if (/\.tsx?$/.test(file)) files.add(join(src, file))

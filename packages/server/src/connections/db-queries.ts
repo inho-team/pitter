@@ -4,7 +4,11 @@ import type { ConnectionsStore } from './connections-store.js'
 import type { Held, SshLinks } from './ssh-links.js'
 import { runPostgres } from './postgres.js'
 
-export class QueryRejected extends Error {}
+export class QueryRejected extends Error {
+  constructor(readonly code: 'bad_request' | 'read_only_violation' | 'timeout' = 'bad_request') {
+    super()
+  }
+}
 
 // Fail closed for transaction control, COPY, procedural blocks and ambiguous batches.
 // The extended protocol and READ ONLY transaction are the authoritative checks.
@@ -12,13 +16,10 @@ export function isWrite(c: DbConnection, q: DbQuery) {
   const sql = q.sql.trim().replace(/;$/, '')
   if (sql.includes(';') || q.revision !== c.revision) throw new QueryRejected()
   if (/^(select|show|explain)\b/i.test(sql)) return false
-  if (
-    !c.readOnly &&
-    !c.production &&
-    q.confirmed &&
-    /^(insert|update|delete|merge|create|alter|drop|truncate)\b/i.test(sql)
-  )
-    return true
+  if (/^(insert|update|delete|merge|create|alter|drop|truncate)\b/i.test(sql)) {
+    if (c.readOnly || c.production) throw new QueryRejected('read_only_violation')
+    if (q.confirmed) return true
+  }
   throw new QueryRejected()
 }
 
@@ -78,7 +79,7 @@ export class DbQueries {
     }
     let rejectAbort: () => void
     const stopped = new Promise<never>((_, reject) => {
-      rejectAbort = () => reject(new QueryRejected())
+      rejectAbort = () => reject(new QueryRejected(signal.reason?.name === 'TimeoutError' ? 'timeout' : 'bad_request'))
       signal.addEventListener('abort', rejectAbort, { once: true })
     })
     try {

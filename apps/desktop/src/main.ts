@@ -5,13 +5,16 @@ import { listenAssistantLock } from './assistant-lock.js'
 import { isStoreBuild } from './store-build.js'
 import { computerStop } from './computer-stop.js'
 import { startupError } from './startup-error.js'
+import { startupTimes } from './startup-times.js'
+import { openSplash, type Splash } from './splash.js'
 import { desktopOptions } from './desktop-options.js'
 import { bindTabSwitch } from './tab-switch.js'
 import { desktopNetwork } from './network.js'
 // Pitter desktop app. Runs the Pitter server inside main and shows the screen in one window.
 import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
-import { defaultKnowledgeDir, startPitterServer, type PitterServer } from '@pitter/server'
+import { openExternalLink } from './open-external.js'
+import { defaultKnowledgeDir, startPitterServer, terminalsHeld, type PitterServer } from '@pitter/server'
 import { configureControlHelper, prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
 import {
   app,
@@ -25,7 +28,6 @@ import {
   protocol,
   screen,
   session,
-  shell,
 } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -63,7 +65,7 @@ import {
   saveRemote,
 } from './remote.js'
 import { startupModeItems } from './startup-mode.js'
-import { copyOldData } from './old-data.js'
+import { importOldData } from './import-old-data.js'
 import { knowledgeParts } from './knowledge-reader.js'
 import { isHidden } from './hidden.js'
 import { mailLink } from './mail-link.js'
@@ -86,6 +88,7 @@ import { systemMedia } from './system-media.js'
 import { followBackground, loadState, MIN_SIZE, restoreState, saveState } from './window-state.js'
 
 const ownData = prepareDesktopProcess()
+const times = startupTimes(process.getCreationTime() ?? Date.now(), app.getVersion())
 const here = fileURLToPath(new URL('.', import.meta.url))
 const ko = () => (app.getLocale() || app.getPreferredSystemLanguages()[0] || '').startsWith('ko')
 const hidden = isHidden(process.env, app.isPackaged)
@@ -99,32 +102,11 @@ app.setAboutPanelOptions({ applicationName: APP_TITLE })
 if (process.platform === 'win32' && !isStoreBuild()) app.setAppUserModelId(WINDOWS_APP_ID)
 
 // Copy the data from when it was named krill before the lock creates files in the new folder.
-if (!ownData) {
-  let result: ReturnType<typeof copyOldData> | 'failed'
-  try {
-    result = copyOldData(join(app.getPath('appData'), 'krill'), app.getPath('userData'))
-  } catch (e) {
-    console.error('[pitter] Could not copy the old data', (e as NodeJS.ErrnoException).code)
-    result = 'failed'
-  }
-  // Starting empty would look like the settings were lost, and the data would not be copied next time either. Tell the user and quit.
-  if (result === 'running' || result === 'failed') {
-    dialog.showErrorBox(
-      ko() ? '이전 버전의 데이터를 가져오지 못했습니다' : 'Could not import data from the previous version',
-      result === 'running'
-        ? ko()
-          ? '이전 버전의 Pitter가 켜져 있습니다. 메뉴 막대에서 종료한 뒤 다시 여세요.'
-          : 'The previous version of Pitter is still running. Quit it from the menu bar, then open Pitter again.'
-        : ko()
-          ? '이전 버전이 켜져 있으면 종료하고, 디스크 여유 공간을 확인한 뒤 다시 여세요. 기존 데이터는 그대로 있습니다.'
-          : 'Quit the previous version if it is running, check free disk space, then open Pitter again. Your existing data is unchanged.',
-    )
-    process.exit(1)
-  }
-}
+if (!ownData && !importOldData(join(app.getPath('appData'), 'krill'), app.getPath('userData'), ko)) process.exit(1)
 
 // On Windows quit can race with whenReady. A second server would replace the first instance's cli.json.
 if (!app.requestSingleInstanceLock()) process.exit(0)
+times.mark('lock')
 
 // Can be registered only before the app is ready. Files can be read only in the preview session.
 protocol.registerSchemesAsPrivileged([
@@ -148,6 +130,8 @@ const remote = isRemoteMode(process.platform, process.env, remoteFile)
 const network = remote ? undefined : desktopNetwork(join(app.getPath('userData'), 'network.json'), app.commandLine)
 let voice: ReturnType<typeof installShortcuts>
 let remoteUrl: string | undefined
+let remoteStarted = false
+let splash: Splash | undefined
 const origin = () => (remote ? (remoteUrl ?? '') : (URL.parse(server?.url ?? '')?.origin ?? ''))
 /** Keeps tests from reading the real browsers on this Mac. */
 const browsersHome = hidden ? join(app.getPath('userData'), 'home') : homedir()
@@ -249,7 +233,7 @@ function showWindow(checksTarget?: string, query?: string): void {
     if (typeof checksTarget === 'string') send(`checks:${checksTarget}`)
     return
   }
-  if (!server && !remote) return
+  if (!server && !remoteStarted) return splash?.focus()
   const restored = restoreState(
     loadState(stateFile()),
     screen.getAllDisplays().map((d) => d.workArea),
@@ -302,7 +286,7 @@ function showWindow(checksTarget?: string, query?: string): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
     const mail = remote ? undefined : mailLink(url)
     if (mail) w.webContents.send(MAIL_LINK, mail)
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    void openExternalLink(url)
     return { action: 'deny' }
   })
   // When the screen reloads, detach the placed browser pages. The new screen reports their bounds again.
@@ -320,6 +304,8 @@ function showWindow(checksTarget?: string, query?: string): void {
   w.once('ready-to-show', () => {
     if (restored.maximized) w.maximize()
     if (!hidden) w.show()
+    splash?.close()
+    times.painted(join(app.getPath('userData'), 'startup-times.json'))
   })
   // On a Windows shutdown or logoff, before-quit does not come. Keep close from being turned into hide.
   w.on('session-end', () => {
@@ -388,12 +374,25 @@ app.on('quit', () => {
 void app
   .whenReady()
   .then(startDesktop)
-  .catch((error: unknown) => startupError(error, app.isReady() && ko(), hidden ? undefined : dialog, app))
+  .catch((error: unknown) => startupError(error, app.isReady() && ko(), hidden ? undefined : dialog, app, splash))
+
+/** Lets the start window appear, because the server starts on this thread, and installs a new version if the user chose that. */
+async function showSplash() {
+  installMainPermissions(session.defaultSession, () => win?.webContents, origin)
+  update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin, busy) : undefined
+  // A hidden test app expects the main window to be its first one.
+  if (hidden && process.env.PITTER_TEST_SPLASH !== '1') return
+  splash = openSplash((q) => pageUrl(asset('splash.html'), q), ko(), hidden)
+  await splash.shown
+  times.mark('splash')
+  await update?.atStart(splash, () => terminalsHeld(app.getPath('userData')))
+}
 
 async function startDesktop() {
-  installMainPermissions(session.defaultSession, () => win?.webContents, origin)
+  times.mark('ready')
+  await showSplash()
+  if (quitting) return
   const modeItems = startupModeItems(remote, remoteFile, ko)
-  update = app.isPackaged && !hidden ? startUpdates(ko(), desktop.get, showWindow, () => win, origin, busy) : undefined
   if (!hidden) voice = installShortcuts(here, ko(), remote, () => win, origin)
   if (remote) return startRemote(modeItems, update)
   const caffeinate = createCaffeinate({
@@ -439,11 +438,13 @@ async function startDesktop() {
     alertLang: () => (ko() ? 'ko' : 'en'),
     onAlert: alerts,
     onLocalWork: (n) => caffeinate.working(n),
+    sleepEvents: powerMonitor,
     // Sleep prevention can be viewed and changed from the phone too.
     awake: { get: () => caffeinate.get(), set: (s) => caffeinate.set(s) },
     menus: captureMenus(!!update, (korean) => startupModeItems(remote, remoteFile, () => korean)),
     ...(browser ? { browser } : {}),
   })
+  times.mark('server')
   // Not awaited, because it lasts until the user answers if macOS asks for confirmation.
   if (cipher && packed?.move) void ask(packed.move(app.getPath('userData'), cipher, server.resealSecrets))
   // Accepts only requests from the main frame of the Pitter server screen (other origins, subframes and browser pages are rejected).
@@ -499,12 +500,14 @@ async function startDesktop() {
   syncTray()
   listenDesktop(desktop, update, fromPitter, syncTray, server.localPreviewPath)
   showWindow()
+  times.mark('window')
   painted.observe(win)
   if (update) win?.webContents.once('did-finish-load', update.confirm)
 }
 
 /** Starts remote mode: opens a window at the saved address (or PITTER_REMOTE_URL for tests). */
 function startRemote(modeItems: ReturnType<typeof startupModeItems>, update?: ReturnType<typeof startUpdates>): void {
+  remoteStarted = true
   const preset = process.env.PITTER_REMOTE_URL ? normalizeServerUrl(process.env.PITTER_REMOTE_URL) : undefined
   remoteUrl = preset && 'url' in preset ? preset.url : loadRemote(remoteFile)
   listenRemoteUpdates(update, () => win?.webContents, origin)

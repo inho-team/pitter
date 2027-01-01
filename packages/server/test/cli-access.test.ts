@@ -15,7 +15,9 @@ afterEach(async () => {
   close = undefined
 })
 
-type Reply = { ticket: CliTicket; tickets: CliTicket[]; code?: string; message?: string }
+type Reply = { ticket: CliTicket; tickets: CliTicket[]; code?: string; message?: string } & Partial<
+  import('@pitter/protocol').TicketEventPage
+>
 
 async function rig(webRoot?: string) {
   const dataDir = mkdtempSync(join(tmpdir(), 'krill-cli-srv-'))
@@ -123,6 +125,21 @@ test('forwards and Kibitzer require the local command token even on the desktop 
     const result = await t.cli(method, path, body)
     expect(result.status, path).toBe(method === 'POST' && path.endsWith('/forwards') ? 400 : 200)
   }
+})
+
+test('ticket activity pages exclude the cursor and other tickets', async () => {
+  const t = await rig()
+  for (const title of ['First', 'Other']) await t.cli('POST', '/cli/v1/tickets', { title })
+  const path = '/cli/v1/tickets/PIT-1/events'
+  for (let i = 0; i < 50; i++) await t.cli('POST', '/cli/v1/tickets/PIT-1/comments', { body: String(i) })
+  const first = await t.cli('GET', path)
+  expect(first.body.events).toHaveLength(50)
+  expect(first.body.hasMore).toBe(true)
+  const last = await t.cli('GET', path + '?after=e' + first.body.nextAfter)
+  expect(last.body.events).toMatchObject([{ kind: 'commented', data: { body: '49' } }])
+  expect(last.body.hasMore).toBe(false)
+  expect((await t.cli('GET', path + '?after=' + last.body.nextAfter)).body.events).toEqual([])
+  expect((await t.cli('GET', path + '?after=e-1')).status).toBe(400)
 })
 
 test('creates, reads and moves a ticket', async () => {
@@ -273,4 +290,29 @@ test('assigns by name or id, validates changes and shares comments with the boar
   expect(tickets[0]?.comments?.[0]?.body).toBe('Start')
   await t.ui('POST', '/api/v1/tickets/' + tickets[0]!.id + '/comments', { body: 'Review' })
   expect((await t.cli('GET', key)).body.ticket.comments?.map((x) => x.body)).toEqual(['Start', 'Review'])
+})
+
+test('with a window waiting, the command is published in the background and still removed at shutdown', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'krill-cli-srv-'))
+  const file = join(dataDir, 'cli.json')
+  const start = () =>
+    startPitterServer({
+      dataDir,
+      sessionToken: TOKEN,
+      port: 0,
+      externalPort: 0,
+      tailscale: null,
+      localProviders: [],
+      log: () => {},
+      firstPaint: Promise.resolve(),
+    })
+  const server = await start()
+  close = server.close
+  await vi.waitFor(() => expect(existsSync(file)).toBe(true), 10_000)
+  await server.close()
+  // Closing right away must not leave a file that is written afterwards.
+  close = (await start()).close
+  await close()
+  close = undefined
+  expect(existsSync(file)).toBe(false)
 })

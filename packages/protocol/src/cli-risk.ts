@@ -166,6 +166,7 @@ export const CLI_RISK = {
   'terminal wait': 'change',
   'ticket comment': 'change',
   'ticket create': 'change',
+  'ticket events': 'read',
   'ticket import': 'change',
   'ticket list': 'read',
   'ticket show': 'read',

@@ -9,7 +9,7 @@ const push = vi.fn()
 const refresh = vi.fn()
 const settings = vi.fn().mockResolvedValue(undefined)
 const timing = vi.fn(() => ({ start: vi.fn() }))
-let back, resume, root, code, focused, granted
+let back, resume, root, code, focused, granted, paired
 vi.mock('expo-router', () => ({
   router: { push },
   useIsFocused: () => focused,
@@ -58,7 +58,9 @@ vi.mock('react-native', () => ({
     },
   },
 }))
-vi.mock('../src/connection/provider', () => ({ useConnection: () => ({ session: { kind: 'unpaired' }, pair }) }))
+vi.mock('../src/connection/provider', () => ({
+  useConnection: () => ({ session: { kind: paired ? 'paired' : 'unpaired' }, pair }),
+}))
 vi.mock('../src/ui/theme', () => ({ Text: ({ children }) => <span>{children}</span>, useColors: () => ({}) }))
 vi.mock('../src/ui/field', () => ({
   Field: ({ label, value, onChangeText }) => (
@@ -72,8 +74,8 @@ vi.mock('../src/ui/parts', () => ({
       {label}
     </button>
   ),
-  Screen: ({ children, fill, footer }) => (
-    <main>
+  Screen: ({ children, fill, footer, back }) => (
+    <main data-back={back}>
       {children}
       {fill && <footer>{footer}</footer>}
     </main>
@@ -81,6 +83,7 @@ vi.mock('../src/ui/parts', () => ({
 }))
 
 beforeEach(async () => {
+  paired = false
   focused = true
   granted = false
   vi.stubGlobal('__DEV__', false)
@@ -183,4 +186,15 @@ test('the camera only runs while pairing has focus', async () => {
     await act(async () => root.render(<Connect />))
     expect(document.body.textContent.includes('Live camera')).toBe(focused)
   }
+})
+
+test('adding a computer omits the unpaired tour and keeps Back in both input modes', async () => {
+  const { default: Connect } = await import('../app/connect')
+  expect(document.body.textContent).toContain('Try a demo without a computer')
+  paired = true
+  await act(async () => root.render(<Connect />))
+  expect(document.body.textContent).not.toContain('Try a demo without a computer')
+  expect(document.querySelector('main').dataset.back).toBe('true')
+  await click('Type it instead')
+  expect(document.querySelector('main').dataset.back).toBe('true')
 })

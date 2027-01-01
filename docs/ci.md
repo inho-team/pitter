@@ -13,6 +13,7 @@ Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [develo
 | Other pull requests | `changes`, `secrets`, `check` and `smoke`. Rust changes also run `cargo-audit` and the engine steps in `check`. |
 | Pull request that changes the web UI or a package it renders from | `demo` in [qa.yml](../.github/workflows/qa.yml) on Linux, described in [automated screen checks](qa-engine.md) |
 | Monday, Wednesday and Friday at 15:41 UTC, or by hand | All `ci.yml` jobs above, plus `mac`, `video-engine` and `windows` |
+| Sunday at 16:17 UTC, or by hand | `monkey`, `network` and `perf` in [qa-stress.yml](../.github/workflows/qa-stress.yml) on Linux, described in [stress runs](qa-engine.md#stress-runs) |
 
 A new push to main cancels earlier push runs on main. Each PR also keeps only its latest run. Scheduled and manual runs are independent. Before publishing a [mobile update](../apps/mobile/UPDATES.md), wait for push CI to pass on the release commit. If that run was cancelled, choose a reviewed main commit with successful push CI. A scheduled or manual run cannot qualify a mobile update.
 

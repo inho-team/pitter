@@ -1,6 +1,6 @@
 import type { VideoJob } from '@pitter/protocol'
 import { absolutePath } from './engine-process.js'
-import { lstatSync, readFileSync, existsSync, statSync } from 'node:fs'
+import { lstatSync, readFileSync, existsSync, statSync } from '../diagnostics/sync-fs.js'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path'
 import { VideoError } from './video-error.js'
 import { outputPaths, defaultOutput } from './video-output.js'

@@ -213,7 +213,7 @@ export const common = {
   'floor.details': 'View job details',
   'floor.hide': 'Hide job details',
   'more.tickets': 'Work items and progress',
-  'more.settings': 'Connection, version, updates',
+  'more.settings': 'Notifications, display, app lock and connection',
   'more.knowledge': 'Collect sources and get cited answers',
   'more.connections': 'SSH servers and open terminals',
 } as const

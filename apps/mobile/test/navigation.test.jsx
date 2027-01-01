@@ -163,12 +163,13 @@ test('split lists retain local search on tab switches but are removed on revocat
 test.each([true, false])(
   'settings unpairs only after destructive confirmation, server reachable=%s',
   async (reachable) => {
+    route.params = { page: 'connection' }
     leave.mockResolvedValueOnce(reachable)
     await render(<Settings />)
     expect(content()).toContain('host.invalid')
     expect(content()).not.toContain('https://')
     expect(content()).toContain('Test phone')
-    expect(content()).toContain('1.2.3')
+    expect(content()).not.toContain('1.2.3')
     await click('settings.unpair')
     expect(leave).not.toHaveBeenCalled()
     const [title, help, actions] = alert.mock.calls[0]
@@ -183,17 +184,32 @@ test.each([true, false])(
       expect(alert).toHaveBeenLastCalledWith('settings.unpair', 'settings.unpairOffline', [{ text: 'settings.ok' }])
   },
 )
-test('settings routes to administration, bots and logs and hides details once unpaired', async () => {
+test('settings keeps phone controls and leaves operational editors off the phone', async () => {
+  await render(<Settings />)
+  for (const label of [
+    'bot.manage',
+    'logs.open',
+    'draft.title',
+    'projectHub.title',
+    'maintenance.open',
+    'settings.unpair',
+  ]) {
+    expect(findButton(label)).toBeUndefined()
+  }
+  for (const page of ['notifications', 'display', 'connection', 'about']) {
+    await click('settings.' + page)
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/settings', params: { page } })
+  }
+  route.params = { page: 'connection' }
   await render(<Settings />)
   await click('admin.open')
-  await click('bot.manage')
-  await click('logs.open')
-  expect(router.push.mock.calls).toEqual([['/admin'], ['/bots'], ['/logs']])
+  expect(router.push).toHaveBeenLastCalledWith('/admin')
   session = { kind: 'unpaired' }
   await render(<Settings />)
   expect(content()).toBe('')
 })
 test('manual update check prevents duplicate requests and handles no update', async () => {
+  route.params = { page: 'about' }
   const reply = pending()
   updates.checkForUpdateAsync.mockReturnValueOnce(reply.promise)
   await render(<Settings />)
@@ -206,6 +222,7 @@ test('manual update check prevents duplicate requests and handles no update', as
   expect(updates.fetchUpdateAsync).not.toHaveBeenCalled()
 })
 test('an update failure warns once and allows retry before showing pending status', async () => {
+  route.params = { page: 'about' }
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   updates.checkForUpdateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ isAvailable: true })
   await render(<Settings />)
@@ -249,6 +266,7 @@ test('foreground checks use the ten-minute boundary and clean up their native li
   expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce()
 })
 test('a build without OTA support never checks or offers a manual check', async () => {
+  route.params = { page: 'about' }
   updates.isEnabled = false
   updates.useUpdates.mockReturnValue({ isUpdatePending: true })
   await render(
@@ -277,10 +295,12 @@ test.each([
 })
 
 test('privacy is available before and after pairing, but the tour is only available before pairing', async () => {
+  route.params = { page: 'about' }
   await render(<Layout />)
   expect(routes()).toContain('privacy')
   expect(routes()).not.toContain('tour')
   await render(<Settings />)
+  expect(content()).toContain('1.2.3')
   await click('privacy.title')
   expect(router.push).toHaveBeenCalledWith('/privacy')
 })
@@ -298,7 +318,8 @@ test('the phone reads drafts on demand without posting an edit', async () => {
   Object.assign(locale, { lang: 'ko' })
   vi.stubGlobal('fetch', request)
   try {
-    await render(<Settings />)
+    const { TemplateCard } = await import('../src/ui/templates')
+    await render(<TemplateCard />)
     await click('draft.title')
     expect(request).not.toHaveBeenCalled()
     await click('draft.personal')

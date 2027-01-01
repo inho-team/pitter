@@ -9,7 +9,13 @@ import {
   type TreeRepo,
 } from '@pitter/protocol'
 import type { Context, Hono } from 'hono'
-import { createFunnel, createTailscale, FUNNEL_HTTPS_PORT, type TailscaleExec } from '../remote/tailscale.js'
+import {
+  createFunnel,
+  createTailscale,
+  FUNNEL_HTTPS_PORT,
+  OLD_FUNNEL_HTTPS_PORT,
+  type TailscaleExec,
+} from '../remote/tailscale.js'
 import { toApiError } from '../shared/http.js'
 import type { Store } from '../storage/store.js'
 import type { CliTasks } from '../tasks/cli-tasks.js'
@@ -42,6 +48,7 @@ export function assistantAccess(opts: Options, { store, tasks, tickets, hosts, e
     store,
     tailscale: createTailscale(exec, FUNNEL_HTTPS_PORT),
     funnel: createFunnel(exec),
+    oldFunnel: createFunnel(exec, OLD_FUNNEL_HTTPS_PORT),
     port: opts.assistantPort ?? 47804,
     retryMs: opts.assistantRetryMs ?? 30_000,
     app,

@@ -15,6 +15,11 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 pub(crate) enum Cmd {
+    /// Analyze the music in an episode
+    Audio {
+        #[command(subcommand)]
+        cmd: AudioCmd,
+    },
     #[command(flatten)]
     Direct(crate::directing::Request),
     /// Derive a vertical episode for an inclusive sentence range
@@ -144,6 +149,12 @@ pub(crate) enum DataCmd {
 
 #[derive(Subcommand)]
 pub(crate) enum NarrationCmd {
+    /// Index a WAV or plan transcript edits from a JSON request. Prints JSON and never rewrites audio.
+    Transcript {
+        media: PathBuf,
+        media_id: String,
+        request: PathBuf,
+    },
     /// Replace one sentence in a new copy of a split recording, preserving the original take.
     Patch {
         take: PathBuf,
@@ -177,5 +188,17 @@ pub(crate) enum NarrationCmd {
         /// Characters per second (without spaces and punctuation)
         #[arg(long, default_value_t = narration::DRAFT_CPS)]
         cps: f32,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum AudioCmd {
+    /// Detect a beat grid in a WAV file
+    Beats {
+        episode: PathBuf,
+        #[arg(long)]
+        wav: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
     },
 }

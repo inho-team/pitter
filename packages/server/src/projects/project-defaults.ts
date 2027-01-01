@@ -17,11 +17,15 @@ export class ProjectDefaultsStore {
   ) {}
 
   async read(target: ProjectScope) {
+    return (await this.load(target)).defaults
+  }
+
+  async load(target: ProjectScope) {
     const scope = ProjectScope.parse(target)
     const catalog = await this.hosts.worktrees(scope.hostId)
     const defaults = ProjectDefaults.parse(this.store.getSetting(key(scope), {}))
     this.validate(scope, defaults, catalog)
-    return defaults
+    return { defaults, catalog }
   }
 
   async replace(target: ProjectScope, input: ProjectDefaults) {

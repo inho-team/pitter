@@ -1,4 +1,5 @@
 mod args;
+mod beats;
 mod cmd;
 mod directing;
 
@@ -26,6 +27,9 @@ fn main() -> ExitCode {
     );
     let result = match cmd {
         Cmd::Direct(_) => unreachable!(),
+        Cmd::Audio {
+            cmd: args::AudioCmd::Beats { episode, wav, out },
+        } => beats::run(&episode, wav, &out).map_err(|e| Failure::Other(e.to_string())),
         Cmd::Shorts {
             episode,
             from,

@@ -48,6 +48,7 @@ test('remote IPC rejects unrelated windows, subframes, foreign origins, unfocuse
     refresh: vi.fn(),
     rollback: vi.fn(),
     stay: vi.fn(),
+    atStart: vi.fn(),
     confirm: vi.fn(),
   })
   const { event, read, act, check } = setup(updater)
@@ -96,4 +97,18 @@ test('Store has no release client, timers or installer and opens only a fixed St
   expect(fake.openExternal).toHaveBeenCalledExactlyOnceWith('ms-windows-store://downloadsandupdates')
   expect(vi.getTimerCount()).toBe(0)
   for (const call of [feed, fake.fromPartition, fake.relaunch, fake.quit]) expect(call).not.toHaveBeenCalled()
+})
+
+test('a Store page that will not open is reported', async () => {
+  vi.stubGlobal('process', Object.create(process, { windowsStore: { value: true } }))
+  const update = startUpdates(
+    false,
+    () => defaultDesktopOptions,
+    vi.fn(),
+    () => undefined,
+  )
+  const { event, act } = setup(update)
+  fake.openExternal.mockRejectedValueOnce(new Error('no Store'))
+  expect(await act(event, 'openStore', '')).toBe(false)
+  expect(fake.openExternal).toHaveBeenCalledExactlyOnceWith('ms-windows-store://downloadsandupdates')
 })

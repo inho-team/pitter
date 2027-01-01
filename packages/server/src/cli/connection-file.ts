@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // Create with a protected ACL before writing any bytes. Pass the connection over stdin.
@@ -16,9 +16,10 @@ const createPrivateFile = `
   try { [Console]::OpenStandardInput().CopyTo($file) } finally { $file.Dispose() }
 `
 
-export function createConnectionFile(path: string, input: string) {
+/** PowerShell takes a few hundred milliseconds to start, so the caller's thread is not blocked for it. */
+export async function createConnectionFile(path: string, input: string): Promise<void> {
   if (process.platform !== 'win32') {
-    writeFileSync(path, input, { mode: 0o600, flag: 'wx' })
+    await writeFile(path, input, { mode: 0o600, flag: 'wx' })
     return
   }
   const powershell = join(
@@ -28,11 +29,15 @@ export function createConnectionFile(path: string, input: string) {
     'v1.0',
     'powershell.exe',
   )
-  execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', createPrivateFile], {
-    env: { ...process.env, PITTER_CLI_PATH: path },
-    input,
-    timeout: 10000,
-    windowsHide: true,
-    stdio: 'pipe',
+  await new Promise<void>((done, fail) => {
+    const child = execFile(
+      powershell,
+      ['-NoProfile', '-NonInteractive', '-Command', createPrivateFile],
+      { env: { ...process.env, PITTER_CLI_PATH: path }, timeout: 10000, windowsHide: true },
+      (error) => (error ? fail(error) : done()),
+    )
+    // If it ends without reading, the result above tells why.
+    child.stdin?.on('error', () => {})
+    child.stdin?.end(input)
   })
 }

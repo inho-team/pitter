@@ -1,6 +1,6 @@
 import { windowsExecutable } from './windows-executable.js'
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import * as z from 'zod'
 
 /** The https port only for Pitter. Other serve entries (such as 443) are left alone. */
@@ -55,7 +55,11 @@ export function createTailscale(exec: TailscaleExec | null, httpsPort = TAILSCAL
         if (!dns)
           return { ok: false, reason: 'error', error: 'tailscale status has no DNSName (check that you are signed in)' }
         const stopped = STOPPED.includes(s.BackendState ?? '')
-        return { ok: true, url: `https://${dns}:${httpsPort}`, ...(stopped ? { stopped } : {}) }
+        return {
+          ok: true,
+          url: `https://${dns}${httpsPort === 443 ? '' : `:${httpsPort}`}`,
+          ...(stopped ? { stopped } : {}),
+        }
       } catch (e) {
         return { ok: false, reason: 'error', error: (e as Error).message }
       }
@@ -69,8 +73,10 @@ export function createTailscale(exec: TailscaleExec | null, httpsPort = TAILSCAL
   }
 }
 
-/** Funnel publishes only on 443, 8443 and 10000. The first two are often in use already. */
-export const FUNNEL_HTTPS_PORT = 10000
+/** Funnel publishes only on 443, 8443 and 10000. Pickle can reach nothing but 443. */
+export const FUNNEL_HTTPS_PORT = 443
+/** Where Pitter published up to 0.6.8. */
+export const OLD_FUNNEL_HTTPS_PORT = 10000
 
 const ServeConfig = z.object({
   TCP: z.record(z.string(), z.object({ HTTPS: z.boolean().optional() })).nullish(),
@@ -91,14 +97,14 @@ export type Funnel = {
 
 export const funnelTarget = (localPort: number) => `http://127.0.0.1:${localPort}`
 
-export function createFunnel(exec: TailscaleExec | null): Funnel {
+export function createFunnel(exec: TailscaleExec | null, port = FUNNEL_HTTPS_PORT): Funnel {
   const run = async (args: string[]) => {
     if (!exec) throw new Error('Could not find the tailscale CLI. Install the Tailscale app and sign in.')
     return exec(args)
   }
-  const mine = (key: string) => key.endsWith(`:${FUNNEL_HTTPS_PORT}`)
+  const mine = (key: string) => key.endsWith(`:${port}`)
   const holds = (c: ServeConfig) =>
-    c.TCP?.[FUNNEL_HTTPS_PORT] !== undefined || Object.keys({ ...c.Web, ...c.AllowFunnel }).some(mine)
+    c.TCP?.[port] !== undefined || Object.keys({ ...c.Web, ...c.AllowFunnel }).some(mine)
   return {
     entry: async () => {
       // `serve status` lists serve and funnel entries together. An answer in another shape is an error, never "free".
@@ -113,10 +119,10 @@ export function createFunnel(exec: TailscaleExec | null): Funnel {
       return { target, public: status.AllowFunnel?.[host!] === true }
     },
     open: async (localPort) => {
-      await run(['funnel', '--bg', `--https=${FUNNEL_HTTPS_PORT}`, funnelTarget(localPort)])
+      await run(['funnel', '--bg', `--https=${port}`, funnelTarget(localPort)])
     },
     close: async () => {
-      await run(['funnel', `--https=${FUNNEL_HTTPS_PORT}`, 'off'])
+      await run(['funnel', `--https=${port}`, 'off'])
     },
   }
 }

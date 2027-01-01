@@ -1,7 +1,7 @@
 // Knowledge service: joins the folder, reading, indexing and asking. When the folder location changes, all four are opened anew.
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { stat } from 'node:fs/promises'
 import { extname, isAbsolute, join, resolve } from 'node:path'
 import {
