@@ -2,12 +2,17 @@ import { QuarantinedDatabase } from '../src/storage/recovery.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { createServer as createHttpServer } from 'node:http'
+import { EventEmitter, once } from 'node:events'
+import { createServer as createHttpServer, get, type ClientRequest } from 'node:http'
 import { createServer, type AddressInfo, type Server as NetServer } from 'node:net'
-import { once } from 'node:events'
-import { expect, onTestFinished, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { ownProfile, retireAccess } from '../src/storage/upgrade-owner.js'
 import { openStore } from '../src/storage/store.js'
+
+vi.mock('node:http', async (original) => {
+  const http = await original<typeof import('node:http')>()
+  return { ...http, get: vi.fn(http.get) }
+})
 
 function directory() {
   const dir = mkdtempSync(join(tmpdir(), 'pitter-owner-'))
@@ -57,6 +62,19 @@ test.each([
   await recorded(dir, server)
   await expect(ownProfile(dir, true)).rejects.toThrow('Quit Pitter')
 })
+test.each(['EACCES', 'EMFILE', 'ETIMEDOUT', undefined])(
+  'keep waiting when the port cannot be checked (%s)',
+  async (code) => {
+    const dir = directory()
+    writeFileSync(join(dir, 'cli.json'), JSON.stringify({ url: 'http://127.0.0.1:47800', token: TOKEN }))
+    vi.mocked(get).mockImplementationOnce(() => {
+      const request = Object.assign(new EventEmitter(), { destroy: () => {} })
+      queueMicrotask(() => request.emit('error', Object.assign(new Error('failed'), { code })))
+      return request as unknown as ClientRequest
+    })
+    await expect(ownProfile(dir, true)).rejects.toThrow('Quit Pitter')
+  },
+)
 test.each([
   ['a Pitter with another profile', replies(401, 'application/json', '{"code":"unauthorized","message":"x"}')],
   ['a web server that answers every path', replies(200, 'text/html', '<!doctype html>')],

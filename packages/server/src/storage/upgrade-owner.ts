@@ -16,6 +16,8 @@ async function regular(file: string) {
 }
 
 const MAX_ANSWER = 1_000_000
+/** Nothing listens, the listener hung up, or it does not speak HTTP (the HPE_ codes of the parser). */
+const notPitter = /^(ECONNREFUSED|ECONNRESET|EPIPE|HPE_\w+)$/
 
 /** What a Pitter that accepts the token answers: its devices, or an error in the shape of its API. */
 const OwnerAnswer = z.union([
@@ -66,8 +68,8 @@ async function priorOwner(dir: string) {
         res.on('error', () => finish(true))
       },
     )
-    // Refused, reset, or an answer that is not HTTP: no Pitter is serving there.
-    request.on('error', () => finish(false))
+    // Any other error, such as EACCES or EMFILE, says nothing about who listens there.
+    request.on('error', (e: NodeJS.ErrnoException) => finish(!notPitter.test(e.code ?? '')))
   })
 }
 
