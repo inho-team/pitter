@@ -111,4 +111,7 @@ test('the flows and the test server use the same ports', () => {
   )
   expect(readFileSync(join(FLOWS, 'shared/pair.yaml'), 'utf8')).toContain(`http://127.0.0.1:${app}\n`)
   expect(readFileSync(join(FLOWS, 'shared/pairing-code.js'), 'utf8')).toContain(`http://127.0.0.1:${control}/code`)
+  expect(readFileSync(join(FLOWS, 'shared/admin-pin.js'), 'utf8')).toContain(`http://127.0.0.1:${control}/pin`)
+  const pin = /pin: '(\d+)'/.exec(server)?.[1]
+  expect(readFileSync(join(FLOWS, 'answer.yaml'), 'utf8')).toContain(`inputText: '${pin}'`)
 })
