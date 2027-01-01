@@ -20,6 +20,8 @@ export const CliDevice = z.object({
   createdAt: z.number(),
   lastUsedAt: z.number().nullable(),
   everywhere: z.boolean(),
+  /** Absent on older registrations, which have no separate chat grant. */
+  otherChats: z.boolean().optional(),
 })
 export type CliDevice = z.infer<typeof CliDevice>
 

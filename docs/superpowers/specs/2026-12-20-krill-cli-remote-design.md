@@ -41,22 +41,23 @@ On the Windows host, Korean output, piping JSON, exit codes, standard input and 
 
 A registered device is tied to itself at registration. The server decides which device it is from the token, so a command cannot fake its device.
 
-| Command | Default | When released in settings |
-| --- | --- | --- |
-| `host`, `worktree`, `session list`, `show`, `terminal list` | Every device | Every device |
-| All of `ticket` | Works | Works |
-| `session send`, `wait`, `read` | Every device | Every device |
-| `session start` | Own device | Every device |
-| `terminal create`, `read`, `send`, `close` | Own device | Every device |
-| `browser` | Does not work | Does not work |
+| Command | Default | Allow chats on other computers | Allow running on every device |
+| --- | --- | --- | --- |
+| `host`, `worktree`, `session list`, `show` metadata, `terminal list` | Every device | Every device | Every device |
+| All of `ticket` | Works | Works | Works |
+| `session send`, `wait`, `read`, last message in `show` | Own device | Every device | Every device |
+| `session start`, `stop`, `close` | Own device | Own device | Every device |
+| `terminal create`, `read`, `wait`, `send`, `close` | Own device | Own device | Every device |
+| `browser` | Does not work | Does not work | Does not work |
 
 - `terminal read` is limited because terminals on other devices may show secrets (implementation choice).
-- A registered CLI device can send to an existing chat, wait for the request and read the reply on its own device or another device. With the same session ID on two devices, specify the target with `--host`.
-- `session read` can return conversation history beyond the reply, even if the caller never sent a message. Turning off “Allow running on every device” still permits all three operations. Turning it on also permits `session start` on other devices.
-- [#707](https://github.com/inho-team/pitter/issues/707) tracks whether to narrow these defaults and how to preserve cross-device replies. The table describes current behavior pending that decision.
+- [#707](https://github.com/inho-team/pitter/issues/707#issuecomment-8274763327) limits registered callers to their own computer by default. Commands on the server computer retain access to all devices. Even without `--host`, `wait` only asks permitted computers.
+- The separate chat switch starts off, including for existing registrations. Existing full access still includes chat access. Only the server window can change these permissions.
+- With chat access, a registered CLI device can send to an existing chat, wait for the request and read the reply on its own device or another device. With the same session ID on two devices, specify the target with `--host`.
+- `session read` can return conversation history beyond the reply, even if the caller never sent a message.
 - An agent on the local Mac that receives a message may run commands as asked. The heading states the sending device and session, as now, so that the text does not look like it was written by the user.
 - The stage 3 limits (no typing into the user's terminals or agents' terminals) apply on released devices as well.
-- A refusal gives the reason and says "this can be released in krill settings". The skill has the agent tell the user instead of working around it.
+- A refusal explains the restriction and names the setting in Pitter. The skill has the agent tell the user instead of working around it.
 
 ## Connection
 
@@ -85,7 +86,7 @@ curl -fsS https://<local-mac>:47844/install.sh | sh -s -- <code>
 - If a file with the same name exists and krill did not make it, nothing is changed and it stops. Registration happens after this check.
 - When the app on the local Mac changes, the command says on standard error to run `krill update`. The command does not update itself (implementation choice).
 
-Settings shows the registration date, the last use, the **Allow running on every device** switch (off by default) and **Remove**. This can be changed only in the window on the local Mac.
+Settings shows the registration date, the last use, the **Allow chats on other computers** and **Allow running on every device** switches (both off by default) and **Remove**. This can be changed only in the window on the local Mac.
 
 ## What changes to be relative to the calling device
 
