@@ -18,7 +18,12 @@ const BASE = '/api/v1/hosts/:id/worktrees'
  * REST for worktrees. Shared by the Mac window and phones.
  * unlocked: whether the remote admin lock was opened. Asked on the external port when deleting a worktree that has something to lose.
  */
-export function mountWorktreeRoutes(app: Hono, worktrees: WorktreeService, unlocked?: (c: Context) => boolean): void {
+export function mountWorktreeRoutes(
+  app: Hono,
+  worktrees: WorktreeService,
+  unlocked?: (c: Context) => boolean,
+  canExecute?: (c: Context) => boolean,
+): void {
   const refuse = (c: Context, status: 400 | 403 | 404 | 409, code: ApiError['code'], message: string) =>
     c.json({ code, message } satisfies ApiError, status)
   const failed = (c: Context, e: unknown) => {
@@ -58,6 +63,7 @@ export function mountWorktreeRoutes(app: Hono, worktrees: WorktreeService, unloc
   app.post(BASE, async (c) => {
     if (unlocked && worktrees.isLocalProject?.(c.req.param('id')))
       return refuse(c, 403, 'forbidden', 'Create the branch on the computer that holds the project.')
+    if (canExecute && !canExecute(c)) return refuse(c, 403, 'locked', 'Unlock admin access and try again.')
     const body = CreateWorktree.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return refuse(c, 400, 'bad_request', 'A name and a base branch are required.')
     if (body.data.setup && body.data.setup !== 'skip' && unlocked && !unlocked(c))
@@ -107,6 +113,7 @@ export function mountWorktreeRoutes(app: Hono, worktrees: WorktreeService, unloc
   app.post(`${BASE}/remove`, async (c) => {
     if (unlocked && worktrees.isLocalProject?.(c.req.param('id')))
       return refuse(c, 403, 'forbidden', 'Remove the folder on the computer that holds the project.')
+    if (canExecute && !canExecute(c)) return refuse(c, 403, 'locked', 'Unlock admin access and try again.')
     const body = RemoveWorktree.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return refuse(c, 400, 'bad_request', 'The delete request is not in the right format.')
     if (body.data.force && unlocked && !unlocked(c))

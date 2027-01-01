@@ -1,6 +1,61 @@
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { fakeDaemon, session } from './fake-daemon.js'
 import { screen, startTestServer } from './helpers.js'
+import type { TreeRepo } from '@pitter/protocol'
+import { pair, start } from './external-fixture.js'
+import { phoneFetch } from './socket-ticket.js'
+
+test('a daemon terminal updates the desktop and a paired phone through the authenticated terminal list', async () => {
+  const daemon = await fakeDaemon()
+  onTestFinished(daemon.stop)
+  const t = await start('ok')
+  const { port } = await t.enable()
+  const external = `http://127.0.0.1:${port}`
+  const { cookie } = await pair(t, external)
+  const desktop = await screen(t.server.url)
+  const phone = await screen(external, cookie)
+  onTestFinished(() => {
+    desktop.ws.close()
+    phone.ws.close()
+  })
+  const base = session('s1', { cwd: 'C:\\project' })
+  const lastCwd = 'C:\\project\\src'
+  const raw = { pid: 2, name: 'node', argv: ['C:\\bin\\node', '--token=value'], cwd: lastCwd }
+  const foreground = { ...raw, argv: ['node', '…'] }
+  daemon.state.sessions = [{ ...base, foreground: raw, lastCwd }]
+  const linked = await t.local('/api/v1/hosts/daemon', {
+    method: 'POST',
+    body: JSON.stringify({ code: daemon.codeText(), name: 'Windows' }),
+  })
+  expect(linked.ok).toBe(true)
+  const { id: hostId } = (await linked.json()) as { id: string }
+  const ref = { hostId, terminalId: 'krill:s1' }
+  for (const client of [desktop, phone]) {
+    await vi.waitFor(() =>
+      expect(client.ofType('terminal.foreground')).toMatchObject([{ ...ref, foreground, lastCwd }]),
+    )
+  }
+
+  const path = `/api/v1/hosts/${hostId}/tree`
+  expect((await fetch(external + path)).status).toBe(401)
+  const list = await phoneFetch(external + path, { headers: { cookie } })
+  expect(list.ok).toBe(true)
+  const [repo] = (await list.json()) as TreeRepo[]
+  expect(repo?.worktrees[0]?.terminals).toMatchObject([{ id: ref.terminalId, foreground, lastCwd }])
+  const treeChanges = desktop.ofType('tree.changed').filter((m) => m.hostId === hostId).length
+
+  daemon.send({ type: 'sessions', sessions: [{ ...base, foreground: raw, lastCwd }] })
+  daemon.send({ type: 'sessions', sessions: [{ ...base, foreground: null, lastCwd }] })
+  for (const client of [desktop, phone]) {
+    await vi.waitFor(() =>
+      expect(client.ofType('terminal.foreground')).toMatchObject([
+        { ...ref, foreground, lastCwd },
+        { ...ref, foreground: null, lastCwd },
+      ]),
+    )
+  }
+  expect(desktop.ofType('tree.changed').filter((m) => m.hostId === hostId)).toHaveLength(treeChanges)
+})
 
 test('a desktop and a phone share the same Pitter terminal, and the size returns when the phone leaves', async () => {
   const daemon = await fakeDaemon()

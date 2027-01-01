@@ -1,4 +1,5 @@
-import { formatDateTime, type ApprovalPreview, type ApprovalRequest } from '@pitter/protocol'
+import type { UnlockGate } from '../admin/unlock.js'
+import { UNLOCK_HEADER, formatDateTime, type ApprovalPreview, type ApprovalRequest } from '@pitter/protocol'
 import { deviceFetch } from '../api/client/proof.js'
 import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import { sessionToken } from '../api/client.js'
@@ -6,18 +7,26 @@ import { usePitter, type PitterStore } from '../api/store.js'
 import { serverText, useI18n } from '../i18n/index.js'
 import './approval-inbox.css'
 
-export async function decideRequest(request: ApprovalRequest, decision: 'approve' | 'deny') {
+export async function decideRequest(request: ApprovalRequest, decision: 'approve' | 'deny', gate?: UnlockGate) {
   const token = sessionToken()
-  const headers = { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }
+  const grant = !token && decision === 'approve' ? gate?.token() : undefined
+  const headers = {
+    ...(grant ? { [UNLOCK_HEADER]: grant } : {}),
+    'content-type': 'application/json',
+    ...(token ? { authorization: 'Bearer ' + token } : {}),
+  }
   const path = '/api/v1/approvals/' + encodeURIComponent(request.id)
   const response = await deviceFetch(path, { headers, cache: 'no-store', redirect: 'error' })
   if (!response.ok) return false
   const preview: ApprovalPreview = await response.json()
   if (!preview.token || preview.id !== request.id || preview.digest !== request.digest) return false
   const body = JSON.stringify({ token: preview.token, digest: preview.digest, decision })
-  return (await deviceFetch(path + '/decision', { method: 'POST', headers, body, redirect: 'error' })).ok
+  const result = await deviceFetch(path + '/decision', { method: 'POST', headers, body, redirect: 'error' })
+  if (!token && result.status === 403 && decision === 'approve') await gate?.ask('unlock')
+  return result.ok
 }
 
+const GateContext = createContext<UnlockGate | undefined>(undefined)
 const InlineContext = createContext<((id: string) => () => void) | undefined>(undefined)
 
 export function InlineReview({ request, offline }: { request: ApprovalRequest; offline: boolean }) {
@@ -37,10 +46,12 @@ export function ApprovalInbox({ store, children }: { store: PitterStore; childre
       })
   }, [])
   return (
-    <InlineContext.Provider value={register}>
-      {children}
-      <FloatingReview store={store} inline={inline} />
-    </InlineContext.Provider>
+    <GateContext.Provider value={store.client.unlock.gate}>
+      <InlineContext.Provider value={register}>
+        {children}
+        <FloatingReview store={store} inline={inline} />
+      </InlineContext.Provider>
+    </GateContext.Provider>
   )
 }
 
@@ -69,12 +80,13 @@ function FloatingReview({ store, inline }: { store: PitterStore; inline: string[
 
 function Review({ request, offline, dismiss }: { request: ApprovalRequest; offline: boolean; dismiss?: () => void }) {
   const { t, lang } = useI18n()
+  const gate = useContext(GateContext)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const choose = async (decision: 'approve' | 'deny') => {
     if (offline || busy) return
     setBusy(true)
-    const ok = await decideRequest(request, decision).catch(() => false)
+    const ok = await decideRequest(request, decision, gate).catch(() => false)
     setFailed(!ok)
     setBusy(false)
   }

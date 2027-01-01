@@ -27,12 +27,13 @@ let resetChats: () => void
 let finishTasks: () => void
 let touched: string[]
 let call: (
-  by: 'local' | 'kept' | 'free',
+  by: 'local' | 'kept' | 'free' | 'chats',
   method: string,
   path: string,
   body?: object,
 ) => Promise<{ status: number; message?: string }>
 let ids: string[]
+let batch: (by: string) => Promise<unknown>
 
 beforeEach(async () => {
   touched = []
@@ -51,7 +52,10 @@ beforeEach(async () => {
       touched.push('end')
       devices[ids.indexOf(hostId)]!.agents.length = 0
     },
-    waitAutomation: async () => ({ status: 'done', sessionId: 's-mac' }),
+    waitAutomation: async ({ hostId }) => {
+      touched.push(hostId)
+      return { status: 'done', sessionId: 's-mac' }
+    },
   })
   const terminals = new CliTerminals(
     t.hosts,
@@ -100,6 +104,7 @@ beforeEach(async () => {
   const callers: Record<string, CliCaller> = {
     local: t.lookup.local(),
     kept: from(ids[1]!),
+    chats: { ...from(ids[1]!), otherChats: true },
     free: from(ids[1]!, true),
   }
   const messages = new CliMessages(t.hosts, t.lookup, () => undefined)
@@ -142,6 +147,20 @@ beforeEach(async () => {
     },
     (token) => (token === undefined ? undefined : callers[token]),
   )
+  batch = async (by) => {
+    const args = { session: 's-mac', host: 'mac' }
+    const response = await app.request('/batch', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${by}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ops: [
+          { cmd: 'session show', args },
+          { cmd: 'session read', args },
+        ],
+      }),
+    })
+    return response.json()
+  }
   call = async (by, method, path, body) => {
     const r = await app.request(path, {
       method,
@@ -162,20 +181,60 @@ const create = (n: string) =>
   ['POST', '/terminals', { requestId: ID, retry: false, worktreeId: `r1::/p/${n}` }] as const
 const keys = { text: 'ls', enter: true, interrupt: false }
 
+const OTHER_CHATS: [string, string, object?][] = [
+  ['POST', '/sessions/s-mac/messages', msg],
+  ['POST', '/sessions/s-mac/messages', { ...msg, host: 'mac' }],
+  ['GET', '/sessions/s-mac/entries?limit=5&host=device-0'],
+  ['GET', '/sessions/s-mac/entries?limit=5'],
+  ['GET', `/requests/${ID}/wait?timeoutMs=1000&host=mac`],
+]
+test.each(OTHER_CHATS)('remote chat access defaults to this computer: %s %s', async (method, path, body) => {
+  expect(await call('kept', method, path, body)).toMatchObject({
+    status: 403,
+    message: expect.stringContaining('Settings'),
+  })
+  expect(touched).toEqual([])
+})
+
+test('batch preserves chat permissions for history and message previews', async () => {
+  expect(await batch('kept')).toMatchObject({
+    results: [
+      { ok: true, data: { sessions: [{ lastMessage: null }] } },
+      { ok: false, error: { code: 'forbidden' } },
+    ],
+  })
+  expect(await batch('chats')).toMatchObject({
+    results: [{ ok: true, data: { sessions: [{ lastMessage: 'secret answer' }] } }, { ok: true }],
+  })
+})
+
+test('waiting without a host asks only the calling computer', async () => {
+  expect(await call('kept', 'GET', `/requests/${ID}/wait?timeoutMs=1000`)).toEqual({ status: 200 })
+  expect(touched).toEqual([ids[1]])
+})
+
+test.each(OTHER_CHATS)('granted chat access: %s %s', async (method, path, body) => {
+  for (const by of ['local', 'chats', 'free'] as const)
+    expect(await call(by, method, path, body)).toEqual({ status: 200 })
+})
+
+test('chat access does not allow starting chats or using terminals', async () => {
+  expect((await call('chats', ...start('mac'))).status).toBe(403)
+  expect((await call('chats', ...create('mac'))).status).toBe(403)
+  expect(touched).toEqual([])
+})
+
 const ANYWHERE: [string, string, object?][] = [
   ['GET', '/hosts'],
   ['GET', '/worktrees'],
   ['GET', '/sessions'],
   ['GET', '/sessions/s-mac'],
-  ['GET', '/sessions/s-mac/entries?limit=5'],
   ['GET', `/requests/${ID}/wait?timeoutMs=1000`],
-  ['GET', `/requests/${ID}/wait?timeoutMs=1000&host=mac`],
   ['GET', '/sessions/s-mini/entries?limit=5&host=mini'],
   ['GET', `/requests/${ID}/wait?timeoutMs=1000&host=mini`],
   ['POST', '/sessions/s-mini/messages', { ...msg, host: 'mini' }],
   ['GET', '/terminals'],
   ['GET', '/tasks?all=1'],
-  ['POST', '/sessions/s-mac/messages', msg],
   ['POST', '/tickets', { title: 'New ticket' }],
   ['GET', '/tickets'],
   ['PATCH', '/tickets/PIT-1', { status: 'done' }],

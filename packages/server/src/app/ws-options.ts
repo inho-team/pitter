@@ -35,6 +35,7 @@ export type WsOptions = {
   terminals: Terminals
   /** SSH terminals of saved servers. */
   connections?: SshTerminals
+  canExecute?: (id: string, token?: string) => boolean
   remote?: import('../remote/remote.js').RemoteAccess
   /** Transfers to and from saved servers. */
   transfers?: Transfers

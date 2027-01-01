@@ -104,6 +104,13 @@ function sequenceFields(t: CliTask): [string, string][] {
   if (t.gate) out.push([t.gate.question, t.gate.answer ?? t.gate.options.join(' / ')])
   return out
 }
+/** How the earlier tries of this work went. Nothing is printed while none of them failed. */
+function failedTries(t: CliTask): [string, string][] {
+  if (!t.failures) return []
+  const since = t.reopened ? ' since the user asked to try again' : ''
+  const stop = t.circuitBroken ? ' Pitter stopped here. Only the user can ask for another try.' : ''
+  return [['Failed tries', `${t.failures} in a row${since}.${stop}`]]
+}
 function detail(t: CliTask): string {
   const head = fields([
     ['Title', t.title],
@@ -116,6 +123,7 @@ function detail(t: CliTask): string {
     ['Session', `${t.sessionId}${t.chatClosed ? ' (chat closed)' : ''}`],
     ...(t.retryOf ? ([['Previous task', t.retryOf]] as [string, string][]) : []),
     ...(t.retriedBy ? ([['Handed out again as', t.retriedBy]] as [string, string][]) : []),
+    ...failedTries(t),
   ])
   if (!t.news) return head + resume(t)
   const { state, answer, cut, held } = t.news
@@ -360,7 +368,7 @@ async function close(argv: string[], io: Io): Promise<0> {
 async function retry(argv: string[], io: Io): Promise<0> {
   const { values, positionals } = args(
     argv,
-    { agent: text, model: text, effort: text, 'body-file': text, retry: text, json },
+    { agent: text, model: text, effort: text, 'body-file': text, reopen: flag, retry: text, json },
     1,
   )
   const path = taskPath(positionals[0]!, '/retry')
@@ -375,6 +383,7 @@ async function retry(argv: string[], io: Io): Promise<0> {
     ...(agent === undefined ? {} : { agent: agentId(agent) }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
+    ...(values.reopen ? { reopen: true } : {}),
     from: { ...(session ? { me: session } : {}), here: await here(io.cwd) },
   }
   const r = await reporting(io, values.json, () =>

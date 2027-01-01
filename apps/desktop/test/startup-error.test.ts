@@ -30,11 +30,20 @@ test('a newer database reports the unsupported version and quits without backing
   await start()
   expect(dialog.showErrorBox).toHaveBeenCalledWith(
     'Pitter를 시작할 수 없습니다.',
-    'Unsupported Pitter DB version. (999)',
+    '지원하지 않는 Pitter DB 버전입니다. (999)',
   )
   expect(dialog.showMessageBoxSync).not.toHaveBeenCalled()
   expect(app.quit).toHaveBeenCalledOnce()
   expect(readdirSync(dir)).toEqual(['pitter.db'])
+})
+
+test.each([
+  [true, '작업이 끝나면 이 컴퓨터에서 Pitter를 종료하고 다시 시도하세요.'],
+  [false, 'Quit Pitter on this computer after your tasks finish, then try again.'],
+])('the reason follows the app language (Korean: %s)', (ko, message) => {
+  const { app, dialog } = setup()
+  startupError(new Error('Quit Pitter on this computer after your tasks finish, then try again.'), ko, dialog, app)
+  expect(dialog.showErrorBox).toHaveBeenCalledWith(expect.any(String), message)
 })
 
 test.each([0, 1])('quarantine defaults to quit and requires explicit consent to start empty (%i)', async (choice) => {

@@ -1,7 +1,15 @@
 // 3D scenes (design: pitter-3d-tab). Scene code is never run on the server and is handled only as files.
 import { createHash, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 import {
   checkSceneFiles,

@@ -54,6 +54,8 @@ export const connections = {
   'machine.terminals': '이 창에 열린 터미널 {count}개',
   'machine.memory': '메모리 {used} / {total} · {percent}%',
   'machine.processes': 'Pitter와 에이전트 {memory} · CPU {cpu}%',
+  'machine.openChat': '대화 열기 · {title}',
+  'machine.openTerminal': '터미널 열기 · {title}',
   'machine.use': '{memory} · CPU {cpu}%',
   'machine.failed': '읽지 못했어요: {message}',
   'machine.loading': '읽는 중…',
@@ -275,9 +277,12 @@ Pitter가 먼저 알려 주지 않으니 내가 물어보면 작업을 확인해
   'cliDevice.copy': '복사',
   'cliDevice.copied': '복사됨',
   'cliDevice.expired': '설치 명령의 시간이 지났어요. 다시 만들어 주세요.',
+  'cliDevice.otherChats': '다른 컴퓨터의 채팅 허용',
+  'cliDevice.otherChatsConfirm':
+    '이 기기의 에이전트가 다른 컴퓨터의 기존 채팅에 메시지를 보내고 이전 대화까지 읽을 수 있어요. 허용할까요?',
   'cliDevice.everywhere': '모든 기기에서 실행 허용',
   'cliDevice.everywhereConfirm':
-    '이 기기의 에이전트가 서버 컴퓨터와 다른 기기에서도 에이전트를 시작하고, 터미널 명령을 실행하고, 허용한 앱을 조작할 수 있어요. 허용할까요?',
+    '이 기기의 에이전트가 서버 컴퓨터와 다른 기기에서도 채팅을 읽고 메시지를 보내고, 에이전트를 시작하고, 터미널 명령을 실행하고, 허용한 앱을 조작할 수 있어요. 허용할까요?',
   'cliDevice.everywhereYes': '허용',
   'cliDevice.revokeConfirm': '이 기기에서 pitter 명령을 더 쓰지 못하게 할까요? 설치한 파일은 그 기기에 남아요.',
   'cliDevice.revokeYes': '해제',

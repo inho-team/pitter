@@ -6,7 +6,16 @@ import { settings } from './settings.js'
 import { repositories } from './repositories.js'
 import { migrate, migrationVersion } from './migrations.js'
 import { transactions } from './transactions.js'
-import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, openSync, renameSync, rmSync } from 'node:fs'
+import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  renameSync,
+  rmSync,
+} from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import { backupDatabase, checkedDatabase, checkQuarantine } from './recovery.js'
 import type { Store } from './types.js'

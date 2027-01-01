@@ -173,6 +173,12 @@ export class AdminLock {
     return true
   }
 
+  restrict(id: string, restricted: boolean) {
+    if (!this.remote.restrict(id, restricted)) return false
+    this.lock(id)
+    return true
+  }
+
   lock(deviceId: string): void {
     for (const [k, u] of this.unlocked) if (u.deviceId === deviceId) this.unlocked.delete(k)
   }

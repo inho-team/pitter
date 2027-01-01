@@ -2,6 +2,8 @@ import { applyChannelAction, emptyChannels, type AgentItem, type ApprovalRequest
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { App } from '../src/App.js'
+import { alertThread, pendingRequests } from '../src/chrome/pending-requests.js'
+import { resolveNotification } from '../src/pwa/open-space.js'
 import { ApprovalInbox } from '../src/agent/ApprovalInbox.js'
 import { createPitterStore } from '../src/api/store.js'
 import { mockTeams } from '../src/api/mock/teams.js'
@@ -65,6 +67,20 @@ async function setup(workflow = false, direct = false) {
     act(() => fake.emit({ v: 1, type: 'agent.snapshot', ...ref, hostId, items, working: true }))
   return { store, fake, show, snapshot, ui, data }
 }
+
+test('an inbox click and a push find the waiting worker by host and session', async () => {
+  const { store, data, show, snapshot } = await setup()
+  expect(pendingRequests(data, [], []).threads.map((m) => m.id)).toEqual(['target', 'other'])
+  expect(alertThread(data, { ...ref, hostId: 'h2' })).toBeUndefined()
+  show('other')
+  act(() => {
+    resolveNotification(store, ref, data)?.()
+  })
+  snapshot([approval])
+  expect(screen.getByText('Publish report?')).toBeTruthy()
+  data.runs[1]!.workers![0]!.sessionId = ref.sessionId
+  expect(alertThread(data, ref)).toBeUndefined()
+})
 
 test('the visible thread shares its worker stream with the session tab and approves only a live revision', async () => {
   const { store, fake, show, snapshot } = await setup()

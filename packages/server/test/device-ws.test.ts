@@ -172,6 +172,11 @@ test('revoked phone device-ws closes', async () => {
     body: JSON.stringify({ code, name: 'iPhone' }),
   })
   const cookie = (pr.headers.get('set-cookie') ?? '').split(';')[0]!
+  const [registered] = (await (await t.local('/api/v1/devices')).json()) as { id: string }[]
+  const restriction = '/api/v1/admin-lock/devices/' + registered!.id + '/restriction'
+  const open = ext + '/api/v1/hosts/' + t.hostId + '/devices/' + enc('android:Pixel_9') + '/open'
+  expect((await phoneFetch(open, { method: 'POST', headers: { cookie } })).status).toBe(403)
+  expect((await t.local(restriction, { method: 'PUT', body: JSON.stringify({ restricted: false }) })).ok).toBe(true)
   // A session opened by a phone gets the phone size (1024) even without phone in the body.
   const r = await phoneFetch(`${ext}/api/v1/hosts/${t.hostId}/devices/${enc('android:Pixel_9')}/open`, {
     method: 'POST',
