@@ -39,8 +39,14 @@ export function missingGitTarget(e: unknown) {
   return e instanceof RpcFailure && e.method.startsWith('git.') && e.code === 'selector_not_found'
 }
 
+export class ExecutionLocked extends Error {
+  constructor() {
+    super('Unlock admin access and try again.')
+  }
+}
 /** Turns an error into an ApiError for the screen. Input values such as pairing codes are left out. */
 export function toApiError(e: unknown): { status: 400 | 403 | 404 | 502 | 500; body: ApiError } {
+  if (e instanceof ExecutionLocked) return { status: 403, body: { code: 'locked', message: e.message } }
   if (e instanceof ProjectAccessDenied) return { status: 403, body: { code: 'forbidden', message: e.message } }
   if (e instanceof HostNotFound) return { status: 404, body: { code: 'host_not_found', message: e.message } }
   if (e instanceof InvalidReply)

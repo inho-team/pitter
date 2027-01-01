@@ -83,6 +83,7 @@ export const collaboration = {
   'room.takes': '{name}{s} 받아요',
   'room.call': '팀이나 Bot 부르기',
   'room.skill': '스킬 고르기',
+  'room.tools': '메시지 도구',
   'room.grow': '입력칸 키우기',
   'room.shrink': '입력칸 줄이기',
   'room.me': '나',

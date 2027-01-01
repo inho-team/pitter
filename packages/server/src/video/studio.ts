@@ -1,6 +1,14 @@
 import { validateEpisode } from './project-path.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from '../diagnostics/sync-fs.js'
 import { tmpdir } from 'node:os'
 import { dirname, join, isAbsolute, basename } from 'node:path'
 import { StudioProject, StudioTimeline, type StudioEdit, type StudioRequest, type StudioResult } from '@pitter/protocol'

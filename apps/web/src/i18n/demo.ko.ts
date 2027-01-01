@@ -57,6 +57,9 @@ export const labels = {
   'First connection': '첫 연결',
   'Read the installation tips and register with a sample name.':
     '홈 화면에 추가하는 방법을 읽고 예시 이름으로 등록해 보세요.',
+  'Project settings': '프로젝트 설정',
+  'Choose a lead bot for one project, then switch to the other.':
+    '한 프로젝트에서 리드 봇을 선택하고 다른 프로젝트로 전환해 보세요.',
   'New chat': '새 대화',
   'Send your first message.': '첫 메시지를 보내 보세요.',
   'Empty bot list': '빈 봇 목록',

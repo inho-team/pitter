@@ -1,5 +1,5 @@
 // The side that calls the indexing worker thread. If the thread dies it is restarted once; if it dies again, the failure is reported.
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { Worker } from 'node:worker_threads'
 import type { KnowledgeSource } from '@pitter/protocol'
 import { KnowledgeError } from './errors.js'

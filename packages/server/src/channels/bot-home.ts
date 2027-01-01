@@ -1,4 +1,4 @@
-import { readSync } from 'node:fs'
+import { readSync } from '../diagnostics/sync-fs.js'
 import { memoryFile } from '../teams/maintenance.js'
 import { randomUUID } from 'node:crypto'
 import { lstat, readFile, realpath, mkdir, rename, rm, writeFile } from 'node:fs/promises'

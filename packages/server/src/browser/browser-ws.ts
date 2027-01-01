@@ -1,3 +1,4 @@
+import { phoneFrame, type CheckFrame } from '../shared/phone-frame.js'
 import { BrowserScreenInput, type BrowserScreenMessage } from '@pitter/protocol'
 import type { WebSocket } from 'ws'
 import type { BrowserScreens } from './browser-screen.js'
@@ -22,6 +23,7 @@ export function browserSocket(
   device?: string,
   /** A screen that can upload files the page asks for. */
   files = false,
+  check?: CheckFrame,
 ): void {
   const open = () => ws.readyState === ws.OPEN && !isRevoked()
   const gone = () => ws.close(BROWSER_WS_UNKNOWN_PAGE, 'unknown page')
@@ -44,7 +46,9 @@ export function browserSocket(
     if (binary || !open()) return
     let m: ReturnType<typeof BrowserScreenInput.safeParse>
     try {
-      m = BrowserScreenInput.safeParse(JSON.parse(String(raw)))
+      const { data, token } = phoneFrame(raw)
+      m = BrowserScreenInput.safeParse(data)
+      if (m.success && control(m.data) && check && !check(token)) return
     } catch {
       return
     }
@@ -52,4 +56,10 @@ export function browserSocket(
     if (m.success) screen.input(m.data)
   })
   ws.once('close', () => screen.close())
+}
+
+function control(m: BrowserScreenInput) {
+  if (m.type === 'answer') return m.value !== false
+  if (m.type === 'touch') return m.phase !== 'cancel'
+  return m.type !== 'size' && m.type !== 'arrived'
 }

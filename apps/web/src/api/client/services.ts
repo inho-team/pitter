@@ -1,5 +1,5 @@
 import { databaseClient } from '../database.js'
-import { reportClient, memoryCommand } from '@pitter/protocol'
+import { reportClient, manualWorkflow, memoryCommand } from '@pitter/protocol'
 import { deviceFetch } from './proof.js'
 import { MAIL_MS } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
@@ -68,7 +68,8 @@ export function services(
       skills: () => ctx.call('/api/v1/channels/skills'),
       list: (revision) => ctx.call('/api/v1/channels?revision=' + revision),
       act: (action) =>
-        (action.kind === 'post' && action.roomId.startsWith('dm:') && memoryCommand(action.text)
+        (manualWorkflow(action) ||
+          (action.kind === 'post' && action.roomId.startsWith('dm:') && memoryCommand(action.text))
           ? ctx.admin
           : ctx.call)('/api/v1/channels', { method: 'POST', body: JSON.stringify(action) }),
     },
@@ -126,10 +127,11 @@ export function services(
           setting === undefined ? {} : { method: 'PATCH', body: JSON.stringify({ setting }) },
           { quiet },
         ),
-      board: async (action) => {
+      board: async (action, quiet = false) => {
         if (action) await ctx.admin('/api/v1/task-board', { method: 'POST', body: JSON.stringify(action) })
-        return ctx.admin('/api/v1/task-board')
+        return ctx.admin('/api/v1/task-board', {}, { quiet })
       },
+      events: (id, after) => ctx.call(`/api/v1/tickets/${encodeURIComponent(id)}/events?after=${after}`),
       list: () => ctx.call('/api/v1/tickets'),
       create: (input) => ctx.call('/api/v1/tickets', { method: 'POST', body: JSON.stringify(input) }),
       patch: (id, p) =>
@@ -144,12 +146,12 @@ export function services(
     workflows: {
       dag: {
         plan: (id, brief) =>
-          ctx.call(`/api/v1/workflows/${encodeURIComponent(id)}/dag`, {
+          ctx.admin(`/api/v1/workflows/${encodeURIComponent(id)}/dag`, {
             method: 'POST',
             body: JSON.stringify({ brief }),
           }),
         act: (id, action) =>
-          ctx.call(`/api/v1/runs/${encodeURIComponent(id)}/dag`, { method: 'POST', body: JSON.stringify(action) }),
+          ctx.admin(`/api/v1/runs/${encodeURIComponent(id)}/dag`, { method: 'POST', body: JSON.stringify(action) }),
       },
       list: () => ctx.call('/api/v1/workflows'),
       remove: (id) => ctx.call('/api/v1/workflows/' + encodeURIComponent(id), { method: 'DELETE' }),
@@ -159,9 +161,9 @@ export function services(
         ctx.call(`/api/v1/workflows/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
       setOn: (id, on) =>
         ctx.call(`/api/v1/workflows/${encodeURIComponent(id)}/on`, { method: 'POST', body: JSON.stringify({ on }) }),
-      run: (id) => ctx.call(`/api/v1/workflows/${encodeURIComponent(id)}/run`, { method: 'POST' }),
+      run: (id) => ctx.admin(`/api/v1/workflows/${encodeURIComponent(id)}/run`, { method: 'POST' }),
       decide: (runId, option) =>
-        ctx.call(`/api/v1/runs/${encodeURIComponent(runId)}/decide`, {
+        ctx.admin(`/api/v1/runs/${encodeURIComponent(runId)}/decide`, {
           method: 'POST',
           body: JSON.stringify({ option }),
         }),

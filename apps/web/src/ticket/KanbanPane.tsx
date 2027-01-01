@@ -1,3 +1,4 @@
+import { TicketUnread } from '../ticket/TicketUnread.js'
 import {
   TICKET_STATUSES,
   sortTickets,
@@ -196,6 +197,7 @@ export function Card(p: {
       <span style={{ fontSize: p.big ? 14 : 13, lineHeight: 1.45, color: 'var(--text)' }}>{k.title}</span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
         <span className="mono">{ticketKey(k)}</span>
+        <TicketUnread ticket={k} />
         {p.tag}
         {note && (
           <span style={note === 'need' ? { color: 'var(--redtext)' } : undefined}>

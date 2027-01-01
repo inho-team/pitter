@@ -1,7 +1,7 @@
 import { profileEnvironment, profileHome, profileUnavailable, type ProfileRef } from '../hosts/local-profile-files.js'
 import { ResumeArgv, type ShellChoice, type TerminalCommand } from '@pitter/protocol'
 import { setTimeout as delay } from 'node:timers/promises'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 import { launchProfile, windowsShells, posixShells, PTY_DRIVER, SessionManager } from '@pitter/daemon'
 import type { DaemonStreamSink } from '../hosts/daemon-connection.js'
@@ -61,6 +61,7 @@ export class LocalTerminals {
       .then((manager) => {
         this.manager = manager
         manager.onChange(this.changed)
+        this.changed()
         return manager
       })
       .catch(() => {
@@ -170,8 +171,9 @@ export class LocalTerminals {
     return false
   }
 
-  async input(id: string, data: string, automatic?: 'reply' | 'note') {
+  async input(id: string, data: string, automatic?: 'reply' | 'note', check?: () => void) {
     const { manager } = await this.session(id)
+    check?.()
     manager.write(id, data, automatic)
   }
 
