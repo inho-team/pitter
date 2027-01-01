@@ -44,7 +44,16 @@ export const StudioRequest = z.discriminatedUnion('action', [
     .strict(),
   z.object({ action: z.literal('edit'), ...base, edit: StudioEdit }).strict(),
   z.object({ action: z.literal('review'), ...base, id: z.string(), accept: z.boolean() }).strict(),
-  z.object({ action: z.literal('undo'), ...base }).strict(),
+  z.object({ action: z.literal('undo'), ...base, lockId: z.string().uuid().optional() }).strict(),
+  z
+    .object({
+      action: z.literal('history'),
+      ...base,
+      operation: z.enum(['lock', 'release', 'checkpoint', 'restore', 'redo']),
+      lockId: z.string().uuid().optional(),
+      name: z.string().trim().min(1).max(80).optional(),
+    })
+    .strict(),
 ])
 export type StudioRequest = z.infer<typeof StudioRequest>
 const span = { start: z.number(), end: z.number() }
@@ -68,6 +77,7 @@ export const StudioProject = StudioTimeline.extend({
   revision: base.revision,
   seq: index,
   canUndo: z.boolean(),
+  canRedo: z.boolean().optional(),
   lines: z.array(StudioTimeline.shape.lines.element.extend({ narration: z.string() })),
   scenes: z.array(
     StudioTimeline.shape.scenes.element.extend({
@@ -96,6 +106,7 @@ export const StudioProject = StudioTimeline.extend({
 export type StudioProject = z.infer<typeof StudioProject>
 export const StudioResult = z.object({
   recent: z.array(episode).optional(),
+  lockId: z.string().uuid().optional(),
   project: StudioProject.optional(),
   image: z.string().optional(),
 })

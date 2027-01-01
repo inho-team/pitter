@@ -19,7 +19,7 @@ import {
   type Driver,
 } from './helpers.js'
 import { descendants, processes } from './processes.js'
-import { count, counter, flood, letItRun, numbers, whileAway } from './scenario.js'
+import { count, counter, flood, letItRun, numbers, shellReady, whileAway } from './scenario.js'
 
 type Detail = Record<string, unknown>
 type Gate = (dir: string) => Promise<{ pass: boolean; detail: Detail }>
@@ -96,6 +96,10 @@ const exited: Gate = async (dir) => {
 const busy: Gate = async (dir) => {
   let d = await start(dir)
   const s = await d.create({ cwd: dir })
+  await shellReady(
+    (text) => d.write(s.id, text),
+    () => d.text(s.id),
+  )
   await d.write(s.id, counter)
   const reaches = (n: number) => until(async () => (numbers(await d.text(s.id)).at(-1) ?? 0) > n)
   for (const at of [20, 80, 140]) {

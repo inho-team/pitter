@@ -96,6 +96,8 @@ impl MapScene {
             }
         }
 
+        let mut link_labels = Vec::new();
+        p.fronts.draw(pm, cam, t, &mut link_labels);
         for rt in &p.routes {
             if t < rt.from {
                 continue;
@@ -121,7 +123,6 @@ impl MapScene {
             }
         }
 
-        let mut link_labels: Vec<(&Layout, (f32, f32), f32)> = Vec::new();
         for l in &p.links {
             if t < l.at {
                 continue;

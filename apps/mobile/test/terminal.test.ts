@@ -193,6 +193,12 @@ test('the stored terminal page matches one built from the current code', async (
   expect(same, 'run pnpm --filter @pitter/mobile build:terminal and commit the result').toBe(true)
 }, 30_000)
 
+test('a link in the output cannot send the pane to an address', () => {
+  // The pane only loads about:blank, and xterm's own handler, which asks and then goes to
+  // whatever the address says, is replaced with one that goes nowhere.
+  expect(readFileSync(OUT, 'utf8')).toContain('linkHandler:{allowNonHttpProtocols:!1,activate:()=>{}}')
+})
+
 test('flushes batched output before applying a size control', () => {
   const t = setup()
   t.connect()

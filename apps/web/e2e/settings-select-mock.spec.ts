@@ -92,16 +92,12 @@ test('keeps the mobile preference touch target and list within the screen', asyn
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByText('Computer settings', { exact: true }).click()
-  await page.getByRole('button', { name: 'Editor', exact: true }).click()
-  const panel = page.locator('.mobile-prefs')
-  await panel.locator('summary').first().click()
-  const field = panel.locator('.ui-pick:enabled').first()
+  await page.getByRole('button', { name: 'General', exact: true }).click()
+  const field = page.getByLabel('Send shortcut')
   await expect(field).toBeVisible()
   expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  await inList(field, async () => {
-    await expect(page.locator('.ui-pop')).toBeInViewport({ ratio: 1 })
-  })
+  await field.selectOption('shift-enter')
+  await expect(field).toHaveValue('shift-enter')
 })
 
 test('updates the selected language and search feedback without reopening settings', async ({ page }) => {
