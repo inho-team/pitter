@@ -109,7 +109,7 @@ pub fn validate(v: &Value) -> Vec<String> {
             Err(e) => out.push(format!("camera[{i}]: {e}")),
             Ok(k) => {
                 out.extend(key_errors(i, &k));
-                if k.at.line.is_none() {
+                if k.at.is_absolute() {
                     let mut early = false;
                     for (g, tall) in [false, true].into_iter().enumerate() {
                         if k.applies(tall) {

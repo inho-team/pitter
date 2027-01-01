@@ -114,6 +114,14 @@
 .kr .status-pop .status-act[data-danger] {
   color: var(--redtext);
 }
+.kr .status-pop .resource-task {
+  display: block;
+  max-width: 100%;
+  margin: 3px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .kr .status-confirm {
   margin: 4px 0 8px;
   padding: 8px 10px;

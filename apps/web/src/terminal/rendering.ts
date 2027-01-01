@@ -26,6 +26,7 @@ function joinOperators(text: string): [number, number][] {
 
 export function createRendering(term: Terminal, el: HTMLElement, answered: () => boolean, initialImages: boolean) {
   let images: IDisposable[] = []
+  let stored: ImageAddon | undefined
   let joiner: number | undefined
   let webgl: IDisposable | undefined
   let requested: PitterSettings['terminalGpuAcceleration'] | undefined
@@ -49,9 +50,11 @@ export function createRendering(term: Terminal, el: HTMLElement, answered: () =>
         term.parser.registerCsiHandler({ prefix: '?', final: 'S' }, answered),
         addon,
       ]
+      stored = addon
     } else {
       for (const handle of images) handle.dispose()
       images = []
+      stored = undefined
     }
   }
   setImages(initialImages)
@@ -81,6 +84,8 @@ export function createRendering(term: Terminal, el: HTMLElement, answered: () =>
     }
   }
   return {
+    /** Whether pictures drawn by programs are still on the screen or in the scrollback. */
+    hasImages: () => !!stored?.storageUsage,
     update(
       ligatures: PitterSettings['terminalLigatures'],
       font: string,

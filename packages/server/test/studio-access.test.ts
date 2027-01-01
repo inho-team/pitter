@@ -43,6 +43,7 @@ test('native tickets are single use, studio only and revoked with the phone', as
   for (const path of ['frame', 'model', 'jobs', 'jobs/id/cancel', 'unity']) expect(await post(path)).toBe(401)
   expect(await post('studio', 'preview')).toBe(200)
   expect(await post('studio', 'edit')).toBe(401)
+  expect(await post('studio', 'history')).toBe(401)
   remote.revoke(device.id)
   expect(await read('video/jobs')).toBe(401)
 })

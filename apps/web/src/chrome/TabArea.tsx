@@ -5,6 +5,7 @@ import { dragDivider } from '../terminal/divider-drag.js'
 import { locate, replaceNode, type Box, type Divider, type DropEdge } from '../terminal/pane-layout.js'
 import { roomOfDrag, setDraggedTab, useDraggedTab } from './tab-drag.js'
 import { dropZone, isShown, splitGroup, joinGroup, type TabGroups } from './tab-groups.js'
+import { useParkedTabs } from './use-parked-tabs.js'
 import './tab-area.css'
 
 /** Which corners of the window the tab row touches. Only that row gets the window button space and the drawer button. */
@@ -46,6 +47,9 @@ export function TabArea(p: {
   useEffect(() => () => stop.current?.(), [])
   const { panes, dividers } = locate(groups.layout)
   const split = panes.size > 1 && !covered
+  const isVisible = (tab: Tab) => !covered && isShown(groups, activeTabId, tab.id)
+  const isBehind = (tab: Tab) => !covered && float?.behind === tab.id && !isVisible(tab)
+  const parked = useParkedTabs(store, tabs, (tab) => isVisible(tab) || isBehind(tab))
   const boxOf = (group: string | undefined) => (split && panes.get(group ?? '')) || WHOLE
 
   // The position changes even if the size does not. Makes separately drawn things such as web pages measure their new place.
@@ -89,8 +93,8 @@ export function TabArea(p: {
       <div className="tab-area-rest">{p.children}</div>
       {tabs.map((tab) => {
         const group = groups.of[tab.id]
-        const visible = !covered && isShown(groups, activeTabId, tab.id)
-        const behind = !covered && float?.behind === tab.id && !visible
+        const visible = isVisible(tab)
+        const behind = isBehind(tab)
         const focus = () => split && visible && group && store.focusGroup(group)
         return (
           <div
@@ -105,7 +109,9 @@ export function TabArea(p: {
             onFocusCapture={focus}
           >
             {float?.id === tab.id && float.header}
-            <Recovery area={tab.kind}>{() => p.renderPanel(tab, visible, visible && tab.id === activeTabId)}</Recovery>
+            <Recovery area={tab.kind}>
+              {() => !parked.has(tab.id) && p.renderPanel(tab, visible, visible && tab.id === activeTabId)}
+            </Recovery>
           </div>
         )
       })}

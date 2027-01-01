@@ -7,6 +7,17 @@ use vengine_render::Failure;
 /// Runs the narration subcommand cmd and prints the result for the command line.
 pub(crate) fn narration_cmd(cmd: NarrationCmd) -> std::result::Result<(), Failure> {
     match cmd {
+        NarrationCmd::Transcript {
+            media,
+            media_id,
+            request,
+        } => {
+            let data = serde_json::from_slice(&std::fs::read(request).map_err(Error::from)?)
+                .map_err(Error::from)?;
+            let reply = vengine_narration::transcript::execute(&media, &media_id, data)?;
+            println!("{reply}");
+            Ok(())
+        }
         NarrationCmd::Patch {
             take,
             episode,

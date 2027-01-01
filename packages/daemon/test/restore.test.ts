@@ -15,7 +15,7 @@ import {
   win,
   type Driver,
 } from './helpers.js'
-import { count, counter, flood, letItRun, numbers, whileAway } from './scenario.js'
+import { count, counter, flood, letItRun, numbers, screenStart, shellReady, whileAway } from './scenario.js'
 
 type OnFinished = (fn: () => Promise<void>) => void
 
@@ -40,6 +40,12 @@ const expectConsecutive = (list: number[]) => expect(list).toEqual(list.map((_, 
 
 /** There is no telling when PowerShell sends the title, so it may differ from creation time. */
 const anyTitle = expect.any(String)
+
+const ready = (d: Driver, id: string) =>
+  shellReady(
+    (text) => d.write(id, text),
+    () => d.text(id),
+  )
 
 async function works(d: Driver, id: string) {
   await d.write(id, printLine('back', '-42'))
@@ -105,6 +111,7 @@ test('a shell that ended while the daemon was gone gives its last output and exi
 
 test('output produced while reattaching is neither lost nor duplicated', async ({ onTestFinished }) => {
   const { start, a, s } = await setup(onTestFinished)
+  await ready(a, s.id)
   await a.write(s.id, counter)
   let d = a
   for (const at of [20, 80, 140]) {
@@ -114,8 +121,9 @@ test('output produced while reattaching is neither lost nor duplicated', async (
     d = await start()
   }
   await waitFor(async () => expect(numbers(await d.text(s.id)).at(-1)).toBeGreaterThan(200))
-  const seen = numbers(await d.text(s.id))
-  expect(seen[0]).toBe(1)
+  const text = await d.text(s.id)
+  const seen = numbers(text)
+  expect(seen[0], screenStart(text)).toBe(1)
   expectConsecutive(seen)
   expect((await d.list())[0]!.gap).toBe(false)
 })
@@ -273,22 +281,22 @@ test("the mark that an ended session's checkpoint is corrupt remains at the next
 
 test('restores scrollback and more than 512 KiB of offline output without a gap', async ({ onTestFinished }) => {
   const { dir, start, a, s } = await setup(onTestFinished)
-  await works(a, s.id)
+  await ready(a, s.id)
   const before = await a.text(s.id)
   await a.write(s.id, whileAway(flood(80000)))
   await a.kill()
   await letItRun(dir)
   const b = await start()
   const text = await b.text(s.id)
-  expect(before).toContain('back-42')
+  expect(before).toContain('ready-42')
   // ConPTY can repaint lines with cursor moves. Only Unix PTYs expose the exact line stream.
   if (!win) {
     const raw = SessionLog.open(join(dir, 'sessions', s.id))
       .tail(1024 * 1024)
       .toString()
-    expect(count(raw, 'back-42')).toBe(1)
+    expect(count(raw, 'ready-42')).toBe(1)
     const all = numbers(raw.replaceAll('\r', ''))
-    expect(all.length).toBe(80000)
+    expect(all.length, screenStart(raw)).toBe(80000)
     expectConsecutive(all)
   }
   expect(numbers(text).at(-1)).toBe(80000)
