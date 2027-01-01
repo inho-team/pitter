@@ -4368,6 +4368,9 @@
       "chatClosed": { "type": "boolean" },
       "retryOf": { "type": "string" },
       "retriedBy": { "type": "string" },
+      "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "circuitBroken": { "type": "boolean" },
+      "reopened": { "type": "boolean" },
       "createdAt": { "type": "number" },
       "updatedAt": { "type": "number" },
       "news": {
@@ -4432,6 +4435,7 @@
       "agent": { "type": "string", "minLength": 1 },
       "model": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\P{Cc}*$" },
       "effort": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^\\P{Cc}*$" },
+      "reopen": { "type": "boolean" },
       "from": {
         "type": "object",
         "properties": {
@@ -4561,6 +4565,9 @@
           "chatClosed": { "type": "boolean" },
           "retryOf": { "type": "string" },
           "retriedBy": { "type": "string" },
+          "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "circuitBroken": { "type": "boolean" },
+          "reopened": { "type": "boolean" },
           "createdAt": { "type": "number" },
           "updatedAt": { "type": "number" },
           "news": {
@@ -4758,6 +4765,9 @@
           "chatClosed": { "type": "boolean" },
           "retryOf": { "type": "string" },
           "retriedBy": { "type": "string" },
+          "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "circuitBroken": { "type": "boolean" },
+          "reopened": { "type": "boolean" },
           "createdAt": { "type": "number" },
           "updatedAt": { "type": "number" },
           "news": {
@@ -4890,6 +4900,9 @@
           "chatClosed": { "type": "boolean" },
           "retryOf": { "type": "string" },
           "retriedBy": { "type": "string" },
+          "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "circuitBroken": { "type": "boolean" },
+          "reopened": { "type": "boolean" },
           "createdAt": { "type": "number" },
           "updatedAt": { "type": "number" },
           "news": {
