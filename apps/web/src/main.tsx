@@ -5,7 +5,7 @@ import { Recovery, log, rootOptions } from './errors/recovery.js'
 import './bridge.js'
 import { MaintenanceCards } from './agent/MaintenanceCards.js'
 import { CheckAlerts } from './git/CheckAlerts.js'
-import { alertTarget, alertText, type WhoAmI } from '@pitter/protocol'
+import { SKIN_COLORS, storedSkin, alertTarget, alertText, type WhoAmI } from '@pitter/protocol'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { DesktopApp } from './App.js'
@@ -85,7 +85,17 @@ const ready = (client: PitterClient, who: WhoAmI): Boot => ({
 async function boot(paired?: WhoAmI): Promise<Boot> {
   if (demoFrame && !paired) {
     if (params.get('scenario') === 'offline' && !reconnected) return { kind: 'offline' }
-    if (params.get('scenario') === 'onboarding') return { kind: 'pair' }
+    if (params.get('scenario') === 'onboarding') {
+      // Registration is shown before SettingsProvider mounts. The static demo has no saved look.
+      const skin = storedSkin(params.get('skin'))
+      const light = params.get('theme') === 'light'
+      document.documentElement.dataset.skin = skin
+      document.documentElement.classList.toggle('light', light)
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', SKIN_COLORS[skin][light ? 'light' : 'dark'].canvas)
+      return { kind: 'pair' }
+    }
   }
   if (paired && !mock) return ready(createHttpClient(), paired)
   if (mock) {

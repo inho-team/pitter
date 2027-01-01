@@ -3,7 +3,7 @@ import { windowsExecutable } from './windows-executable.js'
 // The token is passed only in the TUNNEL_TOKEN environment variable so it does not show in the process list (Cloudflare docs).
 // The connection state comes from /ready on the --metrics server (200 only while there is an active connection).
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from '../diagnostics/sync-fs.js'
 import { createServer } from 'node:net'
 
 export type CloudflaredState = 'off' | 'missing' | 'starting' | 'ok' | 'error'

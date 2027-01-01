@@ -26,6 +26,12 @@ pub const EPISODE: &[Field] = &[
         false,
         "New episodes set lead_in to 0, and shorts set outro to 0 as well. When omitted, the old defaults of 0.6 and 2.2 seconds are used. gap (seconds) is added only when add_gap is true",
     ),
+    f(
+        "beat_grid",
+        "{bpm, offset?}",
+        false,
+        "60 to 180 BPM. Offset is the first beat in seconds. Use b1, b2+0.25 or {time, snap: 'beat'} in time fields.",
+    ),
     f("lines", "array", true, "Sentences (`vengine schema line`)"),
     f(
         "scenes",
@@ -35,9 +41,9 @@ pub const EPISODE: &[Field] = &[
     ),
     f(
         "audio",
-        "{bgm?, sfx[], narration_gain_db?}",
+        "{bgm?, ambience[], sfx[], narration_gain_db?}",
         false,
-        "bgm {file, from, to, gain_db?, duck_db?, rights}, sfx [{file, at, gain_db?, rights}], narration_gain_db maps line IDs to -60 through +12 dB",
+        "bgm and ambience entries {file, from, to, gain_db?, duck_db?, attack_s?, release_s?, fade_in_s?, fade_out_s?, crossfade_s?, author?, source?, rights}, sfx [{file, at, gain_db?, author?, source?, rights}], narration_gain_db maps line IDs to -60 through +12 dB",
     ),
     f(
         "audio_dir",
@@ -273,7 +279,7 @@ mod tests {
     #[test]
     fn episode_and_line_tables_match_model() {
         let ep: vengine_core::Episode = serde_json::from_value(json!({
-            "channel": "c", "format": {"aspect": "16:9", "fps": 30}, "timing": {},
+            "channel": "c", "format": {"aspect": "16:9", "fps": 30}, "timing": {}, "beat_grid":{"bpm":120},
             "lines": [{"id": "n01", "narration": "가", "caption": [["가", "w"]], "question": "main", "beat": "hook"}],
             "scenes": [], "audio": {"sfx": []}, "audio_dir": "a", "base_dir": "b", "overlays": [{}],
         }))

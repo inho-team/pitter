@@ -1,5 +1,5 @@
 import type { ProjectValues } from '@pitter/protocol'
-import { lstatSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from '../diagnostics/sync-fs.js'
 import { dirname, isAbsolute, join, parse, relative, sep } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type { Store } from '../storage/store.js'

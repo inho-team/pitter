@@ -1,3 +1,4 @@
+import { unlock } from '../state/admin'
 import { TicketSocket } from '@pitter/app-core/ticket-socket'
 import { call, RequestFailed, type Credentials } from './api'
 
@@ -10,5 +11,6 @@ export function ticketSocket(c: Credentials, path: string) {
       return (data as { ticket: string }).ticket
     },
     (e) => e instanceof RequestFailed && e.reason === 'revoked',
+    path === 'ws' ? undefined : () => unlock.token(),
   )
 }

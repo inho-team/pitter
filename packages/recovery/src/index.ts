@@ -4,6 +4,10 @@ const areas = [
   'root',
   'panel',
   'screen',
+  // Frames around the panels: bars, rails, stage shells and banners.
+  'chrome',
+  // Dialogs and overlays that open over the app.
+  'dialog',
   'left',
   'right',
   'agent',

@@ -52,6 +52,7 @@ export const common = {
   'storeError.wrongTerminal': 'The terminal does not match.',
   'errors.root': 'Could not display this screen.',
   'errors.panel': 'Could not display this panel.',
+  'errors.dialog': 'Could not open this window. Try opening it again.',
   'errors.reload': 'Reload',
   'errors.retry': 'Retry this panel',
   'report.start': 'Report a bug',

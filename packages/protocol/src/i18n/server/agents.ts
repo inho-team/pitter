@@ -348,6 +348,10 @@ export const agents: Row[] = [
   ],
   ['Check the files to upload.', '올릴 파일을 확인한다.'],
   ['The version could not be found.', '판을 찾을 수 없어요.'],
+  ['Choose a phone permission.', '폰에 부여할 권한을 선택하세요.'],
+  ['This phone is no longer registered.', '이 폰은 등록이 해제됐어요.'],
+  ['Unlock admin access and try again.', '관리자 잠금을 풀고 다시 시도하세요.'],
+  ['Unlock admin access, then review the request again.', '관리자 잠금을 풀고 요청을 다시 확인하세요.'],
   ['The remote admin lock must be opened.', '원격 관리 잠금을 풀어야 한다.'],
   ['Check the tool input.', '도구 입력을 확인해 주세요.'],
   // channels/channel-chat.ts

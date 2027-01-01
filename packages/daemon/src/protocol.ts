@@ -2,6 +2,7 @@ import {
   CLI_TERMINAL_READ_MAX,
   ResumeArgv,
   TerminalCommand,
+  terminalForegroundFields,
   AgentState,
   WindowsShell,
   PosixProfile,
@@ -23,6 +24,8 @@ export function buildOf(data: Uint8Array): number | undefined {
 export const CLOSE = { revoked: 4401, restarting: 1012 } as const
 
 export const Session = z.object({
+  ...terminalForegroundFields,
+  agentInputGuard: z.boolean().optional(),
   id: z.string(),
   pid: z.number(),
   cwd: z.string(),

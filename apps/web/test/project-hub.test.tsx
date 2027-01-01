@@ -3,6 +3,8 @@ import type { ProjectPreferences } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 import { I18nProvider } from '../src/i18n/index.js'
 import { Projects } from '../src/settings/Projects.js'
+import { createMockClient } from '../src/api/mock.js'
+import { RemoteProjects } from '../src/settings/ProjectDefaultsPanel.js'
 import { fakeClient } from './fake-client.js'
 
 function project(id: string, displayName: string, order: number): ProjectPreferences {
@@ -65,4 +67,42 @@ test('does not offer edits when the selected computer has no projects', async ()
   expect(await screen.findByText('There are no available projects.')).toBeTruthy()
   expect(screen.queryByLabelText('Display name')).toBeNull()
   expect(save).not.toHaveBeenCalled()
+})
+
+test('switches two sample projects without copying their saved defaults', async () => {
+  const { settings } = createMockClient()
+  render(
+    <I18nProvider lang="en">
+      <RemoteProjects id="mac" client={settings} />
+    </I18nProvider>,
+  )
+  const model = await screen.findByLabelText('Model')
+  fireEvent.change(model, { target: { value: 'sample' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save defaults' }))
+  await screen.findByText('Project defaults saved.')
+  fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
+  expect((await screen.findByLabelText<HTMLInputElement>('Model')).value).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Demo' }))
+  expect(await screen.findByDisplayValue('sample')).toBeTruthy()
+  expect((await settings.projectSettings('other', 'demo')).defaults).toEqual({})
+})
+
+test('adds a project from an empty list and confirms removal before refreshing', async () => {
+  const { settings } = createMockClient()
+  for (const project of await settings.projects('mac')) await settings.removeProject('mac', project.id)
+  render(
+    <I18nProvider lang="en">
+      <RemoteProjects id="mac" client={settings} />
+    </I18nProvider>,
+  )
+  fireEvent.change(await screen.findByLabelText('Folder path on this computer'), { target: { value: '/projects/Art' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add project' }))
+  await screen.findByRole('button', { name: 'Art' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove project' }))
+  expect((await settings.projects('mac')).length).toBe(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove project' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove project' }))
+  await screen.findByText(/No projects yet/)
+  expect(await settings.projects('mac')).toEqual([])
 })

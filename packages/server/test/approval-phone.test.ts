@@ -6,12 +6,12 @@ import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ApprovalPreview } from '@pitter/protocol'
+import { UNLOCK_HEADER, type Unlocked, type ApprovalPreview } from '@pitter/protocol'
 import { expect, test, vi, onTestFinished } from 'vitest'
 import { pair, start } from './external-fixture.js'
 import { screen } from './helpers.js'
 
-const scenarios = ['approve', 'move', 'edit', 'cancel', 'unreadable scenes']
+const scenarios = ['approve', 'move', 'edit', 'cancel', 'unreadable scenes', 'deny']
 test.each(scenarios)('assistant plan, private push, paired decision and completion: %s', async (scenario) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'pitter-approval-'))
   onTestFinished(() => rmSync(dataDir, { force: true, recursive: true }))
@@ -70,9 +70,10 @@ test.each(scenarios)('assistant plan, private push, paired decision and completi
   })
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
+  let grant: string | undefined
   const phone = (path: string, body?: object) =>
     phoneFetch(ext + '/api/v1/' + path, {
-      headers: { cookie, 'content-type': 'application/json' },
+      headers: { cookie, ...(grant ? { [UNLOCK_HEADER]: grant } : {}), 'content-type': 'application/json' },
       ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
     })
   expect((await phone('push/app', { platform: 'ios', token: 'ab'.repeat(32), lang: 'en' })).ok).toBe(true)
@@ -131,6 +132,16 @@ test.each(scenarios)('assistant plan, private push, paired decision and completi
     const { token, digest, impact } = (await (await phone(path)).json()) as ApprovalPreview
     expect(impact).toContain('git merge')
     const decision = { token, digest, decision: 'approve' }
+    expect((await phone(path + '/decision', decision)).status).toBe(403)
+    expect(responses).toEqual([])
+    if (scenario === 'deny') {
+      expect((await phone(path + '/decision', { ...decision, decision: 'deny' })).ok).toBe(true)
+      await vi.waitFor(() => expect(responses).toEqual(['no']))
+      return
+    }
+    await t.local('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin: '482913' }) })
+    grant = ((await (await phone('unlock/pin', { pin: '482913' })).json()) as Unlocked).token
+    expect(await (await phone(path)).json()).toMatchObject({ state: 'pending', digest })
     if (scenario === 'cancel') {
       client.send({ type: 'agent.attach', hostId, sessionId, reqId: 'open' })
       await vi.waitFor(() => expect(client.ofType('agent.snapshot').at(-1)?.sessionId).toBe(sessionId))

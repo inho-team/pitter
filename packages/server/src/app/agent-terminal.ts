@@ -2,7 +2,7 @@ import type { ClientMessage } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import { explain, type EngineRouter } from '../hosts/engine-router.js'
 import type { WsOptions } from './ws-options.js'
-export type AgentWsOptions = Pick<WsOptions, 'leases' | 'teams' | 'watcher' | 'agents' | 'files'> & {
+export type AgentWsOptions = Pick<WsOptions, 'canExecute' | 'leases' | 'teams' | 'watcher' | 'agents' | 'files'> & {
   terminals?: import('../agents/local-terminal-access.js').AgentTerminals
   homes?: Pick<import('../channels/bot-home.js').BotHomes, 'open'>
   hosts: { localProjects(hostId: string): unknown; router?: Pick<EngineRouter, 'pick' | 'check' | 'recordStart'> }

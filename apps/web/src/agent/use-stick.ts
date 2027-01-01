@@ -3,6 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 // Auto-scroll resumes only at the very bottom, and the button stays hidden when scrolled up by just a line or two.
 const FOLLOW_PX = 4
 const JUMP_PX = 48
+/** An upward scroll this soon after any input can be the user's, or a jump they asked for. */
+const INPUT_MS = 1000
+/** How late the scroll event for a content change can arrive on a busy device. */
+const CHANGE_MS = 500
+const INPUTS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
 const distance = (el: HTMLElement) => Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)
 
 export type Stick = {
@@ -65,6 +70,8 @@ export function useStick(
   const stuck = useRef(true)
   const lastTop = useRef(0)
   const lastHeight = useRef(0)
+  const lastChange = useRef(-Infinity)
+  const lastInput = useRef(-Infinity)
   const anchor = useRef<{ el: Element; offset: number }>(undefined)
 
   const settle = useCallback(() => {
@@ -73,6 +80,7 @@ export function useStick(
     lastHeight.current = view.clientHeight
     view.scrollTop = view.scrollHeight
     lastTop.current = view.scrollTop
+    lastChange.current = -Infinity
   }, [scrollerRef])
 
   /** If the line being read moved more than the scroll did, moves back by the difference and remembers the first line now visible. */
@@ -102,6 +110,14 @@ export function useStick(
     // When a menu turns into an editor, the browser reduces scrollTop in the intermediate layout.
     // This event arrives before ResizeObserver and must not stop following the bottom.
     if (stuck.current && lastHeight.current && lastHeight.current !== view.clientHeight) {
+      settle()
+      return
+    }
+    // Content that gets shorter also pulls scrollTop up, and can be taller again by the time this event arrives.
+    // A formatted answer replacing its source text does this when the hint above wide code follows it.
+    // The height can end up unchanged, so ResizeObserver may never report it.
+    const now = performance.now()
+    if (stuck.current && now - lastChange.current < CHANGE_MS && now - lastInput.current > INPUT_MS) {
       settle()
       return
     }
@@ -155,6 +171,19 @@ export function useStick(
     if (scrollerRef.current) observer.observe(scrollerRef.current)
     return () => observer.disconnect()
   }, [scrollerRef, contentRef, settle, keep, mounted])
+
+  useEffect(() => {
+    if (!mounted || !contentRef.current) return
+    const note = () => void (lastInput.current = performance.now())
+    // The whole page counts because the composer can also jump to a message.
+    for (const name of INPUTS) window.addEventListener(name, note, { capture: true, passive: true })
+    const observer = new MutationObserver(() => void (lastChange.current = performance.now()))
+    observer.observe(contentRef.current, { subtree: true, childList: true, characterData: true, attributes: true })
+    return () => {
+      for (const name of INPUTS) window.removeEventListener(name, note, { capture: true })
+      observer.disconnect()
+    }
+  }, [contentRef, mounted])
 
   return useMemo(
     () => ({ showJump, onScroll, settle, follow, revealMarker, restore }),

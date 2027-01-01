@@ -68,6 +68,41 @@ test('native navigation remains available while retrying the screen', async () =
   }
 })
 
+test('quiet chrome keeps its slot and retries without taking over the screen', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  const root = createRoot(container, { onCaughtError: () => {} })
+  let broken = true
+  function Banner() {
+    if (broken) throw Error('test')
+    return <span>banner</span>
+  }
+  try {
+    await act(() =>
+      root.render(
+        <>
+          <input />
+          <NativeRecovery quiet>
+            <Banner />
+          </NativeRecovery>
+        </>,
+      ),
+    )
+    const nav = container.querySelector('input')
+    expect(container.textContent).toContain('errors.panel')
+    expect(container.textContent).not.toContain('Pitter')
+    expect(container.textContent).not.toContain('errors.view')
+    broken = false
+    const retry = [...container.querySelectorAll('button')].find((b) => b.textContent === 'errors.retry')
+    await act(() => retry.click())
+    expect(container.textContent).toBe('banner')
+    expect(container.querySelector('input')).toBe(nav)
+  } finally {
+    await act(() => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})
+
 test('root fallback can review and confirm without navigation or a connection provider', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const fetch = vi.fn()

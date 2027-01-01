@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
   closeSync,
-  constants,
   fstatSync,
   fsyncSync,
   lstatSync,
@@ -11,7 +11,7 @@ import {
   renameSync,
   unlinkSync,
   writeFileSync,
-} from 'node:fs'
+} from '../diagnostics/sync-fs.js'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { parse as toml } from 'smol-toml'

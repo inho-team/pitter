@@ -217,6 +217,15 @@ jobs:
           VITEST_MAX_WORKERS: '2'
           npm_config_workspace_concurrency: '2'
           PITTER_COVERAGE: '1'
+
+      - name: Keep the evidence of the window checks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-window-macos
+          path: apps/desktop/test-results/qa-bundle
+          if-no-files-found: warn
+
       - run: node scripts/check-independent-artifacts.mjs apps/desktop/out apps/web/dist
       - run: node scripts/coverage.mjs --report-only
 
@@ -306,6 +315,18 @@ jobs:
       - name: Windows 로컬 서버와 CLI 시험
         working-directory: apps/desktop
         run: pnpm exec vitest run test/main-smoke.test.ts -t 'app starts server|a second launch|bundled pitter command|local window saves|local menu saves'
+
+      - name: Check the desktop window
+        working-directory: apps/desktop
+        run: pnpm exec vitest run test/window-checks.test.ts
+
+      - name: Keep the evidence of the window checks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-window-windows
+          path: apps/desktop/test-results/qa-bundle
+          if-no-files-found: warn
 
       - name: 원격 모드 시험
         working-directory: apps/desktop

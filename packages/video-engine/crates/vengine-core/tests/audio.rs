@@ -112,9 +112,13 @@ fn gain_db_scales_bgm() {
 }
 
 fn write_wav(path: &Path, samples: &[f32]) {
+    write_at_rate(path, samples, 48000)
+}
+
+fn write_at_rate(path: &Path, samples: &[f32], rate: u32) {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: 48000,
+        sample_rate: rate,
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
@@ -211,6 +215,80 @@ fn relative_files_resolve_against_episode_dir_with_stats() {
     assert_eq!(mix.len(), narr.len());
     assert_eq!((stats.bgm_count, stats.sfx_count), (1, 1));
     assert!(stats.peak > 0.0 && stats.peak <= 1.0);
+}
+
+#[test]
+fn loop_blends_tail_into_head_and_releases_after_voice() {
+    use vengine_audio::LoopSettings;
+    let settings = LoopSettings {
+        fade_in_s: 0.,
+        fade_out_s: 0.,
+        crossfade_s: 2. / SR as f32,
+        attack_s: 0.,
+        release_s: 0.01,
+    };
+    let mut mixer = Mixer::new(0.2);
+    mixer.add_loop(&[0., 0., 0.1, 0.1, 0.2, 0.2], 0.0..0.2, 0., 0., settings);
+    let mix = mixer.mix();
+    assert_eq!(&mix[..9], &[0., 0., 0.1, 0.1, 0.2, 0.1, 0.1, 0.1, 0.2]);
+    mixer.add_narration(&vec![0.3; SR / 20]);
+    let env = mixer.envelope(-12., settings);
+    assert!((db(env[0]) + 12.).abs() < 0.01);
+    assert!((db(env[SR / 20 + 239]) + 6.).abs() < 0.01);
+    assert_eq!(env[SR / 20 + 500], 1.);
+}
+
+#[test]
+fn four_roles_resample_and_encode() {
+    let (dir, ep, tl, narr) = setup(
+        r#"{
+ "bgm":{"file":"bed.wav","from":"n01.start","to":"n01.end","duck_db":-12,"attack_s":0.01,"release_s":0.02,"fade_in_s":0,"fade_out_s":0,"rights":"CC0","author":"A","source":"https://example.org/a"},
+ "ambience":[{"file":"room.wav","from":"n01.start","to":"n01.end","crossfade_s":0.01,"fade_in_s":0,"fade_out_s":0,"rights":"CC BY 4.0","author":"B"}],
+ "sfx":[{"file":"hit.wav","at":"n01.start+0.2","rights":"CC0"},{"file":"hit.wav","at":"n01.start+0.6","rights":"CC0"}]}"#,
+    );
+    let path = |file: &str| dir.path().join(file);
+    write_at_rate(&path("bed.wav"), &vec![0.2; 11025], 44100);
+    write_at_rate(&path("room.wav"), &vec![0.05; 2400], 24000);
+    write_wav(&path("hit.wav"), &vec![0.2; 480]);
+    let (mix, stats) = build_mix(&ep, &tl, &narr, dir.path(), &Theme::default()).unwrap();
+    assert_eq!(mix.len(), narr.len());
+    assert_eq!(stats.ambience_count, 1);
+    let at = (tl.lines[0].start * SR as f32).round() as usize;
+    let residual = |i: usize| mix[at + i] - narr[at + i];
+    assert!((residual(100) - 0.2).abs() < 0.02);
+    assert!((residual(9500) - 0.1).abs() < 0.002);
+    assert!((residual(9610) - 0.2).abs() < 0.002);
+    assert!((residual(30100) - 0.1).abs() < 0.002);
+    assert_eq!(stats.credits.len(), 3);
+    assert!(
+        stats
+            .credits
+            .iter()
+            .any(|line| line.contains("CC BY 4.0") && line.contains("B"))
+    );
+    assert!(
+        stats
+            .credits
+            .iter()
+            .any(|line| line.contains("https://example.org/a"))
+    );
+    let wav = path("mix.wav");
+    write_wav(&wav, &mix);
+    assert!(vengine_encode::measure_mix(&wav).unwrap().is_some());
+    let movie = path("out.mp4");
+    stats.write_credits(&movie).unwrap();
+    let text = std::fs::read_to_string(path("out.audio-credits.txt")).unwrap();
+    assert_eq!(text.lines().count(), 3);
+    assert_eq!(text.matches("hit.wav").count(), 1);
+    assert!(!text.contains(dir.path().to_str().unwrap()));
+    let mut encoder = vengine_encode::Encoder::start(&movie, (64, 64), 10, &wav).unwrap();
+    for _ in 0..(tl.total * 10.).ceil() as usize {
+        encoder.push(&[0; 64 * 64 * 4]).unwrap();
+    }
+    encoder.finish().unwrap();
+    let decoded = vengine_audio::decode_audio(&movie).unwrap();
+    assert!(decoded.len().abs_diff(mix.len()) < SR / 5);
+    assert!(decoded.iter().any(|v| v.abs() > 0.01));
 }
 
 #[test]

@@ -95,6 +95,8 @@ export const CliTaskRetry = z
       .optional(),
     model: oneLine(200).optional(),
     effort: oneLine(100).optional(),
+    /** Starts the count of failed tries again after three in a row failed. Only the user may ask for this. */
+    reopen: z.boolean().optional(),
     from: CliSender,
   })
   .strict()
@@ -135,6 +137,12 @@ export const CliTask = z.object({
   /** The tasks before and after a reassignment. */
   retryOf: z.string().optional(),
   retriedBy: z.string().optional(),
+  /** Tries of this work that failed in a row, counted up to and including this task. Absent when none did. */
+  failures: z.int().nonnegative().optional(),
+  /** Three tries failed in a row, so it is not handed out again until the user asks. */
+  circuitBroken: z.boolean().optional(),
+  /** The user asked for this try after three failed, so the count starts again here. */
+  reopened: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
   /** The latest news. held: not delivered to the assigning chat yet. */

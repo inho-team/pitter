@@ -1,6 +1,6 @@
 import { PROGRAM_STATUS_REPLY } from '@pitter/protocol'
 import { ticketUrl } from './socket-ticket.js'
-import { pair, start, terminalDevice } from './external-fixture.js'
+import { pair, setPhoneRestriction, start, terminalDevice } from './external-fixture.js'
 import type { ServerMessage } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
@@ -46,6 +46,7 @@ test('a paired phone can request only the selected project root when opening a t
   const worktreeId = 'krill:' + cwd
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
+  await setPhoneRestriction(t, false)
   const phone = await pairedScreen(ext, cookie)
   const open = { type: 'terminal.open', hostId, worktreeId } as const
   for (const [reqId, path] of [

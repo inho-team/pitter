@@ -1,4 +1,5 @@
-import type { BrowserSpaceView } from '@pitter/protocol'
+import { applyChannelAction, emptyChannels, type BrowserSpaceView } from '@pitter/protocol'
+import { mockTeams } from '../src/api/mock/teams.js'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
@@ -48,6 +49,56 @@ async function rig(snapshot?: import('@pitter/protocol').WorkflowsSnapshot) {
 }
 const fromAlert = (id: string) =>
   act(() => void sw.dispatchEvent(new MessageEvent('message', { data: { type: 'open-space', space: id } })))
+
+test('a cold worker notification opens the matching mobile thread after channels arrive', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()] })
+  const data = emptyChannels()
+  fake.teams.members = mockTeams().members
+  for (const host of ['h1', 'h2']) {
+    applyChannelAction(
+      data,
+      { kind: 'post', id: host, roomId: 'dm:m1', text: 'Request on ' + host },
+      fake.teams.members,
+    )
+    const job = data.runs.at(-1)!
+    job.state = 'waiting'
+    job.workers = [
+      {
+        hostId: host,
+        id: host,
+        worktreeId: null,
+        agent: 'claude',
+        sessionId: 'same',
+        state: 'question',
+        asks: true,
+        title: 'Review',
+      },
+    ]
+  }
+  fake.client.channels.list = async () => data
+  history.replaceState(null, '', '/?sessionHost=h1&session=same')
+  render(
+    <I18nProvider lang="en">
+      <MobileApp
+        store={createPitterStore(fake.client)}
+        who={undefined}
+        lang="en"
+        onLang={vi.fn()}
+        renderTab={() => null}
+      />
+    </I18nProvider>,
+  )
+  await screen.findByText('Request on h1')
+  expect(screen.queryByText('Request on h2')).toBeNull()
+  act(
+    () =>
+      void sw.dispatchEvent(
+        new MessageEvent('message', { data: { type: 'open-session', session: { hostId: 'h2', sessionId: 'same' } } }),
+      ),
+  )
+  await screen.findByText('Request on h2')
+  expect(screen.queryByText('Request on h1')).toBeNull()
+})
 
 test('opens the space after the list arrives and removes space from the address', async () => {
   history.replaceState(null, '', '/?mock=1&space=sp_b')
