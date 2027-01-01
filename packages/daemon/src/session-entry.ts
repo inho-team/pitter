@@ -7,7 +7,8 @@ import type { StartupDa1 } from './host/startup-da1.js'
 import { writeFile, type SessionLog, type Checkpoint, type WriteFile } from './session-log.js'
 import type { SavedSession, SessionInfo } from './session-types.js'
 import type { TitleStatus } from './title-status.js'
-import { metaOf, type Meta } from './restore.js'
+import { keepDamaged, metaOf, type Meta } from './restore.js'
+import { takeSnapshot } from './session-backups.js'
 import { sessionInfo } from './resume.js'
 import type { HostClient, HostSession } from './host/client.js'
 import { shellEnv, type Shell } from './shells.js'
@@ -71,10 +72,14 @@ export function adopt(entries: ReadonlyMap<string, Entry>, shell: HostSession): 
   return { id, ...details, alive: true, gap: true }
 }
 
+/** Throws if a file that cannot be read is in the way, so the autosave and the shutdown both leave it alone. */
 export function saveSession(dir: string, saved: SavedSession, write: WriteFile = writeFile): void {
   const path = join(dir, 'session.json')
-  write(`${path}.tmp`, JSON.stringify(saved), 'w')
+  const json = JSON.stringify(saved)
+  keepDamaged(dir, saved.id, write)
+  write(`${path}.tmp`, json, 'w')
   renameSync(`${path}.tmp`, path)
+  takeSnapshot(dir, json, write)
 }
 
 export function checkSize(cols: number, rows: number): void {
