@@ -64,6 +64,11 @@
   white-space: nowrap;
   overflow: hidden;
 }
+.tab-foreground {
+  color: var(--muted);
+  font-size: 0.9em;
+  max-width: 50%;
+}
 .kr .tab-close,
 .kr .tab-action {
   display: flex;

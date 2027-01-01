@@ -3,11 +3,13 @@ import type {
   BrowserSpaceView,
   HostSummary,
   ServerMessage,
+  TerminalForegroundEvent,
   TeamsSnapshot,
   Ticket,
   TreeRepo,
   WorkflowsSnapshot,
 } from '@pitter/protocol'
+import { applyTerminalForeground } from '@pitter/app-core/terminal-foreground'
 
 /** One computer's repositories and worktrees. With error, they could not be read. */
 export type HostTree = { repos: TreeRepo[]; error?: true }
@@ -113,4 +115,12 @@ export function applyTree(l: Lists, hostId: string, repos: TreeRepo[] | undefine
   // If it cannot be read, keep the last list and only mark the error.
   const tree: HostTree = repos ? { repos } : { repos: l.trees[hostId]?.repos ?? [], error: true }
   return { ...l, trees: { ...l.trees, [hostId]: tree } }
+}
+
+export function applyForeground(l: Lists, event: TerminalForegroundEvent): Lists {
+  const tree = l.trees[event.hostId]
+  if (!tree) return l
+  const repos = applyTerminalForeground(tree.repos, event)
+  if (repos === tree.repos) return l
+  return { ...l, trees: { ...l.trees, [event.hostId]: { ...tree, repos } } }
 }

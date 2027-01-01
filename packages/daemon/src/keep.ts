@@ -73,6 +73,9 @@ type Operations = {
 export function recoverEntry(saved: SavedSession, entry: Entry, until: number, ops: Operations) {
   const next = entry.saved
   delete next.status
+  delete next.agentInputGuard
+  if (next.foreground) next.foreground = null
+  delete next.reportedCwd
   delete entry.agent
   ops.update()
   const recovery = new Recovery(
@@ -92,7 +95,9 @@ export function recoverEntry(saved: SavedSession, entry: Entry, until: number, o
       try {
         ops.save()
         if (boundary) {
+          delete next.agentResetAt
           entry.log?.beginShell(boundary, next.cols, next.rows)
+          entry.screen.clearDirectory()
           const text = entry.screen.write(boundary).toString()
           notify(entry, (sink) => sink.data(text))
           if (process.platform === 'win32') entry.startupDa1 = new StartupDa1()
