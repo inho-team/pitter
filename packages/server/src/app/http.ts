@@ -1,3 +1,5 @@
+import { phoneAction } from './phone-actions.js'
+import { ExecutionLocked } from '../shared/http.js'
 import { mountProjectHub } from './project-hub.js'
 import { refinePrompt } from '../channels/refine-prompt.js'
 import { mountCheckpoints } from '../git/checkpoint-hosts.js'
@@ -95,6 +97,8 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   app.use('/api/*', async (c, next) => {
     if (!(await opts.auth(c)))
       return c.json({ code: 'unauthorized', message: 'Authentication is required.' } satisfies ApiError, 401)
+    if (opts.canExecute && (await phoneAction(c)) && !opts.canExecute(c))
+      return c.json({ code: 'locked', message: new ExecutionLocked().message }, 403)
     await next()
   })
   app.get('/api/v1/hosts', (c) => c.json(hosts.summaries()))

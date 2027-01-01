@@ -42,6 +42,59 @@ test('a newly paired phone needs an unlock for manual runs', async () => {
   expect((await post('runs/example/cancel')).status).not.toBe(403)
 })
 
+test('restricted phones can read but must unlock before editing or sending', async () => {
+  const { post, unlock, cookie, ext } = await lockedPhone()
+  const paths = [
+    'workflows/ensure',
+    'workflows/example/on',
+    'hosts/example/files/write',
+    'tickets/example/start',
+    'channels/draft',
+    'hosts/example/agent-message',
+    'hosts/example/git/discard',
+    'hosts/example/files/rename',
+    'computer/resume',
+  ]
+  const message = { kind: 'post', roomId: 'r', id: crypto.randomUUID(), text: 'hello' }
+  expect((await post('channels', message)).status).toBe(403)
+  for (const path of paths) expect((await post(path)).status, path).toBe(403)
+  expect((await phoneFetch(ext + '/api/v1/channels', { headers: { cookie } })).ok).toBe(true)
+  expect((await post('hosts/example/files/search')).status).not.toBe(403)
+  for (const item of [{ memberId: 'm' }, { workflowId: 'w' }])
+    expect((await post('schedule', { item })).status).toBe(403)
+  const checkpoints = 'hosts/example/git/checkpoints'
+  expect((await post(checkpoints, { action: 'preview' })).status).not.toBe(403)
+  expect((await post(checkpoints, { action: 'restore' })).status).toBe(403)
+  expect((await post('computer/asks/missing/answer', { allow: false })).status).not.toBe(403)
+  await unlock()
+  for (const path of paths) expect((await post(path)).status, path).not.toBe(403)
+})
+
+test('chat, queue and resume require the sending phone’s current grant on the same socket', async () => {
+  const { ext, cookie, unlock } = await lockedPhone()
+  const s = await screen(ext, cookie)
+  onTestFinished(() => s.ws.close())
+  const chat = { type: 'agent.send' as const, hostId: 'host', sessionId: 'session', text: 'hello', reqId: 'send' }
+  s.send(chat)
+  s.send({ type: 'agent.queue', hostId: 'host', sessionId: 'session', reqId: 'queue', action: { op: 'resume' } })
+  s.send({ type: 'terminal.resume', hostId: 'host', terminalId: 'term', reqId: 'resume', action: 'start' })
+  s.send({
+    type: 'terminal.chat',
+    hostId: 'host',
+    terminalId: 'term',
+    reqId: 'chat',
+    action: { kind: 'send', text: 'hello', binding: { sessionId: 's', incarnation: 'i' } },
+  })
+  await vi.waitFor(() => expect(s.ofType('error').filter((e) => e.code === 'locked')).toHaveLength(4))
+  const { token } = await unlock()
+  s.ws.send(JSON.stringify({ ...chat, v: 1, reqId: 'unlocked', unlockToken: token }))
+  await vi.waitFor(() =>
+    expect(s.ofType('error').find((e) => e.reqId === 'unlocked')).toMatchObject({
+      code: expect.not.stringMatching(/locked/),
+    }),
+  )
+})
+
 test('only the computer can allow ordinary input without unlocking', async () => {
   const t = await lockedPhone()
   const { server, ext, cookie } = t

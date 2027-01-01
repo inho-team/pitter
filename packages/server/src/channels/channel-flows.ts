@@ -298,6 +298,7 @@ export class ChannelFlows {
         this.pump()
         return
       }
+      if (canExecute && !canExecute()) throw new ExecutionLocked()
       r.direct = true
       r.state = 'queued'
       delete r.choices

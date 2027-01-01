@@ -1,7 +1,7 @@
 import type { Context, Hono } from 'hono'
 import * as z from 'zod'
 import { ExecutionLocked } from '../shared/http.js'
-import { manualWorkflow, ChannelAction, ChannelError, WorkflowInput, memoryCommand } from '@pitter/protocol'
+import { ChannelAction, ChannelError, WorkflowInput, memoryCommand } from '@pitter/protocol'
 import type { ChannelService } from './channels.js'
 import { skills } from './bot-skills.js'
 
@@ -46,8 +46,8 @@ export function mountChannels(
         !unlocked(c)
       )
         return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
-      if (canExecute && manualWorkflow(input)) {
-        if (!canExecute(c)) throw new ExecutionLocked()
+      if (canExecute && (input.kind === 'post' || input.kind === 'choose')) {
+        if ((input.kind === 'post' || input.workflowId) && !canExecute(c)) throw new ExecutionLocked()
         await service.act(input, undefined, () => canExecute(c))
       } else await service.act(input)
       return c.json(service.snapshot())

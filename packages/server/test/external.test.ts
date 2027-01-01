@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { LOCAL_PREFERENCES } from '@pitter/protocol'
 import { HostsService } from '../src/hosts/hosts-service.js'
 import { expect, test, vi, onTestFinished } from 'vitest'
-import { connect, pair, pushed, start, terminalDevice } from './external-fixture.js'
+import { connect, pair, pushed, setPhoneRestriction, start, terminalDevice } from './external-fixture.js'
 import { TOKEN } from './helpers.js'
 
 test('enable runs tailscale serve on 47843 only and reports url', async () => {
@@ -229,11 +229,16 @@ test('device can commit from the phone changes screen', async () => {
   onTestFinished(() => {
     portSpy.mockRestore()
   })
-  const r = await phoneFetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
-    method: 'POST',
-    headers: { cookie, 'content-type': 'application/json' },
-    body: JSON.stringify({ worktree: 'wt-1', action: { op: 'commit', message: 'm' } }),
-  })
+  const commit = () =>
+    phoneFetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ worktree: 'wt-1', action: { op: 'commit', message: 'm' } }),
+    })
+  expect((await commit()).status).toBe(403)
+  expect(act).not.toHaveBeenCalled()
+  await setPhoneRestriction(t, false)
+  const r = await commit()
   expect(r.status).toBe(200)
   expect(act).toHaveBeenCalledWith('wt-1', { op: 'commit', message: 'm' })
 })
@@ -344,7 +349,10 @@ test('phone can create teams, members and tickets and move tickets', async () =>
   const id = ((await r.json()) as { tickets: { id: string }[] }).tickets[0]!.id
   const moved = await post(`/api/v1/tickets/${id}`, { status: 'review' }, 'PATCH')
   expect(((await moved.json()) as { tickets: { status: string }[] }).tickets[0]!.status).toBe('review')
-  const wf = await post('/api/v1/workflows/ensure', { scope: 'member', ownerId: m.members[0]!.id })
+  const ensure = () => post('/api/v1/workflows/ensure', { scope: 'member', ownerId: m.members[0]!.id })
+  expect((await ensure()).status).toBe(403)
+  await setPhoneRestriction(t, false)
+  const wf = await ensure()
   expect(((await wf.json()) as { workflows: { name: string }[] }).workflows[0]!.name).toBe('Personal routine')
 })
 

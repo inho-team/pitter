@@ -47,3 +47,45 @@ export type ServerMessage =
   | ConnectionServerMessage
   | MailServerMessage
   | SceneServerMessage
+
+// Approval intent comes from the server's current pending item, never the client's option id.
+export function phoneExecution(m: ClientMessage) {
+  switch (m.type) {
+    case 'terminal.resume':
+      return m.action === 'start'
+    case 'terminal.quick':
+      return !!(m.add || m.change)
+    case 'terminal.chat':
+      return m.action.kind === 'send'
+    case 'agent.queue':
+      return m.action.op !== 'remove'
+    case 'maintenance.action':
+      return m.action === 'new' || m.action === 'backup'
+    default:
+      return [
+        'terminal.open',
+        'agent.assistant',
+        'agent.create',
+        'agent.send',
+        'agent.answer',
+        'agent.setOption',
+        'agent.startTerminal',
+        'agent.launchTerminal',
+        'agent.forkTerminal',
+        'agent.terminal',
+        'agent.retryLimit',
+      ].includes(m.type)
+  }
+}
+
+export function needsPhoneGrant(m: ClientMessage) {
+  return m.type === 'terminal.input' || m.type === 'agent.approve' || phoneExecution(m)
+}
+
+/** Only send a current grant to first-party action endpoints. The server classifies each operation. */
+export function phoneMutation(path: string, method?: string) {
+  if (!method || method === 'GET' || method === 'HEAD') return false
+  return /^\/api\/v1\/(?:channels|hosts|connections|execution|transfers|workflows|runs|tickets|schedule|computer|browser|scenes|video|templates|knowledge|push\/app\/reply)(?:[/?]|$)/.test(
+    path,
+  )
+}

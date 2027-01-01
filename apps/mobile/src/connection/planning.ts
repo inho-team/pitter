@@ -1,4 +1,3 @@
-import { executionHeaders } from '../state/admin'
 import { UNLOCK_HEADER } from '@pitter/protocol'
 import type {
   CalendarChange,
@@ -42,7 +41,6 @@ export function workflows(doFetch: Fetch, c: Credentials) {
     const v = await call(doFetch, c, `/api/v1${path}`, {
       method,
       ...(method === 'DELETE' ? {} : { body }),
-      ...(path.endsWith('/run') || path.endsWith('/decide') ? executionHeaders() : {}),
     })
     const s = v as WorkflowsSnapshot | null
     if (typeof s !== 'object' || !Array.isArray(s?.workflows) || !Array.isArray(s.runs))
