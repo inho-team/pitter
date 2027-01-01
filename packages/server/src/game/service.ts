@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { realpathSync } from 'node:fs'
+import { realpathSync } from '../diagnostics/sync-fs.js'
 import { GameCommand, GameReply, TaskEvent, looksSecret, type GameEngineKind } from '@pitter/protocol'
 import type { GameRegistry } from './registry.js'
 import type { GameEngineAdapter } from './adapter.js'

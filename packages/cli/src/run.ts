@@ -127,7 +127,8 @@ export const USAGE = `Usage:
   pitter task stop <task ID> [--json]
   pitter task close <task ID> [--json]
   pitter task retry <task ID> [--agent agent] [--model model [--effort effort]] [--body-file file|-]
-                   [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+                   [--reopen] [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+                   (--reopen counts failed tries from zero again, only when the user asks for another try)
   pitter terminal report <claude|codex> <session ID>
   pitter terminal list [--host device] [--worktree ID] [--json]
   pitter terminal create --worktree ID [--title title] [--command command] [--host device] [--retry requestID] [--json]

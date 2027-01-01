@@ -420,3 +420,23 @@ test('live reasoning follows new text until the reader scrolls up and resumes at
   fireEvent.click(screen.getByRole('button'))
   expect(container.querySelector('.reasoning-text')!.scrollTop).toBe(0)
 })
+
+test('a progress request queues once in the current chat without interrupting it', async () => {
+  const now = Date.now()
+  const { fake } = await setup(true, [
+    { ...items[0]!, observedAt: now - 60000 },
+    { ...items[2]!, observedAt: now - 50000 },
+  ])
+  const button = screen.getByRole('button', { name: 'Ask for an update' })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  const messages = fake.sent.filter((m) => m.type === 'agent.send')
+  expect(messages).toHaveLength(1)
+  expect(messages[0]).toMatchObject({
+    hostId: 'h1',
+    sessionId: 's1',
+    text: 'Please tell me what you are working on now.',
+  })
+  expect(messages[0]).not.toHaveProperty('immediate')
+  expect(fake.sent.some((m) => m.type === 'agent.stop' || m.type === 'agent.create')).toBe(false)
+})

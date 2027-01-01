@@ -78,6 +78,7 @@ test.each([
   expect(file).toBe(`7-${rule}-questions-1440x900-dark-ko.pw.ts`)
   expect(source).toContain(`const found = ${call}`)
   expect(source).toContain(`rule === "${rule}")).toEqual([])`)
+  expect(source).toContain('"size":{"width":1440,"height":900}')
   expect(source).toContain(JSON.stringify(STEPS))
   expect(source).not.toContain('Unfinished')
 })

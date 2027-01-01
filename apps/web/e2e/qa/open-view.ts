@@ -17,7 +17,7 @@ async function settle(element: Locator): Promise<Buffer> {
 }
 
 /** Opens a demo view at a fixed time, runs its steps and waits until it stops moving. */
-export async function openView(page: Page, view: Pick<View, 'query' | 'ready' | 'steps'>) {
+export async function openView(page: Page, view: Pick<View, 'query' | 'size' | 'ready' | 'steps'>) {
   await page.context().clock.setFixedTime(new Date('2026-12-31T06:00:00Z'))
   await page.addInitScript(() => {
     let seed = 1
@@ -25,6 +25,10 @@ export async function openView(page: Page, view: Pick<View, 'query' | 'ready' | 
   })
   await page.goto(`?${new URLSearchParams(view.query)}`)
   const element = page.getByTestId('demo-frame')
+  await element.evaluate((frame, { width, height }) => {
+    frame.style.width = `${width}px`
+    frame.style.height = `${height}px`
+  }, view.size)
   const frame = await (await element.elementHandle())!.contentFrame()
   if (!frame) throw new Error('The demo shell has no app frame')
   await runStep(frame, { do: 'waitForSelector', target: view.ready })

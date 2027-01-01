@@ -396,6 +396,7 @@ export const agentClientMessages = [
   z.object({
     v: z.literal(1),
     type: z.literal('agent.approve'),
+    unlockToken: z.string().max(256).optional(),
     /** If present, answers with agent.done after the device receives it. */
     reqId: z.string().optional(),
     ...S,

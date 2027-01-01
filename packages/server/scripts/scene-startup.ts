@@ -8,6 +8,9 @@ import { randomUUID } from 'node:crypto'
 import { SCENE_KEEP_VERSIONS, type SceneSnapshot } from '@pitter/protocol'
 import { openStore } from '../src/storage/store.js'
 
+// A server that stops answering must fail the check instead of hanging it.
+const REQUEST_TIMEOUT_MS = 30_000
+
 function seed(dir: string, count: number) {
   const store = openStore(dir)
   try {
@@ -52,6 +55,7 @@ async function measure(dataDir: string, count: number) {
     const begin = performance.now()
     const response = await fetch(server.url + '/api/v1/scenes', {
       headers: { authorization: 'Bearer ' + sessionToken },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
     assert.ok(response.ok)
     const result = (await response.json()) as SceneSnapshot

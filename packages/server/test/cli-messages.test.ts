@@ -63,7 +63,7 @@ test('sends to a chat on another device with the mark at the very top', async ()
 test('a message sent from another device names the session of that device as the sender', async () => {
   const t = await setup([mac(), mini({ worktrees: [wt('/p/krill', { branch: 'feat' })], root: unknown })])
   const by = { me: 'you', here: folder('/p/krill/src') }
-  await t.send('me', { ...q, from: by }, remote(t.ids[1]!))
+  await t.send('me', { ...q, from: by }, { ...remote(t.ids[1]!), otherChats: true })
   const want = { host: 'mini', repo: 'krill', branch: 'feat', agent: 'claude', sessionId: 'you' }
   expect(t.sent[0]).toMatchObject({ host: 0, text: senderHeader(want) + q.body })
   expect((await failure(t.send('you', { ...q, from: by }, remote(t.ids[1]!)))).message).toContain('yourself')
@@ -106,10 +106,10 @@ const start = { ...q, agent: 'codex', worktreeId: 'r1::/p/krill' }
 const unknown = async () => Promise.reject(new Error('unknown'))
 
 test.each([
-  { host: 'mini', target: 1, everywhere: false, canStart: true },
-  { host: 'mac', target: 0, everywhere: false, canStart: false },
-  { host: 'mac', target: 0, everywhere: true, canStart: true },
-])('remote replies on $host with everywhere=$everywhere', async ({ host, target, everywhere, canStart }) => {
+  { host: 'mini', target: 1, everywhere: false, otherChats: false, canStart: true },
+  { host: 'mac', target: 0, everywhere: false, otherChats: true, canStart: false },
+  { host: 'mac', target: 0, everywhere: true, otherChats: false, canStart: true },
+])('replies on $host, full=$everywhere', async ({ host, target, everywhere, otherChats, canStart }) => {
   const chat = agent({ sessionId: 'chat' })
   const t = await setup([mac({ agents: [chat], root: unknown }), mini({ agents: [chat], root: unknown })], {
     waitAutomation: async ({ hostId, requestId }) => {
@@ -125,17 +125,17 @@ test.each([
       items: [{ id: '1', revision: 1, kind: 'assistant', text: `${hostId}/${sessionId}` }],
     }),
   })
-  const caller = remote(t.ids[1]!, everywhere)
+  const caller = { ...remote(t.ids[1]!, everywhere), otherChats }
   const from = { here: q.from.here }
   const sent = await t.send('chat', { ...q, host, from }, caller)
   expect(t.sent).toMatchObject([{ host: target, id: 'chat', requestId: ID }])
   const at = { host, hostId: t.ids[target] }
   expect(sent).toMatchObject(at)
-  expect(await t.messages.wait({ host, requestId: sent.requestId, timeoutMs: 1000 })).toMatchObject({
+  expect(await t.messages.wait({ host, requestId: sent.requestId, timeoutMs: 1000 }, caller)).toMatchObject({
     ...at,
     status: 'done',
   })
-  expect(await t.messages.read(sent.sessionId, { host, limit: 1 })).toMatchObject({
+  expect(await t.messages.read(sent.sessionId, { host, limit: 1 }, caller)).toMatchObject({
     ...at,
     entries: [{ text: `device-${target}/chat` }],
   })
@@ -223,22 +223,41 @@ test('wait uses the answer of the device that knows the request', async () => {
       return { sessionId: 'you', status: 'done' }
     },
   })
-  expect(await t.messages.wait({ requestId: ID, timeoutMs: 1000 })).toEqual({
+  expect(await t.messages.wait({ requestId: ID, timeoutMs: 1000 }, t.lookup.local())).toEqual({
     hostId: t.ids[1],
     host: 'mini',
     requestId: ID,
     ...done,
   })
   expect(asked).toEqual(Array(2).fill({ requestId: ID, timeoutMs: 1000 }))
-  expect((await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000, host: 'mac' }))).status).toBe(404)
+  expect(
+    (await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000, host: 'mac' }, t.lookup.local()))).status,
+  ).toBe(404)
+})
+
+test('an unknown request on the calling device never falls back to another computer', async () => {
+  const asked: string[] = []
+  const t = await setup([mac(), mini()], {
+    waitAutomation: async ({ hostId }) => {
+      asked.push(hostId)
+      if (hostId === 'device-1') throw new Error('unknown')
+      return { status: 'done', sessionId: 'me' }
+    },
+  })
+  const error = await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000 }, remote(t.ids[1]!)))
+  expect(error.status).toBe(404)
+  expect(error.message).toContain('Allow chats on other computers')
+  expect(asked).toEqual([t.ids[1]])
 })
 
 test('when the request is not found, also tells which devices could not be read', async () => {
   const t = await setup([mac(), mini({ state: down })], { waitAutomation: unknown })
-  const e = await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000 }))
+  const e = await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000 }, t.lookup.local()))
   expect(e.status).toBe(404)
   expect(e.message).toContain('mini')
-  expect((await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000, host: 'mini' }))).status).toBe(502)
+  expect(
+    (await failure(t.messages.wait({ requestId: ID, timeoutMs: 1000, host: 'mini' }, t.lookup.local()))).status,
+  ).toBe(502)
 })
 
 test('reads the latest chat entries within the requested limit', async () => {
@@ -255,7 +274,7 @@ test('reads the latest chat entries within the requested limit', async () => {
       ],
     }),
   })
-  expect(await t.messages.read('me', { limit: 1 })).toEqual({
+  expect(await t.messages.read('me', { limit: 1 }, t.lookup.local())).toEqual({
     hostId: t.ids[0],
     host: 'mac',
     sessionId: 'me',
@@ -336,7 +355,7 @@ test('says it is waiting for a person when queued behind a target stopped at an 
     const t = await setup([mini({ agents: [agent({ sessionId: 'you', status })] })], {
       waitAutomation: async () => queued,
     })
-    return await t.messages.wait({ requestId: ID, timeoutMs: 1000 })
+    return await t.messages.wait({ requestId: ID, timeoutMs: 1000 }, t.lookup.local())
   }
   expect(await ask('attention')).toMatchObject({ status: 'timed_out', stage: 'queued', blockedOn: 'person' })
   const busy = await ask('working')

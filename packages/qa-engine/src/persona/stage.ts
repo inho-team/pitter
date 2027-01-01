@@ -27,6 +27,8 @@ export type AppGoal = {
   wish: string
   /** Opens the app at its starting point and returns the frame that shows it. */
   open(page: Page): Promise<Frame>
+  /** Replaces the theme of the persona for this goal. `open` must open the app in it. */
+  theme?: Persona['theme']
   /** The objective check. The persona never hears about it. */
   reached(frame: Frame): Promise<boolean>
 }
@@ -91,6 +93,8 @@ export class BrowserStage implements Stage {
 
   /** Applies every limit before the app loads. */
   static async open(context: BrowserContext, persona: Persona, goal: AppGoal, random: () => number) {
+    // tsx, which runs the personas, wraps named functions in a helper that a page does not have.
+    await context.addInitScript('globalThis.__name ??= (named) => named')
     const page = await context.newPage()
     const runtime = watchRuntime(page)
     if (persona.network) {
@@ -263,7 +267,13 @@ export class BrowserStage implements Stage {
 
   private async focused(): Promise<string | undefined> {
     const labels = await Promise.all(
-      this.page.frames().map((frame) => frame.evaluate(focusedLabel).catch(() => undefined)),
+      this.page.frames().map((frame) =>
+        frame.evaluate(focusedLabel).catch((error: unknown) => {
+          // A frame can load another page or go away meanwhile. Any other error would tell the persona something false.
+          if (!frame.isDetached() && !/context was destroyed|navigat|closed/i.test(String(error))) throw error
+          return undefined
+        }),
+      ),
     )
     return labels.findLast(Boolean)
   }

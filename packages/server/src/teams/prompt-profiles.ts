@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
-  constants,
   closeSync,
   fstatSync,
   mkdirSync,
@@ -9,7 +9,7 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
-} from 'node:fs'
+} from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import {
   familyMatches,

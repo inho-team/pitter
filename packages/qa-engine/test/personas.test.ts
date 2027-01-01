@@ -132,7 +132,7 @@ test('retries a bad reply once and tells why', async () => {
 test('a second bad reply fails the view and never counts as clean', async () => {
   const { session } = await play([new Error('claude ended with 1'), { nonsense: true }])
   expect(session.ending).toMatchObject({ how: 'failed', reason: expect.stringContaining('after one retry') })
-  const run: GoalRun = { goal: 'open-list', wish: 'w', session, faults: [] }
+  const run: GoalRun = { goal: 'open-list', wish: 'w', theme: 'light', session, faults: [] }
   expect(goalResult(NEWBIE, run).result.state).toBe('failed')
   expect(frictionLog(NEWBIE, 'scripted', [run])).toContain('could not be judged')
 })
@@ -382,12 +382,22 @@ test('writes a bundle, a complete friction log and candidates merged across pers
     await mkdir(join(folder, 'shots'), { recursive: true })
     for (const shot of ['shots/0.png', 'shots/1.png']) await writeFile(join(folder, shot), 'picture')
     const steps = [step({ before: undefined, after: 'shots/0.png' }), step({ reflection: upset(1, comment) })]
-    const run: GoalRun = { goal: 'open-list', wish: 'Open the list', session: session({ steps }), faults: [] }
-    const found = frictionFindings(goalViewId(who, run.goal), run.goal, run.session)
+    const run: GoalRun = {
+      goal: 'open-list',
+      wish: 'Open the list',
+      theme: 'light',
+      session: session({ steps }),
+      faults: [],
+    }
+    const found = frictionFindings(goalViewId(who, run), run.goal, run.session)
     await writeBundle(folder, { version: 1, layer: 'L3', target, ...times, views: [goalResult(who, run)] }, found)
 
     const friction = frictionLog(who, 'scripted', [run])
     expect(friction).toContain('long end')
+    // The theme of the goal counts, also for a persona that is dark by default.
+    expect(friction).toContain('light theme')
+    expect(friction).not.toContain('dark theme')
+    expect(goalViewId(who, run)).toContain('-light-')
     expect(friction).toContain('[after](shots/1.png)')
     expect(friction).not.toContain('@here')
   }

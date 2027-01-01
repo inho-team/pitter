@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { readBundle } from '../src/index.js'
 import { importReplay } from '../src/replay.js'
 
-// Field names follow the documentation linked in src/replay.ts. The events were written by hand, not recorded.
+// Field names follow the documentation linked in src/replay.ts. Most events were written by hand.
 const FROM = {
   target: { url: 'http://127.0.0.1:4178/pitter/', commit: '9ac23a042', appVersion: '0.6.6' },
   size: { width: 1440, height: 900 },
@@ -94,6 +94,17 @@ test('reads the JSON lines of a PostHog batch export', async () => {
   ])
 })
 
+// Recorded with posthog-js 1.469.0 in the demo, and shortened. Only the outer element has a class.
+const UNNAMED =
+  'div:attr__role="log"attr__style="font-family: \\"Segoe UI\\", system-ui; padding: 40px 21px"nth-child="1"nth-of-type="1";' +
+  'div:attr__style="flex: 1 1 0%; min-height: 0px"nth-child="1"nth-of-type="1";' +
+  'div.transcript-viewport:attr__class="transcript-viewport"nth-child="1"nth-of-type="1";div.chat:attr__class="chat"'
+
+test('places an element without a class or an id in the nearest one that has them', async () => {
+  const { bundle } = await run(JSON.stringify([posthog('$dead_click', 1, {}, UNNAMED)]))
+  expect(bundle.findings[0]!.where).toBe('/tickets/:id div.transcript-viewport div')
+})
+
 const openreplay = (name: string, second: number, properties: object = {}, more: object = {}) => ({
   event_id: `event-${second}`,
   $event_name: name,
@@ -130,6 +141,41 @@ test('reads the answer of the OpenReplay events API', async () => {
     { rule: 'js-error', actual: "Cannot read properties of null (reading 'id')" },
   ])
   expect(ignored).toEqual({ input: 1, 'issue memory': 1 })
+})
+
+const answer = (events: object[], total = events.length) => JSON.stringify({ data: { total, events } })
+
+// The server code escapes every text, and names the problems its own model finds ml_*.
+test('reads what the OpenReplay server sends', async () => {
+  const { bundle } = await run(
+    answer([
+      openreplay('CLICK', 1, { label: 'Tom &amp; Co', selector: 'main &gt; button[title=&#34;hunter2&#34;]' }),
+      openreplay('ISSUE', 2, { context_string: 'Tom &amp; Co' }, { issue_type: 'ml_dead_click' }),
+      openreplay('ISSUE', 3, { context_string: 'Tom &amp; Co' }, { issue_type: 'ml_click_rage' }),
+      openreplay('ERROR', 4, { message: 'No order &#34;hunter2&#34; for &#39;홍길동&#39;' }, { issue_type: '' }),
+    ]),
+  )
+  expect(bundle.findings).toMatchObject([
+    { rule: 'dead-click', where: '/channels main > button[title]' },
+    { rule: 'rage-click', where: '/channels main > button[title]' },
+    { rule: 'js-error', actual: `No order "…" for '…'` },
+  ])
+})
+
+test('joins the pages of an OpenReplay answer', async () => {
+  const pages = [OPENREPLAY.slice(0, 4), OPENREPLAY.slice(4)].map((page) => answer(page, OPENREPLAY.length))
+  const { findings } = await run(pages.join('\n'))
+  expect(findings.map(({ rule }) => rule)).toEqual(['rage-click', 'dead-click', 'js-error'])
+  await expect(run(pages[0]!)).rejects.toThrow('4 of 7 events')
+})
+
+test.each([
+  ['$properties', openreplay('CLICK', 1)],
+  ['$current_url', openreplay('CLICK', 1)],
+  ['issue_type', openreplay('ISSUE', 1, {}, { issue_type: 'dead_click' })],
+])('refuses an OpenReplay answer without %s', async (column, event) => {
+  const { $current_path: _, ...asked } = event
+  await expect(run(answer([{ ...asked, [column]: undefined }]))).rejects.toThrow('Ask OpenReplay for the columns')
 })
 
 test('reads the event names of the OpenReplay documentation', async () => {
