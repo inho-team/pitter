@@ -151,6 +151,21 @@ fn check_episode(
         r.warnings.push(issue);
     }
     r.scenes = Some(ep.scenes.len());
+    let tall = ep.format.aspect == vengine_core::Aspect::Tall;
+    let overlays = || {
+        std::iter::once((None, ep.overlays.as_slice())).chain(
+            ep.scenes.iter().enumerate().filter_map(|(index, s)| {
+                Some((Some(index), s.body.get("overlays")?.as_array()?.as_slice()))
+            }),
+        )
+    };
+    for (scene, items) in overlays() {
+        for msg in vengine_overlay::chronology_diagnostics(items, None, tall) {
+            let mut warning = Issue::new("chronology_width", msg);
+            warning.scene = scene;
+            r.warnings.push(warning);
+        }
+    }
 
     r.checked.push("validate");
     let mut bad_scenes = Vec::new();
@@ -220,6 +235,13 @@ fn check_episode(
     match Timeline::build(ep, &audio_dir) {
         Ok(tl) => {
             r.total_secs = Some(tl.total);
+            for (scene, items) in overlays() {
+                for msg in vengine_overlay::chronology_diagnostics(items, Some(&tl), tall) {
+                    let mut issue = Issue::new("chronology_time", msg);
+                    issue.scene = scene;
+                    r.errors.push(issue);
+                }
+            }
             r.scene_spans = Some(tl.scene_spans());
             for (index, scene) in ep.scenes.iter().enumerate() {
                 if scene.kind != "footage" || scene.body.get("cuts").is_some() {

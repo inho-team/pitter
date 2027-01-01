@@ -7,7 +7,7 @@ use vengine_text::Run;
 use crate::MIN_PX;
 use crate::{receipt, search};
 
-pub const TYPES: &str = "text, lower_third, slate, tag, callout, box, circle, strike, cross, arrow, image, count, band, receipt, search";
+pub const TYPES: &str = "text, lower_third, slate, tag, callout, box, circle, strike, cross, arrow, image, chronology, count, band, receipt, search";
 
 #[derive(Deserialize, Clone, Copy, Default, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -418,6 +418,7 @@ pub(crate) enum Spec {
     Cross(RectSpec),
     Arrow(ArrowSpec),
     Image(ImageSpec),
+    Chronology(crate::chronology::Spec),
     Count(CountSpec),
     Band(BandSpec),
     Receipt(receipt::ReceiptSpec),
@@ -440,6 +441,7 @@ impl Spec {
             Spec::Box(s) | Spec::Circle(s) | Spec::Strike(s) | Spec::Cross(s) => t!(s),
             Spec::Arrow(s) => t!(s),
             Spec::Image(s) => t!(s),
+            Spec::Chronology(s) => t!(s),
             Spec::Count(s) => t!(s),
             Spec::Band(s) => t!(s),
             Spec::Receipt(s) => t!(s),
@@ -510,6 +512,16 @@ pub(crate) fn parse(v: &Value) -> std::result::Result<(String, Spec), String> {
     rest.remove("type");
     rest.remove("aspect");
     rest.remove("follow_camera");
+    if ty == "chronology" && !rest.contains_key("at") {
+        let first = v["events"]
+            .as_array()
+            .and_then(|a| a.first())
+            .ok_or("events must contain at least one date")?;
+        rest.insert(
+            "at".into(),
+            first.get("at").ok_or("events[0].at is required")?.clone(),
+        );
+    }
     let rest = Value::Object(rest);
     let spec = match ty {
         "text" => Spec::Text(de(rest)?),
@@ -523,6 +535,7 @@ pub(crate) fn parse(v: &Value) -> std::result::Result<(String, Spec), String> {
         "cross" => Spec::Cross(de(rest)?),
         "arrow" => Spec::Arrow(de(rest)?),
         "image" => Spec::Image(de(rest)?),
+        "chronology" => Spec::Chronology(de(rest)?),
         "count" => Spec::Count(de(rest)?),
         "band" => Spec::Band(de(rest)?),
         "receipt" => Spec::Receipt(de(rest)?),
@@ -625,6 +638,7 @@ pub(crate) fn spec_errors(spec: &Spec) -> Vec<String> {
         _ => {}
     }
     match spec {
+        Spec::Chronology(s) => out.extend(s.validate().err()),
         Spec::Receipt(s) => out.extend(receipt::errors(s)),
         Spec::Search(s) => out.extend(search::errors(s)),
         _ => {}

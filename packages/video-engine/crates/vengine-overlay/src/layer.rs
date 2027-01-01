@@ -376,6 +376,7 @@ fn draw_item(
                 pm.draw_pixmap(0, 0, m.pm.as_ref(), &paint, tf, None);
             }
             Piece::Receipt(p) => p.draw(&r.te, pm, t, a, push),
+            Piece::Chronology(p) => p.draw(&r.te, pm, t, a, push),
             Piece::Search(p) => p.draw(&r.te, pm, t, a, push),
             Piece::Count(c) => {
                 let u = prog(t, c.at, c.at + c.dur);

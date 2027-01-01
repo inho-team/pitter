@@ -129,6 +129,69 @@ fn msgs(v: Value) -> String {
 }
 
 #[test]
+fn chronology_frames_are_safe_and_repeatable() {
+    let f = fx();
+    for size in [WIDE, TALL] {
+        let layer=f.layer(json!([{"type":"chronology","start":"1950-06-25","scrim":true,
+          "events":[{"at":"n01.start","date":"1950-06-25"},{"at":2,"date":"1950-06-28","until":2.8},{"at":"n02.start","date":"1950-07-01"}],
+          "progress":{"show":true,"milestones":true}}]),size).unwrap();
+        let (pm, boxes) = f.draw(&layer, size, 2.6);
+        assert_eq!(boxes.len(), 1);
+        let b = &boxes[0];
+        assert!(b.x >= 64. && b.x + b.w <= size.0 as f32 - 64. && b.y >= 60. && b.y + b.h < 300.);
+        assert!(f.draw(&layer, size, 2.9).1.is_empty());
+        assert_ne!(pm.data(), f.draw(&layer, size, 3.8).0.data());
+        assert_eq!(pm.data(), f.draw(&layer, size, 2.6).0.data());
+        let last = pm
+            .data()
+            .chunks_exact(4)
+            .rposition(|p| p[..3] != BG)
+            .unwrap()
+            / size.0 as usize;
+        assert!(last > size.1 as usize / 2 && last < size.1 as usize - 250);
+    }
+}
+
+#[test]
+fn chronology_checks_resolved_anchors_and_draws_the_rail_at_event_positions() {
+    let f = fx();
+    let mut item = json!({"type":"chronology","start":"2024-01-01","dur":0,
+        "events":[{"at":"n02.start","date":"2024-01-01"},{"at":"n01.start","date":"2024-01-03"}]});
+    assert!(f.layer(json!([item]), WIDE).is_err());
+    assert_eq!(
+        vengine_overlay::chronology_diagnostics(&[item.clone()], Some(&f.tl), false).len(),
+        1
+    );
+    item["events"] = json!([{"at":0,"date":"2024-01-01"},{"at":1,"date":"2024-01-03"},{"at":4,"date":"2024-01-05"}]);
+    for (mode, middle) in [("time", 530usize), ("date", 960)] {
+        item["progress"] = json!({"show":true,"milestones":true,"scale":mode});
+        let layer = f.layer(json!([item]), WIDE).unwrap();
+        let mut prev = 0;
+        for i in 0..=9 {
+            let (pm, _) = f.draw(&layer, WIDE, i as f32 / 2.);
+            let row = |y: usize| {
+                pm.data()
+                    .chunks_exact(1920 * 4)
+                    .nth(y)
+                    .unwrap()
+                    .chunks_exact(4)
+            };
+            let tip = row(806).rposition(|px| px == f.theme.color.accent).unwrap();
+            assert!(tip >= prev && tip <= 1831);
+            prev = tip;
+            if i == 0 {
+                assert_ne!(row(812).nth(middle).unwrap()[..3], BG);
+                assert_eq!(row(812).nth(middle + 16).unwrap()[..3], BG);
+            }
+            if i == 2 {
+                assert!(tip.abs_diff(middle + 10) <= 1)
+            }
+        }
+        assert!(prev.abs_diff(1830) <= 1);
+    }
+}
+
+#[test]
 fn validate_names_index_type_and_field() {
     let m = msgs(json!([{ "type": "sparkle", "at": 0 }]));
     assert!(m.contains("overlays[0]") && m.contains("sparkle"), "{m}");
