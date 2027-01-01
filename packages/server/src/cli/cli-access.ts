@@ -335,7 +335,7 @@ export function createCliRoutes(
         502: 'device_error',
         504: 'outcome_unknown',
       } as const
-      return c.json({ code: code[e.status], message: e.message } satisfies ApiError, e.status)
+      return c.json({ code: e.code ?? code[e.status], message: e.message } satisfies ApiError, e.status)
     }
     const { status, body: b } = toApiError(e)
     return c.json(b, status)

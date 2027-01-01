@@ -133,7 +133,7 @@ test('find, search, browsing history and downloads are handled by routes', async
 
 test('a phone cannot do things that touch the Mac window or files, even in a space it took over', async () => {
   const { server, fake, call } = await rig()
-  const { from } = await phone(call)
+  const { from } = await phone(call, 'full')
   const { id } = server.browserAgents.create({ name: 'Research' })
   const p = server.browser.openPage(id, 'https://example.com/')
   await server.browserAgents.take(id, true)
@@ -190,11 +190,19 @@ test('answers that it is unavailable where there is no host', async () => {
 })
 
 /** Opens the external port and registers one phone. */
-async function phone(call: Awaited<ReturnType<typeof rig>>['call']) {
+async function phone(call: Awaited<ReturnType<typeof rig>>['call'], access: 'full' | 'restricted') {
+  const devices = async () => (await call<{ id: string }[]>('GET', '/api/v1/devices')).body
+  const before = await devices()
   const { body: st } = await call<RemoteStatus>('PATCH', '/api/v1/remote', { enabled: true })
   const ext = `http://127.0.0.1:${st.port}`
   const { body: c } = await call<{ code: string }>('POST', '/api/v1/remote/code')
   const paired = await call('POST', '/api/v1/pair', { code: c.code, name: 'iPhone' }, {}, ext)
+  if (access === 'full') {
+    const added = (await devices()).find((d) => !before.some((old) => old.id === d.id))!
+    expect(
+      (await call('PUT', '/api/v1/admin-lock/devices/' + added.id + '/restriction', { restricted: false })).status,
+    ).toBe(200)
+  }
   const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0]!
   const from = <T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
     call<T>(method, path, body, { cookie, ...headers }, ext)
@@ -204,7 +212,7 @@ const S = '/api/v1/browser/spaces'
 
 test('a phone cannot see, open or move my tabs', async () => {
   const { server, fake, call } = await rig()
-  const { ext, cookie, from } = await phone(call)
+  const { ext, cookie, from } = await phone(call, 'full')
   server.browser.openMine('example.com')
   fake.calls.length = 0
   for (const [method, path, body] of [
@@ -241,7 +249,7 @@ test('a phone cannot see, open or move my tabs', async () => {
 
 test('a phone takes a space over remotely, moves it, gives it back, answers and finishes', async () => {
   const { server, fake, call } = await rig()
-  const { from } = await phone(call)
+  const { from } = await phone(call, 'full')
   const agents = server.browserAgents
   const { id } = agents.create({ name: 'Research' })
   server.browser.openPage(id, 'example.com')
@@ -271,7 +279,7 @@ test('a phone takes a space over remotely, moves it, gives it back, answers and 
 
 test('a late request from the phone after the Mac took over changes neither the page nor who is in control', async () => {
   const { server, fake, call } = await rig()
-  const { from } = await phone(call)
+  const { from } = await phone(call, 'full')
   const { id } = server.browserAgents.create({ name: 'Research' })
   server.browser.openPage(id, 'example.com')
   await from('POST', `${S}/${id}/take`, {})
@@ -306,8 +314,8 @@ const PIN = '482913'
 
 test('only a phone with the admin lock open sees and borrows my tabs, and other phones do not know about that tab', async () => {
   const { server, fake, call } = await rig()
-  const a = await phone(call)
-  const b = await phone(call)
+  const a = await phone(call, 'full')
+  const b = await phone(call, 'full')
   server.browser.openMine('example.com')
   const list = async (p: typeof a, headers?: Record<string, string>) =>
     (await p.from<BrowserMine>('GET', MINE, undefined, headers)).body
@@ -353,7 +361,7 @@ test('only a phone with the admin lock open sees and borrows my tabs, and other 
 
 test('a lent tab returns when the computer takes it, the PIN changes or the registration is revoked', async () => {
   const { server, call } = await rig()
-  const a = await phone(call)
+  const a = await phone(call, 'full')
   await call('PUT', '/api/v1/admin-lock/pin', { pin: PIN })
   const unlock = async (pin: string) => ({
     [UNLOCK_HEADER]: (await a.from<Unlocked>('POST', '/api/v1/unlock/pin', { pin })).body.token,
@@ -379,7 +387,7 @@ test('a lent tab returns when the computer takes it, the PIN changes or the regi
 
 test('only the local window and registered phones get the screen stream, and revoking cuts it at once', async () => {
   const { server, call } = await rig()
-  const { ext, cookie } = await phone(call)
+  const { ext, cookie } = await phone(call, 'full')
   const { id } = server.browserAgents.create({ name: 'Research' })
   server.browser.openPage(id, 'example.com')
   server.browser.openMine('example.com')
@@ -452,9 +460,11 @@ test('sends a picked element to the chat exactly as the text seen on screen, wit
   await vi.waitFor(() => expect(received[2]).toEqual({ text: body.text, images: ['AAAA'] }))
   expect(await send({ ...body, sessionId: 'missing' })).toMatchObject({ status: 404, body: { code: 'session_gone' } })
   expect((await send({ ...body, extra: 1 })).status).toBe(400)
-  // A registered phone sends the same way.
-  const { ext, from } = await phone(call)
-  expect((await from('POST', '/api/v1/browser/send', body)).status).toBe(200)
+  const { ext, from } = await phone(call, 'restricted')
+  expect((await from('POST', '/api/v1/browser/send', body)).status).toBe(403)
+  await call('PUT', '/api/v1/admin-lock/pin', { pin: PIN })
+  const { token } = (await from<Unlocked>('POST', '/api/v1/unlock/pin', { pin: PIN })).body
+  expect((await from('POST', '/api/v1/browser/send', body, { [UNLOCK_HEADER]: token })).status).toBe(200)
   await vi.waitFor(() => expect(received).toHaveLength(4))
   expect((await call('POST', '/api/v1/browser/send', body, {}, ext)).status).toBe(401)
 })

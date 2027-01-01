@@ -220,6 +220,10 @@ pitter task retry tk_7d0e1c2a-0000-4000-8000-000000000001 --agent claude --body-
 
 Read why the task failed before you hand it out again. If it fails twice for the same reason, tell the user and do not try a third time. Stop a working task before you retry it.
 
+After three tries of the same work failed in a row, `retry` stops with `circuit_broken` and hands nothing out. A failed turn and a turn that went quiet count. A `not done` or `question` line the worker wrote itself, and work that you or the user stopped, do not count. Finished work clears the count. `show` prints `Failed tries`, and `list --json` carries `failures` and `circuitBroken`.
+
+When it stops, tell the user what failed three times and wait. Do not start the same work again under a new task, in another worktree or by hand. Only when the user asks for another try, add `--reopen`, which counts from zero again and keeps the link to the earlier tries. Never use `--reopen` on your own judgment.
+
 `--effort` sets the reasoning effort for `start` and `retry`. It needs `--model`. If that model does not take the value, nothing is sent, and the error lists the values that it takes.
 
 ## Back up a stuck task

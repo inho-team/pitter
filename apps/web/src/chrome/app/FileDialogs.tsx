@@ -10,6 +10,16 @@ import { DevicePicker } from '../../device/DevicePicker.js'
 import { RemoveWorktreeDialog } from '../../worktree/RemoveWorktreeDialog.js'
 import { type AppModel } from './model.js'
 
+/** Closes everything this group can open, so a render failure here does not block the next dialog. */
+export function closeFileDialogs(model: AppModel) {
+  model.closeFind()
+  model.closeFileTask()
+  model.setRemoving(undefined)
+  model.setPickingDevice(undefined)
+  model.setRemoteOpen(false)
+  model.setCtx(null)
+}
+
 export function FileDialogs({ model }: { model: AppModel }) {
   const {
     store,

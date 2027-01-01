@@ -30,7 +30,9 @@ test('remote dialog shows qr and revokes device', async () => {
   await flush()
   expect(screen.getByText('https://mac.ts.net:47843')).toBeTruthy()
   expect(screen.getByText('iPhone')).toBeTruthy()
-  const toggle = screen.getByRole('checkbox', { name: 'Require admin unlock to run on iPhone' })
+  const toggle = screen.getByRole('checkbox', {
+    name: 'Require admin unlock to send, edit, run or control from iPhone',
+  })
   fireEvent.click(toggle)
   await flush()
   expect(restrict).toHaveBeenCalledWith('d1', true)

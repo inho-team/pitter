@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.screen.json",
     "test": "vitest run --dir test",
     "fake-server": "tsx scripts/fake-server.mts",
+    "qa:phone": "node scripts/qa-phone.mjs",
     "build:terminal": "tsx scripts/build-terminal.mts",
     "build:screen": "tsx scripts/build-screen.mts",
     "build:apk": "scripts/build-apk.sh",
