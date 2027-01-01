@@ -3,6 +3,7 @@ import { AssistantVoiceSend } from './AssistantVoiceSend.js'
 import { TodayCard } from './TodayCard.js'
 import { DelegationPanel } from './DelegationPanel.js'
 import { ChatHandoff } from './ChatHandoff.js'
+import { usePreloadMarkdown } from './LazyMarkdown.js'
 import { useViewing } from '../api/use-viewing.js'
 import { ChatPulse, type ControlledPane } from './ChatPulse.js'
 import { useStop } from './use-stop.js'
@@ -376,6 +377,7 @@ function ChatInput(data: ControlledPane) {
 export function AgentPane(props: PaneProps) {
   const data = useAgentPane({ ...props, mobile: props.mobile ?? false })
   const { store, t, offline, tabId, forking, setForking, canFork, mobile, hostId, sessionId } = data
+  usePreloadMarkdown(props.active)
   const control = useStop(data)
   useViewing(store, hostId, sessionId, props.active && !offline && !data.ended && !!data.currentSession?.view)
   return (
