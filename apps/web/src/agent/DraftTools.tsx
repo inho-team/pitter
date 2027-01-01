@@ -1,7 +1,7 @@
 import './draft-tools.css'
 import { Archive } from 'lucide-react'
 import { CompareModels } from './CompareModels.js'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { ComposerModel } from './use-composer.js'
 import { promptText } from './image-references.js'
 
@@ -68,6 +68,7 @@ export function DraftTools({ model }: { model: ComposerModel }) {
 
 function Stash({ model, close }: { model: ComposerModel; close(): void }) {
   const { t, files, prompt, reply, hasDraft, sending, listening, p } = model
+  const hintId = useId()
   const [name, setName] = useState('')
   const [rows, setRows] = useState(read)
   const blocked = sending || listening || !!p.busy
@@ -94,7 +95,16 @@ function Stash({ model, close }: { model: ComposerModel; close(): void }) {
     model.box.current?.focus()
   }
   if (!rows) return <div role="alert">{t('stash.error')}</div>
-  const full = rows.length === max
+  function saveHint() {
+    if (rows?.length === max) return t('stash.full')
+    if (sending) return t('stash.sending')
+    if (listening) return t('stash.listening')
+    if (p.busy) return t('stash.busy')
+    if (reply) return t('stash.reply')
+    if (!hasDraft) return t('stash.needDraft')
+    if (!name.trim()) return t('stash.needName')
+  }
+  const hint = saveHint()
   return (
     <div style={{ maxHeight: '30vh', overflowY: 'auto', padding: 6 }}>
       <div>{t('stash.hint')}</div>
@@ -111,7 +121,8 @@ function Stash({ model, close }: { model: ComposerModel; close(): void }) {
         <button
           type="button"
           className="ui-btn"
-          disabled={blocked || !!reply || !name.trim() || !hasDraft || full}
+          disabled={!!hint}
+          aria-describedby={hint ? hintId : undefined}
           onClick={() => {
             const entry = {
               name: name.trim(),
@@ -124,7 +135,9 @@ function Stash({ model, close }: { model: ComposerModel; close(): void }) {
           {t('stash.save')}
         </button>
       </div>
-      {full && <div>{t('stash.full')}</div>}
+      <div id={hintId} role="status">
+        {hint}
+      </div>
       {occupied && !!rows.length && <div>{t('stash.occupied')}</div>}
       <ul style={{ padding: 0, listStyle: 'none' }}>
         {rows.map((row, i) => (
