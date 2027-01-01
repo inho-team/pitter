@@ -66,6 +66,11 @@ export class BotHomes {
     },
   ) {}
 
+  guide(m: ProfileTarget) {
+    const profile = (this.o.teams?.profiles ?? this.o.profiles ?? new PromptProfiles()).resolve(m)
+    return { path: profile.instructionFile, body: botInstructions(profile), distance: 0 }
+  }
+
   memory(id: string): string {
     if (!/^[\w-]+$/.test(id)) return ''
     try {
@@ -94,10 +99,10 @@ export class BotHomes {
       await ownedDirectory(folder)
     }
     const root = await botRoot(this.o.dir, m.id)
-    const profile = (this.o.teams?.profiles ?? this.o.profiles ?? new PromptProfiles()).resolve(m)
+    const guide = this.guide(m)
     await Promise.all([
-      replaceGuide(join(path, profile.instructionFile), botInstructions(profile)),
-      ...(profile.instructionFile === 'AGENTS.md' ? [] : [once(join(path, 'AGENTS.md'), BOT_RULES)]),
+      replaceGuide(join(path, guide.path), guide.body),
+      ...(guide.path === 'AGENTS.md' ? [] : [once(join(path, 'AGENTS.md'), BOT_RULES)]),
       once(join(path, 'MEMORY.md'), '# Memory\n'),
     ])
     const place = { hostId: local.id, worktreeId: root.worktreeId }
