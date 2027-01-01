@@ -1111,6 +1111,9 @@
     "POST /api/v1/ws-ticket": {
       "screen": "Exchanges screen credentials for a single WebSocket upgrade"
     },
+    "PUT /api/v1/admin-lock/devices/:id/restriction": {
+      "user": "Only the person at the server computer can change a phone's execution permissions."
+    },
     "PUT /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
     },

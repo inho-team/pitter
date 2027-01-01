@@ -343,7 +343,9 @@ describe('phone', () => {
       return { status: r.status, body: await r.json() }
     })
     const unlock = async () => {
-      token = ((await phone.call('/unlock/pin', 'POST', { pin: PIN })).body as Unlocked).token
+      const grant = (await phone.call('/unlock/pin', 'POST', { pin: PIN })).body as Unlocked
+      token = grant.token
+      return grant
     }
     const c = await connect(await ticketUrl(`${ext.replace('http', 'ws')}/api/v1/ws`, { cookie }), {
       cookie,
@@ -388,6 +390,35 @@ describe('phone', () => {
     expect((await phone.list()).terminals).toHaveLength(1)
     send({ type: 'terminal.attach', reqId: 'r', ...x, cols: 40, rows: 20 })
     await until(() => expect(got.some((m) => m.type === 'terminal.snapshot')).toBe(true))
+  })
+
+  test('an attached production terminal keeps showing output but rejects expired input', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { mac, opened, phone, unlock, send, got } = await phoneSetup()
+    const s = await sshd()
+    const c = await mac.create(s, { production: true })
+    const x = at(await opened(c.id))
+    const grant = await unlock()
+    await phone.list()
+    send({ type: 'terminal.attach', reqId: 'r', ...x, cols: 40, rows: 20 })
+    await until(() => expect(got.some((m) => m.type === 'terminal.snapshot')).toBe(true))
+    const output = () =>
+      got
+        .filter((m) => m.type === 'terminal.data')
+        .map((m) => m.data)
+        .join('')
+    const input = (data: string) => send({ type: 'terminal.input', ...x, unlockToken: grant.token, data })
+    input('allowed')
+    await until(() => expect(output()).toContain('echo:allowed'))
+    vi.setSystemTime(grant.expiresAt)
+    input('expired')
+    await until(() => expect(got).toContainEqual(expect.objectContaining({ type: 'error', code: 'locked' })))
+    s.say('still watching')
+    await until(() => expect(output()).toContain('still watching'))
+    expect(output()).not.toContain('expired')
   })
 
   test('a connection that goes through a production server also needs the lock to be opened', async () => {

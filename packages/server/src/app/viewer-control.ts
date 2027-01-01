@@ -2,6 +2,7 @@ import { terminalReply, type ClientMessage } from '@pitter/protocol'
 import type { WsOptions } from './ws-options.js'
 import { isPitterTerminal } from '../shared/terminal-id.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
+import { ExecutionLocked } from '../shared/http.js'
 import { InputQueue } from '../terminals/input-queue.js'
 
 type Ref = { hostId: string; terminalId: string }
@@ -88,7 +89,7 @@ export class ViewerControl {
     if (!isPitterTerminal(t) && this.leaders.current(m) === this.viewer) relay.size(h, t, cols, rows)
   }
 
-  input(m: Extract<ClientMessage, { type: 'terminal.input' }>) {
+  input(m: Extract<ClientMessage, { type: 'terminal.input' }>, canExecute?: (token?: string) => boolean) {
     if (this.observer(m)) return
     const { hostId: h, terminalId: t, data } = m
     if (terminalReply(data)) {
@@ -98,14 +99,18 @@ export class ViewerControl {
       return this.opts.terminals.input(h, t, data, 'automatic')
     }
     if (m.automatic) return
+    const check = (token?: string) => {
+      if (canExecute && !canExecute(token)) throw new ExecutionLocked()
+    }
+    check(m.unlockToken)
     void this.activate(m).catch(this.fail)
     const k = key(m)
     let q = this.inputs.get(k)
     if (!q) {
-      q = new InputQueue((text) => this.opts.terminals.input(h, t, text), this.fail)
+      q = new InputQueue((text, token) => this.opts.terminals.input(h, t, text, 'human', () => check(token)), this.fail)
       this.inputs.set(k, q)
     }
-    q.push(data)
+    q.push(data, m.unlockToken)
   }
 
   detach(m: Ref) {

@@ -101,7 +101,7 @@ export function executionRoutes({ store, hosts, terminals, peers }: ServerServic
       }),
     )
   }
-  function client(app: Hono) {
+  function client(app: Hono, canExecute?: (c: Context) => boolean) {
     app.get(base + '/available', (c) =>
       reply(c, () => ({ grants: enabled ? grants.list().filter((g) => g.role === 'caller') : [] })),
     )
@@ -110,7 +110,14 @@ export function executionRoutes({ store, hosts, terminals, peers }: ServerServic
       reply(c, async () => {
         const input = command.parse(await c.req.json())
         const { id, token, address } = await grants.caller(z.uuid().parse(c.req.param('id')))
-        const result = await post(address, '/peer/run', { id, version: 1, command: input }, token)
+        const locked = canExecute && !canExecute(c)
+        if (locked && input.op === 'terminal.input') throw Error()
+        const result = await post(
+          address,
+          '/peer/run',
+          { id, version: 1, command: input, ...(locked && input.op === 'chat.approve' ? { denyOnly: true } : {}) },
+          token,
+        )
         if (!grants.get(id)) throw Error()
         return answer.parse(result)
       }),

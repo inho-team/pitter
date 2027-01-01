@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Store } from './types.js'
 import type { DeviceSummary } from '@pitter/protocol'
 // Kept beside the registration, outside the exported device list and user preferences.
+export const deviceRestriction = (id: string) => 'device.restricted.' + id
 export const deviceThumbprint = (id: string) => 'device.jkt.' + id
 export function devices(
   db: DatabaseSync,
@@ -39,6 +40,7 @@ export function devices(
     deleteDevice: (id) => {
       const remove = () => {
         db.prepare('DELETE FROM settings WHERE key=?').run(deviceThumbprint(id))
+        db.prepare('DELETE FROM settings WHERE key=?').run(deviceRestriction(id))
         tables.deviceLocks.delete(id)
         tables.pushSubscriptions.delete(id)
         db.prepare('DELETE FROM devices WHERE id = ?').run(id)
