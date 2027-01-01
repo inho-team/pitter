@@ -171,7 +171,7 @@ pitter task show tk_7d0e1c2a-0000-4000-8000-000000000001
 - `starting`: the start was interrupted if this stays. The line below it has the `--retry` option that continues it.
 - `could not check`: Pitter cannot reach that device now. This does not mean that the task failed. Do not hand it out again.
 
-`show` prints the last answer. Read the whole conversation with `pitter session read` and the session ID.
+`show` prints the last answer. If you have access to the chat, read the conversation with `pitter session read` and the session ID. On a registered remote computer this is limited to local chats unless the user grants access in Pitter Settings on the server computer.
 
 ## Wait or stop waiting
 
