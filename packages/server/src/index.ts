@@ -223,7 +223,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
     mountRemoteRoutes(a, external, remote)
     mountComputerSettingRoutes(a, computerLinks, computer, a === app)
     mountDaemonRoutes(a, hosts, daemons)
-    mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
+    mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote, a === app)
     mountCloudflareRoutes(a, cloudflare)
     access.mount(a)
   }

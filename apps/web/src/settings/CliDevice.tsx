@@ -19,13 +19,21 @@ const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const
 
 /** A device row in settings: installs the pitter command on that device, changes its allowed scope, and revokes it. */
-export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient['cliDevices'] }) {
+export function CliDevice({
+  host,
+  api,
+  local,
+}: {
+  local: boolean
+  host: HostSummary
+  api: PitterClient['cliDevices']
+}) {
   const { t, lang } = useI18n()
   const [device, setDevice] = useState<Device>()
   /** The install command being shown. since is the registration time then; a different one means a new registration. */
   const [shown, setShown] = useState<CliInstall & { since: number | undefined }>()
   const [left, setLeft] = useState(0)
-  const [ask, setAsk] = useState<'everywhere' | 'revoke'>()
+  const [ask, setAsk] = useState<'everywhere' | 'otherChats' | 'revoke'>()
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState<string>()
   const [error, setError] = useState<string>()
@@ -93,9 +101,10 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
       setLeft(Math.ceil((made.expiresAt - Date.now()) / 1000))
       setShown({ ...made, since: device?.createdAt })
     })
-  const everywhere = (on: boolean) =>
+  const permission = (key: 'everywhere' | 'otherChats', on: boolean) =>
     run(async () => {
-      await api.setEverywhere(host.id, on)
+      if (key === 'otherChats') await api.setOtherChats(host.id, on)
+      else await api.setEverywhere(host.id, on)
       setDevice(await find())
     })
   const revoke = () =>
@@ -169,24 +178,26 @@ export function CliDevice({ host, api }: { host: HostSummary; api: PitterClient[
           </ActionButton>
         </div>
       )}
-      {device && (
-        <label style={{ ...note, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)' }}>
-          <input
-            type="checkbox"
-            checked={device.everywhere}
-            disabled={busy}
-            onChange={(e) => (e.target.checked ? setAsk('everywhere') : void everywhere(false))}
-          />
-          <span>{t('cliDevice.everywhere')}</span>
-        </label>
-      )}
-      {ask && (
+      {device &&
+        local &&
+        (['otherChats', 'everywhere'] as const).map((key) => (
+          <label key={key} style={{ ...note, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)' }}>
+            <input
+              type="checkbox"
+              checked={device.everywhere || !!device[key]}
+              disabled={busy || (key === 'otherChats' && device.everywhere)}
+              onChange={(e) => (e.target.checked ? setAsk(key) : void permission(key, false))}
+            />
+            <span>{t(`cliDevice.${key}`)}</span>
+          </label>
+        ))}
+      {ask && (local || ask === 'revoke') && (
         <div style={row}>
-          <span style={note}>{t(ask === 'revoke' ? 'cliDevice.revokeConfirm' : 'cliDevice.everywhereConfirm')}</span>
+          <span style={note}>{t(`cliDevice.${ask}Confirm`)}</span>
           <ActionButton
             size="small"
             disabled={busy}
-            onClick={() => void (ask === 'revoke' ? revoke() : everywhere(true))}
+            onClick={() => void (ask === 'revoke' ? revoke() : permission(ask, true))}
           >
             {t(ask === 'revoke' ? 'cliDevice.revokeYes' : 'cliDevice.everywhereYes')}
           </ActionButton>

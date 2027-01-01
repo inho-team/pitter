@@ -3,13 +3,25 @@ import { pageSize, type Persona } from './personas.js'
 import type { Session, Step } from './loop.js'
 
 /** One goal of one persona, with everything seen on the way. */
-export type GoalRun = { goal: string; wish: string; session: Session; faults: QaNewFinding[]; trace?: string }
+export type GoalRun = {
+  goal: string
+  wish: string
+  /** The theme it was played in. */
+  theme: Persona['theme']
+  session: Session
+  faults: QaNewFinding[]
+  trace?: string
+}
 
-export const goalView = (persona: Persona, goal: string): Pick<QaView, 'screen' | 'size' | 'theme' | 'lang'> => ({
+type Played = Pick<GoalRun, 'goal' | 'theme'>
+export const goalView = (
+  persona: Persona,
+  { goal, theme }: Played,
+): Pick<QaView, 'screen' | 'size' | 'theme' | 'lang'> => ({
   // The goal is the screen, so several goals of one persona and the same goal of several personas stay apart.
   screen: goal,
   size: pageSize(persona),
-  theme: persona.theme,
+  theme,
   lang: persona.lang,
 })
 
@@ -134,13 +146,13 @@ function goalSection({ goal, wish, session, faults }: GoalRun): string {
 
 /** The whole session in the persona's words. No comment is shortened or left out. */
 export function frictionLog(persona: Persona, driver: string, runs: readonly GoalRun[]): string {
-  const { window, zoom, input, network, typoRate, theme } = persona
+  const { window, zoom, input, network, typoRate } = persona
   const cost = runs.reduce((sum, { session }) => sum + session.costUsd, 0)
   const conditions = [
     `${window.width}×${window.height} window`,
     `${Math.round(zoom * 100)}% zoom`,
     `${input} only`,
-    theme,
+    `${[...new Set(runs.map(({ theme }) => theme))].join(' and ')} theme`,
     network ? `${network.downKbps} kbit/s with ${network.latencyMs} ms delay` : 'full network speed',
     `${Math.round(typoRate * 100)}% typos`,
   ]
@@ -153,10 +165,11 @@ export function frictionLog(persona: Persona, driver: string, runs: readonly Goa
 }
 
 /** The contract view of a goal. */
-export function goalResult(persona: Persona, { goal, session, trace }: GoalRun): QaView {
+export function goalResult(persona: Persona, run: GoalRun): QaView {
+  const { session, trace } = run
   const { ending, steps } = session
   return {
-    ...goalView(persona, goal),
+    ...goalView(persona, run),
     steps: steps.flatMap(({ replay }) => (replay ? [replay] : [])),
     result: ending.how === 'failed' ? { state: 'failed', reason: ending.reason } : { state: 'checked' },
     shots: [...new Set(steps.map(({ after }) => after))],
@@ -164,4 +177,4 @@ export function goalResult(persona: Persona, { goal, session, trace }: GoalRun):
   }
 }
 
-export const goalViewId = (persona: Persona, goal: string) => viewId(goalView(persona, goal))
+export const goalViewId = (persona: Persona, played: Played) => viewId(goalView(persona, played))

@@ -1,7 +1,9 @@
-import type { TeamsSnapshot, WorkflowsSnapshot } from '@pitter/protocol'
+import { screen } from './helpers.js'
+import { Terminals } from '../src/terminals/terminals.js'
+import { UNLOCK_HEADER, type Unlocked, type TeamsSnapshot, type WorkflowsSnapshot } from '@pitter/protocol'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { LocalSessions } from '../src/agents/local-session.js'
-import { connect, pair, start, terminalDevice } from './external-fixture.js'
+import { connect, pair, start, terminalDevice, setPhoneRestriction } from './external-fixture.js'
 import { phoneFetch, ticketUrl } from './socket-ticket.js'
 
 async function lockedPhone() {
@@ -10,20 +12,50 @@ async function lockedPhone() {
   expect(pin.ok).toBe(true)
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
+  let grant: string | undefined
   const post = (path: string, body = {}) =>
     phoneFetch(ext + '/api/v1/' + path, {
       method: 'POST',
-      headers: { cookie, 'content-type': 'application/json' },
+      headers: { cookie, ...(grant ? { [UNLOCK_HEADER]: grant } : {}), 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
   expect(await (await post('hosts/daemon', { name: 'blocked', code: 'invalid' })).json()).toMatchObject({
     code: 'locked',
   })
-  return { ...t, ext, cookie, post }
+  const unlock = async () => {
+    const u = (await (await post('unlock/pin', { pin: '482913' })).json()) as Unlocked
+    grant = u.token
+    return u
+  }
+  return { ...t, ext, cookie, post, unlock }
 }
 
-test('a locked phone can send ordinary input to the fake host', async () => {
-  const { server, ext, cookie } = await lockedPhone()
+test('a newly paired phone needs an unlock for manual runs', async () => {
+  const { post } = await lockedPhone()
+  expect((await post('workflows/example/run')).status).toBe(403)
+  expect((await post('workflows/example/dag', { brief: 'Test' })).status).toBe(403)
+  expect((await post('runs/example/dag', { action: 'resume' })).status).toBe(403)
+  expect((await post('channels', { kind: 'choose', runId: 'r', workflowId: 'w' })).status).toBe(403)
+  expect(
+    (await post('channels', { kind: 'post', roomId: 'r', id: crypto.randomUUID(), text: '/dag test' })).status,
+  ).toBe(403)
+  expect((await post('runs/example/cancel')).status).not.toBe(403)
+})
+
+test('only the computer can allow ordinary input without unlocking', async () => {
+  const t = await lockedPhone()
+  const { server, ext, cookie } = t
+  const { token } = await t.unlock()
+  const path = await setPhoneRestriction(t, true)
+  const again = await t.unlock()
+  expect(again.token).not.toBe(token)
+  const change = await phoneFetch(ext + path, {
+    method: 'PUT',
+    headers: { cookie, [UNLOCK_HEADER]: again.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ restricted: false }),
+  })
+  expect(change.ok).toBe(false)
+  await setPhoneRestriction(t, false)
   const { id: hostId, daemon } = await terminalDevice(server.url)
   const url = await ticketUrl(ext.replace('http', 'ws') + '/api/v1/ws', { cookie })
   const client = await connect(url, { origin: ext, cookie })
@@ -36,12 +68,12 @@ test('a locked phone can send ordinary input to the fake host', async () => {
   )
 })
 
-test('a locked phone can start and resolve a human-only workflow without an approval token', async () => {
+test('a restricted phone needs a live grant to start and resolve a workflow', async () => {
   const submit = vi.spyOn(LocalSessions.prototype, 'submitAutomation')
   onTestFinished(() => {
     submit.mockRestore()
   })
-  const { local, post } = await lockedPhone()
+  const { local, post, unlock } = await lockedPhone()
   const setup = (path: string, body: object, method = 'POST') =>
     local('/api/v1/' + path, { method, body: JSON.stringify(body) })
   const teams = (await (await setup('teams', { name: 'Review', color: 'purple' })).json()) as TeamsSnapshot
@@ -59,11 +91,71 @@ test('a locked phone can start and resolve a human-only workflow without an appr
     'PUT',
   )
   expect(saved.ok).toBe(true)
+  expect((await post(path + '/run')).status).toBe(403)
+  await unlock()
   const run = ((await (await post(path + '/run')).json()) as WorkflowsSnapshot).runs[0]!
   expect(run.status).toBe('waiting')
   const decide = 'runs/' + run.id + '/decide'
+  await local('/api/v1/admin-lock/pin', {
+    method: 'PUT',
+    body: JSON.stringify({ currentPin: '482913', pin: '482913' }),
+  })
+  expect((await post(decide, { option: 'Approve' })).status).toBe(403)
+  await unlock()
   expect((await post(decide, { option: 'Invalid' })).status).toBe(400)
   const result = (await (await post(decide, { option: 'Approve' })).json()) as WorkflowsSnapshot
   expect(result.runs[0]).toMatchObject({ id: run.id, status: 'done' })
   expect(submit).not.toHaveBeenCalled()
+})
+
+test('paste queued before expiry is dropped even after unlocking again and reconnecting', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+  const t = await lockedPhone()
+  const { ext, cookie } = t
+  const { id: hostId, daemon } = await terminalDevice(t.server.url)
+  const first = await screen(ext, cookie)
+  onTestFinished(() => first.ws.close())
+  const other = await screen(ext, (await pair(t, ext)).cookie)
+  onTestFinished(() => other.ws.close())
+  const { token, expiresAt } = await t.unlock()
+  const input = {
+    type: 'terminal.input' as const,
+    hostId,
+    terminalId: 'krill:term-1',
+    unlockToken: token,
+    data: 'marker',
+  }
+  other.send(input)
+  await vi.waitFor(() => expect(other.ofType('error')).toContainEqual(expect.objectContaining({ code: 'locked' })))
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const write = vi.spyOn(Terminals.prototype, 'input').mockImplementationOnce(() => held)
+  first.send(input)
+  first.send({ ...input, data: '\x1b[200~expired\x1b[201~' })
+  first.send({ type: 'connection.probe' })
+  await vi.waitFor(() => expect(first.ofType('connection.alive')).toHaveLength(1))
+  expect(write).toHaveBeenCalledTimes(1)
+  vi.setSystemTime(expiresAt)
+  const fresh = await t.unlock()
+  release()
+  await vi.waitFor(() => expect(first.ofType('error')).toContainEqual(expect.objectContaining({ code: 'locked' })))
+  first.ws.close()
+  const next = await screen(ext, cookie)
+  onTestFinished(() => next.ws.close())
+  next.send(input)
+  await vi.waitFor(() => expect(next.ofType('error')).toContainEqual(expect.objectContaining({ code: 'locked' })))
+  next.send({ ...input, unlockToken: fresh.token, data: 'retried' })
+  await vi.waitFor(() =>
+    expect(daemon.got.filter((m) => m.type === 'input')).toEqual([expect.objectContaining({ data: 'retried' })]),
+  )
+  const [{ id }] = (await (await t.local('/api/v1/devices')).json()) as [{ id: string }]
+  await t.local('/api/v1/devices/' + id, { method: 'DELETE' })
+  await vi.waitFor(() => expect(next.ws.readyState).toBe(next.ws.CLOSED))
+  expect((await t.post('workflows/example/run')).status).toBe(401)
 })

@@ -1,7 +1,9 @@
+import { executionHeaders } from '../state/admin'
 import { filesUrl, FIND_MS, type FilePlace } from './file-source'
 import { prepareProofKey, proof } from './proof'
 import {
   API_VERSION,
+  manualWorkflow,
   type BrowserAct,
   daemonFailureIn,
   FileFailure,
@@ -549,7 +551,11 @@ export async function channels(
 
 /** Posts to a channel or picks a workflow. The reason for a refusal is in detail. */
 export async function channelAct(doFetch: Fetch, c: Credentials, action: ChannelAction): Promise<ChannelSnapshot> {
-  const got = await call(doFetch, c, '/api/v1/channels', { method: 'POST', body: action })
+  const got = await call(doFetch, c, '/api/v1/channels', {
+    method: 'POST',
+    body: action,
+    ...(manualWorkflow(action) ? executionHeaders() : {}),
+  })
   if (!isSnapshot(got)) throw new RequestFailed('refused')
   return got
 }

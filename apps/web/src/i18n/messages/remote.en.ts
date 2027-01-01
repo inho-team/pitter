@@ -242,6 +242,8 @@ export const remote = {
   'remote.expires': 'Expires in {time}',
   'remote.expired': 'Code expired',
   'remote.devices': 'Phones',
+  'remote.restrictPhone': 'Require admin unlock to run on {name}',
+  'remote.restricted': 'Require unlock to run',
   'remote.noDevices': 'No phones yet',
   'remote.remove': 'Remove {name}',
   'remote.lastSeen': 'Last seen {time}',
