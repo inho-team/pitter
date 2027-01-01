@@ -144,6 +144,26 @@ function authenticate(
   return internal
 }
 
+function mountSend(
+  cli: Hono<{ Variables: { caller: CliCaller } }>,
+  messages: CliMessages,
+  internal: ReturnType<typeof authenticate>,
+  approvals: CliServices['approvals'],
+) {
+  cli.post('/sessions/:id/messages', async (c) => {
+    const input = await body(c, CliSend.extend({ ignoreBudget: z.literal(true).optional() }))
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    const { ignoreBudget, ...q } = input.data
+    const caller = c.get('caller')
+    const id = c.req.param('id')
+    const send = () => messages.send(id, q, caller)
+    if (!ignoreBudget) return c.json({ sent: await send() })
+    return c.json({
+      sent: await directSend(id, q, caller.local && !internal.has(c.req.raw), approvals, c.req.raw.signal, send),
+    })
+  })
+}
+
 /**
  * Routes only for the pitter command. Uses a token separate from the screen API. auth decides the calling device from the token.
  * Only these are possible: reading and creating tickets and commenting and changing status, links, tags and assignees (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
@@ -254,18 +274,7 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ sent: await messages.start(input.data, c.get('caller')) })
   })
-  cli.post('/sessions/:id/messages', async (c) => {
-    const input = await body(c, CliSend.extend({ ignoreBudget: z.literal(true).optional() }))
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    const { ignoreBudget, ...q } = input.data
-    const caller = c.get('caller')
-    const id = c.req.param('id')
-    const send = () => messages.send(id, q, caller)
-    if (!ignoreBudget) return c.json({ sent: await send() })
-    return c.json({
-      sent: await directSend(id, q, caller.local && !internal.has(c.req.raw), approvals, c.req.raw.signal, send),
-    })
-  })
+  mountSend(cli, messages, internal, approvals)
   mountHaltRoutes(cli, sessions, tasks, teamRun, explained)
   cli.get('/requests/:requestId/wait', async (c) => {
     const requestId = c.req.param('requestId')
