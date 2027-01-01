@@ -27,12 +27,30 @@ impl Rate {
 pub(super) struct Clip {
     pub file: String,
     #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub transition: Option<String>,
+    #[serde(default = "normal")]
+    pub speed: f64,
+    #[serde(default)]
+    pub tracks: Option<String>,
+    #[serde(default)]
     pub in_us: u64,
     pub duration_us: u64,
     #[serde(default)]
     pub overlap_us: u64,
     #[serde(default)]
     pub effects: Vec<String>,
+}
+
+fn normal() -> f64 {
+    1.0
+}
+
+impl Clip {
+    pub fn source_frames(&self, e: &Edit) -> f64 {
+        (e.end - e.start) as f64 * self.speed
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -70,6 +88,9 @@ pub(super) fn layout(rate: Rate, clips: &[Clip]) -> Result<Vec<Edit>, String> {
         {
             return Err("Invalid clip duration or transition overlap".into());
         }
+        if !(0.01..=100.).contains(&clip.speed) {
+            return Err("Use a playback speed between 0.01 and 100".into());
+        }
         let head = overlap.div_ceil(2);
         let start = begin + head;
         if let Some(last) = edits.last_mut() {
@@ -78,11 +99,55 @@ pub(super) fn layout(rate: Rate, clips: &[Clip]) -> Result<Vec<Edit>, String> {
         edits.push(Edit {
             start,
             end: timeline,
-            source: rate.frames(clip.in_us)? + head,
+            source: rate.frames(clip.in_us)? + (head as f64 * clip.speed).round() as u64,
         });
         previous_tail = duration - overlap;
     }
     Ok(edits)
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Tracks {
+    pub video: bool,
+    pub audio: u8,
+}
+impl Tracks {
+    // One IR edit owns the source, in-point and both boundaries. Only its
+    // linked components can share an event, even on adjacent identical reels.
+    pub fn select(clip: &Clip, channels: u64) -> Result<Self, String> {
+        let available = match channels {
+            0 => 0,
+            1 => 1,
+            _ => 3,
+        };
+        let (video, audio) = match clip.tracks.as_deref() {
+            None => (true, available),
+            Some("V") => (true, 0),
+            Some("B") => (true, 1),
+            Some("A2/V") => (true, 2),
+            Some("AA/V") => (true, 3),
+            Some("A") => (false, 1),
+            Some("A2") => (false, 2),
+            Some("AA") => (false, 3),
+            _ => return Err("Unknown edit channels".into()),
+        };
+        if audio & !available != 0 {
+            return Err("Requested audio channel is missing".into());
+        }
+        Ok(Self { video, audio })
+    }
+    pub fn code(self) -> &'static str {
+        match (self.video, self.audio) {
+            (true, 0) => "V",
+            (true, 1) => "B",
+            (true, 2) => "A2/V",
+            (true, 3) => "AA/V",
+            (false, 1) => "A",
+            (false, 2) => "A2",
+            (false, 3) => "AA",
+            _ => unreachable!(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -96,6 +161,10 @@ mod tests {
         };
         let clip = |overlap_us| Clip {
             file: String::new(),
+            speed: 1.,
+            name: None,
+            transition: None,
+            tracks: None,
             in_us: 1001000,
             duration_us: 1001000,
             overlap_us,
