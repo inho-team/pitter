@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { realpathSync } from '../diagnostics/sync-fs.js'
 import { isAbsolute } from 'node:path'
 import { target, readBytes } from './local-files-path.js'
 

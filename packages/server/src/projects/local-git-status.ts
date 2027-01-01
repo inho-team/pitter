@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstatSync } from 'node:fs'
+import { lstatSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import type { GitStatus, GitChange, GitCompareFile, GitCompare, ConflictFix } from '@pitter/protocol'
 import { Repository, fields, failed } from './local-git-command.js'

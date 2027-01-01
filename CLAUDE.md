@@ -65,6 +65,10 @@ Use the [repository layout](docs/development.md#repository-layout) to locate pac
 - To stop a local server or process, check the listening port, PID, and command, then send SIGTERM to that PID only. Do not use `pkill -f`, `killall`, or `lsof -ti:<port> | xargs kill`.
 - Build the app you install on a Mac with `pnpm --filter @pitter/desktop dist`. It must be signed with a Developer ID so that reinstalling does not bring back the keychain prompt. Do not re-sign it ad hoc.
 
+## Synchronous fs in the server
+
+A synchronous `fs` call blocks the event loop for every other request in flight. `pnpm lint` counts the synchronous `node:fs` calls per file in `packages/server/src` against `scripts/sync-fs.json`. A file may shrink but never grow, and a new file must use `node:fs/promises`. Run `node scripts/lint-sync-fs.mjs --ratchet` after removing calls. Route a call that must stay synchronous through `packages/server/src/diagnostics/sync-fs.ts` so its blocking time is measured, raise that file's number by hand, and give the reason in the pull request description. `packages/server/src/storage` keeps a synchronous database by design.
+
 ## Lint limits
 
 `pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.

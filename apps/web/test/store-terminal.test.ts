@@ -110,6 +110,17 @@ test('pane titles follow the terminal title from the tree', async () => {
   expect((store.get().tabs[0] as TerminalTab).panes[0]!.title).toBe('vim')
 })
 
+test('a live foreground change survives a tree request that is already in flight', async () => {
+  const { fake, store } = await setup()
+  const tab = store.get().tabs[0]
+  const pending = store.refreshTree('h1')
+  const foreground = { pid: 3, name: 'vim', argv: ['vim', '…'], cwd: '/project/src' }
+  fake.emit({ v: 1, type: 'terminal.foreground', hostId: 'h1', terminalId: 'term-1', foreground })
+  await pending
+  expect(store.get().trees.h1?.[0]?.worktrees[0]?.terminals).toEqual([{ id: 'term-1', title: 'zsh', foreground }])
+  expect(store.get().tabs[0]).toBe(tab)
+})
+
 test('reattaches open panes after websocket reconnect', async () => {
   const { fake, log } = await setup()
   fake.sent.length = 0

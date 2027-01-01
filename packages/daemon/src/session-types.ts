@@ -1,6 +1,8 @@
 import type { ResumeArgv, AgentState } from '@pitter/protocol'
 import type { SavedStatus } from './program-status.js'
 
+export type Foreground = { pid: number; name: string; argv: string[]; cwd: string | null }
+
 export type SessionInfo = {
   id: string
   pid: number
@@ -20,6 +22,10 @@ export type SessionInfo = {
   detectTitle?: boolean
   recoveryError?: string
   resume?: ResumeArgv
+  foreground?: Foreground | null
+  lastCwd?: string
+  /** An OS reset cleared the displayed status before the terminal reported a new prompt. */
+  agentInputGuard?: boolean
   /** The status reported by the agent running in this terminal. */
   agent?: AgentState
 }
@@ -32,6 +38,10 @@ export type SavedSession = Omit<SessionInfo, 'title' | 'agent'> & {
   resumeAt?: number
   hostPid: number
   ptyId: number
+  /** Last directory reported by the terminal itself. */
+  reportedCwd?: string
+  /** Raw output byte position where the OS confirmed the shell had returned. */
+  agentResetAt?: number
   /** Older daemons send out the values in this file as they are. Uses a name other than agent so stale status does not go out. */
   status?: SavedStatus
 }

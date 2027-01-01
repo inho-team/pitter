@@ -124,6 +124,7 @@ export const agent = {
   'ask.newerHelp': 'Another question in this chat is waiting for your answer.',
   'ask.unsupported': 'Update Pitter on this computer to answer.',
   'ask.failed': 'Your answer was not sent. Try again.',
+  'ask.locked': 'Your answer was not sent. Unlock with the admin PIN, then answer again.',
   'ask.tooLong': 'Your answer is too long. Shorten it and send again.',
   'ask.offline': 'You can answer once connected.',
   'talk.placeholder': 'Message (/ skills, @ agents)',
