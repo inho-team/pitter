@@ -103,7 +103,9 @@ test(viewId(offline.view), offline.details, async ({ page, app, context }, info)
     await expect(page.getByText(LOST)).toHaveCount(0, { timeout: 15_000 })
   }
   await expect(page.locator('[data-item="answer"]')).toHaveCount(1)
-  await recovered(page, info, offline.view, runtime(), [
+  // The browser may want a font while it is offline. Only this outage causes that error.
+  const others = runtime().filter(({ actual }) => actual !== 'net::ERR_INTERNET_DISCONNECTED')
+  await recovered(page, info, offline.view, others, [
     'Send a message, wait for the answer and type a draft',
     'Go offline and online again three times',
   ])

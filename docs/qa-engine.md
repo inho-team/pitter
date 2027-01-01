@@ -52,7 +52,7 @@ When a listed finding no longer occurs, the run fails and names the entry to rem
 
 ## Stress runs
 
-The [stress workflow](../.github/workflows/qa-stress.yml) runs every Sunday at 16:17 UTC and before a release, never on pull requests. It takes about 40 Linux minutes a week. This is an estimate from local times and has not been measured on a hosted runner. The tests are in [`apps/web/e2e/stress/`](../apps/web/e2e/stress).
+The [stress workflow](../.github/workflows/qa-stress.yml) runs every Sunday at 16:17 UTC and before a release, never on pull requests. The first run took 31 Linux minutes. The tests are in [`apps/web/e2e/stress/`](../apps/web/e2e/stress).
 
 | Job | What it does |
 | --- | --- |
@@ -86,16 +86,16 @@ To accept a finding for now, add it to [`known-findings.json`](../apps/web/e2e/s
 
 Each number is the median of five runs. For the demo, web-vitals and the browser's own timings run inside the app frame, in a new page, with the processor slowed four times. Lighthouse does not report what paints inside a frame. It measures the built app with sample data outside a frame, and the page around the demo frame, both with its desktop settings.
 
-| What | Local median | Budget |
+| What | Medians on the hosted runner | Budget |
 | --- | --- | --- |
-| Demo opens in the frame | LCP 1208 ms (1192–1304), CLS 0.002, longest task 146 ms (143–200), blocked 215 ms (212–264) | 4000 ms, 0.05, 500 ms, 750 ms |
-| 40 tab switches | INP 56 ms (56–64), longest task 50 ms (0–51), 0.6% of frames dropped (0.6–1.8), longest frame 33 ms | 200 ms, 200 ms, 10%, 150 ms |
-| 135 letters typed | INP 24 ms (24–32), no long task, no frame dropped, longest frame 17 ms | 100 ms, 100 ms, 5%, 100 ms |
+| Demo opens in the frame | LCP 1040–1420 ms, CLS 0.002, longest task 129–243 ms, blocked 112–364 ms | 2500 ms, 0.05, 400 ms, 600 ms |
+| 40 tab switches | INP 88–112 ms, longest task 63–78 ms, 9–19% of frames dropped, longest frame 67 ms | 200 ms, 150 ms, 30%, 120 ms |
+| 135 letters typed | INP 24–32 ms, no long task, no frame dropped, longest frame 17 ms | 100 ms, 100 ms, 5%, 100 ms |
 | Long conversation scrolled | No long task, no frame dropped, longest frame 17 ms | 100 ms, 5%, 100 ms |
-| Lighthouse, app outside a frame | LCP 1619 ms (1616–1647), CLS 0.0003, blocked 0 ms | 2500 ms, 0.05, 150 ms |
-| Lighthouse, page around the demo | LCP 740 ms, CLS 0.001, blocked 3 ms (0–7) | 1500 ms, 0.05, 150 ms |
+| Lighthouse, app outside a frame | LCP 1423–1512 ms, CLS 0.0003, blocked 0–28 ms | 2500 ms, 0.05, 150 ms |
+| Lighthouse, page around the demo | LCP 682–683 ms, CLS 0.002, blocked 0–41 ms | 1200 ms, 0.05, 150 ms |
 
-The local values are from December 31, 2026 on a shared Windows desktop, with ranges in parentheses. The budgets leave room because the speed of the hosted runner was unknown. Set them again from the first scheduled runs, whose logs show all values. INP needs a click or a key press, so loading and scrolling have none.
+The ranges are the medians of five runs of the workflow on January 1, 2027. The speed of the hosted runner varies, most of all for dropped frames, so the budgets catch large slowdowns only. A desktop is usually faster and drops about 1% of the frames in the tab switches. INP needs a click or a key press, so loading and scrolling have none.
 
 ## Try the demo with AI personas
 
