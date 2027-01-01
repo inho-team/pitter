@@ -54,6 +54,8 @@ export const connections = {
   'machine.terminals': '{count} terminals open in this window',
   'machine.memory': 'Memory {used} / {total} · {percent}%',
   'machine.processes': 'Pitter and agents {memory} · CPU {cpu}%',
+  'machine.openChat': 'Open chat: {title}',
+  'machine.openTerminal': 'Open terminal: {title}',
   'machine.use': '{memory} · CPU {cpu}%',
   'machine.failed': 'Could not read: {message}',
   'machine.loading': 'Reading…',

@@ -1,16 +1,13 @@
+import { useTurnClock } from './use-turn-clock.js'
 import { Hourglass, Loader2 } from 'lucide-react'
 import { engineOf } from './EngineMark.js'
 import type { AgentItem } from '@pitter/protocol'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useI18n } from '../i18n/index.js'
 
 export function TurnClock({ start }: { start: number }) {
   const { t } = useI18n()
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useTurnClock()
   const seconds = Math.max(0, Math.floor((now - start) / 1000))
   const minutes = Math.floor(seconds / 60)
   const hours = Math.floor(minutes / 60)

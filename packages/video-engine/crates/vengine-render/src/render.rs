@@ -182,6 +182,9 @@ pub fn render(
         }
         record["proof"]["review_inputs_sha256"] = hash.into();
     }
+    if let Some(stats) = &log.mix {
+        stats.write_credits(&out).map_err(Error::from)?;
+    }
     proof::add_audio(&mut record["proof"], &inputs, &out).map_err(Error::from)?;
     std::fs::write(
         out.with_extension("render-log.json"),

@@ -123,9 +123,14 @@ async function ready(page: Page, scenario: Scenario, viewport: Viewport) {
     )
   }
   if (scenario.key === 'offline') await expect(app.locator('[data-offline]')).toBeVisible()
-  else if (scenario.key === 'onboarding') await expect(app.locator('.kr input').first()).toBeVisible()
   else {
-    await expect(app.locator(viewport === 'desktop' ? '.kr.ch-mode' : '.kr[data-layout="mobile"]')).toBeVisible()
+    if (scenario.key === 'onboarding') {
+      await expect(app.locator('.kr input').first()).toBeVisible()
+      await expect(app.locator('.kr')).toHaveCSS(
+        'background-color',
+        display.theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(17, 24, 39)',
+      )
+    } else await expect(app.locator(viewport === 'desktop' ? '.kr.ch-mode' : '.kr[data-layout="mobile"]')).toBeVisible()
     await expect(root).toHaveAttribute('data-skin', display.skin!)
     await expect.poll(() => root.evaluate((html) => html.classList.contains('light'))).toBe(display.theme === 'light')
     if (scenario.query.session) await expect(app.locator('[data-agent-pane]').first()).toBeVisible()
