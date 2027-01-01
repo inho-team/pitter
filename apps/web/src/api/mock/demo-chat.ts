@@ -286,7 +286,7 @@ function tourItems(t: ReturnType<typeof localize>, user: (text: string) => Agent
       revision: 1,
       approval: {
         state: 'pending',
-        title: t('이 문구를 초안에 담을까요?', 'Save this caption as a draft?'),
+        title: t('이 대화에 영상 소개 초안을 남길까요?', 'Keep this video caption draft in the chat?'),
         detail: t('해가 지고 파도 소리만 남는 시간', 'After sunset, only the waves remain.'),
         options: [
           { id: 'yes', intent: 'allow_once', label: t('초안 승인', 'Approve draft') },

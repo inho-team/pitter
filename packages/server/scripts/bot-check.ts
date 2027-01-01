@@ -7,6 +7,8 @@ import type { ChannelSnapshot, TeamsSnapshot, HostSummary, TreeRepo } from '@pit
 import { startPitterServer } from '../src/index.js'
 
 const MODEL = process.env.BOT_CHECK_MODEL
+// A server that stops answering must fail the check instead of hanging it.
+const REQUEST_TIMEOUT_MS = 30_000
 const dataDir = mkdtempSync(join(tmpdir(), 'pitter-bot-'))
 const botsDir = realpathSync(mkdtempSync(join(tmpdir(), 'pitter-bots-')))
 const token = randomBytes(16).toString('hex')
@@ -17,6 +19,7 @@ const server = await startPitterServer({ dataDir, botsDir, sessionToken: token, 
 const api = async <T>(path: string, body?: unknown): Promise<T> => {
   const r = await fetch(`${server.url}/api/v1${path}`, {
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
   })
   if (!r.ok) throw new Error(`${path}: ${r.status} ${(await r.text()).slice(0, 200)}`)

@@ -215,9 +215,13 @@ test('turned on in settings, the card goes to the screen and the phone and is an
   expect((await t.ui('POST', answer, { allow: true }, t.cliToken)).status).toBe(401)
   expect((await t.cli(answer, { allow: true })).status).toBe(404)
   expect((await t.phone('POST', answer, { allow: 'yes' })).status).toBe(400)
-  expect((await t.phone('POST', answer, { allow: true })).status).toBe(200)
+  expect((await t.phone('POST', answer, { allow: true })).status).toBe(403)
+  await t.ui('PUT', '/api/v1/admin-lock/pin', { pin: '482913' })
+  const { body } = await t.phone<Unlocked>('POST', '/api/v1/unlock/pin', { pin: '482913' })
+  const grant = { [UNLOCK_HEADER]: body.token }
+  expect((await t.phone('POST', answer, { allow: true }, grant)).status).toBe(200)
   expect((await going).body.state).toBe('allowed')
-  expect((await t.phone('POST', answer, { allow: true })).status).toBe(404)
+  expect((await t.phone('POST', answer, { allow: true }, grant)).status).toBe(404)
   await vi.waitFor(() => expect(latest(w)).toMatchObject({ asks: [], uses: [{ state: 'allowed' }] }))
 
   const stop = { hostId: t.hostId, sessionId: 's1' }

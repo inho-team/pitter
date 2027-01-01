@@ -25,7 +25,7 @@ const registered = (over: Partial<Device> = {}): Device => ({
   ...over,
 })
 
-async function rig(devices: Device[] = []) {
+async function rig(devices: Device[] = [], local = true) {
   const state: { devices: Device[]; fail?: Error; locked?: boolean } = { devices }
   const calls: string[] = []
   const did = (s: string) => {
@@ -38,6 +38,10 @@ async function rig(devices: Device[] = []) {
       return state.devices
     },
     install: async (id: string) => (did(`install:${id}`), made()),
+    setOtherChats: async (id: string, on: boolean) => {
+      did(`chats:${id}:${on}`)
+      state.devices = state.devices.map((d) => ({ ...d, otherChats: on }))
+    },
     setEverywhere: async (id: string, on: boolean) => {
       did(`everywhere:${id}:${on}`)
       state.devices = state.devices.map((d) => ({ ...d, everywhere: on }))
@@ -51,7 +55,7 @@ async function rig(devices: Device[] = []) {
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async (s: string) => void copied.push(s) } })
   render(
     <I18nProvider lang="en">
-      <CliDevice host={connectedHost({ isLocal: false })} api={api} />
+      <CliDevice local={local} host={connectedHost({ isLocal: false })} api={api} />
     </I18nProvider>,
   )
   await pass()
@@ -98,9 +102,30 @@ test('when reinstalling, keeps the line until newly registered', async () => {
   expect(screen.queryByText(/ABCD2345/)).toBeNull()
 })
 
+test('only the server window offers chat permissions', async () => {
+  await rig([registered()], false)
+  expect(screen.getByText(/Not used yet/)).toBeTruthy()
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+test('chat access requires confirmation and leaves execution off', async () => {
+  const { calls } = await rig([registered()])
+  const box = screen.getByRole('checkbox', { name: 'Allow chats on other computers' }) as HTMLInputElement
+  expect(box.checked).toBe(false)
+  fireEvent.click(box)
+  await pass()
+  expect(calls).toEqual([])
+  await click('Allow')
+  expect(box.checked).toBe(true)
+  expect(calls).toEqual(['chats:h1:true'])
+  fireEvent.click(box)
+  await pass()
+  expect(calls).toEqual(['chats:h1:true', 'chats:h1:false'])
+})
+
 test('allowing every device is confirmed only when turning it on', async () => {
   const { calls } = await rig([registered({ lastUsedAt: NOW })])
-  const box = () => screen.getByRole('checkbox') as HTMLInputElement
+  const box = () => screen.getByRole('checkbox', { name: 'Allow running on every device' }) as HTMLInputElement
   expect(screen.getByText(/Last used/)).toBeTruthy()
   fireEvent.click(box())
   await pass()
@@ -110,6 +135,10 @@ test('allowing every device is confirmed only when turning it on', async () => {
   await click('Allow')
   expect(calls).toEqual(['everywhere:h1:true'])
   expect(box().checked).toBe(true)
+  expect(screen.getByRole('checkbox', { name: 'Allow chats on other computers' })).toMatchObject({
+    checked: true,
+    disabled: true,
+  })
   fireEvent.click(box())
   await pass()
   expect(calls).toEqual(['everywhere:h1:true', 'everywhere:h1:false'])
@@ -142,8 +171,15 @@ test('does not appear for this computer', async () => {
   render(
     <I18nProvider lang="en">
       <CliDevice
+        local
         host={connectedHost({ isLocal: true })}
-        api={{ list, install: async () => made(), setEverywhere: async () => {}, revoke: async () => {} }}
+        api={{
+          list,
+          install: async () => made(),
+          setOtherChats: async () => {},
+          setEverywhere: async () => {},
+          revoke: async () => {},
+        }}
       />
     </I18nProvider>,
   )

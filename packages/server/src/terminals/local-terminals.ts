@@ -61,6 +61,7 @@ export class LocalTerminals {
       .then((manager) => {
         this.manager = manager
         manager.onChange(this.changed)
+        this.changed()
         return manager
       })
       .catch(() => {
@@ -170,8 +171,9 @@ export class LocalTerminals {
     return false
   }
 
-  async input(id: string, data: string, automatic?: 'reply' | 'note') {
+  async input(id: string, data: string, automatic?: 'reply' | 'note', check?: () => void) {
     const { manager } = await this.session(id)
+    check?.()
     manager.write(id, data, automatic)
   }
 

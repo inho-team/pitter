@@ -258,8 +258,8 @@ a,
   color: var(--muted);
 }
 .kr :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: var(--focus-offset, -2px);
 }
 .hover-plus {
   opacity: 0;

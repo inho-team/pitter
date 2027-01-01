@@ -8,7 +8,13 @@ export class TicketSocket {
   private socket?: WebSocket
   private closed = false
 
-  constructor(origin: string, path: string, exchange: () => Promise<string>, revoked: (error: unknown) => boolean) {
+  constructor(
+    origin: string,
+    path: string,
+    exchange: () => Promise<string>,
+    revoked: (error: unknown) => boolean,
+    private readonly grant?: () => string | undefined,
+  ) {
     void exchange()
       .then((ticket) => {
         if (this.closed) return
@@ -39,7 +45,8 @@ export class TicketSocket {
       error.name = 'InvalidStateError'
       throw error
     }
-    this.socket.send(data)
+    const token = this.grant?.()
+    this.socket.send(token ? JSON.stringify({ ...(JSON.parse(data) as object), unlockToken: token }) : data)
   }
   close() {
     this.closed = true

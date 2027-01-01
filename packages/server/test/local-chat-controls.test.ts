@@ -242,6 +242,13 @@ test('an assistant question can be answered without granting tool approval', asy
   const item = await pending(t, id)
   const target = { ...ref(id), itemId: item.id, revision: 1 }
   await expect(relay.respond({ ...target, type: 'agent.approve', optionId: 'allow' })).rejects.toThrow(QuestionGone)
-  await relay.respond({ ...target, type: 'agent.answer', answers: [{ questionId: 'a', optionIds: [], other: 'Home' }] })
+  const answer = {
+    ...target,
+    type: 'agent.answer' as const,
+    answers: [{ questionId: 'a', optionIds: [], other: 'Home' }],
+  }
+  await expect(relay.respond(answer, false, () => false)).rejects.toThrow('Unlock admin access')
+  expect(t.sessions.snapshot('h', id).items.find((i) => i.ask)?.ask?.state).toBe('pending')
+  await relay.respond(answer, false, () => true)
   expect(t.sessions.snapshot('h', id).items.find((i) => i.ask)?.ask?.state).toBe('resolved')
 })

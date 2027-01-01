@@ -44,10 +44,20 @@ test('a token is tied to the device, only its hash is saved, and it still works 
   expect(JSON.stringify(devices.list())).not.toMatch(/hash|token/i)
 })
 
+test('chat permission survives restart independently of full access', async () => {
+  const { devices, open, mini } = await make()
+  const { token } = devices.claim(devices.createCode(mini).code)
+  devices.setPermission(mini, { otherChats: true })
+  expect(open().verify(token)).toMatchObject({ everywhere: false, otherChats: true })
+  devices.setPermission(mini, { everywhere: true })
+  devices.setPermission(mini, { otherChats: false })
+  expect(open().verify(token)).toMatchObject({ everywhere: true, otherChats: false })
+})
+
 test('registering again cuts the previous token and turns the permission off', async () => {
   const { devices, mini } = await make()
   const first = devices.claim(devices.createCode(mini).code).token
-  devices.setEverywhere(mini, true)
+  devices.setPermission(mini, { everywhere: true })
   expect(devices.verify(first)).toMatchObject({ everywhere: true })
   const gone: string[] = []
   devices.on('revoked', (id: string) => gone.push(id))
@@ -61,7 +71,7 @@ test('registering again cuts the previous token and turns the permission off', a
   expect(devices.verify(second)).toBeUndefined()
   expect(devices.needed).toBe(false)
   // The switch of an unregistered device creates nothing.
-  devices.setEverywhere(mini, true)
+  devices.setPermission(mini, { everywhere: true })
   expect(devices.list()).toEqual([])
 })
 

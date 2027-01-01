@@ -104,8 +104,8 @@ export class ChannelService {
   snapshot() {
     return this.data
   }
-  act(input: ChannelAction, ticketId?: string) {
-    if (input.kind === 'choose') return this.flows.choose(input)
+  act(input: ChannelAction, ticketId?: string, canExecute?: () => boolean) {
+    if (input.kind === 'choose') return this.flows.choose(input, canExecute)
     const next = { ...structuredClone({ ...this.data, messages: [] }), messages: this.data.messages.slice() }
     applyChannelAction(next, input, this.o.members(), this.o.teams())
     if (next.revision === this.data.revision) return
