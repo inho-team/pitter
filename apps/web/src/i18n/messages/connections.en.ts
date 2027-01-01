@@ -268,7 +268,7 @@ export const connections = {
   'assistants.guide.phone': 'You can now ask {name} from your phone too.',
   'assistants.guide.try': 'Try asking',
   'assistants.check.pickle':
-    'You sent Pickle the message.\nThe key is saved as PITTER_KEY.\nThe limit to certain sites is off.',
+    'You sent Pickle the message.\nThe card says the key is saved. If you cannot enter it on the computer, save it in Pickle on your phone.\nThe limit to certain sites is off.',
   'assistants.check.muse': 'You sent Muse the message.\nYou entered the key in the form Muse opened.',
   'assistants.check.dots': 'You added the address in ChatGPT and chose OAuth.\nYou entered the code before it expired.',
   'assistants.try.start': 'Ask a Pitter bot to sum up the README in one sentence.',

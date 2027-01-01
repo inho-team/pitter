@@ -267,7 +267,7 @@ export const connections = {
   'assistants.guide.phone': '이제 휴대폰에서도 {name}에 부탁할 수 있어요.',
   'assistants.guide.try': '이렇게 말해 보세요',
   'assistants.check.pickle':
-    '피클에 메시지를 보냈나요?\n키를 PITTER_KEY라는 이름으로 저장했나요?\n‘특정 사이트에서만 사용’이 꺼져 있나요?',
+    '피클에 메시지를 보냈나요?\n카드에 ‘금고에 저장됨’이 보이나요? 컴퓨터에서 키를 넣을 수 없으면 휴대폰의 피클에서 저장하세요.\n‘특정 사이트에서만 사용’이 꺼져 있나요?',
   'assistants.check.muse': 'Muse에 메시지를 보냈나요?\nMuse가 연 입력창에 키를 넣었나요?',
   'assistants.check.dots': 'ChatGPT에 주소를 추가하고 OAuth를 골랐나요?\n시간이 지나기 전에 코드를 입력했나요?',
   'assistants.try.start': 'Pitter 봇에게 README를 한 문장으로 요약해 달라고 해 줘.',
