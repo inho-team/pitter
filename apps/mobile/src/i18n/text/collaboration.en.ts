@@ -83,6 +83,7 @@ export const collaboration = {
   'room.takes': 'Goes to {name}',
   'room.call': 'Mention a team or Bot',
   'room.skill': 'Pick a skill',
+  'room.tools': 'Message tools',
   'room.grow': 'Expand the box',
   'room.shrink': 'Shrink the box',
   'room.me': 'Me',

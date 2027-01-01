@@ -1,0 +1,6 @@
+{
+  "$schema": "https://storage.googleapis.com/maestro-schemas/artifact-manifest/v1.schema.json",
+  "entries": [
+    { "kind": "TAKE_SCREENSHOT", "format": "PNG", "relativePath": "takeScreenshot/tour-done.png", "metadata": {} }
+  ]
+}

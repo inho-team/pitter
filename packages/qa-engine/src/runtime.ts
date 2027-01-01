@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
 import type { QaCheckFinding } from './contract.js'
 
+export const RUNTIME_RULES = ['console-error', 'uncaught-error', 'failed-response', 'failed-request'] as const
+
 /** Drops what differs between two runs of the same fault: address, build hash, line and count. */
-const normalise = (text: string) =>
+export const normalise = (text: string) =>
   text
     .replace(/https?:\/\/[^\s/"')]+/g, '')
     .replace(/\?[^\s"')]*/g, '')
@@ -12,7 +14,12 @@ const normalise = (text: string) =>
     .trim()
     .slice(0, 200)
 
-const fault = (rule: string, where: string, expected: string, actual: string): QaCheckFinding => ({
+const fault = (
+  rule: (typeof RUNTIME_RULES)[number],
+  where: string,
+  expected: string,
+  actual: string,
+): QaCheckFinding => ({
   severity: 'P1',
   category: 'runtime',
   rule,

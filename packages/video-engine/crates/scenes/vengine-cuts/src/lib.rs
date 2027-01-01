@@ -95,7 +95,9 @@ fn surely_not_after(a: &TimeRef, b: &TimeRef) -> bool {
     let comparable = a.line == b.line
         && a.word.is_none()
         && b.word.is_none()
-        && (a.line.is_none() || a.anchor == b.anchor);
+        && a.anchor == b.anchor
+        && !a.snap
+        && !b.snap;
     comparable && b.offset <= a.offset
 }
 

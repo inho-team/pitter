@@ -54,6 +54,8 @@ export const connections = {
   'machine.terminals': '{count} terminals open in this window',
   'machine.memory': 'Memory {used} / {total} · {percent}%',
   'machine.processes': 'Pitter and agents {memory} · CPU {cpu}%',
+  'machine.openChat': 'Open chat: {title}',
+  'machine.openTerminal': 'Open terminal: {title}',
   'machine.use': '{memory} · CPU {cpu}%',
   'machine.failed': 'Could not read: {message}',
   'machine.loading': 'Reading…',
@@ -276,9 +278,12 @@ Pitter does not notify you, so check the task when I ask. If status is needs_inp
   'cliDevice.copy': 'Copy',
   'cliDevice.copied': 'Copied',
   'cliDevice.expired': 'The install command has expired. Create a new one.',
+  'cliDevice.otherChats': 'Allow chats on other computers',
+  'cliDevice.otherChatsConfirm':
+    'Agents on this device can send messages to existing chats on other computers and read their full history. Allow access?',
   'cliDevice.everywhere': 'Allow running on every device',
   'cliDevice.everywhereConfirm':
-    'Agents on this device can also run commands on this computer and your other devices. They can start agents, use terminals and control apps you allow there. Allow it?',
+    'Agents on this device can also run commands on this computer and your other devices. They can read and send chat messages, start agents, use terminals and control apps you allow there. Allow it?',
   'cliDevice.everywhereYes': 'Allow',
   'cliDevice.revokeConfirm': 'Stop this device from using the pitter command? The installed files stay on it.',
   'cliDevice.revokeYes': 'Yes, revoke',

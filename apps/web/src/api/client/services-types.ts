@@ -109,13 +109,17 @@ export interface ServicesClient {
       setting?: import('@pitter/protocol').Delegation | null,
       quiet?: boolean,
     ): Promise<import('@pitter/protocol').DelegationStatus>
-    board?(action?: {
-      id: string
-      action: 'stop' | 'close' | 'decide'
-      version: number
-      answer?: string
-    }): Promise<import('@pitter/protocol').CliTask[]>
+    board?(
+      action?: {
+        id: string
+        action: 'stop' | 'close' | 'decide'
+        version: number
+        answer?: string
+      },
+      quiet?: boolean,
+    ): Promise<import('@pitter/protocol').CliTask[]>
     start(id: string, delegate?: boolean): Promise<TicketsSnapshot>
+    events?(id: string, after: number): Promise<import('@pitter/protocol').TicketEventPage>
     list(): Promise<TicketsSnapshot>
     comment(id: string, body: string): Promise<TicketsSnapshot>
     create(input: TicketInput): Promise<TicketsSnapshot>

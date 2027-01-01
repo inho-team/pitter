@@ -2,7 +2,9 @@ import { BugReport } from './BugReport.js'
 import type { HostSummary } from '@pitter/protocol'
 import { Component, useState, type ReactNode } from 'react'
 import { boundaryFor, localLog, type Area } from '@pitter/recovery'
+import { AlertIcon, CloseIcon } from '../theme/icons.js'
 import { useI18n } from '../i18n/index.js'
+import '../chrome/notices.css'
 
 const key = 'pitter.local-errors.v1'
 export const log = localLog(
@@ -96,13 +98,85 @@ function Fallback({ area, retry }: { area: Area; retry(): void }) {
   )
 }
 
+/** A bar, rail or stage shell keeps its slot: a one-line notice that fits a 34px bar and a tall column alike. */
+function ChromeFallback({ retry }: { retry(): void }) {
+  const { t } = useI18n()
+  return (
+    <div
+      role="alert"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        padding: 8,
+        minWidth: 0,
+        overflow: 'hidden',
+      }}
+    >
+      <span className="ui-hint">{t('errors.panel')}</span>
+      <button className="ui-btn small" onClick={retry}>
+        {t('errors.retry')}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * A dialog that cannot render drops to a notice instead of a modal layer, so nothing covers the app.
+ * Dismissing it both clears the dialog and lets the next one open.
+ */
+function DialogFallback({ retry, onDismiss }: { retry(): void; onDismiss?: () => void }) {
+  const { t } = useI18n()
+  const [gone, setGone] = useState(false)
+  if (gone) return null
+  return (
+    <div className="notices" style={{ bottom: 42 }}>
+      <div role="alert" className="notice" data-tone="error">
+        <span className="notice-icon" role="img" aria-label={t('notice.error')}>
+          <AlertIcon size={16} />
+        </span>
+        <div className="notice-body">{t('errors.dialog')}</div>
+        <button
+          aria-label={t('error.dismiss')}
+          onClick={() => {
+            setGone(true)
+            onDismiss?.()
+            retry()
+          }}
+        >
+          <CloseIcon size={12} stroke={2.4} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Render({ draw }: { draw: () => ReactNode }) {
   return draw()
 }
 
-export function Recovery({ area, children }: { area: Area; children: ReactNode | (() => ReactNode) }) {
+export function Recovery({
+  area,
+  onDismiss,
+  children,
+}: {
+  area: Area
+  /** Closes what the failed dialog had open, so dismissing it does not block the next one. */
+  onDismiss?: () => void
+  children: ReactNode | (() => ReactNode)
+}) {
+  const fallback = (retry: () => void) =>
+    area === 'dialog' ? (
+      <DialogFallback retry={retry} onDismiss={onDismiss} />
+    ) : area === 'chrome' ? (
+      <ChromeFallback retry={retry} />
+    ) : (
+      <Fallback area={area} retry={retry} />
+    )
   return (
-    <Boundary area={area} log={log} fallback={(retry) => <Fallback area={area} retry={retry} />}>
+    <Boundary area={area} log={log} fallback={fallback}>
       {typeof children === 'function' ? <Render draw={children} /> : children}
     </Boundary>
   )

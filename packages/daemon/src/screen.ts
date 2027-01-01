@@ -6,6 +6,7 @@ import { AgentStatus, parseStatus, STATUS_REPLY, type SavedStatus } from './prog
 import { ScreenHistory } from './screen-history.js'
 import { SequenceGate } from './sequence-gate.js'
 import type { Checkpoint, LogRecord } from './session-log.js'
+import { reportedDirectory } from './reported-directory.js'
 
 const SCROLLBACK = 5000
 
@@ -15,15 +16,20 @@ export class Screen {
   private readonly serializer = new serialize.SerializeAddon()
   private readonly pages: ScreenHistory
   private readonly gate = new SequenceGate()
-  private prompt?: () => void
+  private prompt?: (fromTerminal: boolean) => void
   private reply: ((data: string) => void) | undefined
   private agentListener: ((agent: AgentState | undefined) => void) | undefined
+  private statusRevision = 0
+  private reportedCwd: string | undefined
+  private replaying = false
 
   constructor(
     cols: number,
     rows: number,
     readonly status = new AgentStatus(),
+    directory?: string,
   ) {
+    this.reportedCwd = directory
     this.terminal = new xterm.Terminal({ cols, rows, scrollback: SCROLLBACK, allowProposedApi: true })
     this.terminal.loadAddon(this.serializer)
     this.terminal.loadAddon(new unicode11.Unicode11Addon())
@@ -34,13 +40,19 @@ export class Screen {
       const report = parseStatus(body)
       // Some programs also ask for the terminal type (DA1). Answer right here so this goes out before that reply.
       if (report === 'query') this.reply?.(STATUS_REPLY)
-      else if (report) this.changeStatus(() => this.status.apply(report, Date.now()))
+      else if (report) {
+        this.statusRevision++
+        this.changeStatus(() => this.status.apply(report, Date.now()))
+      }
+      return true
+    })
+    parser.registerOscHandler(7, (body) => {
+      this.reportedCwd = reportedDirectory(body) ?? this.reportedCwd
       return true
     })
     // If the shell prompt appears again or the terminal is reset, the program has ended.
     const ended = () => {
-      this.prompt?.()
-      this.changeStatus(() => this.status.reset())
+      this.resetAgent('terminal')
       return false
     }
     parser.registerOscHandler(133, (body) => (/^A(;|$)/.test(body) ? ended() : false))
@@ -49,16 +61,23 @@ export class Screen {
 
   static from(
     saved: { checkpoint?: Checkpoint; records: LogRecord[] },
-    initial: { cols: number; rows: number },
+    initial: { cols: number; rows: number; reportedCwd?: string },
     status?: SavedStatus,
   ): Screen {
     const { cols, rows, serialized } = { serialized: '', ...initial, ...saved.checkpoint }
-    const screen = new Screen(cols, rows, new AgentStatus(status))
+    const screen = new Screen(cols, rows, new AgentStatus(status), initial.reportedCwd)
+    screen.replaying = true
     if (serialized) screen.terminal.write(serialized)
     for (const r of saved.records) {
       if (r.type === 'output') screen.write(r.data)
-      else screen.resize(r.cols, r.rows)
+      else if (r.type === 'resize') screen.resize(r.cols, r.rows)
+      else screen.terminal.write('', () => screen.resetAgent())
     }
+    // The archived output may include directory reports from a prior PTY.
+    screen.terminal.write('', () => {
+      screen.reportedCwd = initial.reportedCwd
+      screen.replaying = false
+    })
     return screen
   }
 
@@ -87,12 +106,36 @@ export class Screen {
     if (JSON.stringify(this.status.saved) !== before) this.agentListener?.(this.status.current)
   }
 
-  onPrompt(listener: () => void) {
+  get agentRevision(): number {
+    return this.statusRevision
+  }
+
+  get directory(): string | undefined {
+    return this.reportedCwd
+  }
+
+  clearDirectory(): void {
+    this.reportedCwd = undefined
+  }
+
+  ready(): Promise<void> {
+    return new Promise((resolve) => this.terminal.write('', resolve))
+  }
+
+  resetAgent(source: 'terminal' | 'foreground' = 'foreground'): void {
+    this.prompt?.(source === 'terminal' && !this.replaying)
+    this.changeStatus(() => this.status.reset())
+  }
+
+  onPrompt(listener: (fromTerminal: boolean) => void) {
     this.prompt = listener
   }
   /** The window title set by the program. */
   onTitle(listener: (title: string) => void): void {
-    this.terminal.onTitleChange(listener)
+    this.terminal.onTitleChange((title) => {
+      this.statusRevision++
+      listener(title)
+    })
   }
 
   /** Returns the part applied to the screen this time. A control sequence cut off at the end is applied when the rest arrives. */

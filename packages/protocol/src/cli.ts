@@ -20,6 +20,8 @@ export const CliDevice = z.object({
   createdAt: z.number(),
   lastUsedAt: z.number().nullable(),
   everywhere: z.boolean(),
+  /** Absent on older registrations, which have no separate chat grant. */
+  otherChats: z.boolean().optional(),
 })
 export type CliDevice = z.infer<typeof CliDevice>
 
@@ -284,6 +286,8 @@ export const CLI_TERMINAL_READ_MAX = 2000
 
 export { oneLine } from './cli-input.js'
 export const CliTerminal = z.object({
+  program: z.string().optional(),
+  cwd: z.string().optional(),
   hostId: z.string(),
   host: z.string(),
   id: z.string(),

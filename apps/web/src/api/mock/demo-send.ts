@@ -192,8 +192,8 @@ export function demoSender(ctx: MockContext) {
         answer(
           approved
             ? t(
-                '영상 소개를 초안에 담았어요. 해가 지고 파도 소리만 남는 시간',
-                'Saved your video caption as a draft. After sunset, only the waves remain.',
+                '영상 소개를 초안에 담았어요. 이 대화에서 다시 볼 수 있어요.\n\n해가 지고 파도 소리만 남는 시간',
+                'Saved your video caption as a draft. You can read it again in this chat.\n\nAfter sunset, only the waves remain.',
               )
             : t('초안을 저장하지 않았어요.', 'The draft was not saved.'),
         ),

@@ -30,6 +30,12 @@ If both the holder and shell disappear, recovery inserts a separator and opens a
 
 Retries wait 1.5, 3, 6, 12, and 30 seconds, then 60 seconds per attempt. After 10 minutes the daemon marks the terminal ended and saves the reason in `recoveryError`. A launch response timeout stops retries immediately to avoid a duplicate shell.
 
+## Damaged session files
+
+Every session keeps its own `session.json`. When the daemon cannot read one, or the file holds a shape this version does not support, it copies the bytes unchanged into `session-backups/` beside the file before anything replaces them, keeps the three newest copies, and logs where the copy is. The first damaged file also stays under the older `session.json.broken` name, so a rollback to an earlier daemon still finds it. If the copy cannot be written, neither the periodic save nor the shutdown touches the original, and the next save tries again. Recovery is manual. The daemon never loads a copy by itself.
+
+After each save the daemon copies the state it just wrote into `session-snapshots/`, at most one copy per 15 minutes and only when it differs from the previous copy. Each copy records its time in its name, so the interval holds across a restart. It keeps the 48 newest copies, which leaves earlier states in place through a run of crashes or a batch of closed terminals. A copy holds the session file alone, never the screen or its scrollback, and carries the same owner-only permissions as the original. Deleting a session deletes its copies with it.
+
 ## Agent status
 
 Title detection starts off. When enabled in the local terminal menu, it requires a recognized Claude Code or Codex title and a working or approval indicator for at least two seconds. It installs no hooks and leaves user configuration files intact. Turning detection off clears the inferred status.
