@@ -163,7 +163,7 @@ test('phone grants apply to outgoing chat and notification answers but never to 
       await reply.answer(ref, { id: 'i', revision: 2, kind: 'question' }, [
         { questionId: 'q', optionIds: [], other: 'ok' },
       ]),
-    ).toBe('failed')
+    ).toBe('locked')
     expect(calls).toHaveLength(1)
     expect(new Headers(calls[0]!.init.headers).get(UNLOCK_HEADER)).toBe('current')
   } finally {

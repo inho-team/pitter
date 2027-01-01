@@ -1,8 +1,9 @@
-import { readdirSync, renameSync } from 'node:fs'
+import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HostHello, HostSession } from './host/client.js'
 import type { SavedSession } from './session-types.js'
-import { readIfExists } from './session-log.js'
+import { keepBroken } from './session-backups.js'
+import { readIfExists, type WriteFile } from './session-log.js'
 import { sanitizeArgv } from './foreground-reader.js'
 
 /** Information kept with the shell. Used to recover when the saved file is corrupt. */
@@ -70,22 +71,53 @@ function isSame(saved: SavedSession, shell: HostSession, hostPid: number): boole
 export function loadSessions(dir: string): SavedSession[] {
   return readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory())
-    .map(({ name }) => {
-      const path = join(dir, name, 'session.json')
-      try {
-        const raw = readIfExists(path)
-        const saved = raw && parse(raw)
-        if (saved?.id === name) return saved
-        if (raw) renameSync(path, `${path}.broken`)
-      } catch (e) {
-        // Failing to read one file must not block the other sessions.
-        if ((e as NodeJS.ErrnoException).code === undefined) throw e
-      }
-      console.error('Could not read the session information, looking it up on the host')
-      const unsure = { pid: 0, hostPid: 0, ptyId: 0, cwd: '', shell: '', createdAt: '', cols: 80, rows: 24 }
-      return { id: name, ...unsure, alive: true, gap: true }
-    })
+    .map(({ name }) => readSession(join(dir, name), name) ?? unsure(name))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+function readSession(folder: string, id: string): SavedSession | undefined {
+  const path = join(folder, 'session.json')
+  let raw: Buffer | undefined
+  try {
+    raw = readIfExists(path)
+    const saved = raw && parse(raw)
+    if (saved?.id === id) return saved
+  } catch (e) {
+    // Failing to read one file must not block the other sessions.
+    if ((e as NodeJS.ErrnoException).code === undefined) throw e
+  }
+  if (raw) setAside(folder, raw)
+  else console.error('Could not read the session information, looking it up on the host')
+  return undefined
+}
+
+/** Puts the bytes we cannot use out of reach of the next save. If that fails, the original is left for the next try. */
+function setAside(folder: string, raw: Buffer): void {
+  const path = join(folder, 'session.json')
+  try {
+    const kept = keepBroken(folder, raw)
+    console.error(`Could not read the session information. Kept a copy to recover by hand at ${kept}`)
+    // Older daemons look for this one name. Keep the copy already there, because it may be all they left.
+    if (!existsSync(`${path}.broken`)) renameSync(path, `${path}.broken`)
+  } catch (e) {
+    const { code } = e as NodeJS.ErrnoException
+    console.error(`Could not read the session information and could not keep a copy of it: ${code ?? 'unknown'}`)
+  }
+}
+
+function unsure(id: string): SavedSession {
+  const blank = { pid: 0, hostPid: 0, ptyId: 0, cwd: '', shell: '', createdAt: '', cols: 80, rows: 24 }
+  return { id, ...blank, alive: true, gap: true }
+}
+
+/**
+ * Keeps the bytes of a session file the daemon cannot use, so the caller may replace it.
+ * Throws when they could not be kept, which refuses the save and leaves the original where it is.
+ */
+export function keepDamaged(folder: string, id: string, write?: WriteFile): void {
+  const raw = readIfExists(join(folder, 'session.json'))
+  if (!raw || parse(raw)?.id === id) return
+  keepBroken(folder, raw, write)
 }
 
 function parse(raw: Buffer): SavedSession | undefined {

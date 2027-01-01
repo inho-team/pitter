@@ -52,6 +52,7 @@ export const common = {
   'storeError.wrongTerminal': '터미널이 일치하지 않아요.',
   'errors.root': '화면을 표시할 수 없어요.',
   'errors.panel': '이 패널을 표시할 수 없어요.',
+  'errors.dialog': '이 창을 열 수 없어요. 다시 열어 주세요.',
   'errors.reload': '다시 불러오기',
   'errors.retry': '이 패널 다시 시도',
   'report.start': '버그 제보',
