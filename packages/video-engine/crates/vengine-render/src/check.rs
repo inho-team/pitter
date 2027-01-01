@@ -144,6 +144,9 @@ fn check_episode(
     r: &mut Report,
 ) {
     r.lines = Some(ep.lines.len());
+    for msg in vengine_overlay::headline_warnings(ep, themes.as_deref()) {
+        r.warnings.push(Issue::new("headline_fit", msg));
+    }
     r.checked.push("currency");
     for (id, message) in vengine_narration::currency::warnings(&ep.lines) {
         let mut issue = Issue::new("currency_krw", message);

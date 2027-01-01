@@ -105,6 +105,10 @@ impl OverlayLayer {
                 follow_camera,
                 at,
                 fade_in,
+                fade_out: match &spec {
+                    crate::spec::Spec::Headline(s) => s.exit_duration(),
+                    _ => EXIT_FADE,
+                },
                 until,
                 pieces,
             });
@@ -158,7 +162,7 @@ impl OverlayLayer {
         let t = ctx.t;
         let mut scratch = None;
         for it in &r.items {
-            let a = presence(t, it.at, it.fade_in, it.until, EXIT_FADE);
+            let a = presence(t, it.at, it.fade_in, it.until, it.fade_out);
             if a <= 0.0 {
                 continue;
             }
@@ -260,6 +264,7 @@ fn draw_item(
                     );
                 }
             }
+            Piece::Headline(h) => h.draw(pm, t, a, push),
             Piece::Text {
                 layout,
                 x,

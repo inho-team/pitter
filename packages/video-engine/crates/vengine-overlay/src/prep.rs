@@ -33,6 +33,7 @@ const TALL_TAG_TOP: f32 = 0.08;
 const RED: [u8; 4] = [0xD6, 0x34, 0x3C, 255];
 
 pub(crate) enum Piece {
+    Headline(Box<crate::headline::Headline>),
     /// Rounded panel (with color alpha)
     Fill {
         x: f32,
@@ -199,6 +200,7 @@ pub(crate) struct Item {
     pub(crate) follow_camera: bool,
     pub(crate) at: f32,
     pub(crate) fade_in: f32,
+    pub(crate) fade_out: f32,
     pub(crate) until: Option<f32>,
     pub(crate) pieces: Vec<Piece>,
 }
@@ -468,6 +470,12 @@ impl Prep<'_> {
         let mut p = Vec::new();
         let fade = |d: Option<f32>| d.unwrap_or(FADE_IN);
         let fade_in = match spec {
+            Spec::Headline(s) => {
+                p.push(Piece::Headline(Box::new(crate::headline::Headline::new(
+                    self, s, at,
+                )?)));
+                0.
+            }
             Spec::Text(s) => {
                 let g = if s.screen_space {
                     Geo {

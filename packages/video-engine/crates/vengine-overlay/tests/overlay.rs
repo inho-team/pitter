@@ -295,6 +295,100 @@ fn tag_goes_to_its_corner() {
 }
 
 #[test]
+fn headline_variants_enter_in_order_and_exit_on_time() {
+    let f = fx();
+    let at = f.tl.lines[0].start;
+    for size in [WIDE, TALL] {
+        for variant in ["hook", "chapter", "quote", "teaser", "closing"] {
+            let mut item = json!({"type":"headline","at":"n01.start","until":2,"main":["시간의 지도"],"variant":variant,
+            "enter":{"fx":"rise_mask","dur":0.4,"stagger":0.2},"exit":{"fx":"lift","dur":0.7},"scrim":true,"sub":"새로운 길은 어디로 이어질까?"});
+            if variant == "teaser" {
+                item["ribbon"] = json!("다음 이야기")
+            } else {
+                item["eyebrow"] = json!("1950. 6. 25")
+            }
+            let layer = f.layer(json!([item]), size).unwrap();
+            assert!(f.draw(&layer, size, at - 0.01).1.is_empty());
+            let (start, early) = f.draw(&layer, size, at + 0.1);
+            assert_eq!(early.len(), 1);
+            assert_eq!(f.draw(&layer, size, at + 0.3).1.len(), 2);
+            let (settled, all) = f.draw(&layer, size, at + 1.);
+            assert_eq!(all.len(), 3);
+            assert!(all.windows(2).all(|p| p[0].y + p[0].h <= p[1].y));
+            assert_ne!(start.data(), settled.data());
+            let (exit, late) = f.draw(&layer, size, 2.5);
+            assert_eq!(late.len(), 3);
+            assert!(late[1].y < all[1].y);
+            assert_ne!(exit.data(), settled.data());
+            assert!(f.draw(&layer, size, 2.71).1.is_empty());
+            assert!(start.data() == f.draw(&layer, size, at + 0.1).0.data());
+            assert!(exit.data() == f.draw(&layer, size, 2.5).0.data());
+        }
+    }
+}
+
+#[test]
+fn headline_wraps_at_minimum_and_uses_theme_colors() {
+    let mut f = fx();
+    let long = "골목을 걷다가 문득 멈춰 서서 우리가 지나온 길을 돌아본다 ".repeat(5);
+    for size in [WIDE, TALL] {
+        let item = json!({"type":"headline","variant":"hook","at":0,"main":[long],"sub":long,"placement":"lower","shadow":true});
+        let layer = f.layer(json!([item]), size).unwrap();
+        let (_, boxes) = f.draw(&layer, size, 1.);
+        assert_eq!(boxes.len(), 2);
+        for b in boxes {
+            assert!(
+                b.px >= 28.
+                    && b.lines >= 2
+                    && b.x >= 64.
+                    && b.x + b.w <= size.0 as f32 - 64.
+                    && b.y > 0.
+                    && b.y + b.h < size.1 as f32 * 0.8,
+                "{b:?}"
+            );
+            if size == TALL {
+                assert_eq!(b.px, 28.);
+            }
+        }
+    }
+    let item = json!([{"type":"headline","variant":"teaser","at":0,"until":1.,"main":["On the road"],"ribbon":"Up next","scrim":true,"enter":{"fx":"pop"},"exit":{"fx":"fade","dur":0.1}}]);
+    let before = f.draw(&f.layer(item.clone(), WIDE).unwrap(), WIDE, 0.9).0;
+    f.theme.color.ink = [245, 95, 25, 255];
+    f.theme.color.bg = [15, 20, 65, 255];
+    f.theme.color.accent = [43, 190, 99, 255];
+    let layer = f.layer(item, WIDE).unwrap();
+    let (after, all) = f.draw(&layer, WIDE, 0.9);
+    assert_ne!(before.pixel(0, 0), after.pixel(0, 0));
+    for c in [f.theme.color.ink, f.theme.color.accent, f.theme.color.bg] {
+        assert!(after.data().chunks_exact(4).any(|p| p == c), "{c:?}");
+    }
+    assert!(f.draw(&layer, WIDE, 0.22).1[0].w > all[0].w);
+    assert!(f.draw(&layer, WIDE, 1.11).1.is_empty());
+}
+
+#[test]
+fn headline_rejects_blank_text_invalid_timing_and_unknown_fields() {
+    let base = json!({"type":"headline","variant":"chapter","main":["A"],"at":0});
+    for (field, value) in [
+        ("main", json!([])),
+        ("main", json!([" "])),
+        ("main", json!(["a", "b"])),
+        ("variant", json!("bad")),
+        ("dur", json!(0)),
+        ("enter", json!({"fx":"bad"})),
+        ("exit", json!({"fx":"pop"})),
+        ("exit", json!({"dur":0})),
+        ("enter", json!({"stagger":-1})),
+        ("enter", json!({"oops":0})),
+        ("oops", json!(true)),
+    ] {
+        let mut item = base.clone();
+        item[field] = value;
+        assert!(!validate(&json!([item])).is_empty(), "{item}");
+    }
+}
+
+#[test]
 fn slate_and_callout_log_each_text() {
     let f = fx();
     let l = f
