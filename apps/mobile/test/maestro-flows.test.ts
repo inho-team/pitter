@@ -1,16 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
-import { parseAllDocuments } from 'yaml'
+import { parse, parseAllDocuments } from 'yaml'
 import { en } from '../src/i18n/text/en'
 import { talks } from './fixture'
 
-// Maestro needs a device, so CI cannot run the flows. This finds what would stop one before it reaches the app: a
-// command Maestro does not have, a missing file, or a text the app no longer shows.
+// Only qa-phone.yml has a device to run the flows. This finds on every pull request what would stop one before it
+// reaches the app: a command Maestro does not have, a missing file, or a text the app no longer shows.
 
 const FLOWS = join(import.meta.dirname, '../maestro')
 const files = readdirSync(FLOWS, { recursive: true, encoding: 'utf8' })
-const flows = files.filter((name) => name.endsWith('.yaml'))
+const flows = files.filter((name) => name.endsWith('.yaml') && name !== 'config.yaml')
 
 type Fields = Record<string, unknown>
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null
@@ -95,6 +95,13 @@ test.each(flows)('%s looks only for texts the app shows', (name) => {
     // Maestro matches the whole text and ignores case.
     .filter((text) => ![...shown, ...typed].some((one) => new RegExp(`^(?:${text})$`, 'ims').test(one)))
   expect(missing).toEqual([])
+})
+
+test('every flow has its place in the order', () => {
+  const config: unknown = parse(readFileSync(join(FLOWS, 'config.yaml'), 'utf8'))
+  // The names are the only texts in the file.
+  const names = flows.filter((name) => dirname(name) === '.').map((name) => readFlow(name).header.name)
+  expect(strings(config).toSorted()).toEqual(names.toSorted())
 })
 
 test('the flows and the test server use the same ports', () => {
