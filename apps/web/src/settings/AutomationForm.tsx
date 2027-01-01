@@ -1,3 +1,4 @@
+import { formatDateTime } from '@pitter/protocol'
 import { Select } from '../theme/pick.js'
 import {
   AutomationTiming,
@@ -112,7 +113,7 @@ export function AutomationForm({
               </small>
             )}
             <small>
-              {t('settings.autoStart')} · {new Date(draft.data.dtstart).toLocaleString(lang)}
+              {t('settings.autoStart')} · {formatDateTime(new Date(draft.data.dtstart).getTime(), lang)}
             </small>
           </div>
         )}

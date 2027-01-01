@@ -1,4 +1,5 @@
 [
+  "ci-paths.test.mjs",
   "coverage.test.mjs",
   "guards.test.mjs",
   "independent-build.test.mjs",
@@ -9,6 +10,8 @@
   "lint-limits.mjs",
   "lint-limits.test.mjs",
   "lint-server-folders.mjs",
+  "lint-sync-fs.mjs",
+  "lint-sync-fs.test.mjs",
   "lint-type-escapes.mjs",
   "lint-type-escapes.test.mjs",
   "mobile-ota-signing.test.mjs",

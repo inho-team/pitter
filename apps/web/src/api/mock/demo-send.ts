@@ -66,14 +66,17 @@ function report(lang: 'ko' | 'en') {
       ' |\n|---|---:|---:|---:|---:|\n| Desktop | 40 | 40 | 0 | 32 ms |\n| Tablet | 40 | 40 | 0 | 48 ms |\n| Phone | 40 | 40 | 0 | 55 ms |',
     '~~~ts\nconst passed = results.filter(result => result.status === "passed").length\nconsole.log(passed)\n~~~',
     '### ' + t('화면 너비별 확인 사항', 'Layout checks'),
-    ...[390, 430, 768, 820, 1024, 1280, 1440].map(
-      (width) =>
-        '- **' +
-        width +
-        ' px** · ' +
-        (width < 768
-          ? t('표를 좌우로 밀어 모든 열을 읽을 수 있습니다.', 'Swipe across the table to see each column.')
-          : t('표와 코드가 대화 영역 안에 표시됩니다.', 'The table and code fit inside the conversation.')),
+    t(
+      '- **390–430 px** · 표를 좌우로 밀어 마지막 열까지 읽을 수 있습니다.',
+      '- **390–430 px** · Swipe across the table to read the last column.',
+    ),
+    t(
+      '- **768–820 px** · 긴 코드 줄만 가로로 스크롤됩니다.',
+      '- **768–820 px** · Long lines scroll inside the code block.',
+    ),
+    t(
+      '- **1024–1440 px** · 표와 코드가 대화 영역 안에 표시됩니다.',
+      '- **1024–1440 px** · The table and code fit inside the conversation.',
     ),
     t('다음 검사에서도 같은 기기와 화면 너비를 사용하세요.', 'Use the same devices and widths for the next check.'),
   ].join('\n\n')
@@ -189,8 +192,8 @@ export function demoSender(ctx: MockContext) {
         answer(
           approved
             ? t(
-                '영상 소개를 초안에 담았어요. 해가 지고 파도 소리만 남는 시간',
-                'Saved your video caption as a draft. After sunset, only the waves remain.',
+                '영상 소개를 초안에 담았어요. 이 대화에서 다시 볼 수 있어요.\n\n해가 지고 파도 소리만 남는 시간',
+                'Saved your video caption as a draft. You can read it again in this chat.\n\nAfter sunset, only the waves remain.',
               )
             : t('초안을 저장하지 않았어요.', 'The draft was not saved.'),
         ),

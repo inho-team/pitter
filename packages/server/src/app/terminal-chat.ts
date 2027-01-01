@@ -112,7 +112,7 @@ export class TerminalChat {
     if (end > page.items.length) result.beforeOffset = end - page.items.length
     return result
   }
-  async handle(m: Command) {
+  async handle(m: Command, guard?: () => void) {
     const { hostId, terminalId, action, reqId } = m
     const binding = action.kind === 'probe' ? undefined : action.binding
     if (action.kind === 'send' || action.kind === 'stop') {
@@ -137,12 +137,16 @@ export class TerminalChat {
         } as const
         if (!hit.local.admitted(message)) {
           if (hit.chat.status !== 'idle' || snap.working || snap.queue?.messages.length) throw stale()
-          const current = () => this.connected() && this.current(m, binding)?.b === hit.b
+          const current = () => {
+            guard?.()
+            return this.connected() && this.current(m, binding)?.b === hit.b
+          }
           await this.opts.leases.follow(hostId, sessionId, current, () =>
             hit.local.send(
               message,
               () => this.opts.files.take(action.files),
               () => {
+                guard?.()
                 if (this.current(m, binding)?.b !== hit.b) throw stale()
                 this.opts.hosts.router?.check(hostId, sessionId, agent)
                 return action.text

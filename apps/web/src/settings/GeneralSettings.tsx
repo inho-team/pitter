@@ -253,7 +253,7 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
   const live = hosts.filter((h) => h.state === 'connected')
   return (
     <>
-      <UsageOverview hosts={live} />
+      {!local && <UsageOverview hosts={live} />}
       {live.map((h) => {
         const u = usage[h.id]
         return (
@@ -265,7 +265,7 @@ export function ConnectedAI({ hosts, local }: { hosts: HostSummary[]; local: boo
             )}
             {u === undefined && <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('usage.loading')}</span>}
             {u instanceof Error && (
-              <div style={{ ...card, padding: 16, fontSize: 13, color: 'var(--redtext)' }}>{u.message}</div>
+              <div style={{ ...card, padding: 16, fontSize: 13, color: 'var(--redtext)' }}>{t('usage.loadFailed')}</div>
             )}
             {u && !(u instanceof Error) && <DeviceCards engines={u.engines} />}
           </section>

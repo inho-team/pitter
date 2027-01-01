@@ -258,8 +258,8 @@ a,
   color: var(--muted);
 }
 .kr :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: var(--focus-offset, -2px);
 }
 .hover-plus {
   opacity: 0;
@@ -311,6 +311,28 @@ a,
 .kr .rail-button[aria-pressed='true'] {
   background: var(--active);
   color: var(--text);
+}
+.kr .rail-button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  width: 3px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.kr.rail-tip {
+  position: fixed;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: var(--z-popover);
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line2);
+  color: var(--text);
+  background: var(--menu);
+  font-size: 13px;
+  white-space: nowrap;
 }
 .rail-badge {
   position: absolute;

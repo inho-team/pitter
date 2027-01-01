@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.screen.json",
     "test": "vitest run --dir test",
     "fake-server": "tsx scripts/fake-server.mts",
+    "qa:phone": "node scripts/qa-phone.mjs",
     "build:terminal": "tsx scripts/build-terminal.mts",
     "build:screen": "tsx scripts/build-screen.mts",
     "build:apk": "scripts/build-apk.sh",
@@ -63,6 +64,7 @@
     "@xterm/xterm": "6.1.0-beta.340",
     "esbuild": "^0.28.2",
     "react-dom": "19.3.0",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "yaml": "^2.9.1"
   }
 }

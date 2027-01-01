@@ -210,8 +210,8 @@ test('groups cards by urgency and hides raw tool input from older servers', asyn
     ],
   })
   expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-    'Needs you 1',
-    'Working 1',
+    'Needs you',
+    'Working',
     'Finished in the last 10 minutes 0',
   ])
   expect(screen.getByText('Nothing here.')).toBeTruthy()

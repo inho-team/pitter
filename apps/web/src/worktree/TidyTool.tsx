@@ -188,7 +188,12 @@ function TidyDialog(p: {
   /** Preselects only those with nothing to lose. Files that exist only in this folder are for the user to review and select. */
   const checked = (w: Item, check: RemovalCheck): Row => ({
     check,
-    suggested: !p.archive.has(keyOf(w)) && !blocked(check) && !hasDraft(w) && !needsForce(check, true, true),
+    suggested:
+      !p.archive.has(keyOf(w)) &&
+      !blocked(check) &&
+      !store.worktreeTabs(w).some((id) => id === store.get().activeTabId) &&
+      !hasDraft(w) &&
+      !needsForce(check, true, true),
   })
 
   useEffect(() => {

@@ -1,0 +1,14 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17" tests="4" failures="1" time="70.5" timestamp="2026-01-02T03:04:05">
+    <testcase id="Tour" name="Tour" classname="Tour" file="maestro/tour.yaml" time="12.5" timestamp="2026-01-02T03:04:05" status="SUCCESS"/>
+    <testcase id="Login Flow" name="Login Flow" classname="Login Flow" file="maestro/login.yaml" time="48.0" timestamp="2026-01-02T03:04:18" status="ERROR">
+      <properties>
+        <property name="tags" value="smoke"/>
+      </properties>
+      <failure>Assertion is false: "Signed in as me@example.com &amp; 2 others" is visible</failure>
+    </testcase>
+    <testcase id="Stopped" name="Stopped" classname="Stopped" status="CANCELED"/>
+    <testcase id="Broken" name="Broken" classname="Broken" status="ERROR"/>
+  </testsuite>
+</testsuites>

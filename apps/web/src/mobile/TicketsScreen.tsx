@@ -1,3 +1,4 @@
+import { TicketUnread } from '../ticket/TicketUnread.js'
 import { useTicketScope } from '../ticket/room-tickets.js'
 import { TaskBoard } from '../ticket/TaskBoard.js'
 import { Schedule } from '../schedule/Schedule.js'
@@ -53,22 +54,29 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
+      <div className="phone-heading">
         <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.tickets')}</h1>
-        <IconButton label={t('cal.title')} onClick={() => setCalendar(true)}>
+        <IconButton caption label={t('cal.title')} onClick={() => setCalendar(true)}>
           <CalendarIcon size={20} />
         </IconButton>
-        <IconButton label={t('ticket.board')} onClick={() => setBoard(true)}>
+        <IconButton caption label={t('ticket.board')} onClick={() => setBoard(true)}>
           <KanbanIcon size={20} />
         </IconButton>
-        <IconButton label={t('ticket.new')} onClick={() => setSheet({})}>
+        <IconButton caption label={t('ticket.new')} onClick={() => setSheet({})}>
           <span style={{ fontSize: 22, lineHeight: 1 }}>+</span>
         </IconButton>
-        <IconButton label={t('mobile.settings')} onClick={onSettings}>
+        <IconButton caption label={t('mobile.settings')} onClick={onSettings}>
           <GearIcon size={19} />
         </IconButton>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 20px 96px' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          padding: '0 20px calc(108px + env(safe-area-inset-bottom))',
+        }}
+      >
         <div className="ui-seg large" style={{ marginBottom: 8 }}>
           {chip('all', t('mobile.filterAll'))}
           {chip('mine', t('mobile.filterMine'))}
@@ -156,7 +164,8 @@ function TicketCard({ k, onOpen, store }: { k: Ticket; onOpen(): void; store: Pi
         style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)', width: '100%' }}
       >
         <span className="mono">{ticketKey(k)}</span>
-        <TagPill tag={k.tag} style={{ padding: '1px 7px' }} />
+        <TicketUnread ticket={k} />
+        <TagPill tag={k.tag} style={{ padding: '2px 7px', fontSize: 13, color: 'var(--text)' }} />
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5 }}>
           {m?.name ?? t('ticket.unassigned')}
           <BotState m={m} agents={agents} />

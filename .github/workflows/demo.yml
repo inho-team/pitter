@@ -2,6 +2,22 @@ name: Static demo
 on:
   push:
     branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/app-core/**'
+      - 'packages/game-unity/**'
+      - 'packages/core-runtime/**'
+      - 'packages/protocol/**'
+      - 'packages/recovery/**'
+      - 'packages/scene/**'
+      - 'packages/qa-engine/**'
+      - 'packages/browser/**'
+      - 'packages/design/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig*.json'
+      - '.github/workflows/demo.yml'
   workflow_dispatch:
 
 permissions:

@@ -28,6 +28,7 @@ for (const theme of ['dark', 'light']) {
     for (const ink of [colors.title, colors.label, colors.help]) {
       expect(contrastOf(ink, colors.background)).toBeGreaterThanOrEqual(4.5)
     }
+    await dialog.getByText('그룹 · 색', { exact: true }).click()
     const picker = dialog.locator('input[type=color]')
     await picker.fill('#43aabb')
     await expect(dialog.locator('input[name=color]')).toHaveValue('#43aabb')

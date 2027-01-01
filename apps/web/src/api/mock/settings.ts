@@ -1,5 +1,5 @@
 import { mockPrompt } from '@pitter/app-core/mock-prompt'
-import type { DraftLayers } from '@pitter/protocol'
+import { ProjectDefaults, type DraftLayers, type ProjectPreferences } from '@pitter/protocol'
 import { mockHistory } from '../mock-history.js'
 import { isLaunchAction } from '@pitter/protocol'
 import { type PitterClient } from '../client.js'
@@ -175,8 +175,31 @@ function projectSettings(
   | 'projectAction'
   | 'changeAction'
   | 'projects'
+  | 'projectCatalog'
+  | 'projectSettings'
+  | 'saveProjectDefaults'
+  | 'registerProject'
+  | 'removeProject'
   | 'changeProject'
 > {
+  const saved = new Map<string, ProjectDefaults>()
+  const lists = new Map<string, Map<string, ProjectPreferences>>()
+  function list(host: string) {
+    let items = lists.get(host)
+    const first = ctx.sampleProject(host)
+    if (!items) {
+      items = new Map([
+        [first.id, first],
+        [
+          'notes',
+          { ...first, id: 'notes', order: 3, values: { ...first.values, displayName: 'Notes', badgeColor: '#39785c' } },
+        ],
+      ])
+      lists.set(host, items)
+    }
+    if (items.has(first.id)) items.set(first.id, first)
+    return items
+  }
   return {
     gitDefaults: async (h, { action }) => ({
       enabled: h === 'mac',
@@ -272,10 +295,45 @@ function projectSettings(
       ctx.actions.set(JSON.stringify([h, id, action]), saved)
       return { ...saved, ...(catalog ? { catalog } : {}) }
     },
-    projects: async (id) => [ctx.sampleProject(id)],
-    changeProject: async (id, { updates }) => {
-      const p = ctx.sampleProject(id)
+    projects: async (id) => [...list(id).values()],
+    projectCatalog: async (host) => ({
+      projects: [...list(host).values()].map(({ id, values }) => ({
+        id,
+        name: values.displayName,
+        folders: [{ id, name: values.displayName }],
+      })),
+      teams: ctx.teams.teams,
+      bots: ctx.teams.members,
+      canRegister: true,
+    }),
+    projectSettings: async (host, id) => {
+      const defaults = saved.get(JSON.stringify([host, id])) ?? {}
+      return { defaults, effective: { access: 'ask', ...defaults } }
+    },
+    saveProjectDefaults: async (host, id, input) => {
+      const defaults = ProjectDefaults.parse(input)
+      saved.set(JSON.stringify([host, id]), defaults)
+      return defaults
+    },
+    registerProject: async (host, path) => {
+      const id = 'sample-' + crypto.randomUUID()
+      const sample = ctx.sampleProject(host)
+      const displayName = path.split(/[\\/]/).filter(Boolean).pop() || 'Project'
+      list(host).set(id, { ...sample, id, values: { ...sample.values, displayName } })
+      return { id }
+    },
+    removeProject: async (host, id) => {
+      list(host).delete(id)
+      return { id }
+    },
+    changeProject: async (id, { id: key, updates }) => {
+      const p = list(id).get(key)
+      if (!p) throw new Error('Choose a project folder.')
       const next = { ...p, values: { ...p.values, ...updates } }
+      if (key !== 'demo') {
+        list(id).set(key, next)
+        return next
+      }
       if (updates.repoIcon !== undefined || updates.badgeColor) {
         const target = trees[id]?.find((r) => r.id === 'krill')
         if (target) {

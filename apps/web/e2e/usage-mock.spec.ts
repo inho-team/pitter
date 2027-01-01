@@ -8,7 +8,13 @@ for (const width of [820, 1440])
     await page.getByRole('button', { name: /^Claude Code · / }).click()
     await page.setViewportSize({ width, height: 1000 })
     const cards = page.locator('.usage-card:has(> .usage-slots)')
-    await expect(cards).toHaveCount(7)
+    await expect(cards).toHaveCount(6)
+    const mini = page.getByRole('region', { name: 'Mac mini' })
+    const windows = page.getByRole('region', { name: 'Windows PC' })
+    await expect(mini).toContainText('사용량을 확인하려면 다시 로그인해 주세요.')
+    await expect(mini).not.toContainText(/401|Unauthorized/)
+    await expect(windows).toContainText('46%')
+    await expect(windows).not.toContainText('23%')
     if (process.env.PITTER_E2E_SHOTS) {
       await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/usage-${width}.png` })
     }
@@ -33,17 +39,14 @@ for (const width of [820, 1440])
     expect(narrow[0]).toBeGreaterThan(at[0]!.height)
 
     for (const c of at) expect(c).toMatchObject({ height: at[0]!.height, left: at[0]!.left, top: at[0]!.top })
-    // MacBook has three engines with both limits. Each other device has a weekly plan and a read error.
-    for (const card of at.slice(0, 3)) {
+    for (const card of [...at.slice(0, 3), at[5]!]) {
       expect(card.first).toMatch(/^주간 한도/)
       expect(card.second).toMatch(/^5시간 한도/)
     }
-    for (const i of [3, 5]) {
-      expect(at[i]!.first).toMatch(/^주간 한도/)
-      expect(at[i]!.second).toBe('')
-      expect(at[i + 1]!.first).toBe('사용량 정보 없음')
-      expect(at[i + 1]!.second).toBe('')
-    }
+    expect(at[3]!.first).toMatch(/^주간 한도/)
+    expect(at[3]!.second).toBe('')
+    expect(at[4]!.first).toBe('사용량 정보 없음')
+    expect(at[4]!.second).toBe('')
   })
 
 test('picks a device and period in usage and cost, and manages records per provider', async ({ page }) => {

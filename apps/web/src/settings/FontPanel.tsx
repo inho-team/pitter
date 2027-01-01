@@ -1,3 +1,4 @@
+import { SettingsGroup } from './SettingsGroup.js'
 import { Select } from '../theme/pick.js'
 import { DEFAULT_SETTINGS, PREFERENCE_OPTIONS } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
@@ -47,7 +48,7 @@ const sections = [
     ],
   ],
 ] as const
-export function FontPanel() {
+export function FontPanel({ compact = false }: { compact?: boolean } = {}) {
   const { settings: s, light, loaded, patch, localFonts, setLocalFonts } = usePitterSettings()
   const { t } = useI18n()
   const term = terminalFontOf(s)
@@ -96,7 +97,7 @@ export function FontPanel() {
         </button>
       </div>
       {sections.map(([section, keys]) => (
-        <section className="prefs-group" key={section} aria-label={t(`settings.${section}`)}>
+        <SettingsGroup fold={compact} key={section} title={t(`settings.${section}`)}>
           <div className="prefs-title">
             <h3 className="settings-caption">{t(`settings.${section}`)}</h3>
             <button
@@ -158,7 +159,7 @@ export function FontPanel() {
               )
             })}
           </div>
-        </section>
+        </SettingsGroup>
       ))}
     </div>
   )

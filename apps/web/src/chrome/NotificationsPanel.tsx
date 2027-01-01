@@ -1,4 +1,5 @@
 import { PanelTabs } from './PanelTabs.js'
+import { openThread } from './pending-requests.js'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ACTIVITY_LIMIT,
@@ -31,16 +32,19 @@ function target(model: AppModel, event: ActivityEvent, session?: AgentSummary) {
   const { store, selectTarget } = model
   const { approvalId, hostId, terminalId, runId, space, assistant, worktreeId } = event
   if (approvalId && event.kind === 'approval') {
-    const open = resolveNotification(store, { approvalId })
+    const open = resolveNotification(store, { approvalId }, model.rooms.data)
     if (open) return open
   }
   if (session)
-    return () => {
-      selectTarget({ hostId: session.hostId, worktreeId: session.worktreeId })
-      store.attachAgent(session.hostId, session.sessionId)
-    }
+    return (
+      resolveNotification(store, session, model.rooms.data) ??
+      (() => {
+        selectTarget({ hostId: session.hostId, worktreeId: session.worktreeId })
+        store.attachAgent(session.hostId, session.sessionId)
+      })
+    )
   if (space) return resolveNotification(store, { space })
-  if (runId) return resolveNotification(store, { run: runId })
+  if (runId) return resolveNotification(store, { run: runId }, model.rooms.data)
   if (assistant) return resolveNotification(store, { assistant })
   if (hostId && terminalId) return resolveNotification(store, { hostId, terminalId })
   if (hostId && worktreeId && store.hasWorktree({ hostId, worktreeId }))
@@ -110,7 +114,11 @@ function Row({
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
       </span>
-      {at !== undefined && <time title={new Date(at).toLocaleString(lang)}>{relativeTime(t, at, now)}</time>}
+      {at !== undefined && at <= now && new Date(at).getFullYear() > 1970 && (
+        <time title={new Date(at).toLocaleString(lang)}>
+          {at >= now - ACTIVITY_TTL ? relativeTime(t, at, now) : new Date(at).toLocaleDateString(lang)}
+        </time>
+      )}
     </>
   )
   return open ? (
@@ -215,7 +223,10 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
         tabs={[
           { id: 'all', label: t('rail.all') },
           { id: 'unread', label: t('rail.unread') },
-          { id: 'pending', label: t('rail.pending') },
+          {
+            id: 'pending',
+            label: model.inboxCount ? t('header.needsYou', { count: model.inboxCount }) : t('rail.pending'),
+          },
         ]}
         active={filter}
         onPick={(id) => {
@@ -226,12 +237,47 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
       <div className="activity-scroll">
         {filter !== 'unread' && (
           <>
-            <div className="workspace-heading">
-              <h2>
-                {t('activity.pending')} <span>{model.needsYou}</span>
-              </h2>
-            </div>
-            {!model.needsYou && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
+            {!model.inboxCount && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
+            {model.pending.requests.map((request) => (
+              <Row
+                key={'approval-' + request.id}
+                title={t('approval.review')}
+                detail={request.summary}
+                now={now}
+                Icon={BellIcon}
+                open={opening(() => {
+                  setOverview(false)
+                  resolveNotification(store, { approvalId: request.id }, model.rooms.data)?.()
+                })}
+              />
+            ))}
+            {model.pending.decisions.map((run) => (
+              <Row
+                key={'run-' + run.id}
+                title={run.need?.prompt || t('room.waiting')}
+                at={run.startedAt}
+                now={now}
+                Icon={ClockIcon}
+                open={opening(() => {
+                  setOverview(false)
+                  resolveNotification(store, { run: run.id }, model.rooms.data)?.()
+                })}
+              />
+            ))}
+            {model.pending.threads.map((msg) => (
+              <Row
+                key={'thread-' + msg.id}
+                title={msg.name || t('room.waiting')}
+                detail={model.usage.settings.notify.level === 'minimal' ? undefined : msg.text}
+                at={msg.at}
+                now={now}
+                Icon={AgentIcon}
+                open={opening(() => {
+                  setOverview(false)
+                  openThread(store, msg)
+                })}
+              />
+            ))}
             {pendingSessions.map((s) => (
               <Row
                 key={JSON.stringify([s.hostId, s.sessionId])}
@@ -242,8 +288,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                 Icon={AgentIcon}
                 open={opening(() => {
                   setOverview(false)
-                  model.selectTarget({ hostId: s.hostId, worktreeId: s.worktreeId })
-                  store.attachAgent(s.hostId, s.sessionId)
+                  resolveNotification(store, s, model.rooms.data)?.()
                 })}
               />
             ))}
@@ -276,7 +321,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
             {!rows.length && <EmptyState>{t(filter === 'unread' ? 'rail.caughtUp' : 'activity.empty')}</EmptyState>}
             {rows.slice(0, limit).map(({ event, id }, i) => (
               <div key={id} onClickCapture={() => remember(id)}>
-                {(!i || date(rows[i - 1]!.event.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
+                {rows.length > 1 && (!i || date(rows[i - 1]!.event.at) !== date(event.at)) && <h3>{date(event.at)}</h3>}
                 {'roomId' in event ? (
                   <Row
                     title={event.name}

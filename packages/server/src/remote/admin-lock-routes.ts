@@ -23,6 +23,15 @@ const json = (c: Context) => c.req.json<unknown>().catch(() => null)
 
 /** Mac window API: sets the PIN and unlocks locked devices. Not available on phones. */
 export function mountAdminLockRoutes(app: Hono, lock: AdminLock): void {
+  app.put('/api/v1/admin-lock/devices/:id/restriction', async (c) => {
+    const body = await json(c)
+    if (!body || typeof body !== 'object' || !('restricted' in body) || typeof body.restricted !== 'boolean')
+      return c.json({ code: 'bad_request', message: 'Choose a phone permission.' }, 400)
+    const id = c.req.param('id')
+    if (!lock.restrict(id, body.restricted))
+      return c.json({ code: 'not_found', message: 'This phone is no longer registered.' }, 404)
+    return c.json({ ok: true })
+  })
   app.get('/api/v1/admin-lock', (c) => c.json(lock.status()))
   app.put('/api/v1/admin-lock/pin', async (c) => {
     const body = AdminPinUpdate.safeParse(await json(c))

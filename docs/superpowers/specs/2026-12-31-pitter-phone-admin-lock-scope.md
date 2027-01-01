@@ -1,6 +1,16 @@
 # Phone admin lock and remote execution
 
-**Proposal for [#706](https://github.com/inho-team/pitter/issues/706). Product decision pending.** Keep the existing policy until the owner approves a scope and migration. The regression tests describe current permissions.
+## Approved policy
+
+The [decision on #706](https://github.com/inho-team/pitter/issues/706#issuecomment-8274762845) preserves the permissions of existing registrations. Each new phone starts restricted. Only the server computer can change that setting. In the registered phones list, select **Require unlock to run** to restrict a phone. Configure an admin PIN on the computer before trying to unlock from the phone.
+
+A restricted phone needs its own ten-minute admin grant for terminal input and paste, execution approvals, and manual workflow starts and transitions. The server checks queued input again at dispatch. Unlocking again does not authorize old input. Review the current request and explicitly retry a blocked approval. Viewing, preview, denial, practice approvals and whole-run cancellation remain available subject to existing rules. Production SSH and local-only approvals keep their additional checks. Scheduled and automatic triggers are unchanged.
+
+This profile does not provide read-only access. File edits, general bot messages, screen controls and workflow configuration retain their separate policies. Revoke a lost phone on the server computer.
+
+## Original investigation from [#938](https://github.com/inho-team/pitter/pull/938)
+
+The following notes describe the baseline before that decision. The tests now also exercise the restricted profile.
 
 ## What a locked phone can do
 

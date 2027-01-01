@@ -1,6 +1,15 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { constants, closeSync, fstatSync, lstatSync, openSync, readSync, readFileSync, writeFileSync } from 'node:fs'
+import { constants } from 'node:fs'
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  readFileSync,
+  writeFileSync,
+} from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import type {
   DoctorState,

@@ -1,4 +1,5 @@
 import './draft-tools.css'
+import { Archive } from 'lucide-react'
 import { CompareModels } from './CompareModels.js'
 import { useState } from 'react'
 import type { ComposerModel } from './use-composer.js'
@@ -45,6 +46,7 @@ export function DraftTools({ model }: { model: ComposerModel }) {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
+        <Archive className="draft-icon" size={17} aria-hidden="true" />
         <span className="draft-full">{t('stash.title')}</span>
         <span className="draft-short">{t('stash.short')}</span>
       </button>
@@ -96,6 +98,7 @@ function Stash({ model, close }: { model: ComposerModel; close(): void }) {
   return (
     <div style={{ maxHeight: '30vh', overflowY: 'auto', padding: 6 }}>
       <div>{t('stash.hint')}</div>
+      {!rows.length && <div role="status">{t('stash.empty')}</div>}
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
         <input
           aria-label={t('stash.name')}

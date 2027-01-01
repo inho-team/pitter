@@ -57,6 +57,18 @@ const task = (name: string, input: string, state: 'running' | 'failed' | 'comple
   tool: { name, input, state, ...(output ? { output } : {}) },
 })
 
+function failedCheck(t: ReturnType<typeof localize>) {
+  return task(
+    'Bash',
+    'pnpm check:links',
+    'failed',
+    t(
+      'guide.md → intro.md · 대상 파일을 찾을 수 없습니다. 종료 코드 1',
+      'guide.md → intro.md · Target file not found. Exit code 1',
+    ),
+  )
+}
+
 export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): MockChat | undefined {
   const t = localize(lang)
   const user = (text: string): AgentItem => ({ kind: 'user', id: 'prompt', revision: 1, text })
@@ -67,6 +79,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
   )
   const check = user(t('안내 문서의 링크를 검사해 주세요.', 'Check the links in the guides.'))
   switch (key) {
+    case 'projects':
     case 'empty':
     case 'empty-list':
     case 'loading':
@@ -87,6 +100,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
             kind: 'approval',
             id: 'review',
             revision: 1,
+            ...(!sensitive && { activity: { edits: edits().flatMap((change) => change.activity?.edits ?? []) } }),
             approval: {
               state: 'pending',
               title,
@@ -103,6 +117,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
                 {
                   id: 'yes',
                   intent: 'allow_once',
+                  destructive: sensitive,
                   label: sensitive ? t('영구 삭제', 'Delete permanently') : t('수정 승인', 'Approve edits'),
                 },
                 { id: 'no', intent: 'reject_once', label: t('거절', 'Decline') },
@@ -203,7 +218,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
       case 'error':
         return chat([
           check,
-          task('Bash', 'pnpm check:links', 'failed', 'guide.md → intro.md'),
+          failedCheck(t),
           answer(
             t(
               '소개 문서로 가는 링크가 끊어졌습니다. 파일 이름을 확인하세요.',
@@ -271,7 +286,7 @@ function tourItems(t: ReturnType<typeof localize>, user: (text: string) => Agent
       revision: 1,
       approval: {
         state: 'pending',
-        title: t('이 문구를 초안에 담을까요?', 'Save this caption as a draft?'),
+        title: t('이 대화에 영상 소개 초안을 남길까요?', 'Keep this video caption draft in the chat?'),
         detail: t('해가 지고 파도 소리만 남는 시간', 'After sunset, only the waves remain.'),
         options: [
           { id: 'yes', intent: 'allow_once', label: t('초안 승인', 'Approve draft') },

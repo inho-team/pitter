@@ -11,7 +11,8 @@ import {
 import { join } from 'node:path'
 
 export type Checkpoint = { serialized: string; cols: number; rows: number }
-export type LogRecord = { type: 'output'; data: Buffer } | { type: 'resize'; cols: number; rows: number }
+export type LogRecord =
+  { type: 'output'; data: Buffer } | { type: 'resize'; cols: number; rows: number } | { type: 'agentReset' }
 export type WriteFile = (path: string, data: Buffer | string, flag: 'a' | 'w') => void
 
 // Take a screen snapshot every 4 MiB of framed output, never on a timer for quiet shells.
@@ -116,13 +117,30 @@ export class SessionLog {
     if (held.length) this.append(CARRY, held)
   }
 
-  load(): { checkpoint?: Checkpoint; records: LogRecord[] } {
+  load(agentResetAt?: number): { checkpoint?: Checkpoint; records: LogRecord[] } {
     const saved = this.checkpoint()
     const all = this.read(saved?.generation ?? 0)
-    // The carried tail is used only when it directly follows the checkpoint. If the previous generation was read too, it is already included.
-    const records = all.flatMap((r, i): LogRecord[] =>
-      r.type === 'carry' ? (saved && i === 0 ? [{ type: 'output', data: r.data }] : []) : r.type === 'hole' ? [] : [r],
-    )
+    let offset = saved?.outputBytes ?? 0
+    let resetAt = agentResetAt !== undefined && agentResetAt >= offset ? agentResetAt : undefined
+    const records: LogRecord[] = []
+    const reset = () => {
+      if (resetAt === undefined || offset < resetAt) return
+      records.push({ type: 'agentReset' })
+      resetAt = undefined
+    }
+    // If the previous generation was read too, the carried tail is already included.
+    if (saved && all[0]?.type === 'carry') records.push({ type: 'output', data: all[0].data })
+    for (const record of all) {
+      if (record.type === 'carry') continue
+      if (record.type === 'hole') {
+        offset = record.offset ?? offset
+        continue
+      }
+      reset()
+      records.push(record)
+      if (record.type === 'output') offset += record.data.length
+    }
+    reset()
     if (!saved) return { records }
     const { serialized, cols, rows } = saved
     return { checkpoint: { serialized, cols, rows }, records }
@@ -209,7 +227,8 @@ export class SessionLog {
   }
 }
 
-type StoredRecord = LogRecord | { type: 'hole'; offset?: number } | { type: 'carry'; data: Buffer }
+type StoredRecord =
+  Exclude<LogRecord, { type: 'agentReset' }> | { type: 'hole'; offset?: number } | { type: 'carry'; data: Buffer }
 
 function frame(type: number, payload: Buffer): Buffer {
   const header = Buffer.alloc(HEADER)

@@ -81,6 +81,12 @@ export const ChannelAction = z.discriminatedUnion('kind', [
     .strict(),
 ])
 export type ChannelAction = z.infer<typeof ChannelAction>
+export function dagRequest(text: string) {
+  return /^\/dag(?:\s|$)|워크플로(?:우)?로\s*나눠서\s*(?:해|진행|처리)/i.test(text.trim())
+}
+export function manualWorkflow(action: ChannelAction) {
+  return (action.kind === 'choose' && !!action.workflowId) || (action.kind === 'post' && dagRequest(action.text))
+}
 export type ChannelMessage = {
   id: string
   roomId: string

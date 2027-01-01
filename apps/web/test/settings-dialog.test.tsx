@@ -6,6 +6,7 @@ import { ApiFailure } from '../src/api/client.js'
 import { createPitterStore } from '../src/api/store.js'
 import { StatusBar } from '../src/chrome/StatusBar.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { groups, pages } from '../src/settings/settings-pages.js'
 import { SettingsDialog, type SettingsSection } from '../src/settings/SettingsDialog.js'
 import { TerminalSettings } from '../src/settings/TerminalSettings.js'
 import { SettingsProvider } from '../src/settings/SettingsProvider.js'
@@ -81,6 +82,17 @@ function rig(opts: { section?: SettingsSection; monthly?: number; device?: boole
 
 const settingsRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
 
+test('each settings page appears once and project defaults are searchable from the device group', async () => {
+  expect(groups.flatMap(([, ids]) => [...ids]).sort()).toEqual(Object.keys(pages).sort())
+  const { calls } = rig()
+  await flush()
+  const projects = screen.getByRole('button', { name: 'Projects' })
+  expect(projects.closest('details')?.querySelector('summary')?.textContent).toBe('Devices and projects')
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Lead bot' } })
+  fireEvent.click(screen.getByRole('button', { name: /Projects.*Lead bot/ }))
+  expect(calls.section).toEqual(['projects'])
+})
+
 test('general: theme, skin, and language go to settings', async () => {
   const { fake, calls } = rig()
   await flush()
@@ -119,7 +131,7 @@ test('menu switches sections', async () => {
 test('connected AI: cards per host, failing host shows its error only', async () => {
   rig({ section: 'ai' })
   await flush()
-  expect(screen.getByText('Unknown 6')).toBeTruthy()
+  expect(screen.queryByText('Unknown 6')).toBeNull()
   const mac = screen.getByRole('region', { name: 'MacBook' })
   expect(within(mac).getByText('Claude Code')).toBeTruthy()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
@@ -129,7 +141,8 @@ test('connected AI: cards per host, failing host shows its error only', async ()
   expect(within(mac).getByText('100%').style.color).toBe('rgb(242, 104, 94)')
   expect(within(mac).getAllByText('Not connected')).toHaveLength(1)
   const mini = screen.getByRole('region', { name: 'Mac mini' })
-  expect(within(mini).getByText(/accounts\.list/)).toBeTruthy()
+  expect(within(mini).queryByText(/accounts\.list/)).toBeNull()
+  expect(within(mini).getByText('Could not load usage. Try refreshing.')).toBeTruthy()
 })
 
 test('connected AI: usage checkboxes patch settings', async () => {
@@ -444,7 +457,7 @@ test.each([
   [95, 'Ready 1'],
   [100, 'Exhausted 1'],
 ] as const)('monthly usage at %i follows the server limit', async (monthly, label) => {
-  rig({ section: 'ai', monthly })
+  rig({ section: 'history', monthly })
   await flush()
   expect(screen.getByText(label)).toBeTruthy()
 })

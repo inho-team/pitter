@@ -12,6 +12,7 @@ import { HostComputer } from './HostComputer.js'
 import { ScreenSwitch } from './ScreenSwitch.js'
 
 type Props = {
+  compact?: boolean
   store?: PitterStore
   hosts: HostSummary[]
   /** The Mac window. On phones and tablets, the management buttons appear only after unlocking. */
@@ -29,23 +30,23 @@ const card = {
 } as const
 
 /** The device list and its management. Connection state is shown regardless of the lock. Shared by the settings dialog and the phone screen. */
-export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnectRemote }: Props) {
+export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, onConnectRemote }: Props) {
   const { t } = useI18n()
   const [open, setOpen] = useState(() => local || !!client.unlock.gate.token())
   return (
     <div style={card}>
       {store && open && <ComputerPause store={store} />}
+      {compact && open && <p className="mobile-shared-hint">{t('hostComputer.meaning')}</p>}
       {hosts.map((h) => {
-        const ok = h.state === 'connected'
-        const state = ok
-          ? h.isLocal
-            ? t('settings.running')
-            : h.latencyMs !== undefined
-              ? t('settings.hostConnected', { ms: h.latencyMs })
-              : t('usage.connected')
-          : h.state === 'connecting'
-            ? t('settings.hostConnecting')
-            : t('settings.hostOffline')
+        const heading = <HostHeading host={h} compact={!!compact} />
+        const controls = (
+          <>
+            {open && <DaemonLink host={h} api={client.daemon} />}
+            <ScreenSwitch host={h} {...(open ? { api: client.daemon } : {})} />
+            {open && !h.isLocal && <CliDevice local={local} host={h} api={client.cliDevices} />}
+            {open && <HostComputer compact={!!compact} local={local} host={h} api={client.computer} />}
+          </>
+        )
         return (
           <div
             key={h.id}
@@ -53,36 +54,21 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
-              padding: '14px 16px',
+              padding: open && compact ? '4px 16px' : '14px 16px',
               borderBottom: '1px solid var(--line)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                <span style={{ fontSize: 14, fontWeight: 500 }}>
-                  {h.isLocal ? `${t('settings.thisComputer')} · ${h.name}` : h.name}
-                </span>
-              </div>
-              <span
-                style={{
-                  marginLeft: 'auto',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: 12,
-                  color: ok ? 'var(--green)' : 'var(--muted)',
-                }}
-              >
-                <span
-                  style={{ width: 6, height: 6, borderRadius: 3, background: ok ? 'var(--green)' : 'var(--muted2)' }}
-                />
-                {state}
-              </span>
-            </div>
-            {open && <DaemonLink host={h} api={client.daemon} />}
-            <ScreenSwitch host={h} {...(open ? { api: client.daemon } : {})} />
-            {open && !h.isLocal && <CliDevice host={h} api={client.cliDevices} />}
-            {open && <HostComputer local={local} host={h} api={client.computer} />}
+            {open && compact ? (
+              <details className="phone-actions" name="device-actions">
+                <summary>{heading}</summary>
+                {controls}
+              </details>
+            ) : (
+              <>
+                {heading}
+                {controls}
+              </>
+            )}
           </div>
         )
       })}
@@ -106,5 +92,39 @@ export function DaemonsPanel({ store, hosts, local, client, onPairing, onConnect
         </div>
       )}
     </div>
+  )
+}
+
+function HostHeading({ host: h, compact }: { host: HostSummary; compact: boolean }) {
+  const { t } = useI18n()
+  const ok = h.state === 'connected'
+  const state = ok
+    ? h.isLocal
+      ? t('settings.running')
+      : h.latencyMs !== undefined
+        ? t('settings.hostConnected', { ms: h.latencyMs })
+        : t('usage.connected')
+    : h.state === 'connecting'
+      ? t('settings.hostConnecting')
+      : t('settings.hostOffline')
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+      <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>
+        {h.isLocal && !compact ? `${t('settings.thisComputer')} · ${h.name}` : h.name}
+      </span>
+      <span
+        style={{
+          marginLeft: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 12,
+          color: ok ? 'var(--green)' : 'var(--muted)',
+        }}
+      >
+        <span style={{ width: 6, height: 6, borderRadius: 3, background: ok ? 'var(--green)' : 'var(--muted2)' }} />
+        {ok && compact ? t('usage.connected') : state}
+      </span>
+    </span>
   )
 }

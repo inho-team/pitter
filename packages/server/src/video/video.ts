@@ -6,7 +6,7 @@ import { Studio } from './studio.js'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, statSync } from '../diagnostics/sync-fs.js'
 import { basename, delimiter, dirname, join } from 'node:path'
 import {
   isVideoJobOver,

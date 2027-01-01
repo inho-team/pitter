@@ -29,24 +29,33 @@ function rewind() {
   document.body.removeAttribute('tabindex')
 }
 
-const names = ({ seen, from }: { seen: Element[]; from: number }) =>
+/** One more stop after everything else. Only a focus that can reach the end of the page gets there. */
+function addEnd(): Element {
+  const end = document.createElement('button')
+  end.style.cssText = 'position:fixed;opacity:0'
+  document.body.append(end)
+  return end
+}
+
+const names = ({ seen, from, count }: { seen: Element[]; from: number; count: number }) =>
   seen
-    .slice(from, from + 5)
+    .slice(from, Math.min(from + 5, count))
     .map((el) => el.localName + (el.id ? `#${el.id}` : [...el.classList].map((name) => `.${name}`).join('')))
     .join(', ')
 
 /**
  * Presses Tab until the focus leaves the page. Coming back to an element first means a loop, which is allowed only if
- * Escape opens it, as in a dialog. Run it last, because Escape can close what is on screen.
+ * Escape opens it, as in a dialog, or if it is the whole page: a desktop window has no address bar to leave to, so Tab
+ * starts over. Run it last, because Escape can close what is on screen.
  */
 export async function checkFocusTrap(frame: Frame): Promise<QaCheckFinding[]> {
   const page = frame.page()
   const seen = await frame.evaluateHandle((): Element[] => [])
+  // Some traps pull the focus back a moment after it left, so a focus that got away is looked at twice.
   const tab = async () => {
     await page.keyboard.press('Tab')
     const at = await frame.evaluate(visit, seen)
     if (at !== null) return at
-    // Some traps pull the focus back a moment after it left.
     await page.waitForTimeout(50)
     return frame.evaluate(visit, seen)
   }
@@ -61,17 +70,25 @@ export async function checkFocusTrap(frame: Frame): Promise<QaCheckFinding[]> {
   }
   if (from === null || from >= count) return []
 
+  const [first, last] = [from, count]
+  const outside = (at: number | null) => at === null || at < first || at >= last
   await page.keyboard.press('Escape')
-  for (let n = 0; n < count - from + EXTRA_TABS; n++) {
-    const at = await tab()
-    if (at === null || at < from || at >= count) return []
+  const end = await frame.evaluateHandle(addEnd)
+  try {
+    for (let n = 0; n < count - from + EXTRA_TABS; n++) {
+      if (!outside(await tab())) continue
+      await page.waitForTimeout(50)
+      if (outside(await frame.evaluate(visit, seen))) return []
+    }
+  } finally {
+    await end.evaluate((el) => el.remove())
   }
   return [
     {
       severity: 'P1',
       category: 'a11y',
       rule: 'focus-trap',
-      where: await frame.evaluate(names, { seen, from }),
+      where: await frame.evaluate(names, { seen, from, count }),
       expected: 'Tab or Escape moves the focus on',
       actual: `Tab goes around ${count - from} element(s) and Escape does not help`,
     },

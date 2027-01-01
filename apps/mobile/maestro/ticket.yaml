@@ -1,0 +1,20 @@
+appId: dev.pitter.mobile
+name: Ticket
+---
+- runFlow: shared/pair.yaml
+- tapOn: More
+- scrollUntilVisible:
+    element: Tickets, .*
+- tapOn: Tickets, .*
+- tapOn: New ticket
+# The title has the focus when the form opens. The return key closes the keyboard.
+- waitForAnimationToEnd
+- inputText: Maestro ticket
+- pressKey: Enter
+- scrollUntilVisible:
+    element: Save
+- tapOn: Save
+- scrollUntilVisible:
+    # iOS reads the whole row as one label.
+    element: Maestro ticket.*
+- takeScreenshot: ticket-saved

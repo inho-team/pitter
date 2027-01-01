@@ -1,3 +1,4 @@
+import { UsageOverview } from './UsageOverview.js'
 import { TrendsPanel } from './TrendsPanel.js'
 import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
@@ -19,6 +20,7 @@ import { DeviceTools } from './DeviceTools.js'
 import { QuickCommands } from './QuickCommands.js'
 import { Cleanup } from './Cleanup.js'
 import { LaunchOptions } from './LaunchOptions.js'
+import { RemoteProjects } from './ProjectDefaultsPanel.js'
 import { Projects } from './Projects.js'
 import { Dictation } from './Dictation.js'
 import { TerminalShellPanel } from './TerminalShellPanel.js'
@@ -155,6 +157,11 @@ export function SettingsDialog(props: DialogProps) {
           >
             {section === 'general' && props.local && <ClosePrompts />}
             {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
+            {!props.local &&
+              section === 'projects' &&
+              hosts
+                .filter((h) => h.isLocal && h.state === 'connected')
+                .map((host) => <RemoteProjects key={host.id} client={props.client.settings} id={host.id} />)}
             <SettingsPages {...{ props, deviceId, selectDevice, destination, setDestination }} />
             {section === 'daemons' && <DaemonsPanel {...props} />}
             {section === 'notifications' && <Notifications />}
@@ -163,6 +170,15 @@ export function SettingsDialog(props: DialogProps) {
       </div>
     </div>
   )
+}
+
+function deviceScope(section: DialogProps['section'], t: ReturnType<typeof useI18n>['t']) {
+  if (section === 'history') return t('settings.historyHint')
+  if (section === 'emulator') return t('settings.emulatorScope')
+  if (section === 'launch') return t('settings.launchScope')
+  if (section === 'dictation') return t('settings.voiceScope')
+  if (section === 'plugins') return t('settings.pluginScope')
+  return undefined
 }
 
 type Destination = { name: string; agent?: string }
@@ -280,19 +296,7 @@ function SettingsPages({
               hosts={hosts}
               id={deviceId ?? hosts.find((h) => h.state === 'connected')?.id}
               setSelected={selectDevice}
-              scope={
-                section === 'history'
-                  ? t('settings.historyHint')
-                  : section === 'emulator'
-                    ? t('settings.emulatorScope')
-                    : section === 'launch'
-                      ? t('settings.launchScope')
-                      : section === 'dictation'
-                        ? t('settings.voiceScope')
-                        : section === 'plugins'
-                          ? t('settings.pluginScope')
-                          : undefined
-              }
+              scope={deviceScope(section, t)}
             >
               {(id) => {
                 if (section === 'guide')
@@ -341,7 +345,13 @@ function SettingsPages({
                   )
                 if (section === 'projects')
                   return <Projects worktrees={props.client.worktrees} key={id} id={id} client={props.client.settings} />
-                if (section === 'history') return <UsageHistory key={id} id={id} client={props.client.settings} />
+                if (section === 'history')
+                  return (
+                    <>
+                      <UsageOverview hosts={hosts.filter((h) => h.id === id && h.state === 'connected')} />
+                      <UsageHistory key={id} id={id} client={props.client.settings} />
+                    </>
+                  )
                 if (section === 'dictation')
                   return (
                     <Dictation

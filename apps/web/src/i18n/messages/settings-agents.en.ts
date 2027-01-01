@@ -1,9 +1,12 @@
 export const settingsAgents = {
+  'usage.signInAgain': 'Sign in again to check usage.',
+  'usage.loadFailed': 'Could not load usage. Try refreshing.',
   'usage.dashboard': 'Usage and cost',
   'usage.pin': 'Keep this engine for this task',
   'usage.ready': 'Ready',
   'usage.near': 'Near limit',
   'usage.spent': 'Exhausted',
+  'usage.unknownHint': 'Some accounts are signed out or have no recent usage. Check the connection on each device.',
   'usage.unknown': 'Unknown',
   'usage.today': 'Today',
   'usage.week': '7 days',

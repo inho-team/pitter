@@ -49,6 +49,24 @@ test('create a ticket from the panel', async ({ page }) => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
+  test('phone ticket actions fit and close without saving', async ({ page }) => {
+    await page.goto('/?mock=1&device=1&lang=en')
+    await page.getByRole('button', { name: 'Tickets', exact: true }).click()
+    await page.locator('[data-ticket="k40"]').click()
+    const dialog = page.getByRole('dialog', { name: 'PIT-40' })
+    await expect(dialog).toBeVisible()
+    const actions = dialog.locator('.phone-ticket button:visible')
+    await expect(actions.first()).toBeVisible()
+    expect(
+      await actions.evaluateAll((nodes) =>
+        nodes.filter((n) => n.getBoundingClientRect().height < 44).map((n) => n.textContent),
+      ),
+    ).toEqual([])
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(dialog).toBeHidden()
+  })
+
   test('tickets screen, sheet and board', async ({ page }) => {
     await page.goto('/?mock=1&device=1&lang=en')
     await page.getByRole('button', { name: 'Tickets' }).click()

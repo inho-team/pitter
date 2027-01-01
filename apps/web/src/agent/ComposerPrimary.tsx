@@ -64,7 +64,7 @@ export function ComposerPrimary({
         if (stops) p.onStop()
         else controls.click()
       }}
-      style={{ width: size, height: size, marginLeft: p.compact ? 4 : 10 }}
+      style={{ width: size, height: size, marginLeft: p.compact ? 0 : 10 }}
     >
       {primaryIcon(stops, p.stopping, preview, sending)}
     </button>

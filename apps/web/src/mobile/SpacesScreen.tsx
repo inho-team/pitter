@@ -1,4 +1,5 @@
-import type { HostSummary } from '@pitter/protocol'
+import type { HostSummary, ChannelSnapshot } from '@pitter/protocol'
+import { pendingRequests, alertThread, type Thread } from '../chrome/pending-requests.js'
 import { QuietHost } from '../chrome/QuietHost.js'
 import { layers } from '../theme/layers.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
@@ -25,6 +26,7 @@ import { useLongPress } from '../theme/long-press.js'
 import { IconButton, SessionRow, SessionDots } from './parts.js'
 
 type Props = {
+  inbox?: { data: ChannelSnapshot; visit(thread: Thread): void; process(): void } | undefined
   store: PitterStore
   /** 세션을 열었다(세션 화면으로 간다). */
   onOpen(): void
@@ -70,22 +72,26 @@ export function SpacesScreen(props: Props) {
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
-          padding: '0 20px 96px',
+          padding: '0 20px calc(108px + env(safe-area-inset-bottom))',
           display: 'flex',
           flexDirection: 'column',
           gap: 14,
         }}
       >
-        <SessionGroups store={store} onOpen={onOpen} attach={attach} agents={agents} />
+        <SessionGroups inbox={props.inbox} store={store} onOpen={onOpen} attach={attach} agents={agents} />
         {hosts.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>{t('mobile.noHosts')}</p>}
         {hosts.map((host) => (
-          <section key={host.id} data-kind="host" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <section
+            key={host.id}
+            data-kind="host"
+            style={{ flex: 'none', paddingBlock: 6, display: 'flex', flexDirection: 'column', gap: 6 }}
+          >
             <div className="lbl" style={{ display: 'flex', gap: 8 }}>
               {host.name}
               {host.state !== 'connected' && <HostStatus host={host} />}
             </div>
             {(trees[host.id] ?? []).map((repo) => (
-              <div key={repo.id} data-kind="repo" style={card}>
+              <div key={repo.id} data-kind="repo" style={{ ...card, marginBottom: 6 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14 }}>
                   <ProjectMark
                     icon={repo.repoIcon}
@@ -227,12 +233,49 @@ const card = {
   overflow: 'hidden',
 } as const
 
+type Snapshot = ReturnType<PitterStore['get']>
+function mobileRequests(
+  inbox: NonNullable<Props['inbox']>,
+  store: PitterStore,
+  approvals: Snapshot['approvals'],
+  runs: Snapshot['runs'],
+  review: string,
+  waiting: string,
+) {
+  const { requests, decisions, threads } = pendingRequests(inbox.data, approvals, runs)
+  return [
+    ...requests.map((a) => ({
+      key: 'approve' + a.id,
+      title: review + ' · ' + a.summary,
+      open: () => {
+        const thread = alertThread(inbox.data, { approvalId: a.id }, approvals)
+        if (thread) inbox.visit(thread)
+        store.selectApproval(a.id)
+      },
+    })),
+    ...decisions.map((r) => ({
+      key: 'run' + r.id,
+      title: r.need?.prompt || waiting,
+      open: () => {
+        const thread = alertThread(inbox.data, { run: r.id })
+        if (thread) inbox.visit(thread)
+        else {
+          store.selectProcess(r.workflowId, r.id)
+          inbox.process()
+        }
+      },
+    })),
+    ...threads.map((m) => ({ key: 'thread' + m.id, title: m.name + ' · ' + m.text, open: () => inbox.visit(m) })),
+  ]
+}
+
 function SessionGroups({
+  inbox,
   store,
   onOpen,
   attach,
   agents,
-}: Pick<Props, 'store' | 'onOpen'> & {
+}: Pick<Props, 'store' | 'onOpen' | 'inbox'> & {
   attach: (host: string, id: string) => void
   agents: ReturnType<PitterStore['get']>['agents']
 }) {
@@ -244,6 +287,9 @@ function SessionGroups({
         .filter((s) => !s.hidden),
     [agents],
   )
+  const approvals = usePitter(store, (s) => s.approvals)
+  const runs = usePitter(store, (s) => s.runs)
+  const extra = inbox ? mobileRequests(inbox, store, approvals, runs, t('approval.review'), t('room.waiting')) : []
   const attention = all.filter((s) => s.status === 'attention')
   const working = all.filter((s) => s.status === 'working')
   const spaces = usePitter(store, (s) => s.browserSpaces)
@@ -259,17 +305,36 @@ function SessionGroups({
         {
           list: attention,
           spaces: waiting,
-          label: t('mobile.needsYou', { count: attention.length + waiting.length }),
+          extra,
+          label: t('mobile.needsYou', { count: attention.length + waiting.length + extra.length }),
         },
         { list: working, spaces: [], label: t('mobile.inProgress', { count: working.length }) },
       ]
-        .filter((g) => g.list.length + g.spaces.length > 0)
+        .filter((g) => g.list.length + g.spaces.length + (g.extra?.length ?? 0) > 0)
         .map((g) => (
           <section key={g.label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="lbl">{g.label}</div>
             <div style={card}>
+              {g.extra?.map((item) => (
+                <button
+                  key={item.key}
+                  className="ui-btn"
+                  style={{ width: '100%', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                  onClick={item.open}
+                >
+                  {item.title}
+                </button>
+              ))}
               {g.list.map((s) => (
-                <SessionRow key={`${s.hostId}/${s.sessionId}`} s={s} onClick={() => attach(s.hostId, s.sessionId)} />
+                <SessionRow
+                  key={JSON.stringify([s.hostId, s.sessionId])}
+                  s={s}
+                  onClick={() => {
+                    const thread = inbox && s.status === 'attention' && alertThread(inbox.data, s)
+                    if (thread && inbox) inbox.visit(thread)
+                    else attach(s.hostId, s.sessionId)
+                  }}
+                />
               ))}
               {g.spaces.length > 0 && (
                 <div style={rows}>
@@ -368,9 +433,10 @@ function SpaceHeader({
 }) {
   const { t } = useI18n()
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
+    <div className="phone-heading">
       <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.spaces')}</h1>
       <IconButton
+        caption
         label={t('studio.title')}
         onClick={() => {
           store.openView('studio', t('studio.title'))
@@ -380,6 +446,7 @@ function SpaceHeader({
         <LayersIcon size={20} />
       </IconButton>
       <IconButton
+        caption
         label={t('panel.workBoard')}
         onClick={() => {
           store.openView('workBoard', t('panel.workBoard'))
@@ -389,39 +456,16 @@ function SpaceHeader({
         <KanbanIcon size={19} />
       </IconButton>
       {onFiles && (
-        <IconButton label={t('right.files')} onClick={onFiles}>
+        <IconButton caption label={t('right.files')} onClick={onFiles}>
           <FileIcon size={20} />
         </IconButton>
       )}
       {onGit && (
-        <IconButton label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
+        <IconButton caption label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
           <BranchIcon size={20} />
-          {gitChanges > 0 && (
-            <span
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                top: 7,
-                right: 6,
-                minWidth: 15,
-                height: 15,
-                padding: '0 3px',
-                boxSizing: 'border-box',
-                borderRadius: 999,
-                background: 'var(--accent-fill)',
-                color: 'var(--accent-on)',
-                fontSize: 9.5,
-                fontWeight: 700,
-                lineHeight: '15px',
-                textAlign: 'center',
-              }}
-            >
-              {gitChanges}
-            </span>
-          )}
         </IconButton>
       )}
-      <IconButton label={t('mobile.settings')} onClick={onSettings}>
+      <IconButton caption label={t('mobile.settings')} onClick={onSettings}>
         <GearIcon size={19} />
       </IconButton>
     </div>
