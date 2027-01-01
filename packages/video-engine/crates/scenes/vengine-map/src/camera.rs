@@ -61,19 +61,81 @@ impl Cam {
     }
 }
 
-/// Camera key resolved to seconds. ease is whether to use in-out cubic on the segment leading into this key.
+#[derive(Clone, Copy, Debug, PartialEq, Default, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Curve {
+    Linear,
+    #[default]
+    CubicInOut,
+    EaseOutBack,
+    EaseInCubic,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[serde(untagged)]
+pub enum Easing {
+    Legacy(bool),
+    Named(Curve),
+}
+impl Default for Easing {
+    fn default() -> Self {
+        Self::Named(Curve::default())
+    }
+}
+
+/// Camera key resolved to seconds. Easing applies on entry to this key.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CamKey {
     pub t: f32,
     pub lon: f64,
     pub lat: f64,
     pub zoom: f64,
-    pub ease: bool,
+    pub ease: Easing,
+    pub roll: f32,
+    pub tilt: f32,
+}
+
+fn segment(keys: &[CamKey], t: f32) -> (usize, usize, f32) {
+    let mut i = 0;
+    while i + 2 < keys.len() && t > keys[i + 1].t {
+        i += 1;
+    }
+    let j = (i + 1).min(keys.len() - 1);
+    let (ka, kb) = (keys[i], keys[j]);
+    let u = if kb.t > ka.t {
+        prog(t, ka.t, kb.t)
+    } else if t >= kb.t {
+        1.
+    } else {
+        0.
+    };
+    let u = match kb.ease {
+        Easing::Legacy(false) | Easing::Named(Curve::Linear) => u,
+        Easing::Legacy(true) | Easing::Named(Curve::CubicInOut) => ease(u),
+        Easing::Named(Curve::EaseInCubic) => u * u * u,
+        Easing::Named(Curve::EaseOutBack) if u > 0. && u < 1. => {
+            vengine_core::effects::ease_out_back(u)
+        }
+        _ => u,
+    };
+    (i, j, u)
+}
+
+pub(crate) fn angles(keys: &[CamKey], t: f32) -> (f32, f32) {
+    if keys.is_empty() {
+        return (0., 0.);
+    }
+    let (i, j, u) = segment(keys, t);
+    let (a, b) = (keys[i], keys[j]);
+    (
+        (a.roll + (b.roll - a.roll) * u).clamp(-30., 30.),
+        (a.tilt + (b.tilt - a.tilt) * u).clamp(0., 60.),
+    )
 }
 
 /// Interpolates between keys. The center is interpolated linearly in Mercator and the zoom in log space. When the longitudes of neighboring keys differ by more than 180°, corrects by ±360° to go the short way. w and h of the result are 0 (set with `Cam::sized`). A world map when there are no keys.
 pub fn interpolate(keys: &[CamKey], t: f32) -> Cam {
-    let Some(first) = keys.first() else {
+    if keys.is_empty() {
         return Cam {
             cx: 0.0,
             cy: merc(0.0, 20.0).1,
@@ -81,7 +143,7 @@ pub fn interpolate(keys: &[CamKey], t: f32) -> Cam {
             w: 0.0,
             h: 0.0,
         };
-    };
+    }
     let mut lons = Vec::with_capacity(keys.len());
     for (k, key) in keys.iter().enumerate() {
         let lon = if k == 0 {
@@ -92,25 +154,8 @@ pub fn interpolate(keys: &[CamKey], t: f32) -> Cam {
         };
         lons.push(lon);
     }
-    let (ka, la, kb, lb) = if keys.len() == 1 {
-        (*first, lons[0], *first, lons[0])
-    } else {
-        let mut i = 0;
-        while i + 2 < keys.len() && t > keys[i + 1].t {
-            i += 1;
-        }
-        (keys[i], lons[i], keys[i + 1], lons[i + 1])
-    };
-    let mut u = if kb.t > ka.t {
-        prog(t, ka.t, kb.t)
-    } else if t >= kb.t {
-        1.0
-    } else {
-        0.0
-    };
-    if kb.ease {
-        u = ease(u);
-    }
+    let (i, j, u) = segment(keys, t);
+    let (ka, la, kb, lb) = (keys[i], lons[i], keys[j], lons[j]);
     let u = u as f64;
     let (ax, ay) = merc(la, ka.lat);
     let (bx, by) = merc(lb, kb.lat);

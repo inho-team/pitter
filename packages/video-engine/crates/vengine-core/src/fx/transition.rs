@@ -16,6 +16,7 @@ pub enum TransitionKind {
     DipWhite,
     Zoom,
     Slide,
+    Whip,
     Glitch,
     Page,
     Book,
@@ -27,6 +28,7 @@ pub struct Transition {
     pub dur: f32,
     /// book: part number on the new book's cover
     pub part: Option<u32>,
+    pub whip: Option<super::whip::Whip>,
 }
 
 #[derive(Deserialize)]
@@ -38,6 +40,8 @@ struct Raw {
     dur: Option<f32>,
     #[serde(default)]
     part: Option<u32>,
+    dir: Option<super::whip::Direction>,
+    blur: Option<f32>,
 }
 
 /// Parses the scene body's `transition`. None when absent. Error messages start with `transition`.
@@ -51,9 +55,10 @@ pub fn parse(body: &Value) -> Result<Option<Transition>, String> {
         ));
     }
     let raw: Raw = serde_json::from_value(v.clone())
-        .map_err(|e| format!("transition: {e} (type is one of dissolve, dip_black, dip_white, zoom, slide, glitch, page, book; fields are type, dur, part)"))?;
+        .map_err(|e| format!("transition: {e} (type is one of dissolve, dip_black, dip_white, zoom, slide, whip, glitch, page, book; fields are type, dur, part, dir, blur)"))?;
     let (def, max) = match raw.kind {
         TransitionKind::Book => (crate::book::BOOK_DUR, BOOK_MAX_DUR),
+        TransitionKind::Whip => (0.35, MAX_DUR),
         TransitionKind::Page => (crate::book::PAGE_DUR, MAX_DUR),
         _ => (DEFAULT_DUR, MAX_DUR),
     };
@@ -66,7 +71,26 @@ pub fn parse(body: &Value) -> Result<Option<Transition>, String> {
     if raw.part.is_some() && raw.kind != TransitionKind::Book {
         return Err("transition.part can only be used when type is book".into());
     }
+    let whip = if raw.kind == TransitionKind::Whip {
+        if v.get("dur").is_some_and(Value::is_null) {
+            return Err("transition.dur must be a number".into());
+        }
+        let dir = raw
+            .dir
+            .ok_or("transition.dir is required for whip (left, right, up, down, in, out)")?;
+        let blur = raw.blur.unwrap_or(0.6);
+        if !(0.0..=1.0).contains(&blur) || v.get("blur").is_some_and(Value::is_null) {
+            return Err("transition.blur must be between 0 and 1".into());
+        }
+        Some(super::whip::Whip { dir, blur })
+    } else {
+        if v.get("dir").is_some() || v.get("blur").is_some() {
+            return Err("transition.dir and transition.blur are only available for whip".into());
+        }
+        None
+    };
     Ok(Some(Transition {
+        whip,
         kind: raw.kind,
         dur,
         part: raw.part,

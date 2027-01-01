@@ -2,6 +2,12 @@ import type { Row } from '../lookup.js'
 
 export const map: Row[] = [
   // scenes/vengine-map/src/body.rs
+  ['camera[{0}].{1*} is not supported on a globe', '지구본에서는 camera[{0}].{1} 값을 0으로 설정하세요'],
+  ['camera[{0}].{1*} must be {2*} to {3*} degrees', 'camera[{0}].{1} 각도를 {2}도에서 {3}도 사이로 입력하세요'],
+  [
+    'camera[{0}].ease needs a boolean or linear, cubic_in_out, ease_out_back, ease_in_cubic',
+    'camera[{0}].ease는 true, false, linear, cubic_in_out, ease_out_back, ease_in_cubic 중에서 선택하세요',
+  ],
   ['{0*}.{1*} {2*} must be one of {3*}', '{0}.{1} {2}는 {3} 가운데 하나여야 합니다'],
   ['{0*}.curve {1*} must be between -1 and 1 (0 = straight)', '{0}.curve {1}는 -1 이상 1 이하여야 합니다(0 = 직선)'],
   ['{0*}.width {1*} must be greater than 0 and at most 40', '{0}.width {1}는 0보다 크고 40 이하여야 합니다'],

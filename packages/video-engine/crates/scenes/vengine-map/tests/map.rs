@@ -159,14 +159,18 @@ fn camera_short_way() {
             lon: 170.0,
             lat: 0.0,
             zoom: 1000.0,
-            ease: false,
+            ease: vengine_map::camera::Easing::Legacy(false),
+            roll: 0.,
+            tilt: 0.,
         },
         CamKey {
             t: 1.0,
             lon: -170.0,
             lat: 0.0,
             zoom: 1000.0,
-            ease: false,
+            ease: vengine_map::camera::Easing::Legacy(false),
+            roll: 0.,
+            tilt: 0.,
         },
     ];
     let lon = interpolate(&keys, 0.5).cx.to_degrees();
@@ -183,14 +187,18 @@ fn camera_zoom_is_log_interpolated() {
             lon: 0.0,
             lat: 0.0,
             zoom: 100.0,
-            ease: false,
+            ease: vengine_map::camera::Easing::Legacy(false),
+            roll: 0.,
+            tilt: 0.,
         },
         CamKey {
             t: 1.0,
             lon: 0.0,
             lat: 0.0,
             zoom: 400.0,
-            ease: false,
+            ease: vengine_map::camera::Easing::Legacy(false),
+            roll: 0.,
+            tilt: 0.,
         },
     ];
     assert!((interpolate(&keys, 0.5).s - 200.0).abs() < 1e-6);
@@ -1656,4 +1664,86 @@ fn vworld_live_render() {
             "{id}"
         );
     }
+}
+
+#[test]
+fn map_view_validation_and_legacy_curves() {
+    use serde_json::json;
+    use vengine_map::validate_body;
+    for key in [
+        json!({"tilt":61}),
+        json!({"tilt":-1}),
+        json!({"roll":-31}),
+        json!({"roll":31}),
+        json!({"ease":"smooth"}),
+        json!({"roll":"10"}),
+    ] {
+        assert!(!validate_body("map", &json!({"camera":[key]})).is_empty());
+    }
+    assert!(
+        !validate_body(
+            "map",
+            &json!({"projection":"globe","camera":[{"zoom":1,"tilt":5}]})
+        )
+        .is_empty()
+    );
+    let fx = Fixture::new();
+    let body = |options: &str| {
+        format!(
+            r#""camera":[{{"at":0,"lon":19,"lat":10,"zoom":1800}},{{"at":2,"lon":21,"lat":10,"zoom":2000{options}}}]"#
+        )
+    };
+    let render = |opt: &str| fx.render("countries.geojson", &body(opt), 0.5);
+    let original = render("");
+    assert_eq!(original.data(), render(r#","ease":true"#).data());
+    assert_eq!(
+        original.data(),
+        render(r#","ease":"cubic_in_out","roll":0,"tilt":0"#).data()
+    );
+    assert_eq!(
+        render(r#","ease":false"#).data(),
+        render(r#","ease":"linear""#).data()
+    );
+    let position = |curve: &str| {
+        let (_, tl, ep) = fx.prepare(
+            &Theme::default(),
+            "countries.geojson",
+            &body(&format!(r#","ease":"{curve}""#)),
+        );
+        vengine_map::audit::screen_point(&ep.scenes[0], &tl, (W, H), 0.5, 21., 10.)
+            .unwrap()
+            .0
+    };
+    assert!(position("ease_in_cubic") > position("cubic_in_out"));
+    assert!(position("cubic_in_out") > position("linear"));
+    assert!(position("linear") > position("ease_out_back"));
+}
+
+#[test]
+fn tilted_route_and_pin_track_the_same_landmark() {
+    let fx = Fixture::new();
+    let camera = r#""camera":[{"at":0,"lon":20,"lat":10,"zoom":2000,"roll":25,"tilt":35}]"#;
+    let theme = Theme::default();
+    let (_, tl, ep) = fx.prepare(&theme, "countries.geojson", camera);
+    let (x, y) =
+        vengine_map::audit::screen_point(&ep.scenes[0], &tl, (W, H), 2., 22., 10.).unwrap();
+    assert!(y > H as f32 / 2. + 20.);
+    let route = fx.render(
+        "countries.geojson",
+        &format!(r#"{camera},"routes":[{{"points":[[15,10],[25,10]],"from":0,"to":1}}]"#),
+        2.,
+    );
+    let c = theme.color.accent;
+    assert!(near(px(&route, x as u32, y as u32), [c[0], c[1], c[2]], 12));
+    let pin = fx.render(
+        "countries.geojson",
+        &format!(r#"{camera},"pins":[{{"lon":22,"lat":10,"at":0}}]"#),
+        2.,
+    );
+    assert!(near(
+        px(&pin, x as u32, y as u32 - 30),
+        [c[0], c[1], c[2]],
+        12
+    ));
+    assert!(route.data().chunks_exact(4).all(|p| p[3] == 255));
 }

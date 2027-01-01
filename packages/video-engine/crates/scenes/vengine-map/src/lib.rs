@@ -19,6 +19,7 @@ mod overview;
 mod prepared;
 #[cfg(test)]
 mod tall_tests;
+mod view;
 
 use std::path::PathBuf;
 
@@ -57,9 +58,9 @@ pub const KIND: vengine_core::kind::KindDef = vengine_core::kind::KindDef {
     fields: &[
         vengine_core::kind::field(
             "camera",
-            "[{at, lon, lat, zoom, ease?}]",
+            "[{at, lon, lat, zoom, ease?, roll?, tilt?}]",
             true,
-            "Camera keys. One or more, in time order",
+            "Time-ordered keys. Mercator roll -30 to 30 and tilt 0 to 60 degrees. Ease accepts booleans, linear, cubic_in_out, ease_out_back or ease_in_cubic",
         ),
         vengine_core::kind::field(
             "overview",

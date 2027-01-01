@@ -645,8 +645,22 @@ impl SceneRenderer for MapScene {
             Proj::Flat(cam) => self.flat_layers(pm, p, cam, t, (w, h)),
             Proj::Globe(o) => self.globe_layers(pm, p, o, t, (w, h)),
         };
+        let view = crate::view::View::at(&p.keys, t, w, h);
+        if let Some(v) = view {
+            for circle in &p.circles {
+                circle.draw(pm, &proj, t);
+            }
+            v.warp(pm);
+        }
+        let place = |lon, lat| {
+            let (point, vis) = proj.place(lon, lat)?;
+            Some((crate::view::project(view, point)?, vis))
+        };
         if let Some(te) = &p.text {
-            for (lab, (x, y), a) in link_labels {
+            for (lab, point, a) in link_labels {
+                let Some((x, y)) = crate::view::project(view, point) else {
+                    continue;
+                };
                 let (pw, ph) = (lab.width + 28.0, lab.height + 12.0);
                 if let Some(pill) =
                     vengine_core::draw::rounded_rect(x - pw / 2.0, y - ph / 2.0, pw, ph, ph / 2.0)
@@ -658,8 +672,10 @@ impl SceneRenderer for MapScene {
             }
         }
 
-        for circle in &p.circles {
-            circle.draw(pm, &proj, t);
+        if view.is_none() {
+            for circle in &p.circles {
+                circle.draw(pm, &proj, t);
+            }
         }
 
         if let Some(te) = &p.text {
@@ -674,7 +690,7 @@ impl SceneRenderer for MapScene {
                 if a <= 0.0 {
                     continue;
                 }
-                let Some(((x, y), vis)) = proj.place(l.lon, l.lat) else {
+                let Some(((x, y), vis)) = place(l.lon, l.lat) else {
                     continue;
                 };
                 let a = a * vis;
@@ -699,7 +715,7 @@ impl SceneRenderer for MapScene {
             if alpha <= 0.0 {
                 continue;
             }
-            let Some(((x, y), vis)) = proj.place(m.lon, m.lat) else {
+            let Some(((x, y), vis)) = place(m.lon, m.lat) else {
                 continue;
             };
             let alpha = alpha * vis;
@@ -745,7 +761,7 @@ impl SceneRenderer for MapScene {
             if t < pin.at {
                 continue;
             }
-            let Some(((lx, ly), vis)) = proj.place(pin.lon, pin.lat) else {
+            let Some(((lx, ly), vis)) = place(pin.lon, pin.lat) else {
                 continue;
             };
             let clash = pin.under.iter().any(|&i| {
@@ -847,7 +863,7 @@ impl SceneRenderer for MapScene {
         vignette(pm, ctx.size);
 
         if let (Proj::Flat(cam), Some(te), Some(label)) = (&proj, &p.text, &p.equator) {
-            crate::extras::draw_equator(pm, cam, te, label, p.ink, p.bg, log);
+            crate::extras::draw_equator(pm, (cam, view), te, label, p.ink, p.bg, log);
         }
         if let Some(inset) = &p.inset {
             inset.draw(pm, self, p, &proj, ctx);
@@ -858,7 +874,7 @@ impl SceneRenderer for MapScene {
 
         if let Some(te) = &p.text {
             for co in &p.callouts {
-                if let Some((anchor, vis)) = proj.place(co.lon, co.lat) {
+                if let Some((anchor, vis)) = place(co.lon, co.lat) {
                     self.draw_callout(pm, p, te, co, anchor, vis, (w, h), t, log);
                 }
             }

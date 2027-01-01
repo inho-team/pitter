@@ -173,7 +173,7 @@ impl<'a> Composer<'a> {
                         );
                     }
                 }
-                TransitionKind::Zoom | TransitionKind::Slide => {
+                TransitionKind::Zoom | TransitionKind::Slide | TransitionKind::Whip => {
                     let (w, h) = (pm.width(), pm.height());
                     let (Some(mut a), Some(mut c)) = (Pixmap::new(w, h), Pixmap::new(w, h)) else {
                         return;
@@ -207,7 +207,9 @@ impl<'a> Composer<'a> {
                             fh / 2.0 - fh * z / 2.0,
                         )
                     };
-                    if b.kind == TransitionKind::Zoom {
+                    if let Some(whip) = self.trans[b.to].and_then(|tr| tr.whip) {
+                        crate::fx::whip::draw(pm, &a, &c, whip, b.u);
+                    } else if b.kind == TransitionKind::Zoom {
                         pm.draw_pixmap(
                             0,
                             0,

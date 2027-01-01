@@ -127,9 +127,9 @@ pub const SCENE: &[Field] = &[
     ),
     f(
         "transition",
-        "{type, dur?, part?}",
+        "{type, dur?, part?, dir?, blur?}",
         false,
-        "Not allowed on the first scene. Use one of dissolve|dip_black|dip_white|zoom|slide|glitch|page|book. dur is over 0 and up to 1.0 seconds; book allows up to 4.0 seconds. part is a part number used only by book.",
+        "Not allowed on the first scene. Use one of dissolve|dip_black|dip_white|zoom|slide|whip|glitch|page|book. Whip requires dir (left, right, up, down, in or out) and accepts blur from 0 to 1. dur is over 0 and up to 1.0 seconds; book allows up to 4.0 seconds. part is a part number used only by book.",
     ),
 ];
 
