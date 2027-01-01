@@ -379,6 +379,14 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
   }
 
   const control = new ViewerControl(opts, viewer, leaders, fail)
+  const inputGuard = ({ hostId, terminalId }: { hostId: string; terminalId: string }) => {
+    if (who.kind !== 'device') return
+    return (token?: string) =>
+      connected() &&
+      !control.observer({ hostId, terminalId }) &&
+      opts.canExecute?.(who.id, token) === true &&
+      (!isSshTerminal(terminalId) || opts.connections?.allows(terminalId, who.id) === true)
+  }
   const onFit = (e: FitEvent) => send({ v: 1, type: 'terminal.fit', ...e })
   opts.phoneFit.on('fit', onFit)
   const conversations = new TerminalChat(opts, viewer, who.kind === 'device' ? who.id : null, connected)
@@ -441,7 +449,7 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
       case 'terminal.restore':
         return opts.phoneFit.restore(m.hostId, m.terminalId)
       case 'terminal.input':
-        return control.input(m)
+        return control.input(m, inputGuard(m))
       case 'terminal.focus':
         return control.activate(m)
       case 'terminal.resize':

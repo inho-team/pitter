@@ -109,7 +109,7 @@ export type ExternalOptions = {
   tunnelListener?: (() => import('./execution-tunnels.js').TunnelListener) | undefined
   mountPeers?: (app: Hono) => void
   mountReports?: (app: Hono, deviceOf: (c: Context) => string) => void
-  mountDeviceTools?: ((app: Hono) => void)[]
+  mountDeviceTools?: ((app: Hono, canExecute: (c: Context) => boolean) => void)[]
   calendar?: CalendarService
   drive?: DriveService
   store: Store
@@ -320,11 +320,13 @@ export class ExternalAccess {
       this.proofs.check(c.req.header('dpop') ?? '', c.req.method, new URL(c.req.url).pathname, origins(bound))
     const deviceOf = (c: Context) => this.device(c)!.id
     const unlocked = (c: Context) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER))
+    const canExecute = (c: Context) => !!this.device(c) && this.opts.remote.canExecute(deviceOf(c), unlocked(c))
     const guard = unlockedOnly(this.opts.lock, deviceOf)
     const studio = studioAccess(this.opts.remote)
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
+      canExecute,
       approveLocalProject: this.opts.approveLocalProject,
       unityStudio: this.opts.unityStudio,
       previewDevice: deviceOf,
@@ -411,7 +413,7 @@ export class ExternalAccess {
     media.mount(app, deviceOf)
     tickets.mount(app, (c) => ({ kind: 'device', id: deviceOf(c) }))
     this.opts.mountReports?.(app, deviceOf)
-    for (const mount of this.opts.mountDeviceTools ?? []) mount(app)
+    for (const mount of this.opts.mountDeviceTools ?? []) mount(app, canExecute)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
     app.delete('/api/v1/pair', (c) => {
@@ -426,9 +428,9 @@ export class ExternalAccess {
       originOf(() => origins(bound)),
     )
     this.mountAdmin(app, gate ? 'cloudflare' : 'tailscale', deviceOf, guard)
-    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '')
+    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '', canExecute)
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
-    mountReplyRoute(app, this.opts.review.agents)
+    mountReplyRoute(app, this.opts.review.agents, canExecute)
     mountReviewRoutes(app, this.opts.review)
     mountWorktreeRoutes(app, this.opts.worktrees, unlocked)
     mountAwakeRoutes(app, this.opts.awake)

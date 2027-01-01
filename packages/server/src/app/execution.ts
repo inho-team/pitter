@@ -28,7 +28,7 @@ const chat = z.discriminatedUnion('op', [
   }),
 ])
 export const command = z.union([terminal, chat])
-const packet = z.strictObject({ version: z.literal(1), id: z.uuid(), command })
+const packet = z.strictObject({ version: z.literal(1), id: z.uuid(), command, denyOnly: z.literal(true).optional() })
 function refused(): never {
   throw Error('Remote project unavailable')
 }
@@ -55,7 +55,7 @@ export class Execution {
     }))
   }
   async run(input: unknown, token: string) {
-    const { id, version, command: c } = packet.parse(input)
+    const { id, version, command: c, denyOnly } = packet.parse(input)
     const term = terminal.safeParse(c)
     const authorize = () => this.grants.authorize(id, token, version, term.success ? 'terminal' : 'chat')
     const grant = authorize()
@@ -73,7 +73,7 @@ export class Execution {
       }
       const result = term.success
         ? await this.shell(grant, term.data, authorize)
-        : await this.conversation(grant, chat.parse(c))
+        : await this.conversation(grant, chat.parse(c), denyOnly)
       authorize()
       return result
     } finally {
@@ -130,7 +130,7 @@ export class Execution {
     stream.close()
     return { open: true, output: output.slice(-262144) }
   }
-  private async conversation(g: ExecutionGrant, c: z.infer<typeof chat>) {
+  private async conversation(g: ExecutionGrant, c: z.infer<typeof chat>, denyOnly = false) {
     const { hostId, worktreeId } = g
     const sessions = this.hosts.localSessions
     if (!sessions) return refused()
@@ -167,7 +167,7 @@ export class Execution {
       await sessions.send({ ...target, type: 'agent.send', reqId, text: c.text })
     }
     if (c.op === 'chat.stop') sessions.stop({ ...target, type: 'agent.stop', reqId })
-    if (c.op === 'chat.approve') this.approve(g, sessionId, c, reqId)
+    if (c.op === 'chat.approve') this.approve(g, sessionId, c, reqId, denyOnly)
     const { working, items } = sessions.snapshot(hostId, sessionId)
     const recent = items
       .filter((i) => i.kind === 'user' || i.kind === 'assistant' || i.kind === 'approval' || i.kind === 'status')
@@ -183,6 +183,7 @@ export class Execution {
     sessionId: string,
     c: Extract<z.infer<typeof chat>, { op: 'chat.approve' }>,
     reqId: string,
+    denyOnly: boolean,
   ) {
     const sessions = this.hosts.localSessions!
     const { hostId } = g
@@ -191,6 +192,7 @@ export class Execution {
     const item = sessions.snapshot(hostId, sessionId).items.find((i) => i.id === itemId)
     const option = item?.approval?.options.find((o) => o.id === optionId)
     if (!option || !['allow_once', 'reject_once'].includes(option.intent ?? '')) return refused()
+    if (denyOnly && option.intent !== 'reject_once') return refused()
     sessions.approve({ ...target, type: 'agent.approve', reqId, itemId, revision, optionId })
   }
 }

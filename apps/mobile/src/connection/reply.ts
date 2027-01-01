@@ -1,3 +1,4 @@
+import { executionHeaders } from '../state/admin'
 import type { AgentAnswer, AgentItem, AnswerOutcome } from '@pitter/protocol'
 import type { SessionRef } from '../state/views'
 import { call, RequestFailed, type Credentials, type Fetch } from './api'
@@ -22,6 +23,7 @@ export function notificationReply(
           : { type: 'agent.answer', answers: choice }
       const result = await call(doFetch, c, '/api/v1/push/app/reply', {
         method: 'POST',
+        ...(typeof choice === 'string' ? executionHeaders() : {}),
         body: { v: 1, reqId: 'notification', hostId, sessionId, itemId: item.id, revision: item.revision, ...action },
       })
       return result && typeof result === 'object' && 'ok' in result && result.ok === true ? 'sent' : 'unknown'

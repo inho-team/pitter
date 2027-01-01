@@ -98,6 +98,7 @@ export function createTransport(
       if (!message) return
       wake.cancel()
       if (message.type === 'connection.alive') return
+      if (!token && message.type === 'error' && message.code === 'locked') void gate.ask('unlock')
       if (!listeners.size) initial.push(message)
       for (const l of listeners) l(message)
     }
@@ -206,9 +207,10 @@ export function createTransport(
     dispose,
     socket: {
       send: (m) => {
-        const text = JSON.stringify(m)
+        const sensitive = m.type === 'terminal.input' || m.type === 'agent.approve'
+        const text = JSON.stringify(!token && sensitive ? { ...m, unlockToken: gate.token() } : m)
         if (ws?.readyState === WebSocket.OPEN) ws.send(text)
-        else if (!disposed && !opened) queue.push(text)
+        else if (!disposed && !opened && !sensitive) queue.push(text)
       },
       onMessage: (l) => {
         listeners.add(l)
