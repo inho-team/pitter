@@ -98,8 +98,6 @@ mkdirSync(results, { recursive: true })
 
 try {
   if (apk) adb('install', '-r', resolve(process.env.INIT_CWD ?? '.', apk))
-  // Programs of the system that answer slowly after the start would cover the app with a message.
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
   for (const port of ['8081', '47991']) adb('reverse', `tcp:${port}`, `tcp:${port}`)
   await start('server', ['--import', 'tsx', 'scripts/fake-server.mts'], /app port 47991/)
   const expo = join(dirname(createRequire(import.meta.url).resolve('expo/package.json')), 'bin/cli')
