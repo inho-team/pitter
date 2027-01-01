@@ -6,7 +6,7 @@ import { Assistants } from '../src/settings/Assistants.js'
 import { connectedHost } from './fake-client.js'
 
 const NOW = new Date('2026-12-30T03:00:00Z').getTime()
-const ADDRESS = 'https://mac.example.ts.net:10000'
+const ADDRESS = 'https://mac.example.ts.net'
 beforeEach(() => void vi.useFakeTimers({ now: NOW }))
 afterEach(() => {
   vi.useRealTimers()

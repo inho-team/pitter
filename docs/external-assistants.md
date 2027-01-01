@@ -21,7 +21,7 @@ Then ask the assistant to start a task, check on it or pass on your answer. Pitt
 - One task works in a project folder at a time. Later ones show as `queued` until it finishes. Assistants can have four unfinished tasks on a computer, and a fifth one fails to start.
 - **Disconnect** ends access at once. Work that already started stays in Pitter.
 
-The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. After it opens, it can take about a minute before the address works from outside. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. If anything else uses Tailscale port 10000, Pitter leaves it alone and says so.
+The address is `https://<computer>.<tailnet>.ts.net`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. After it opens, it can take about a minute before the address works from outside. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. It uses Tailscale port 443, because Pickle can reach no other port. If anything else uses that port, even only inside your tailnet, Pitter leaves it alone and asks you to move it. Versions up to 0.6.8 used port 10000, so an assistant connected with one of them needs the new address.
 
 | Request | Body | Result |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the intern
 | `POST /v1/tasks/<task_id>/answer` | `answer` | Answers the question that was last read. |
 | `POST /mcp` | MCP JSON-RPC | Offers `start_task`, `list_tasks`, `get_task` and `answer_question`. |
 
-Send `Authorization: Bearer <key>` with each request. We have not yet confirmed with real accounts that a Dot can use a custom MCP server, or that each service accepts port 10000.
+Send `Authorization: Bearer <key>` with each request. We have not yet confirmed with real accounts that a Dot can use a custom MCP server.
 
 ## Use a relay
 
