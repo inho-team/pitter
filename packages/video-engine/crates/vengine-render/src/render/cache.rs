@@ -369,10 +369,11 @@ struct Track {
 }
 
 /// Reuses only when the mix wav, encoder, and loudness and peak targets all match.
-fn track_key(wav: &Path, encoder: Key, targets: (f64, f64)) -> io::Result<Key> {
+fn track_key(wav: &Path, encoder: Key, targets: (f64, f64), segmented: bool) -> io::Result<Key> {
     let mut hash = Sha256::new()
         .chain_update(encoder)
         .chain_update(proof::digest(&std::env::current_exe()?)?)
+        .chain_update([u8::from(segmented)])
         .chain_update(targets.0.to_le_bytes())
         .chain_update(targets.1.to_le_bytes());
     io::copy(&mut File::open(wav)?, &mut hash)?;
@@ -405,6 +406,7 @@ impl FrameCache for Cache {
             wav,
             self.encoder.or_else(ffmpeg_key)?,
             vengine_core::encode::targets(),
+            self.encoder.is_some() && vengine_core::Encoder::supports_segments(),
         )
         .ok()?;
         Some(Box::new(Track {
@@ -468,7 +470,8 @@ mod tests {
         let aac = dir.path().join("audio.m4a");
         fs::write(&wav, b"mix").unwrap();
         fs::write(&aac, b"encoded").unwrap();
-        let key = track_key(&wav, [1; 32], (-14., -1.5)).unwrap();
+        let key = track_key(&wav, [1; 32], (-14., -1.5), false).unwrap();
+        assert_ne!(key, track_key(&wav, [1; 32], (-14., -1.5), true).unwrap());
         let slot = Track {
             path: dir.path().join("audio.bin"),
             key,
@@ -478,10 +481,10 @@ mod tests {
         fs::remove_file(&aac).unwrap();
         assert!(slot.restore(&aac));
         assert_eq!(fs::read(&aac).unwrap(), b"encoded");
-        assert_ne!(key, track_key(&wav, [2; 32], (-14., -1.5)).unwrap());
-        assert_ne!(key, track_key(&wav, [1; 32], (-15., -1.5)).unwrap());
+        assert_ne!(key, track_key(&wav, [2; 32], (-14., -1.5), false).unwrap());
+        assert_ne!(key, track_key(&wav, [1; 32], (-15., -1.5), false).unwrap());
         fs::write(&wav, b"Mix").unwrap();
-        assert_ne!(key, track_key(&wav, [1; 32], (-14., -1.5)).unwrap());
+        assert_ne!(key, track_key(&wav, [1; 32], (-14., -1.5), false).unwrap());
         let mut data = fs::read(&slot.path).unwrap();
         *data.last_mut().unwrap() ^= 1;
         fs::write(&slot.path, data).unwrap();

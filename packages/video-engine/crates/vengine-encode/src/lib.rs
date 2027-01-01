@@ -435,7 +435,11 @@ const AAC_BITRATE: &str = "192k";
 #[cfg(target_os = "macos")]
 const AAC_CODEC: &[&str] = &["-c:a", "aac_at"];
 #[cfg(not(target_os = "macos"))]
-const AAC_CODEC: &[&str] = &["-c:a", "aac", "-aac_coder", "fast"];
+const AAC_CODEC: &[&str] = SEGMENT_AAC;
+
+// AudioToolbox can overlap the final decoded frame on short joins. Use the
+// same fixed-frame encoder for segment assembly on every platform.
+const SEGMENT_AAC: &[&str] = &["-c:a", "aac", "-aac_coder", "fast"];
 
 fn contiguous_audio(filter: &str) -> String {
     // Dynamic loudnorm can advance the flush PTS to the next 100 ms boundary.
@@ -449,7 +453,7 @@ fn contiguous_audio(filter: &str) -> String {
 }
 
 /// Applies the loudness correction for audio and the shared output options to the FFmpeg command.
-fn audio_args(command: &mut Command, audio: AudioInput<'_>) -> Result<()> {
+fn audio_args(command: &mut Command, audio: AudioInput<'_>, codec: &[&str]) -> Result<()> {
     let AudioInput::Wav(audio_wav) = audio else {
         command.args(["-c:a", "copy", "-movflags", "+faststart"]);
         return Ok(());
@@ -457,7 +461,7 @@ fn audio_args(command: &mut Command, audio: AudioInput<'_>) -> Result<()> {
     if let Some(filter) = loudness_filter(audio_wav)? {
         command.arg("-af").arg(contiguous_audio(&filter));
     }
-    command.args(AAC_CODEC);
+    command.args(codec);
     command.args([
         "-b:a",
         AAC_BITRATE,
@@ -475,7 +479,7 @@ fn encode_track(wav: &Path, aac: &Path) -> Result<()> {
     command
         .args(["-v", "error", "-nostdin", "-y", "-i"])
         .arg(wav);
-    audio_args(&mut command, AudioInput::Wav(wav))?;
+    audio_args(&mut command, AudioInput::Wav(wav), AAC_CODEC)?;
     command.args([
         "-movie_timescale",
         &vengine_audio::wav::SAMPLE_RATE_HZ.to_string(),
@@ -617,7 +621,7 @@ impl Encoder {
             .arg("-i")
             .arg(audio.path())
             .args(["-map", "0:v", "-map", "1:a", "-c:v", "copy"]);
-        audio_args(&mut command, audio)?;
+        audio_args(&mut command, audio, SEGMENT_AAC)?;
         finish_file(command, out)
     }
 
@@ -660,7 +664,7 @@ impl Encoder {
         }
         command.args(["-pix_fmt", "yuv420p"]).args(codec.args());
         if let Some(wav) = audio_wav {
-            audio_args(&mut command, wav)?;
+            audio_args(&mut command, wav, AAC_CODEC)?;
         } else {
             command.arg("-movie_timescale").arg(fps.to_string());
         }
