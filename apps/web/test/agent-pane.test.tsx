@@ -399,7 +399,7 @@ test('shows reset and retries just the failed turn without replaying user text',
 test('live reasoning follows new text until the reader scrolls up and resumes at the bottom', () => {
   const view = (text: string, live = true) => (
     <I18nProvider lang="en">
-      <Reasoning text={text} live={live} />
+      <Reasoning id="r1" text={text} live={live} />
     </I18nProvider>
   )
   const { container, rerender } = render(view('First'))
@@ -439,4 +439,31 @@ test('a progress request queues once in the current chat without interrupting it
   })
   expect(messages[0]).not.toHaveProperty('immediate')
   expect(fake.sent.some((m) => m.type === 'agent.stop' || m.type === 'agent.create')).toBe(false)
+})
+
+test('a tool opened in a pane is open again when the pane is drawn again', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+  const store = createPitterStore(fake.client)
+  store.start()
+  fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary()], available: ['claude'] })
+  store.attachAgent('h1', 's1')
+  const tool = { ...items[2]!, tool: { ...items[2]!.tool!, output: 'two commits' } }
+  const open = async () => {
+    const ui = render(
+      <I18nProvider lang="en">
+        <AgentPane store={store} tab={store.get().tabs[0] as AgentTab} active />
+      </I18nProvider>,
+    )
+    await flush()
+    await act(async () =>
+      fake.emit({ v: 1, type: 'agent.snapshot', hostId: 'h1', sessionId: 's1', items: [tool], working: false }),
+    )
+    return ui
+  }
+  const first = await open()
+  fireEvent.click(screen.getByRole('button', { name: /git log/ }))
+  expect(screen.getByText('two commits')).toBeTruthy()
+  first.unmount()
+  await open()
+  expect(screen.getByText('two commits')).toBeTruthy()
 })
