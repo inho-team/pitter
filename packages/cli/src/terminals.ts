@@ -57,14 +57,11 @@ async function list(argv: string[], io: Io): Promise<0> {
   const r = await call(io, 'GET', `/terminals${q}`, List, undefined, READ_MS)
   const mark = (t: CliTerminal) =>
     (t.made ? '  (Pitter)' : '') + (t.agent === null ? '  (could not check the agent)' : t.agent ? '  (agent)' : '')
-  print(
-    io,
-    values.json,
-    r,
-    () =>
-      (r.terminals.map((t) => row([t.host, t.repo, t.workspace, t.title, t.id], mark(t))).join('') ||
-        'No terminals.\n') + notes(r.hosts),
-  )
+  const line = (t: CliTerminal) => {
+    const details = t.program || t.cwd ? [t.program, t.cwd] : []
+    return row([t.host, t.repo, t.workspace, t.title, t.id, ...details], mark(t))
+  }
+  print(io, values.json, r, () => (r.terminals.map(line).join('') || 'No terminals.\n') + notes(r.hosts))
   return 0
 }
 

@@ -75,7 +75,7 @@ export function regressionTest({ finding, view }: Promotion, opening: Opening, i
       throw new Error(`A step holds a personal value or a secret. Record it again with a placeholder: ${mask(text)}`)
 
   const check = checkOf(finding, JSON.stringify(view.size))
-  const open = `await openView(page, ${JSON.stringify({ ...opening, steps: view.steps })})`
+  const open = `await openView(page, ${JSON.stringify({ ...opening, size: view.size, steps: view.steps })})`
   const about = [
     `// ${issue.url}`,
     comment('Found at', finding.where),

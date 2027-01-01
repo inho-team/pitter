@@ -57,6 +57,7 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
     keepFile,
     chats,
     agentStatus,
+    terminalDetails,
     startAgent,
     panelOpener,
     talking,
@@ -110,6 +111,7 @@ export function WorkspaceTabs({ model }: { model: AppModel }) {
                     hostNames={Object.fromEntries(hosts.map((h) => [h.id, h.name]))}
                     servers={servers}
                     agentStatus={agentStatus}
+                    terminalDetails={terminalDetails}
                     unsaved={unsavedTabs}
                     site={{ api: store.client.browser, pages: browserPages }}
                     onMute={(id, on) => void store.client.browser.act(id, { do: 'mute', on }).catch(store.notify)}

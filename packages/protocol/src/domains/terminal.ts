@@ -1,4 +1,5 @@
 export * from '../terminal.js'
+export * from '../terminal-foreground.js'
 export * from '../terminal-width.js'
 export * from '../terminal-shell.js'
 export * from '../terminal-colors.js'

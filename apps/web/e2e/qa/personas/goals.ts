@@ -9,7 +9,13 @@ const OPEN_MS = 600_000
  * Shows the app alone. The demo shell around it names the scenario and offers other ones, which would tell the
  * persona what is being tried. The app refuses to run outside a frame, so an empty page holds one of full size.
  */
-async function openApp(page: Page, demo: string, key: string, persona: Persona): Promise<Frame> {
+async function openApp(
+  page: Page,
+  demo: string,
+  key: string,
+  persona: Persona,
+  theme: Persona['theme'],
+): Promise<Frame> {
   const scenario = scenarios.find((item) => item.key === key)
   if (!scenario) throw new Error(`Unknown demo scenario: ${key}`)
   const query = new URLSearchParams({
@@ -18,7 +24,7 @@ async function openApp(page: Page, demo: string, key: string, persona: Persona):
     demoFrame: '1',
     scenario: key,
     lang: persona.lang,
-    theme: persona.theme,
+    theme,
     skin: 'navy',
     ...(persona.input === 'touch' ? { device: '1' } : {}),
   })
@@ -85,18 +91,19 @@ const GOALS = {
 type GoalId = keyof typeof GOALS
 
 /** At most two each, because every step is a call to a model. A shared goal shows what only one persona trips over. */
-const PLAN: Record<string, readonly GoalId[]> = {
-  newbie_ko: ['approve-caption', 'waiting-work'],
-  power_dev: ['server-files', 'new-ticket'],
-  mobile_3g: ['answer-questions', 'first-message'],
-  a11y_large: ['approve-caption', 'bright-theme'],
+const PLAN: Record<string, readonly { id: GoalId; theme?: Persona['theme'] }[]> = {
+  newbie_ko: [{ id: 'approve-caption' }, { id: 'waiting-work' }],
+  power_dev: [{ id: 'server-files' }, { id: 'new-ticket' }],
+  mobile_3g: [{ id: 'answer-questions' }, { id: 'first-message' }],
+  // Contrast and the focus mark are measured in both themes. The second goal starts in the dark one.
+  a11y_large: [{ id: 'approve-caption', theme: 'light' }, { id: 'bright-theme' }],
 }
 
 export function goalsOf(persona: Persona, demo: string): AppGoal[] {
   const plan = PLAN[persona.id]
   if (!plan) throw new Error(`No goals for ${persona.id}`)
-  return plan.map((id) => {
+  return plan.map(({ id, theme = persona.theme }) => {
     const { scenario, wish, reached } = GOALS[id]
-    return { id, wish, reached, open: (page) => openApp(page, demo, scenario, persona) }
+    return { id, wish, theme, reached, open: (page) => openApp(page, demo, scenario, persona, theme) }
   })
 }

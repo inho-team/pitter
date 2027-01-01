@@ -18,7 +18,7 @@ import { ConnectionsStore } from '../src/connections/connections-store.js'
 import type { SecretBox } from '../src/shared/secret-box.js'
 import { SshTerminals } from '../src/connections/ssh-terminals.js'
 import { openStore } from '../src/storage/store.js'
-import { connect, pair, start } from './external-fixture.js'
+import { connect, pair, setPhoneRestriction, start } from './external-fixture.js'
 import { screen } from './helpers.js'
 
 const until = (f: () => void) => vi.waitFor(f, { timeout: 5000, interval: 10 })
@@ -429,9 +429,11 @@ describe('phone', () => {
   })
 
   test('a key seen for the first time is accepted on the phone, but a changed key needs the lock to be opened', async () => {
-    const { mac, phone, unlock } = await phoneSetup()
+    const { mac, phone, unlock, t } = await phoneSetup()
     const s = await sshd()
     const c = await mac.create(s)
+    expect(refused(await phone.call('/connections/' + c.id + '/open', 'POST', { cols: 40, rows: 20 }))[0]).toBe(403)
+    await setPhoneRestriction(t, false)
     as(await phone.open(c.id), 'host_key')
     expect((await phone.trust(c.id, s.hostKey)).status).toBe(200)
     await s.stop()

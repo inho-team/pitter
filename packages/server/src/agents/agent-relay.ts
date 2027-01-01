@@ -12,8 +12,8 @@ function decision(intent: string) {
   return 'responded'
 }
 
-function checkApproval(intent: string, canExecute?: () => boolean) {
-  if (decision(intent) !== 'denied' && canExecute && !canExecute()) throw new ExecutionLocked()
+function checkReply(canExecute?: () => boolean, intent?: string) {
+  if (decision(intent ?? '') !== 'denied' && canExecute && !canExecute()) throw new ExecutionLocked()
 }
 
 export type AgentRelayOptions = {
@@ -57,13 +57,14 @@ export class AgentRelay {
     if (!item || item.revision !== a.revision) throw new QuestionGone()
     if (a.type === 'agent.answer') {
       if (item.ask?.state !== 'pending') throw new QuestionGone()
+      checkReply(canExecute)
       this.local.sessions.answer(a)
       this.onResponse?.('responded', { hostId, sessionId })
       return
     }
     const option = item.approval?.options.find((o) => o.id === a.optionId)
     if (!option || item.approval?.state !== 'pending') throw new QuestionGone()
-    checkApproval(option.intent ?? '', canExecute)
+    checkReply(canExecute, option.intent)
     const { unlockToken: _unlock, ...reply } = a
     this.local.sessions.approve(reply)
     this.onResponse?.(decision(option.intent ?? ''), { hostId, sessionId })
