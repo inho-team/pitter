@@ -8,6 +8,7 @@ import { forkSource, type Fork } from './session-fork.js'
 import { QuickMenu } from './QuickMenu.js'
 import { Play } from 'lucide-react'
 import { resetInputModes } from './input-modes.js'
+import { markChangedHere } from './parked-terminal.js'
 import { QuoteMenu } from './QuoteMenu.js'
 import { quoteTargets } from './quote-targets.js'
 import { terminalQuote } from './terminal-quote.js'
@@ -117,6 +118,7 @@ function useMenuActions({ point, term, tab, pane, chat, store, dismiss, fork }: 
     }
   }, [dismiss])
   const changeBuffer = (action: 'clear' | 'reset') => {
+    markChangedHere(term)
     if (action === 'clear') {
       term.clear()
       term.scrollToBottom()
