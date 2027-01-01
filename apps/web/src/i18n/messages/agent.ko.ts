@@ -1,4 +1,6 @@
+import { pulse } from './pulse.ko.js'
 export const agent = {
+  ...pulse,
   'compareModels.title': '여러 모델에 보내기',
   'compareModels.hint':
     '승인을 요청할 수 있는 모델을 2~3개 선택하세요. 현재 입력한 글만 보내요. 첨부 파일과 답글은 먼저 제거해 주세요.',
@@ -13,10 +15,18 @@ export const agent = {
   'stash.save': '보관하기',
   'stash.restore': '꺼내기',
   'stash.delete': '삭제',
-  'stash.hint': '이 기기에 초안을 최대 20개까지 저장해요. 첨부 파일은 경로와 크기만 저장하므로 다시 첨부해 주세요.',
+  'stash.empty': '보관한 메시지 초안이 없어요.',
+  'stash.hint':
+    '입력창에 쓴 메시지 초안을 이 기기에 최대 20개까지 보관해요. 첨부 파일은 경로와 크기만 저장하므로 다시 첨부해 주세요.',
   'stash.occupied': '현재 초안을 먼저 보관하거나 입력창을 비워 주세요.',
   'stash.error': '초안 보관함을 열거나 저장할 수 없어요. 기기의 저장 공간과 권한을 확인해 주세요.',
   'stash.files': '다음 파일을 다시 첨부해 주세요.',
+  'stash.sending': '메시지를 보낸 뒤에 보관할 수 있어요.',
+  'stash.listening': '음성 입력을 마친 뒤에 보관해 주세요.',
+  'stash.busy': '봇의 요청에 답하거나 작업이 끝날 때까지 기다려 주세요.',
+  'stash.reply': '답글을 보내거나 답글 모드를 닫은 뒤에 보관해 주세요.',
+  'stash.needDraft': '입력창에 글을 쓰거나 파일을 첨부해 주세요.',
+  'stash.needName': '초안 이름을 입력해 주세요.',
   'stash.full': '보관함이 가득 찼어요. 기존 초안을 삭제해 주세요.',
   'maintenance.title': '새 모델이에요 · {model}',
   'maintenance.body': '이 모델에 맞게 스킬과 템플릿, 봇 지침을 검토할까요? 새 대화에서 수정안만 요청해요.',

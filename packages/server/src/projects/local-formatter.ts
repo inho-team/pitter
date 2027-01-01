@@ -1,6 +1,6 @@
 import type { EditorFormatter, FormatFileResult } from '@pitter/protocol'
 import { execFile } from 'node:child_process'
-import { lstatSync, realpathSync, statSync } from 'node:fs'
+import { lstatSync, realpathSync, statSync } from '../diagnostics/sync-fs.js'
 import { devNull } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, matchesGlob, relative, sep } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'

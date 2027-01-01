@@ -11,6 +11,8 @@ import { VisualFrame, type VisualPage } from './VisualFrame.js'
 
 /** How to read an image. The caller knows the device and session. */
 export type VisualSource = {
+  /** The pane and chat this belongs to. Lines opened here are open again when the pane is drawn again. */
+  chat?: string
   viewImage?(gallery: Gallery): void
   read?(file: string, lang: 'ko' | 'en', signal: AbortSignal): Promise<AgentVisual>
   /** An image attached to a message. */

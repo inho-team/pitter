@@ -10,7 +10,7 @@ export class TerminalResume {
     private readonly exclusive: (host: string, command: ResumeArgv, start: () => Promise<string>) => Promise<string>,
   ) {}
 
-  async handle(m: Extract<ClientMessage, { type: 'terminal.resume' }>): Promise<ServerMessage> {
+  async handle(m: Extract<ClientMessage, { type: 'terminal.resume' }>, guard?: () => void): Promise<ServerMessage> {
     const { hostId, terminalId, reqId, action } = m
     const owner = this.source(hostId)
     const sessions = owner instanceof LocalTerminals ? await owner.list() : owner?.sessions
@@ -31,6 +31,7 @@ export class TerminalResume {
     if (action === 'check') return { ...result, available: true }
     const { worktreeId, cwd, cols, rows } = session
     const created = await this.exclusive(hostId, command, async () => {
+      guard?.()
       const made =
         owner instanceof LocalTerminals
           ? await owner.create(worktreeId, undefined, command, { cols, rows }, profile)

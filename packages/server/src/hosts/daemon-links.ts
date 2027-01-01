@@ -1,7 +1,7 @@
 import type { ScreenMasks } from '@pitter/protocol'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import { appId, buildOf, decodeCode, type DaemonCode } from '@pitter/daemon/protocol'
 import { CacheSize, type CacheRequest, type HostSummary } from '@pitter/protocol'
 import WebSocket from 'ws'

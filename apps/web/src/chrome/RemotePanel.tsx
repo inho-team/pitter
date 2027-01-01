@@ -296,6 +296,18 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
         {devices.map((d) => (
           <div key={d.id} data-device style={{ ...row, paddingLeft: 2 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>
+            {local && client.remote.restrict && (
+              <label style={row}>
+                <input
+                  type="checkbox"
+                  checked={!!d.restricted}
+                  disabled={model.busy}
+                  onChange={() => void model.restrict(d)}
+                  aria-label={t('remote.restrictPhone', { name: d.name })}
+                />
+                {t('remote.restricted')}
+              </label>
+            )}
             {d.lastSeenAt ? (
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>
                 {t('remote.lastSeen', { time: formatDateTime(new Date(d.lastSeenAt).getTime(), lang) })}

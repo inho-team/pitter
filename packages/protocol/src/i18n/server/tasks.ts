@@ -15,6 +15,10 @@ export const videoReview: Row[] = [
 export const tasks: Row[] = [
   ['Start the task again.', '작업을 다시 시작하세요.'],
   ['Use a managed chat for this task.', '이 작업은 Pitter에서 연 대화로 진행하세요.'],
+  [
+    'Three tries in a row failed, so Pitter stopped this task. Only the user can ask for another try.',
+    '세 번 연달아 실패해서 이 작업을 멈췄어요. 다시 맡기려면 사용자가 직접 요청해야 해요.',
+  ],
   ...videoReview,
   ['The request changed. Review it and try again.', '요청이 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
   [

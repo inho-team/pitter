@@ -78,6 +78,9 @@ export function hosts(
     cliDevices: {
       list: async (o) => (await ctx.admin<{ devices: CliDevice[] }>('/api/v1/cli-devices', {}, o)).devices,
       install: (id) => ctx.admin(`${ctx.host(id)}/cli`, { method: 'POST' }),
+      setOtherChats: async (id, otherChats) => {
+        await ctx.admin(`${ctx.host(id)}/cli`, { method: 'PATCH', body: JSON.stringify({ otherChats }) })
+      },
       setEverywhere: async (id, everywhere) => {
         await ctx.admin(`${ctx.host(id)}/cli`, { method: 'PATCH', body: JSON.stringify({ everywhere }) })
       },

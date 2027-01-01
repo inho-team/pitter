@@ -3,10 +3,11 @@ import type { PitterStore } from '../api/store.js'
 import { requestWorkflowEdit } from './RoomWorkflows.js'
 import { type RoomReader } from './RoomText.js'
 import { useCommandPicker } from '../agent/CommandPicker.js'
+import { usePreloadMarkdown } from '../agent/LazyMarkdown.js'
 import type { BotToolsClient } from './BotTools.js'
 import { callTargets, channelTeams } from '@pitter/protocol'
 import type { Member, Workflow, Team, ChannelMessage, ChannelRef } from '@pitter/protocol'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { workspaceKey } from './panel-routing.js'
 import type { Rooms } from './rooms.js'
@@ -234,6 +235,7 @@ export function useDmLocations(spaces: ChannelRef[]) {
 }
 
 export function useRoomView(props: RoomViewProps) {
+  usePreloadMarkdown(true)
   const base = useRoomMessages(props)
   const { p, r, spaces, data, roomId, thread, dm, busy, setBusy, setError, input, stickRef } = base
   const prior = data.runs.find((run) => run.messageId === thread)
@@ -250,8 +252,12 @@ export function useRoomView(props: RoomViewProps) {
   const at = dm
     ? spaces.find((s) => workspaceKey(s) === (thread ? workspaceKey(prior?.ref ?? undefined) : key))
     : undefined
+  const lengthHintId = useId()
+  const text = r.draft.trim()
+  const tooLong = text.length > 16_000
+  const canSend = !!roomId && !busy && !!text && !tooLong
   const send = async () => {
-    if (!roomId || !r.draft.trim() || busy) return
+    if (!canSend) return
     setBusy(true)
     setError('')
     try {
@@ -263,7 +269,7 @@ export function useRoomView(props: RoomViewProps) {
         kind: 'post',
         id: crypto.randomUUID(),
         roomId,
-        text: r.draft.trim(),
+        text,
         threadId: thread,
         dmRef: at && { hostId: at.hostId, worktreeId: at.worktreeId },
       })
@@ -293,7 +299,7 @@ export function useRoomView(props: RoomViewProps) {
     }
   }
 
-  return { ...base, chooseLocation, at, send, targets, setTargets, target, chooseFlow }
+  return { ...base, chooseLocation, at, send, canSend, tooLong, lengthHintId, targets, setTargets, target, chooseFlow }
 }
 
 export type RoomViewModel = ReturnType<typeof useRoomView>

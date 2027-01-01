@@ -34,7 +34,7 @@ Copy the session ID exactly as printed. `-` means that the agent has no ID yet, 
 pitter session show 3f1c2a9e-5b7d-4c1e-9a52-0d6f8e7b1c34
 ```
 
-This adds the start of the agent's last reply, indented by two spaces. Use `pitter session read` to see more of the conversation.
+When you have chat access, this adds the start of the agent's last reply, indented by two spaces. Use `pitter session read` to see more of the conversation. Registered remote commands can see replies only on their own computer unless the user enables “Allow chats on other computers” or “Allow running on every device” in Pitter Settings on the server computer.
 
 ## Devices and worktrees
 

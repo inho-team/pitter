@@ -13,7 +13,7 @@ export function hostsApi(
   let assistants: AssistantAccess = { enabled: false, connections: [] }
   const assistantAccess = () => {
     const { enabled, connections } = assistants
-    return enabled && connections.length ? { ...assistants, address: 'https://mac.example.ts.net:10000' } : assistants
+    return enabled && connections.length ? { ...assistants, address: 'https://mac.example.ts.net' } : assistants
   }
   return {
     listHosts: async () => [...hosts],
@@ -83,6 +83,7 @@ export function hostsApi(
         mac: 'curl -fsS https://mac.example.ts.net:47844/install.sh | sh -s -- ABCD2345',
         windows: '& ([scriptblock]::Create((irm https://mac.example.ts.net:47844/install.ps1))) ABCD2345',
       }),
+      setOtherChats: async () => undefined,
       setEverywhere: async () => undefined,
       revoke: async () => undefined,
     },

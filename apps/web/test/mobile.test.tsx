@@ -247,14 +247,11 @@ test('changes screen does not commit over an unresolved conflict', async () => {
   expect(screen.getByText(/Resolve the conflicts in Pitter on your computer/)).toBeTruthy()
 })
 
-test('mobile settings: usage cards and connected hosts', async () => {
+test('mobile settings limits the index to phone controls and still shows the connected count', async () => {
   await showSettings()
-  expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Connected AI' }))
-  fireEvent.click(screen.getByText('MacBook'))
-  expect(screen.getByRole('region', { name: 'MacBook' }).textContent).toContain('Claude Code')
-  expect(screen.getByText('62%')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  const dialog = screen.getByRole('dialog', { name: 'Settings' })
+  expect(dialog.querySelectorAll('.phone-links button')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'General' }))
   expect(screen.getByText('1 connected')).toBeTruthy()
 })
@@ -452,12 +449,18 @@ test('the phone saves the first visibility edit, reorders the list and restores 
   render(
     <I18nProvider lang="en">
       <SettingsProvider client={fake.client} hosts={store.get().hosts} notify={vi.fn()}>
-        <SettingsScreen store={store} hosts={store.get().hosts} lang="en" onLang={vi.fn()} onBack={vi.fn()} />
+        <SettingsScreen
+          focusAgentMenu
+          store={store}
+          hosts={store.get().hosts}
+          lang="en"
+          onLang={vi.fn()}
+          onBack={vi.fn()}
+        />
       </SettingsProvider>
     </I18nProvider>,
   )
   await flush()
-  fireEvent.click(screen.getByRole('button', { name: 'Start agent menu' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'extra' }))
   await flush()
   expect(fake.settingsCalls.at(-1)).toEqual({

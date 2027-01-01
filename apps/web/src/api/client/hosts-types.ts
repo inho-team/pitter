@@ -91,6 +91,8 @@ export interface HostsClient {
     list(opts?: { quiet?: boolean }): Promise<CliDevice[]>
     /** Creates the install command to run on that device. */
     install(hostId: string): Promise<CliInstall>
+    /** Allows sending, waiting and reading in existing chats on other computers. */
+    setOtherChats(hostId: string, on: boolean): Promise<void>
     /** Lets it start agents and use terminals beyond its own device. */
     setEverywhere(hostId: string, on: boolean): Promise<void>
     revoke(hostId: string): Promise<void>
@@ -143,6 +145,7 @@ export interface HostsClient {
     patch(p: RemoteSettingsPatch): Promise<RemoteStatus>
     practice(lang: 'en' | 'ko'): Promise<{ ok: boolean }>
     code(route?: 'tailscale' | 'cloudflare'): Promise<PairCode>
+    restrict?(id: string, restricted: boolean): Promise<void>
     devices(): Promise<DeviceSummary[]>
     revoke(id: string): Promise<void>
     /** Publishing through Cloudflare Tunnel + Access. */

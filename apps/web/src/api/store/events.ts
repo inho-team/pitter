@@ -129,19 +129,6 @@ export function connectEvents(ctx: StoreContext) {
       }
     }
   }
-  function fit(m: Extract<ServerMessage, { type: 'terminal.fit' }>) {
-    const key = paneKey(m)
-    const fits = { ...ctx.state.fits }
-    if (m.mode === 'phone')
-      fits[key] = {
-        mode: 'phone',
-        ...(m.cols !== undefined ? { cols: m.cols } : {}),
-        ...(m.rows !== undefined ? { rows: m.rows } : {}),
-        ...(m.restoreAt !== undefined ? { restoreAt: m.restoreAt } : {}),
-      }
-    else delete fits[key]
-    ctx.set({ fits })
-  }
   function results(m: ServerMessage) {
     switch (m.type) {
       case 'agent.toolResult':
@@ -185,8 +172,10 @@ export function connectEvents(ctx: StoreContext) {
         hosts(m)
         break
       case 'terminal.fit':
-        fit(m)
+        fit(ctx, m)
         break
+      case 'terminal.foreground':
+        return ctx.updateForeground(m)
       case 'error':
         errors(m)
         break
@@ -209,6 +198,20 @@ export function connectEvents(ctx: StoreContext) {
       for (const l of ctx.terminalListeners) l(m)
   }
   return onMessage
+}
+
+function fit(ctx: StoreContext, m: Extract<ServerMessage, { type: 'terminal.fit' }>) {
+  const key = paneKey(m)
+  const fits = { ...ctx.state.fits }
+  if (m.mode === 'phone')
+    fits[key] = {
+      mode: 'phone',
+      ...(m.cols !== undefined ? { cols: m.cols } : {}),
+      ...(m.rows !== undefined ? { rows: m.rows } : {}),
+      ...(m.restoreAt !== undefined ? { restoreAt: m.restoreAt } : {}),
+    }
+  else delete fits[key]
+  ctx.set({ fits })
 }
 
 function reconnect(ctx: StoreContext) {

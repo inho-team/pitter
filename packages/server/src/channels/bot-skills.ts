@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 

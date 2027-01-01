@@ -5,6 +5,7 @@ import type { CliTaskStart } from '@pitter/protocol'
 import { CliMessages, senderLine } from '../src/callers/cli-messages.js'
 import { CliTasks } from '../src/tasks/cli-tasks.js'
 import { TaskStore, taskView } from '../src/tasks/task-store.js'
+import { chainStatus } from '../src/tasks/task-chain.js'
 import { type SavedTask } from '../src/storage/records.js'
 import { agent, at as folder, rig, wt, type Fake } from './cli-fixture.js'
 
@@ -65,6 +66,7 @@ export async function setup(
   const build = () => {
     const saved = new TaskStore(t.store)
     const messages = new CliMessages(t.hosts, t.lookup, (l) => t.logs.push(l))
+    const view = (x: SavedTask) => taskView(x, 'mac', 'ok', chainStatus(saved, x))
     const watch = {
       check: (id: string) => void checked.push(id),
       halt: async (id: string, cancel: () => Promise<void>) => {
@@ -73,8 +75,8 @@ export async function setup(
         saved.update(id, { state: 'halted' })
         return { outcome: 'halted' as const, queued: halts.queued }
       },
-      view: (x: SavedTask) => taskView(x, 'mac', 'ok'),
-      wait: async (id: string) => ({ task: taskView(saved.get(id)!, 'mac', 'ok'), timedOut: true }),
+      view,
+      wait: async (id: string) => ({ task: view(saved.get(id)!), timedOut: true }),
     }
     return { saved, tasks: new CliTasks(t.hosts, t.lookup, messages, saved, watch) }
   }

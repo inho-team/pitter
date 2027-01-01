@@ -40,10 +40,14 @@ import { WorktreeService } from '../git/worktree-service.js'
 import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
-export function createServerServices(opts: PitterServerOptions) {
+export function createServerLogging(output?: PitterServerOptions['log']) {
   installProcessErrorLogging()
   const logs = new LogService({ logcat: localLogcat })
-  const log = createServerLogger(logs, opts.log)
+  return { logs, log: createServerLogger(logs, output) }
+}
+
+export function createServerServices(opts: PitterServerOptions, logging: ReturnType<typeof createServerLogging>) {
+  const { log } = logging
   const store = openStore(opts.dataDir)
   try {
     retireAccess(store)
@@ -178,8 +182,7 @@ export function createServerServices(opts: PitterServerOptions) {
   hosts.router = usage
   hosts.spend = usageSpend(hosts)
   return {
-    logs,
-    log,
+    ...logging,
     store,
     daemons,
     hosts,

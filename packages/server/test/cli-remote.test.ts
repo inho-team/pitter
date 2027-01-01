@@ -271,7 +271,12 @@ test('the switch acts at once, and revoking also cuts waiting requests', async (
   const base = t.base()
   const body = { requestId: crypto.randomUUID(), retry: false, worktreeId: 'krill:C:\\p', host: 'other' }
   expect((await t.ask(base, token, 'POST', '/cli/v1/terminals', body)).status).toBe(403)
-  expect((await t.ui('PATCH', `/api/v1/hosts/${mini}/cli`, { everywhere: true })).status).toBe(200)
+  const path = `/api/v1/hosts/${mini}/cli`
+  expect((await t.ui('PATCH', path, { otherChats: true, everywhere: true })).status).toBe(400)
+  expect((await t.ui('PATCH', path, { otherChats: true })).status).toBe(200)
+  expect((await t.devices()).find((d) => d.hostId === mini)).toMatchObject({ otherChats: true, everywhere: false })
+  expect((await t.ask(base, token, 'POST', '/cli/v1/terminals', body)).status).toBe(403)
+  expect((await t.ui('PATCH', path, { everywhere: true })).status).toBe(200)
   expect((await t.ask(base, token, 'POST', '/cli/v1/terminals', body)).status).toBe(200)
   expect((await t.ui('PATCH', `/api/v1/hosts/${mini}/cli`, { everywhere: 1 })).status).toBe(400)
 

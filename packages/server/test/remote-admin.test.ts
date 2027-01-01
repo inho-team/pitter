@@ -47,6 +47,16 @@ async function setup(more: Parameters<typeof start>[2] = {}) {
   return { t, ext, ...(await phoneOf(t, ext)) }
 }
 
+test('even an unlocked phone cannot grant cross-computer chat access', async () => {
+  const { unlock } = await setup()
+  const admin = await unlock()
+  for (const grant of [{ otherChats: true }, { everywhere: true }]) {
+    const response = await admin('/hosts/h1/cli', { method: 'PATCH', body: JSON.stringify(grant) })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ code: 'forbidden' })
+  }
+})
+
 test('a phone cannot remove a local checkout even while unlocked', async () => {
   const { call, unlock } = await setup()
   const [host] = (await (await call('/hosts')).json()) as [HostSummary]

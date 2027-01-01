@@ -1,6 +1,10 @@
 # Pitter agents
 
-These commands start an agent in a chat, send it messages, read what it answered, and stop or close its chat. They work on every device connected to the user's Pitter app. Add `--json` when you need to parse the output.
+These commands start an agent in a chat, send it messages, read what it answered, and stop or close its chat. Add `--json` when you need to parse the output.
+
+On the server computer, you can use chats on every connected computer. A registered remote command can send, wait and read only on its own computer by default. Even without `--host`, `wait` checks only permitted computers. With access to multiple computers, use the same `--host` for all three commands when IDs overlap.
+
+If another computer is out of scope, tell the user which chat you need and why. In Pitter Settings on the server computer, they can select the calling computer and enable “Allow chats on other computers”. This includes earlier conversation history. It does not let you start, stop or close other chats or use other computers' terminals. “Allow running on every device” already includes chat access. Do not bypass a refusal.
 
 ## When you may use them
 

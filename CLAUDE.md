@@ -49,6 +49,7 @@ Use the [repository layout](docs/development.md#repository-layout) to locate pac
 - [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
 - Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
+- A link that came from a message, a page, a terminal or a bot is opened only through `externalUrl` in `@pitter/protocol/external-url`: `openLink` in the web app, `openExternalLink` in the desktop app. Do not call `window.open` or `shell.openExternal` with such a link directly. A call site that opens a screen of the operating system lists that scheme itself, such as `['ms-settings:']`.
 
 ## Commits
 
@@ -64,6 +65,10 @@ Use the [repository layout](docs/development.md#repository-layout) to locate pac
 
 - To stop a local server or process, check the listening port, PID, and command, then send SIGTERM to that PID only. Do not use `pkill -f`, `killall`, or `lsof -ti:<port> | xargs kill`.
 - Build the app you install on a Mac with `pnpm --filter @pitter/desktop dist`. It must be signed with a Developer ID so that reinstalling does not bring back the keychain prompt. Do not re-sign it ad hoc.
+
+## Synchronous fs in the server
+
+A synchronous `fs` call blocks the event loop for every other request in flight. `pnpm lint` counts the synchronous `node:fs` calls per file in `packages/server/src` against `scripts/sync-fs.json`. A file may shrink but never grow, and a new file must use `node:fs/promises`. Run `node scripts/lint-sync-fs.mjs --ratchet` after removing calls. Route a call that must stay synchronous through `packages/server/src/diagnostics/sync-fs.ts` so its blocking time is measured, raise that file's number by hand, and give the reason in the pull request description. `packages/server/src/storage` keeps a synchronous database by design.
 
 ## Lint limits
 
