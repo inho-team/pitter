@@ -27,6 +27,8 @@ export type AppGoal = {
   wish: string
   /** Opens the app at its starting point and returns the frame that shows it. */
   open(page: Page): Promise<Frame>
+  /** Replaces the theme of the persona for this goal. `open` must open the app in it. */
+  theme?: Persona['theme']
   /** The objective check. The persona never hears about it. */
   reached(frame: Frame): Promise<boolean>
 }

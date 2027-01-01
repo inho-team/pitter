@@ -22,6 +22,7 @@
     "@pitter/design": "workspace:*",
     "@pitter/game-unity": "workspace:*",
     "@pitter/protocol": "workspace:*",
+    "@pitter/qa-engine": "workspace:*",
     "@pitter/server": "workspace:*",
     "@playwright/test": "^1.58.0",
     "electron": "45.8.2",

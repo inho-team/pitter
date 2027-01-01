@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { readBundle } from '../src/index.js'
 import { importReplay } from '../src/replay.js'
 
-// Field names follow the documentation linked in src/replay.ts. The events were written by hand, not recorded.
+// Field names follow the documentation linked in src/replay.ts. Most events were written by hand.
 const FROM = {
   target: { url: 'http://127.0.0.1:4178/pitter/', commit: '9ac23a042', appVersion: '0.6.6' },
   size: { width: 1440, height: 900 },
@@ -92,6 +92,17 @@ test('reads the JSON lines of a PostHog batch export', async () => {
     'js-error',
     'slow-interaction',
   ])
+})
+
+// Recorded with posthog-js 1.469.0 in the demo, and shortened. Only the outer element has a class.
+const UNNAMED =
+  'div:attr__role="log"attr__style="font-family: \\"Segoe UI\\", system-ui; padding: 40px 21px"nth-child="1"nth-of-type="1";' +
+  'div:attr__style="flex: 1 1 0%; min-height: 0px"nth-child="1"nth-of-type="1";' +
+  'div.transcript-viewport:attr__class="transcript-viewport"nth-child="1"nth-of-type="1";div.chat:attr__class="chat"'
+
+test('places an element without a class or an id in the nearest one that has them', async () => {
+  const { bundle } = await run(JSON.stringify([posthog('$dead_click', 1, {}, UNNAMED)]))
+  expect(bundle.findings[0]!.where).toBe('/tickets/:id div.transcript-viewport div')
 })
 
 const openreplay = (name: string, second: number, properties: object = {}, more: object = {}) => ({

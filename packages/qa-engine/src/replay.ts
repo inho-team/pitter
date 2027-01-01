@@ -55,12 +55,19 @@ function safePath(address: string | null | undefined): string {
   return `/${parts.map((part) => (/^[a-z][a-z-]{0,30}$/.test(part) ? part : ':id')).join('/')}`
 }
 
-/** The innermost element as tag, classes and id. The chain also holds the text and every attribute of the element. */
+/**
+ * The innermost element as tag, classes and id, after the nearest element around it that has a class or an id if it has
+ * none itself. The chain also holds the text and every attribute of each element.
+ */
 function chainElement(chain: string | null | undefined): string {
-  const inner = /^(?:[^\s;"]|"(?:[^"\\]|\\.)*")+/.exec(chain ?? '')?.[0] ?? ''
-  const tag = /^[^:"]*/.exec(inner)![0]
-  const id = /[:"]attr_id="((?:[^"\\]|\\.)*)"/.exec(inner)?.[1]
-  return normalise(mask(id ? `${tag}#${id}` : tag)) || 'an unnamed element'
+  const elements = (chain ?? '').match(/(?:[^;"]|"(?:[^"\\]|\\.)*")+/g) ?? []
+  const names = elements.map((element) => {
+    const tag = /^[^:"\s]*/.exec(element)![0]
+    const id = /[:"]attr_id="((?:[^"\\]|\\.)*)"/.exec(element)?.[1]
+    return id ? `${tag}#${id}` : tag
+  })
+  const named = names.findIndex((name) => /[.#]/.test(name))
+  return normalise(mask((named > 0 ? [names[named], names[0]] : names.slice(0, 1)).join(' '))) || 'an unnamed element'
 }
 
 /** A selector without its attribute values, which can hold what the page showed. */

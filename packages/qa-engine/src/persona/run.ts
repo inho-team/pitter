@@ -31,7 +31,9 @@ const broken = (error: unknown): Session => ({
 })
 
 async function runGoal(goal: AppGoal, { browser, persona, driver, dir, seed = 1 }: Options): Promise<GoalRun> {
-  const view = goalViewId(persona, goal.id)
+  const theme = goal.theme ?? persona.theme
+  const played = { goal: goal.id, wish: goal.wish, theme }
+  const view = goalViewId(persona, played)
   const trace = `traces/${view}.zip`
   let pictures = 0
   const keep = async (picture: Buffer) => {
@@ -39,18 +41,18 @@ async function runGoal(goal: AppGoal, { browser, persona, driver, dir, seed = 1 
     await writeFile(join(dir, shot), picture)
     return shot
   }
-  const context = await newContext(browser, persona)
+  const context = await newContext(browser, { ...persona, theme })
   try {
     await context.tracing.start({ snapshots: true })
     const opened = await BrowserStage.open(context, persona, goal, seeded(seed)).catch(broken)
-    if (!(opened instanceof BrowserStage)) return { goal: goal.id, wish: goal.wish, session: opened, faults: [] }
+    if (!(opened instanceof BrowserStage)) return { ...played, session: opened, faults: [] }
     const session = await runSession({ persona, wish: goal.wish, stage: opened, driver, keep })
     const last = session.steps.at(-1)?.after
     const measured = last ? await opened.faults() : []
     const steps = session.steps.map(({ did }) => did)
     const faults = measured.map((fault) => ({ ...fault, view, steps, shots: [last!] }))
     await context.tracing.stop({ path: join(dir, trace) })
-    return { goal: goal.id, wish: goal.wish, session, faults, trace }
+    return { ...played, session, faults, trace }
   } finally {
     await context.close()
   }
@@ -65,9 +67,9 @@ export async function runPersona(options: Options): Promise<GoalRun[]> {
   const runs: GoalRun[] = []
   for (const goal of goals) runs.push(await runGoal(goal, options))
 
-  const findings = runs.flatMap(({ goal, session, faults }) => [
-    ...frictionFindings(goalViewId(persona, goal), goal, session),
-    ...faults,
+  const findings = runs.flatMap((run) => [
+    ...frictionFindings(goalViewId(persona, run), run.goal, run.session),
+    ...run.faults,
   ])
   await writeFile(join(dir, 'friction-log.md'), frictionLog(persona, driver.name, runs))
   await writeFile(join(dir, 'transcript.json'), `${JSON.stringify({ persona, driver: driver.name, runs }, null, 2)}\n`)
