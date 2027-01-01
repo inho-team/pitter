@@ -1,12 +1,12 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { observeAccessibility } from '../src/ui/accessibility'
+import { observeAccessibility, useAccessibility } from '../src/ui/accessibility'
 import { GitHubControls } from '../src/ui/github-context'
 import { renderGitHub } from '../src/ui/github-account'
 import { ReportHosts } from '../src/ui/bug-report'
 import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Text, Image, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { Animated, Text, Image, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
@@ -18,7 +18,8 @@ import { PushListener } from '../src/ui/push'
 import { headStatusBar } from '../src/ui/parts'
 import { Rail } from '../src/ui/rail'
 import { useColors } from '../src/ui/theme'
-import { SIZES } from '../src/ui/tokens'
+import { useFade } from '../src/ui/conversation-motion'
+import { MOTION, SIZES } from '../src/ui/tokens'
 import { UpdateBanner } from '../src/ui/update-banner'
 import { UpdateRequired } from '../src/ui/update-required'
 import { useForegroundUpdate, useUpdatePrompt } from '../src/updates'
@@ -187,6 +188,18 @@ function Pages() {
 
 const LISTS: Record<Tab, () => React.JSX.Element> = { index: Home, dms: Dms, activity: Activity, more: More }
 
+function TabList({ name, active }: { name: Tab; active: boolean }) {
+  const List = LISTS[name]
+  const { opacity } = useFade(active, MOTION.change, 0, false)
+  return (
+    <Animated.View style={{ flex: 1, display: active ? 'flex' : 'none', opacity }}>
+      <NativeRecovery>
+        <List />
+      </NativeRecovery>
+    </Animated.View>
+  )
+}
+
 /** 세 칸 배치의 목록. 한 번 연 탭은 남겨 두어 보던 자리와 찾던 말을 지킨다. */
 function ListPane({ divided }: { divided: boolean }) {
   const colors = useColors()
@@ -202,16 +215,9 @@ function ListPane({ divided }: { divided: boolean }) {
       }}
     >
       <SidePane>
-        {TABS.filter((x) => seen.includes(x)).map((x) => {
-          const List = LISTS[x]
-          return (
-            <View key={x} style={{ flex: 1, display: x === tab ? 'flex' : 'none' }}>
-              <NativeRecovery>
-                <List />
-              </NativeRecovery>
-            </View>
-          )
-        })}
+        {TABS.filter((x) => seen.includes(x)).map((x) => (
+          <TabList key={x} name={x} active={x === tab} />
+        ))}
       </SidePane>
     </View>
   )
@@ -220,10 +226,12 @@ function ListPane({ divided }: { divided: boolean }) {
 function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
   const colors = useColors()
   const statusBarStyle = headStatusBar(colors)
+  const { reduced } = useAccessibility()
   return (
     <Stack
       screenOptions={{
         headerShown: false,
+        ...(reduced ? { animation: 'fade' as const, animationDuration: MOTION.reduced } : {}),
         contentStyle: { backgroundColor: colors.canvas },
         ...(wide ? { statusBarStyle } : {}),
       }}

@@ -89,7 +89,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
       }}
     >
       {/* 하단 탭·시트·설정(absolute)은 이 안쪽 칸을 기준으로 놓여 안전 영역 밖으로 나가지 않는다. */}
-      <div style={screenLayout}>
+      <div className="phone-screen" style={screenLayout}>
         {mobileScreen(navigation, store, who, renderTab)}
         {sheetFor && (
           <NewTabSheet
