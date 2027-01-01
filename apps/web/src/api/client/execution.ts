@@ -35,7 +35,10 @@ const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) })
 export function executionApi(ctx: { call: Send; admin: Send }) {
   function command<Snapshot, Change extends TerminalChange | ChatChange>(op: 'terminal.read' | 'chat.read') {
     return (id: string, change?: Change) =>
-      ctx.call<Snapshot>(link(id) + '/command', post(change ? { ...change, requestId: crypto.randomUUID() } : { op }))
+      (change?.op === 'terminal.input' || change?.op === 'chat.approve' ? ctx.admin : ctx.call)<Snapshot>(
+        link(id) + '/command',
+        post(change ? { ...change, requestId: crypto.randomUUID() } : { op }),
+      )
   }
   return {
     available: () => ctx.call<{ grants: Grant[] }>(base + '/available'),

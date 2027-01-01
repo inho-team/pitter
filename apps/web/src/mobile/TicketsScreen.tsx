@@ -1,3 +1,4 @@
+import { TicketUnread } from '../ticket/TicketUnread.js'
 import { useTicketScope } from '../ticket/room-tickets.js'
 import { TaskBoard } from '../ticket/TaskBoard.js'
 import { Schedule } from '../schedule/Schedule.js'
@@ -163,6 +164,7 @@ function TicketCard({ k, onOpen, store }: { k: Ticket; onOpen(): void; store: Pi
         style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)', width: '100%' }}
       >
         <span className="mono">{ticketKey(k)}</span>
+        <TicketUnread ticket={k} />
         <TagPill tag={k.tag} style={{ padding: '2px 7px', fontSize: 13, color: 'var(--text)' }} />
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5 }}>
           {m?.name ?? t('ticket.unassigned')}

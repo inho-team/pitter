@@ -185,7 +185,7 @@ export class AgentTerminals {
     const { hostId, sessionId } = p.binding
     this.local.close({ v: 1, type: 'agent.close', hostId, sessionId })
   }
-  async input(p: Pane, data: string) {
+  async input(p: Pane, data: string, check?: () => void) {
     const { hostId, sessionId, agent } = p.binding
     if (!this.panes.has(sessionId)) throw new Error('The terminal was closed.')
     if (data === '\x03') p.draft = ''
@@ -195,6 +195,7 @@ export class AgentTerminals {
       p.draft = ''
       try {
         await this.local.send({ v: 1, type: 'agent.send', hostId, sessionId, text, immediate: true }, undefined, () => {
+          check?.()
           this.hosts.router?.check(hostId, sessionId, agent)
           return text
         })

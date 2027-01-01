@@ -1,7 +1,7 @@
 {
   "name": "@pitter/desktop",
   "private": true,
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "Pitter",
   "type": "module",
   "main": "out/main.mjs",
@@ -22,6 +22,7 @@
     "@pitter/design": "workspace:*",
     "@pitter/game-unity": "workspace:*",
     "@pitter/protocol": "workspace:*",
+    "@pitter/qa-engine": "workspace:*",
     "@pitter/server": "workspace:*",
     "@playwright/test": "^1.58.0",
     "electron": "45.8.2",

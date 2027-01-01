@@ -7,10 +7,27 @@ import {
   RenameTerminal,
   QuickCommand,
   QuickChange,
+  sanitizeArgv,
+  TerminalForegroundEvent,
+  TreeTerminal,
 } from '../src/index.js'
 
 const shell = { kind: 'shell', label: 'list', text: 'ls', enter: true }
 const agent = { kind: 'agent', label: 'ask', text: 'help', agent: 'codex' }
+it('preserves foreground records and keeps older terminal lists readable', () => {
+  const terminal = { id: 'a', title: 'Shell' }
+  expect(TreeTerminal.parse(terminal)).toEqual(terminal)
+  const foreground = { pid: 3, name: 'pwsh', argv: ['pwsh', '-Command', '…'], cwd: null }
+  const lastCwd = 'C:\\project'
+  expect(TreeTerminal.parse({ ...terminal, foreground, lastCwd })).toEqual({ ...terminal, foreground, lastCwd })
+  const event = { v: 1, type: 'terminal.foreground', hostId: 'h', terminalId: 'a', foreground, lastCwd }
+  expect(TerminalForegroundEvent.parse(event)).toEqual(event)
+  expect(TerminalForegroundEvent.safeParse({ ...event, foreground: { ...foreground, pid: -1 } }).success).toBe(false)
+  expect(sanitizeArgv(['C:\\bin\\pwsh', '-Command', 'private value', '--token=value'])).toEqual(
+    foreground.argv.concat('…'),
+  )
+})
+
 describe('terminal.ts', () => {
   it('TerminalQuickCommand requires a submit flag for shell commands', () => {
     expect(TerminalQuickCommand.safeParse(shell).success).toBe(true)

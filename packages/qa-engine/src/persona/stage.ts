@@ -1,10 +1,11 @@
 import type { Browser, BrowserContext, Frame, Page } from '@playwright/test'
 import type { QaCheckFinding } from '../contract.js'
+import { throttle } from '../network.js'
 import { checkAccessibility, checkLayout } from '../page-checks.js'
 import { watchRuntime } from '../runtime.js'
 import type { HandAction } from './actions.js'
 import type { Act, Stage } from './loop.js'
-import { pageSize, type NetworkLimit, type Persona } from './personas.js'
+import { pageSize, type Persona } from './personas.js'
 import { AriaTree, describeScreen, refsOf, type Choice, type InView } from './screen.js'
 import { mistype } from './typos.js'
 
@@ -26,19 +27,10 @@ export type AppGoal = {
   wish: string
   /** Opens the app at its starting point and returns the frame that shows it. */
   open(page: Page): Promise<Frame>
+  /** Replaces the theme of the persona for this goal. `open` must open the app in it. */
+  theme?: Persona['theme']
   /** The objective check. The persona never hears about it. */
   reached(frame: Frame): Promise<boolean>
-}
-
-export async function limitNetwork(page: Page, { latencyMs, downKbps, upKbps }: NetworkLimit): Promise<void> {
-  const session = await page.context().newCDPSession(page)
-  await session.send('Network.enable')
-  await session.send('Network.emulateNetworkConditions', {
-    offline: false,
-    latency: latencyMs,
-    downloadThroughput: (downKbps * 1000) / 8,
-    uploadThroughput: (upKbps * 1000) / 8,
-  })
 }
 
 /** Window, zoom, touch, theme and language of a persona. */
@@ -101,9 +93,15 @@ export class BrowserStage implements Stage {
 
   /** Applies every limit before the app loads. */
   static async open(context: BrowserContext, persona: Persona, goal: AppGoal, random: () => number) {
+    // tsx, which runs the personas, wraps named functions in a helper that a page does not have.
+    await context.addInitScript('globalThis.__name ??= (named) => named')
     const page = await context.newPage()
     const runtime = watchRuntime(page)
-    if (persona.network) await limitNetwork(page, persona.network)
+    if (persona.network) {
+      const { latencyMs, downKbps, upKbps } = persona.network
+      // 1 kbit/s is 125 bytes per second.
+      await throttle(page, { latency: latencyMs, download: downKbps * 125, upload: upKbps * 125 })
+    }
     const frame = await goal.open(page)
     return new BrowserStage(page, frame, persona, goal, random, runtime)
   }
@@ -269,7 +267,13 @@ export class BrowserStage implements Stage {
 
   private async focused(): Promise<string | undefined> {
     const labels = await Promise.all(
-      this.page.frames().map((frame) => frame.evaluate(focusedLabel).catch(() => undefined)),
+      this.page.frames().map((frame) =>
+        frame.evaluate(focusedLabel).catch((error: unknown) => {
+          // A frame can load another page or go away meanwhile. Any other error would tell the persona something false.
+          if (!frame.isDetached() && !/context was destroyed|navigat|closed/i.test(String(error))) throw error
+          return undefined
+        }),
+      ),
     )
     return labels.findLast(Boolean)
   }

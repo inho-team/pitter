@@ -1,4 +1,5 @@
-import { constants, openSync, readFileSync, closeSync, fstatSync } from 'node:fs'
+import { constants } from 'node:fs'
+import { openSync, readFileSync, closeSync, fstatSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import { DraftName, StarterDraft, type DraftLayers } from '@pitter/protocol'
 

@@ -1,4 +1,5 @@
-import { constants, lstatSync, realpathSync, unlinkSync, type Stats } from 'node:fs'
+import { constants, type Stats } from 'node:fs'
+import { lstatSync, realpathSync, unlinkSync } from '../diagnostics/sync-fs.js'
 import { open, readdir, realpath, type FileHandle } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'

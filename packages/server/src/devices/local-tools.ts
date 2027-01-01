@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
