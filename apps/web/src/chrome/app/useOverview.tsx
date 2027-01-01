@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { AgentStatus, AgentSummary } from '@pitter/protocol'
+import type { AgentStatus, AgentSummary, TreeTerminal } from '@pitter/protocol'
 import { tabStatus, usePitter, type WorktreeRef } from '../../api/store.js'
 import { workspaceKey } from '../panel-routing.js'
 import { useFloatingWorkspace } from '../../settings/FloatingWorkspace.js'
@@ -12,6 +12,7 @@ export function useOverview(model: ActivityModel) {
     t,
     hosts,
     tabs,
+    trees,
     activeTabId,
     selected,
     agents,
@@ -51,6 +52,19 @@ export function useOverview(model: ActivityModel) {
     }
     return out
   }, [tabs, agents])
+  const terminalDetails = useMemo(() => {
+    const details: Record<string, TreeTerminal> = {}
+    for (const tab of tabs) {
+      const pane = tab.kind === 'terminal' ? tab.panes[0] : undefined
+      if (!pane) continue
+      const terminal = trees[pane.hostId]
+        ?.flatMap((repo) => repo.worktrees)
+        .flatMap((worktree) => worktree.terminals)
+        .find((terminal) => terminal.id === pane.terminalId)
+      if (terminal) details[tab.id] = terminal
+    }
+    return details
+  }, [tabs, trees])
   const startAgent = (agent: string) => {
     setMenuOpen(false)
     const ref = model.launchTarget()
@@ -75,6 +89,7 @@ export function useOverview(model: ActivityModel) {
     openMember,
     chats,
     agentStatus,
+    terminalDetails,
     startAgent,
     channel,
     shows,

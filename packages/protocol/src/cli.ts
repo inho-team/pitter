@@ -286,6 +286,8 @@ export const CLI_TERMINAL_READ_MAX = 2000
 
 export { oneLine } from './cli-input.js'
 export const CliTerminal = z.object({
+  program: z.string().optional(),
+  cwd: z.string().optional(),
   hostId: z.string(),
   host: z.string(),
   id: z.string(),

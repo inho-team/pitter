@@ -13,6 +13,7 @@ import {
   type NotesSnapshot,
   type ServerMessage,
   type TeamsSnapshot,
+  type TerminalForegroundEvent,
   type TicketsSnapshot,
   type SceneSnapshot,
   type VideoSnapshot,
@@ -170,6 +171,7 @@ export function createWsHandler(opts: WsOptions) {
     let stopWork: (() => void) | undefined
     const onHosts = (hosts: HostSummary[]) => send({ v: 1, type: 'hosts.changed', hosts })
     const onTree = (hostId: string) => send({ v: 1, type: 'tree.changed', hostId })
+    const onForeground = (event: TerminalForegroundEvent) => send(event)
     const attention = screenAttention(opts, who, send)
     const { onAgents } = attention
     const onTickets = (snap: TicketsSnapshot) => send({ v: 1, type: 'tickets.changed', ...snap })
@@ -206,6 +208,7 @@ export function createWsHandler(opts: WsOptions) {
     // Send the device's connection state before the empty session list caused by unsubscribing.
     opts.hosts.prependListener('hosts', onHosts)
     opts.hosts.on('tree', onTree)
+    opts.hosts.on('terminal.foreground', onForeground)
     const stopScreen = opts.watcher.watchScreen(onAgents)
     onHosts(opts.hosts.summaries())
     // A reattached screen also gets the teams and members that changed while it was disconnected.
@@ -285,6 +288,7 @@ export function createWsHandler(opts: WsOptions) {
       computer?.off('computer', onComputer)
       opts.hosts.off('hosts', onHosts)
       opts.hosts.off('tree', onTree)
+      opts.hosts.off('terminal.foreground', onForeground)
       stopScreen()
       terminal.close()
       opts.agents.detachAll(viewer)
