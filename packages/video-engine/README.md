@@ -34,6 +34,26 @@ List any processing under `effects` on the project or a clip. The exporter
 returns reminders for `normalize`, `mute` and `letterbox`. Other effects
 require an MP4 render.
 
+### CMX 3600 and OpenTimelineIO
+
+Use `--format edl` or `--format otio` with the same edit list. The export
+retains local media names and OTIO file URLs. Check paths before sharing.
+Each clip can add a display `name`, a `transition` note and a positive
+`speed` from 0.01 through 100. Keep `durationUs` in playback time. A second
+at speed 2 consumes two seconds of source. Speed changes become M2 lines
+in EDL and LinearTimeWarp effects in OTIO.
+
+Each edit links its picture and available sound by default. Set `tracks`
+to `V`, `B` (picture and first channel), `A2/V`, `AA/V`, `A`, `A2` or `AA`.
+The channels must exist. OTIO records the selection as metadata on the
+linked media and inserts gaps for omitted tracks. Check channel routing
+after import. Reapply transitions and processing in the editor.
+
+EDL assigns an eight-character reel per source, supports at most 999
+events and requires one timecode mode and frame rates below 100.
+For timeline comments, use OTIO and include a top-level array such as
+`"markers": [{"atUs": 500000, "comment": "Check timing"}]`.
+
 ## Build and test
 
 On macOS you need Rust and Homebrew FFmpeg (`brew install ffmpeg`). If FFmpeg is somewhere else, set `FFMPEG_DIR`.

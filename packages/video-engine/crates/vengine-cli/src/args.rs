@@ -21,7 +21,7 @@ pub(crate) enum Cmd {
     Interchange {
         edit: PathBuf,
         /// Use xmeml with the SRT files for Premiere Pro or Resolve
-        #[arg(long, default_value = "xmeml",value_parser=["xmeml","fcpxml"])]
+        #[arg(long, default_value = "xmeml",value_parser=["xmeml","fcpxml","edl","otio"])]
         format: String,
     },
     /// Derive a vertical episode for an inclusive sentence range

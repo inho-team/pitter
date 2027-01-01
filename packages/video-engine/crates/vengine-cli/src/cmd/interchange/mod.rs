@@ -1,5 +1,7 @@
+mod edl;
 mod layout;
 mod media;
+mod otio;
 mod xml;
 
 use layout::{Clip, Rate};
@@ -15,11 +17,20 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct Project {
     fps: Rate,
+    #[serde(default)]
+    markers: Vec<Marker>,
     clips: Vec<Clip>,
     #[serde(default)]
     subtitles: Vec<Vec<Cue>>,
     #[serde(default)]
     effects: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Marker {
+    at_us: u64,
+    comment: String,
 }
 
 #[derive(Deserialize)]
@@ -126,6 +137,19 @@ pub(crate) fn run(edit: &Path, format: &str) -> Result<(), String> {
     let project: Project = serde_json::from_slice(&fs::read(&edit).map_err(|e| e.to_string())?)
         .map_err(|e| format!("Check the edit list or export MP4. {e}"))?;
     let notes = notes(&project)?;
+    if format != "otio" && !project.markers.is_empty() {
+        return Err("Choose OTIO to export timeline markers".into());
+    }
+    if matches!(format, "xmeml" | "fcpxml")
+        && project.clips.iter().any(|c| {
+            c.speed != 1. || c.name.is_some() || c.transition.is_some() || c.tracks.is_some()
+        })
+    {
+        return Err(
+            "Choose EDL or OTIO for speed, clip names, transition notes or channel selection"
+                .into(),
+        );
+    }
     let rate = project.fps;
     let edits = layout::layout(rate, &project.clips)?;
     let mut sources: Vec<media::Media> = Vec::new();
@@ -137,7 +161,7 @@ pub(crate) fn run(edit: &Path, format: &str) -> Result<(), String> {
                 entry.insert(media::probe(root, &clip.file, rate)?)
             }
         };
-        if e.source + (e.end - e.start) > m.frames
+        if e.source + clip.source_frames(e).ceil() as u64 > m.frames
             || sources
                 .first()
                 .is_some_and(|s| s.width != m.width || s.height != m.height)
@@ -146,10 +170,12 @@ pub(crate) fn run(edit: &Path, format: &str) -> Result<(), String> {
         }
         sources.push(m.clone());
     }
-    let xml = if format == "xmeml" {
-        xml::xmeml(rate, &edits, &sources)
-    } else {
-        xml::fcpxml(rate, &edits, &sources)
+    let (extension, body) = match format {
+        "xmeml" => ("xml", xml::xmeml(rate, &edits, &sources)),
+        "fcpxml" => ("fcpxml", xml::fcpxml(rate, &edits, &sources)),
+        "edl" => ("edl", edl::export(&project, &edits, &sources)?),
+        "otio" => ("otio", otio::export(&project, &edits, &sources)?),
+        _ => return Err("Unknown interchange format".into()),
     };
     let tracks = project
         .subtitles
@@ -160,12 +186,7 @@ pub(crate) fn run(edit: &Path, format: &str) -> Result<(), String> {
     for (i, s) in tracks.iter().enumerate() {
         subtitles.push(save(root, &format!("edit-{}", i + 1), "srt", s)?);
     }
-    let project = save(
-        root,
-        "edit",
-        if format == "xmeml" { "xml" } else { "fcpxml" },
-        &xml,
-    )?;
+    let project = save(root, "edit", extension, &body)?;
     println!(
         "{}",
         json!({"project":project,"subtitles":subtitles,"notes":notes})

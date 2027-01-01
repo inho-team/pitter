@@ -131,3 +131,109 @@ fn refuse_effects_and_escaping_inputs_before_output() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("workspace"));
     assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
 }
+
+#[test]
+fn exchange_golden() -> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    let file = "abcdefgh1.mov";
+    let status = Command::new("ffmpeg")
+        .current_dir(dir)
+        .args([
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=s=64x32:r=24:d=4",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=d=4:cl=stereo",
+            "-c:v",
+            "mpeg4",
+            file,
+        ])
+        .status()?;
+    assert!(status.success());
+    fs::create_dir(dir.join("other"))?;
+    fs::copy(dir.join(file), dir.join("other").join(file))?;
+    fs::copy(dir.join(file), dir.join("abcdefgh2.mov"))?;
+    let mut data = json!({"fps":{"num":24,"den":1},"clips":[
+      {"name":"First","file":file,"inUs":500000,"durationUs":1000000,"speed":2,"transition":"Fade","effects":["normalize"]},
+      {"file":"other/abcdefgh1.mov","tracks":"B","durationUs":1000000},
+      {"file":"abcdefgh2.mov","tracks":"A2","durationUs":1000000},
+      {"file":file,"tracks":"V","durationUs":1000000}]});
+    let edl = export(dir, "edl", &data)?;
+    assert!(edl.status.success(), "{:?}", edl.stderr);
+    let text = fs::read_to_string(dir.join("edit.edl"))?;
+    assert_eq!(
+        text.replace("\r\n", "\n"),
+        concat!(
+            "TITLE: EDIT\nFCM: NON-DROP FRAME\n\n",
+            "001  ABCDEFGH AA/V  C        00:00:00:12 00:00:02:12 00:00:00:00 00:00:01:00\n",
+            "M2   ABCDEFGH  48.000  00:00:00:12\n",
+            "* FROM CLIP NAME: First\n* SOURCE FILE: abcdefgh1.mov\n* TRANSITION: Fade\n\n",
+            "002  ABCDEFG1 B     C        00:00:00:00 00:00:01:00 00:00:01:00 00:00:02:00\n",
+            "* FROM CLIP NAME: other/abcdefgh1.mov\n* SOURCE FILE: other/abcdefgh1.mov\n\n",
+            "003  ABCDEFG2 A2    C        00:00:00:00 00:00:01:00 00:00:02:00 00:00:03:00\n",
+            "* FROM CLIP NAME: abcdefgh2.mov\n* SOURCE FILE: abcdefgh2.mov\n\n",
+            "004  ABCDEFGH V     C        00:00:00:00 00:00:01:00 00:00:03:00 00:00:04:00\n",
+            "* FROM CLIP NAME: abcdefgh1.mov\n* SOURCE FILE: abcdefgh1.mov\n\n"
+        )
+    );
+    data["markers"] = json!([{"atUs":500000,"comment":"Inspect cut"}]);
+    let otio = export(dir, "otio", &data)?;
+    assert!(otio.status.success(), "{:?}", otio.stderr);
+    let timeline: Value = serde_json::from_slice(&fs::read(dir.join("edit.otio"))?)?;
+    check_otio(&timeline, file)?;
+    assert!(!export(dir, "xmeml", &data)?.status.success());
+    data["clips"][0]["speed"] = json!(8);
+    assert!(!export(dir, "otio", &data)?.status.success());
+    assert!(!dir.join("edit-1.otio").exists());
+    Ok(())
+}
+
+fn check_otio(timeline: &Value, file: &str) -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(timeline["OTIO_SCHEMA"], "Timeline.1");
+    let stack = &timeline["tracks"];
+    assert_eq!(stack["OTIO_SCHEMA"], "Stack.1");
+    assert_eq!(
+        stack["markers"][0],
+        json!({
+        "OTIO_SCHEMA":"Marker.2","name":"Inspect cut","color":"RED",
+        "metadata":{"comment":"Inspect cut","Resolve_OTIO":{"Note":"Inspect cut"}},
+        "marked_range":{"OTIO_SCHEMA":"TimeRange.1",
+            "start_time":{"OTIO_SCHEMA":"RationalTime.1","value":12.0,"rate":24.0},
+            "duration":{"OTIO_SCHEMA":"RationalTime.1","value":0.0,"rate":24.0}}})
+    );
+    let tracks = &stack["children"];
+    for (i, kind) in ["Video", "Audio"].iter().enumerate() {
+        assert_eq!(tracks[i]["kind"], *kind);
+        let clip = &tracks[i]["children"][0];
+        assert_eq!(clip["OTIO_SCHEMA"], "Clip.2");
+        assert_eq!(clip["source_range"]["start_time"]["value"], 12.0);
+        let warp = &clip["effects"][1];
+        assert_eq!(warp["OTIO_SCHEMA"], "LinearTimeWarp.1");
+        assert_eq!(warp["time_scalar"], 2.0);
+        assert_eq!(
+            clip["source_range"]["duration"]["value"]
+                .as_f64()
+                .ok_or("duration")?
+                / warp["time_scalar"].as_f64().ok_or("speed")?,
+            24.
+        );
+        assert_eq!(
+            clip["effects"][0],
+            json!({"OTIO_SCHEMA":"Effect.1","name":"normalize","effect_name":"normalize","metadata":{"IsIntrinsic":false,"MatchName":"normalize"}})
+        );
+        let key = clip["active_media_reference_key"].as_str().ok_or("key")?;
+        assert!(
+            clip["media_references"][key]["target_url"]
+                .as_str()
+                .is_some_and(|s| s.ends_with(file))
+        );
+        assert_eq!(tracks[i]["children"][2 + i]["OTIO_SCHEMA"], "Gap.1");
+    }
+    Ok(())
+}
