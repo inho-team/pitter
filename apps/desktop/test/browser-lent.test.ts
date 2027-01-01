@@ -108,7 +108,7 @@ async function watch(id: string) {
     ws.onopen = () => resolve()
     ws.onerror = () => reject(new Error('Browser socket failed to open'))
   })
-  const send = (m: BrowserScreenInput) => ws.send(JSON.stringify(m))
+  const send = (m: BrowserScreenInput) => ws.send(JSON.stringify({ ...m, unlockToken: key }))
   send({ type: 'size', width: W, height: H })
   return Object.assign(s, {
     send,

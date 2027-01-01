@@ -11,7 +11,7 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
-} from 'node:fs'
+} from '../diagnostics/sync-fs.js'
 import * as z from 'zod'
 import type { VideoJobCreate } from '@pitter/protocol'
 import { digest } from './production.js'

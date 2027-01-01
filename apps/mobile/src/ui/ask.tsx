@@ -12,14 +12,15 @@ import {
   type AgentItem,
   type AgentQuestion,
   type AnswerDraft,
-  type AnswerOutcome,
 } from '@pitter/protocol'
-import { router } from 'expo-router'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { router, useFocusEffect } from 'expo-router'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Keyboard, Pressable, View } from 'react-native'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
+import { unlock } from '../state/admin'
 import { useDraft } from '../state/device-drafts'
+import type { ReplyOutcome } from '../state/live'
 import { gate } from '../state/press'
 import type { SessionRef } from '../state/views'
 import { Field, Mark } from './field'
@@ -28,7 +29,7 @@ import { Button } from './parts'
 import { Text, useColors, useLargeText } from './theme'
 import { SIZES } from './tokens'
 
-type Outcome = AnswerOutcome | 'sending' | 'tooLong'
+type Outcome = ReplyOutcome | 'sending' | 'tooLong'
 type Props = {
   session: SessionRef
   item: AgentItem
@@ -50,10 +51,16 @@ export function AskCard(p: Props) {
 function useAnswer(item: AgentItem) {
   const offline = useConnection().phase.kind !== 'connected'
   const [outcome, setOutcome] = useState<Outcome>()
+  // Back from the unlock screen, the request to unlock no longer applies.
+  useFocusEffect(
+    useCallback(() => {
+      if (unlock.token()) setOutcome((was) => (was === 'locked' ? undefined : was))
+    }, []),
+  )
   const pending = isPendingAsk(item)
   const busy = outcome === 'sending' || outcome === 'sent' || outcome === 'gone'
   /** 두 번째 누름과 화면이 바뀐 직후의 누름은 버린다. */
-  const send = (ask: () => Promise<AnswerOutcome>) => {
+  const send = (ask: () => Promise<ReplyOutcome>) => {
     if (busy || offline || !gate.tap()) return
     setOutcome('sending')
     haptics.select()
@@ -75,9 +82,12 @@ function Result({ outcome, offline }: { outcome: Outcome | undefined; offline: b
     )
   if (outcome && outcome !== 'sending')
     return (
-      <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
-        {t(`ask.${outcome}`)}
-      </Text>
+      <View style={{ gap: SIZES['space.2'] }}>
+        <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          {t(`ask.${outcome}`)}
+        </Text>
+        {outcome === 'locked' && <Button label={t('admin.unlock')} onPress={() => router.push('/admin')} />}
+      </View>
     )
   return offline ? (
     <Text kind="support" color="muted">

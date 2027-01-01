@@ -1,0 +1,8 @@
+{
+  "$schema": "https://storage.googleapis.com/maestro-schemas/artifact-manifest/v1.schema.json",
+  "entries": [
+    { "kind": "COMMANDS", "format": "JSON", "relativePath": "commands.json", "metadata": {} },
+    { "kind": "SCREENSHOT", "format": "PNG", "relativePath": "screenshots/", "count": 1, "metadata": {} },
+    { "kind": "SOMETHING_NEW", "format": "TXT", "relativePath": "new.txt", "metadata": {} }
+  ]
+}

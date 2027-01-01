@@ -1,4 +1,5 @@
-import { watch, lstatSync, readdirSync } from 'node:fs'
+import { watch } from 'node:fs'
+import { lstatSync, readdirSync } from '../diagnostics/sync-fs.js'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { LiveChange } from '@pitter/protocol'

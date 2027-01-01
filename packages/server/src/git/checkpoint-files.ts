@@ -14,7 +14,7 @@ import {
   chmodSync,
   linkSync,
   realpathSync,
-} from 'node:fs'
+} from '../diagnostics/sync-fs.js'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import type { CheckpointFile, CheckpointResult } from '@pitter/protocol'
 

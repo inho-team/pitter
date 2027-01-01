@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { hostRunning } from '@pitter/daemon'
 import type { AgentStatusWatcher } from '../agents/agent-status.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import type { SshTerminals } from '../connections/ssh-terminals.js'
@@ -21,6 +23,10 @@ type Sources = {
 /** An agent is working on the device or waiting for an answer. */
 export const agentsBusy = (watcher: Sources['watcher'], hostId: string) =>
   watcher.list(hostId).some((s) => s.status === 'working' || s.status === 'attention')
+
+/** The same check for before the server starts: whether replacing the app would end terminals left open earlier. */
+export const terminalsHeld = async (dataDir: string, platform: string = process.platform) =>
+  platform === 'win32' && (await hostRunning(join(dataDir, 'terminals')))
 
 /** Whether replacing and restarting the app now would interrupt something. */
 export async function serverBusy(sources: Sources): Promise<boolean> {

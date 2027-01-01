@@ -1,6 +1,6 @@
 import { nodeProgram } from './debug-adapter.js'
 import { spawn } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { realpathSync } from '../diagnostics/sync-fs.js'
 import type { Debugger, Runtime } from 'node:inspector'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

@@ -1,0 +1,33 @@
+{
+  "ci": {
+    "collect": {
+      "numberOfRuns": 5,
+      "settings": {
+        "preset": "desktop",
+        "onlyCategories": ["performance"],
+        "chromeFlags": "--headless=new --no-sandbox"
+      }
+    },
+    "assert": {
+      "includePassedAssertions": true,
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": "/index\\.html",
+          "assertions": {
+            "largest-contentful-paint": ["error", { "maxNumericValue": 2500, "aggregationMethod": "median" }],
+            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05, "aggregationMethod": "median" }],
+            "total-blocking-time": ["error", { "maxNumericValue": 150, "aggregationMethod": "median" }]
+          }
+        },
+        {
+          "matchingUrlPattern": "/pitter/",
+          "assertions": {
+            "largest-contentful-paint": ["error", { "maxNumericValue": 1200, "aggregationMethod": "median" }],
+            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05, "aggregationMethod": "median" }],
+            "total-blocking-time": ["error", { "maxNumericValue": 150, "aggregationMethod": "median" }]
+          }
+        }
+      ]
+    }
+  }
+}
