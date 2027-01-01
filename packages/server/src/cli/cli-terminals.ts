@@ -70,9 +70,11 @@ export class CliTerminals {
             repo: trees.repos.find((r) => r.id === w?.repoId)?.name ?? null,
             workspace: w ? (w.displayName ?? w.branch) : null,
             title: (record && this.titles.get(record.requestId)) || s.title || null,
+            program: s.foreground?.name,
+            cwd: s.foreground?.cwd ?? s.lastCwd,
             resumable: !!s.resume,
             made: !!record,
-            agent: !!s.agent || !!s.resume,
+            agent: s.agent || s.resume ? true : s.agentInputGuard ? null : false,
           },
         ]
       })
@@ -238,7 +240,7 @@ export class CliTerminals {
       }))
       .catch(() => undefined)
     const session = check?.rows[0]
-    if (!session?.alive || session.recoveryError)
+    if (!session?.alive || session.recoveryError || session.agentInputGuard)
       throw new LookupError(502, 'Could not check whether an agent is running there. ' + refused)
     if (session.agent || session.resume) throw new LookupError(400, 'An agent is running in this terminal. ' + refused)
   }

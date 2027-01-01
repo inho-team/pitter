@@ -65,17 +65,17 @@ export class CliDevices extends EventEmitter {
     const now = Date.now()
     if (now - d.createdAt >= MAX_AGE_MS || now - (d.lastUsedAt ?? d.createdAt) >= MAX_IDLE_MS) return undefined
     if (d.lastUsedAt === null || now - d.lastUsedAt > TOUCH_MS) this.save({ ...d, lastUsedAt: now })
-    return { hostId: d.hostId, local: false, everywhere: d.everywhere }
+    return { hostId: d.hostId, local: false, everywhere: d.everywhere, otherChats: d.otherChats }
   }
 
   list(): CliDevice[] {
     return this.saved().map(({ tokenHash: _hash, ...d }) => d)
   }
 
-  setEverywhere(hostId: string, on: boolean): void {
+  setPermission(hostId: string, permission: { everywhere: boolean } | { otherChats: boolean }): void {
     const d = this.find(hostId)
     if (!d) return
-    this.save({ ...d, everywhere: on })
+    this.save({ ...d, ...permission })
     this.emit('changed')
   }
 

@@ -55,13 +55,16 @@ function useChatTranscript(chat: Chat, focus: boolean) {
     [view?.items, commands, t, visible],
   )
   const history = projected.atClearBoundary ? undefined : chat.history
+  const { sessionId: session, incarnation } = target ?? {}
   const visuals = useMemo<VisualSource>(
     () => ({
+      // The incarnation tells apart two terminals that run the same session.
+      chat: JSON.stringify(['terminal', hostId, session, incarnation]),
       scroller,
       image: (key, index, signal) => terminalImage(hostId, key, index, signal),
       viewImage: (gallery) => box.current?.view(gallery),
     }),
-    [hostId, terminalImage],
+    [hostId, session, incarnation, terminalImage],
   )
   const earlier = useRef<HTMLButtonElement>(null)
   useEffect(() => {

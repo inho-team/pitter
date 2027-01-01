@@ -11,7 +11,7 @@ export function StatusMenu(p: {
   /** Shown in the accent color. */
   on?: boolean
   onOpen?(open: boolean): void
-  children: ReactNode
+  children: ReactNode | ((close: () => void) => ReactNode)
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -57,7 +57,7 @@ export function StatusMenu(p: {
       {open && (
         <div role="dialog" aria-label={p.title} className="status-pop">
           <h3>{p.title}</h3>
-          {p.children}
+          {typeof p.children === 'function' ? p.children(() => show(false)) : p.children}
         </div>
       )}
     </div>

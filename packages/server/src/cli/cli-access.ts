@@ -4,7 +4,7 @@ import { mountTickets } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
 import { randomUUID } from 'node:crypto'
-import { readFileSync, renameSync, rmSync } from 'node:fs'
+import { readFileSync, renameSync, rmSync } from '../diagnostics/sync-fs.js'
 import { createConnectionFile } from './connection-file.js'
 import { join } from 'node:path'
 import {
@@ -40,7 +40,7 @@ import type { BrowserAgents } from '../browser/browser-agent.js'
 import { mountBrowserCliRoutes } from '../browser/browser-cli-routes.js'
 import type { ComputerControl } from '../computer/computer-control.js'
 import { mountComputerCliRoutes } from '../computer/computer-routes.js'
-import type { CliCaller } from '../callers/cli-caller.js'
+import { allChats, type CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
 import { DraftBusy } from '../shared/terminal-draft.js'
 import { LookupError } from '../shared/errors.js'
@@ -241,7 +241,12 @@ export function createCliRoutes(
     })
   cli.get('/sessions/:id', async (c) => {
     const id = c.req.param('id')
-    const found = await explained(id, lookup.session(id, c.req.query('host'), c.req.query('me'), c.get('caller')))
+    const caller = c.get('caller')
+    const found = await explained(id, lookup.session(id, c.req.query('host'), c.req.query('me'), caller))
+    for (const session of found.sessions) {
+      if (session.hostId === caller.hostId || caller.local || caller.everywhere) continue
+      if (session.kind !== 'chat' || !allChats(caller)) session.lastMessage = null
+    }
     return c.json({ ...found, marks: sessions.marks(id) })
   })
   cli.post('/sessions', async (c) => {
@@ -267,12 +272,14 @@ export function createCliRoutes(
     if (!z.uuid().safeParse(requestId).success) return fail(c, 400, 'bad_request', 'That is not a request ID.')
     const timeoutMs = upTo(CLI_WAIT_SLICE_MS, c.req.query('timeoutMs'))
     if (!timeoutMs) return fail(c, 400, 'bad_request', 'The wait time is not valid.')
-    return c.json({ wait: await messages.wait({ requestId, timeoutMs, host: c.req.query('host') }) })
+    return c.json({ wait: await messages.wait({ requestId, timeoutMs, host: c.req.query('host') }, c.get('caller')) })
   })
   cli.get('/sessions/:id/entries', async (c) => {
     const limit = upTo(CLI_READ_MAX, c.req.query('limit'))
     if (!limit) return fail(c, 400, 'bad_request', 'The number of items to read is not valid.')
-    return c.json({ read: await messages.read(c.req.param('id'), { limit, host: c.req.query('host') }) })
+    return c.json({
+      read: await messages.read(c.req.param('id'), { limit, host: c.req.query('host') }, c.get('caller')),
+    })
   })
   const me = z.string().min(1).optional()
   cli.post('/tasks/:id/notes', async (c) => {
@@ -339,7 +346,7 @@ export function createCliRoutes(
         502: 'device_error',
         504: 'outcome_unknown',
       } as const
-      return c.json({ code: code[e.status], message: e.message } satisfies ApiError, e.status)
+      return c.json({ code: e.code ?? code[e.status], message: e.message } satisfies ApiError, e.status)
     }
     const { status, body: b } = toApiError(e)
     return c.json(b, status)

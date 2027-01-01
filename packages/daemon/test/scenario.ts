@@ -1,6 +1,22 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ENTER, sleep, spawnDriver, waitFor, win } from './helpers.js'
+import { ENTER, printLine, sleep, spawnDriver, waitFor, win } from './helpers.js'
+
+/** Attached to assertions about the first lines, so a failure tells a lost line from one that is not at the start of its line. */
+export const screenStart = (text: string) => `Screen starts with: ${JSON.stringify(text.slice(0, 500))}`
+
+/**
+ * Waits until the shell has run a command and shown the prompt that follows it.
+ * A shell without line editing, such as dash, does not redraw input typed before its prompt. The prompt then
+ * shares a line with the first output, and numbers() does not count that line.
+ */
+export async function shellReady(write: (text: string) => unknown, text: () => Promise<string>): Promise<void> {
+  await write(printLine('ready', '-42'))
+  await waitFor(async () => {
+    const screen = await text()
+    if (!screen.split('ready-42')[1]?.trim()) throw new Error(`The shell is not ready. ${screenStart(screen)}`)
+  })
+}
 
 /** Runs the commands only after the daemon has died (after the go file appears) and creates a done file at the end. Placed in the shell's starting folder. */
 export const whileAway = (command: string) =>

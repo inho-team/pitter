@@ -1,5 +1,8 @@
 export const connections = {
   'hosts.empty': 'No computers. Add one in Pitter on your computer.',
+  'computers.current': 'In use now',
+  'computers.others': 'Other registered computers',
+  'computers.othersHelp': 'If the current connection drops, this phone connects to one of these.',
   'host.connected': 'Connected',
   'host.connecting': 'Connecting',
   'host.lastSeen': 'Last connected {when}',

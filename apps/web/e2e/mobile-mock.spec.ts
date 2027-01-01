@@ -87,33 +87,11 @@ test('폰에서도 표와 코드만 옆으로 스크롤한다', async ({ page })
   expect(await lines('190ms')).toBe(1)
 })
 
-test('폰 설정에서 새 탭 메뉴를 편집하고 세션 안에서 같은 순서와 숨김 상태를 확인한다', async ({ page }) => {
-  await page.goto('/?mock=1&device=1&lang=en')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: 'New tab menu' }).click()
-  const editor = page.locator('[data-setting=newTabMenuLayout]')
-  await editor.getByRole('button', { name: 'Move Browser up' }).click()
-  await editor.getByLabel('Simulator', { exact: true }).uncheck()
-  await expect(editor.locator('li').first()).toContainText('Browser')
-  expect(await editor.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByRole('button', { name: 'Spaces' }).click()
-  await page.getByRole('button', { name: /zsh · st/ }).click()
-  await page.getByRole('button', { name: 'New tab', exact: true }).click()
-  await expect(page.getByRole('menuitem').first()).toContainText('Browser')
-  await expect(page.getByRole('menuitem', { name: /^Simulator/ })).toHaveCount(0)
-})
-test('휴대폰에서 공유 설정과 알림을 바꾸고 그룹을 복원하며 로컬 관리 항목을 숨긴다', async ({ page }) => {
+test('휴대폰에서 알림을 바꾸고 다시 열면 선택이 유지된다', async ({ page }) => {
   await page.goto('/?mock=1&device=1&lang=ko')
   const open = () => page.getByRole('button', { name: '설정', exact: true }).click()
   await open()
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).click()
-  const computer = async (name: string) => {
-    await tap('뒤로')
-    await page.getByText('컴퓨터에서 바꾸는 설정', { exact: true }).click()
-    await tap(name)
-  }
   await tap('알림')
   const alerts = page.locator('.mobile-prefs').filter({ has: page.getByText('추가 알림', { exact: true }) })
   await alerts.locator('summary').click()
@@ -121,13 +99,6 @@ test('휴대폰에서 공유 설정과 알림을 바꾸고 그룹을 복원하�
   const usageAlert = page.getByLabel('한도 80%에 알림', { exact: true })
   const originalAlert = await usageAlert.isChecked()
   await usageAlert.setChecked(!originalAlert)
-  const chat = page.locator('.mobile-prefs')
-  await computer('채팅')
-  await chat.getByText('메시지와 입력', { exact: true }).first().click()
-  const mark = chat.getByLabel('새 메시지 시작 위치 표시', { exact: true })
-  const initial = await mark.isChecked()
-  await mark.click()
-  await expect(mark).toBeChecked({ checked: !initial })
   await page.getByRole('button', { name: '뒤로', exact: true }).click()
   await tap('뒤로')
   await open()
@@ -135,35 +106,9 @@ test('휴대폰에서 공유 설정과 알림을 바꾸고 그룹을 복원하�
   await alerts.locator('summary').click()
   await expect(alerts.getByLabel('일이 끝나면 알림')).not.toBeChecked()
   await expect(usageAlert).toBeChecked({ checked: !originalAlert })
-  await computer('채팅')
-  await chat.getByText('메시지와 입력', { exact: true }).first().click()
-  await expect(mark).toBeChecked({ checked: !initial })
-  await chat
-    .locator('.prefs-group')
-    .filter({ has: page.getByLabel('새 메시지 시작 위치 표시', { exact: true }) })
-    .locator('.prefs-title button')
-    .click()
-  await expect(mark).toBeChecked({ checked: initial })
-  for (const key of ['터미널', '편집기', 'Git 및 리뷰', '브라우저와 링크', '에이전트 실행', '사이드바와 마우스']) {
-    await computer(key)
-    const panel = page.locator('.mobile-prefs')
-    await (
-      key === '터미널'
-        ? panel.locator('summary').filter({ hasText: '스크롤과 입력' })
-        : panel.locator('summary').first()
-    ).click()
-    await expect(panel.locator('.prefs-group').first()).toBeVisible()
-    if (key === '사이드바와 마우스')
-      await expect(panel.locator('[data-setting=skipDeleteAutomationConfirm]')).toHaveCount(0)
-    if (key === '터미널') {
-      await panel.getByLabel('입력하면 맨 아래로 이동', { exact: true }).click()
-      await panel.locator('details[open] > summary').evaluate((el) => el.scrollIntoView({ block: 'start' }))
-      await page.screenshot({ path: 'test-results/settings-ko-mobileTerminal.png' })
-    }
-    await page.setViewportSize({ width: 320, height: 700 })
-    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth), key + ' 320').toBe(true)
-    await page.setViewportSize({ width: 390, height: 844 })
-    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth), key).toBe(true)
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 })
+    expect(await alerts.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
 })
 

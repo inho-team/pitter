@@ -1,5 +1,6 @@
 import { ProjectAccessDenied } from '../shared/errors.js'
-import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync } from 'node:fs'
+import { constants } from 'node:fs'
+import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import { FilePath } from '@pitter/protocol'
 

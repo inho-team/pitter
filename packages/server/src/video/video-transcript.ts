@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from '../diagnostics/sync-fs.js'
 import { dirname, join, resolve } from 'node:path'
 import * as z from 'zod'
 import type { VideoIssue } from '@pitter/protocol'

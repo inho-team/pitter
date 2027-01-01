@@ -1,4 +1,5 @@
-import { app, dialog, shell } from 'electron'
+import { app, dialog } from 'electron'
+import { openExternalLink } from './open-external.js'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { confirmDrive } from './drive-confirm.js'
@@ -12,7 +13,9 @@ export function desktopGoogle(ko: () => boolean, cipher: Cipher | undefined) {
       scope,
       file: join(app.getPath('userData'), scope === driveScope ? 'google-drive.enc' : 'google-calendar.enc'),
       cipher: app.isPackaged ? cipher : undefined,
-      open: (url) => shell.openExternal(url),
+      open: async (url) => {
+        if (!(await openExternalLink(url))) throw Error('Could not open the Google sign-in page')
+      },
       ko,
       credentials: async () => {
         const file =

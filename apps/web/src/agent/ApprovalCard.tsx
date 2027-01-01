@@ -35,10 +35,21 @@ export function ApprovalCard({
     observer.observe(el)
     return () => observer.disconnect()
   }, [approval.detail, collapsed, clamp])
-  const choose = async (id: string) => {
+  const choose = async (id: string, button: HTMLButtonElement) => {
     if (disabled || submitted !== null) return
+    const doc = button.ownerDocument
+    const pane = !mobile && doc.activeElement === button && button.closest('[data-agent-pane]')
     setSubmitted(id)
-    if ((await onApprove(item.id, item.revision, id)) === false) setSubmitted(null)
+    const failed = (await onApprove(item.id, item.revision, id)) === false
+    if (failed) setSubmitted(null)
+    if (!pane) return
+    requestAnimationFrame(() => {
+      if (!pane.isConnected || (doc.activeElement !== doc.body && doc.activeElement !== button)) return
+      const next = pane.querySelector<HTMLButtonElement>('.approval-actions button:enabled')
+      const composer = pane.querySelector<HTMLTextAreaElement>('[data-composer] textarea')
+      if (failed && button.isConnected) button.focus()
+      else (next ?? composer)?.focus()
+    })
   }
   const pending = approval.state === 'pending'
   const selected = approval.options.find((o) => o.id === approval.selected)?.label ?? approval.selected
@@ -116,7 +127,7 @@ export function ApprovalCard({
                 data-primary={
                   (!o.destructive && i === 0 && /^(allow|allow_once|accept|approve|yes)$/i.test(o.intent)) || undefined
                 }
-                onClick={() => void choose(o.id)}
+                onClick={(event) => void choose(o.id, event.currentTarget)}
               >
                 {submitted === o.id && <Loader2 size={14} aria-hidden />} {o.label}
               </button>

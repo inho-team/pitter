@@ -53,6 +53,24 @@
   outline: none;
   background: color-mix(in srgb, var(--ch-on) 24%, transparent);
 }
+/*
+ * The accent also disappears on a button filled with it. Draw the ring in the text color of the button, and far enough
+ * inside that the fill surrounds it. On the edge, a dark ring would blend into a dark screen.
+ */
+.kr
+  :is(
+    [style*='--accent-fill'],
+    .approval-card:not(.approval-card ~ .approval-card) .approval-actions button[data-primary],
+    .question-footer button:last-child:enabled,
+    .room-send,
+    .browser-note-card footer .main,
+    .bot-tool-actions button.primary,
+    .file-preview button[aria-pressed='true'],
+    .sc-grid button[aria-pressed='true']
+  ) {
+  --focus-ring: var(--accent-on);
+  --focus-offset: -4px;
+}
 /* The accent disappears on the colored bars. */
 .ch-mode :is(.ch-top, .rail, [data-region='left']) :focus-visible {
   outline-color: currentColor;

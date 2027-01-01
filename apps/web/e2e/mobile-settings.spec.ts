@@ -20,6 +20,14 @@ for (const theme of ['dark', 'light']) {
       ).toEqual([])
     }
     await fits()
+    await page.getByRole('searchbox').fill('Lead bot')
+    await expect(area.getByRole('button')).toHaveCount(0)
+    await page.getByRole('searchbox').fill('language')
+    await tap('General')
+    await expect(area.getByText('Language', { exact: true })).toBeVisible()
+    await tap('Back')
+    await expect(page.getByRole('searchbox')).toHaveValue('language')
+    await page.getByRole('searchbox').clear()
     await tap('General')
     await tap(theme === 'dark' ? 'Dark' : 'Light')
     await expect
@@ -36,42 +44,17 @@ for (const theme of ['dark', 'light']) {
     expect(await toggle.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('18px')
     await tap('Back')
     await page.getByRole('searchbox').fill('mouse')
-    await tap('Sidebars and mouse')
-    await expect(page.getByText('Confirmations', { exact: true })).toHaveCount(0)
+    await expect(area.getByRole('button')).toHaveCount(0)
+    await page.getByRole('searchbox').clear()
+    await tap('Notifications')
+    await area.locator('summary').click()
     await fits()
     await tap('Back')
-    await page.getByRole('searchbox').clear()
-    for (const name of ['Terminal', 'Chat', 'Editor', 'Git & review', 'Browser and links', 'Agent launch']) {
-      await page.getByText('Computer settings', { exact: true }).tap()
-      await tap(name)
-      const groups = area.locator('details.prefs-group > summary')
-      await expect(groups.first()).toBeVisible()
-      for (const group of await groups.all()) {
-        await group.tap()
-        await fits()
-      }
-      await tap('Back')
-    }
-    for (const name of ['Notifications', 'New tab menu', 'Start agent menu', 'Fonts', 'Connected AI']) {
-      await tap(name)
-      if (name === 'Fonts') {
-        for (const summary of await area.locator('details.prefs-group > summary').all()) {
-          await summary.tap()
-          await fits()
-        }
-      }
-      if (name === 'Connected AI') {
-        await page.locator('.phone-usage summary').first().tap()
-        await expect(area).not.toContainText('401 Unauthorized')
-      }
-      await fits()
-      await tap('Back')
-    }
   })
 }
 
 for (const theme of ['다크', '라이트']) {
-  test('Korean phone settings and usage in ' + theme, async ({ page }) => {
+  test('Korean phone settings in ' + theme, async ({ page }) => {
     await page.goto('/?mock=1&device=1&lang=ko')
     const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
     await tap('설정')
@@ -81,39 +64,9 @@ for (const theme of ['다크', '라이트']) {
     await tap('뒤로')
     await page.getByRole('searchbox').clear()
     const area = page.locator('.phone-page')
-    for (const name of [
-      '알림',
-      '새 탭 메뉴',
-      '에이전트 시작 메뉴',
-      '글꼴',
-      '채팅',
-      '터미널',
-      '편집기',
-      'Git 및 리뷰',
-      '브라우저와 링크',
-      '에이전트 실행',
-      '사이드바와 마우스',
-    ]) {
-      if ((await area.getByRole('button', { name, exact: true }).count()) === 0)
-        await area.getByText('컴퓨터에서 바꾸는 설정', { exact: true }).tap()
-      await tap(name)
-      await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
-      expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth), name).toBeLessThanOrEqual(1)
-      await tap('뒤로')
-    }
-    await tap('연결된 AI')
-    await area.getByText('Mac mini', { exact: true }).tap()
-    await expect(area.getByText('사용량을 확인하려면 다시 로그인해 주세요.', { exact: true }).first()).toBeVisible()
-    await expect(area).not.toContainText(/GET usage|401 Unauthorized/)
+    await expect(area).not.toContainText(/컴퓨터에서 바꾸는 설정|새 탭 메뉴|연결된 AI|프로젝트 설정|에이전트 시작 메뉴/)
+    await tap('알림')
+    await expect(page.getByRole('heading', { name: '알림', exact: true, level: 1 })).toBeVisible()
     expect(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-    for (const card of await area.locator('.phone-usage[open] .usage-card').all()) {
-      expect((await card.boundingBox())!.height).toBeLessThan(300)
-    }
-    const noData = area.locator('.phone-usage[open] .usage-slot:not(:empty)')
-    await expect(noData).toHaveCSS('min-height', '0px')
-    expect((await noData.boundingBox())!.height).toBeLessThan(32)
-    await area.getByText('Windows PC', { exact: true }).tap()
-    await expect(area.locator('.phone-usage[open]')).toContainText('46%')
-    await expect(area.locator('.phone-usage[open]')).not.toContainText('23%')
   })
 }

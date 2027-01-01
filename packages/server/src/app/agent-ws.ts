@@ -107,6 +107,11 @@ async function setOption(opts: AgentWsOptions, viewer: Viewer, a: Extract<AgentM
   if (a.key !== 'permissionMode') rememberChoice(opts, viewer, a.hostId, a.sessionId)
 }
 
+function approvalCheck(opts: AgentWsOptions, deviceId: string | null, a: AgentMessage) {
+  if (!deviceId || a.type !== 'agent.approve') return
+  return () => opts.canExecute?.(deviceId, a.unlockToken) === true
+}
+
 export async function handleAgent(
   opts: AgentWsOptions,
   viewer: Viewer,
@@ -157,7 +162,7 @@ export async function handleAgent(
       break
     case 'agent.answer':
     case 'agent.approve':
-      await opts.agents.respond(a)
+      await opts.agents.respond(a, false, approvalCheck(opts, deviceId, a))
       break
     case 'agent.setOption':
       await setOption(opts, viewer, a)

@@ -1,7 +1,70 @@
 import { expect, test, vi } from 'vitest'
+import type { TeamsSnapshot } from '@pitter/protocol'
 import { localHost as rig, terminalHost } from './local-host-fixture.js'
+import { resolveProjectDefaults } from '../src/projects/resolve-project-defaults.js'
 import { projectServices } from '../src/hosts/local-project-github.js'
 import * as previews from '../src/knowledge/link-preview.js'
+
+test('each field uses project, team, bot then device without carrying models across engines', () => {
+  const team = { leadId: 'lead', model: 'team' }
+  const bot = { engine: 'claude' as const, model: 'bot', effort: 'high', instructions: 'Check.' }
+  const device = { model: 'device', language: 'en' as const }
+  expect(resolveProjectDefaults({ model: 'project', instructions: '' }, team, bot, device)).toEqual({
+    engine: 'claude',
+    model: 'project',
+    leadId: 'lead',
+    effort: 'high',
+    language: 'en',
+    instructions: '',
+  })
+  expect(resolveProjectDefaults({}, team, bot, device).model).toBe('team')
+  expect(resolveProjectDefaults({}, {}, bot, device).model).toBe('bot')
+  expect(resolveProjectDefaults({}, {}, {}, device).model).toBe('device')
+  const changed = resolveProjectDefaults({ engine: 'codex' }, {}, bot, {})
+  expect(changed.model).toBeUndefined()
+  expect(changed.effort).toBeUndefined()
+  expect(resolveProjectDefaults({ access: 'auto' }, {}, { engine: 'antigravity' }, {}).access).toBe('ask')
+})
+
+test('project settings separate saved overrides from inheritance and reject invalid replacements', async () => {
+  const { req, hostId, repoId } = await rig(true)
+  const path = '/api/v1/hosts/' + hostId + '/project-hub/' + repoId
+  const save = (input: unknown) => req(path, { method: 'PUT', body: JSON.stringify(input) })
+  const initial = await req(path)
+  expect(initial.status).toBe(200)
+  expect(initial.headers.get('cache-control')).toBe('no-store')
+  expect(await initial.json()).toMatchObject({ defaults: {}, effective: { access: 'ask' } })
+  const values = { language: 'ko', model: 'small', limit: 3 }
+  expect((await save(values)).status).toBe(200)
+  for (const input of [{ limit: 0 }, { hostId }, { leadId: 'missing' }, { worktreeId: 'other' }])
+    expect((await save(input)).status).toBe(400)
+  expect(await (await req(path)).json()).toMatchObject({ defaults: values, effective: { ...values, access: 'ask' } })
+  expect((await save({})).ok).toBe(true)
+  expect(await (await req(path)).json()).toMatchObject({ defaults: {} })
+  expect((await req(path + '-missing')).ok).toBe(false)
+})
+
+test('a team-only project follows its current lead until the project overrides a field', async () => {
+  const { req, hostId, repoId } = await rig(true)
+  const post = async (path: string, body: object) => {
+    const response = await req('/api/v1/' + path, { method: 'POST', body: JSON.stringify(body) })
+    expect(response.ok).toBe(true)
+    return (await response.json()) as TeamsSnapshot
+  }
+  const members = await post('members', { name: 'Editor', engine: 'claude', instructions: 'Check style.' })
+  const leadId = members.members.find((m) => m.name === 'Editor')!.id
+  const teams = await post('teams', { name: 'Docs', color: 'purple', memberIds: [leadId], leadId })
+  const teamId = teams.teams[0]!.id
+  const path = '/api/v1/hosts/' + hostId + '/project-hub/' + repoId
+  for (const overrides of [{}, { instructions: 'Check links.' }]) {
+    const defaults = { teamId, ...overrides }
+    expect((await req(path, { method: 'PUT', body: JSON.stringify(defaults) })).ok).toBe(true)
+    expect(await (await req(path)).json()).toEqual({
+      defaults,
+      effective: { teamId, leadId, engine: 'claude', access: 'ask', instructions: 'Check style.', ...overrides },
+    })
+  }
+})
 
 test('local chat stays in ask mode and refused agent settings keep secrets private', async () => {
   const { req, logs, hostId } = await rig(true)

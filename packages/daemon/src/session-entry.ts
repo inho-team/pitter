@@ -1,13 +1,18 @@
 import type { AgentState, TerminalCommand } from '@pitter/protocol'
+import { randomUUID } from 'node:crypto'
+import { renameSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Screen } from './screen.js'
 import type { StartupDa1 } from './host/startup-da1.js'
-import type { SessionLog, Checkpoint } from './session-log.js'
+import { writeFile, type SessionLog, type Checkpoint, type WriteFile } from './session-log.js'
 import type { SavedSession, SessionInfo } from './session-types.js'
 import type { TitleStatus } from './title-status.js'
-import type { Meta } from './restore.js'
+import { keepDamaged, metaOf, type Meta } from './restore.js'
+import { takeSnapshot } from './session-backups.js'
 import { sessionInfo } from './resume.js'
-import type { HostClient } from './host/client.js'
+import type { HostClient, HostSession } from './host/client.js'
 import { shellEnv, type Shell } from './shells.js'
+import { DaemonError } from './errors.js'
 export type CreateSession = {
   profile?: () => { ref: NonNullable<SavedSession['managedProfile']>; env: NodeJS.ProcessEnv }
   cwd: string
@@ -45,6 +50,59 @@ export type Entry = {
   batch?: Buffer[]
   /** Output and exits that arrive while reattaching. Handled after being joined to the records. */
   held?: { data: Buffer[]; exitCode?: number }
+}
+
+export function byPty(entries: Iterable<Entry>, host: HostClient, ptyId: number): Entry | undefined {
+  for (const entry of entries) {
+    if (entry.saved.ptyId === ptyId && entry.saved.hostPid === host.hello.pid) return entry
+  }
+  return undefined
+}
+
+const MAX_SIZE = 1000
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+
+/** Shells missing from the records are not abandoned but become sessions. */
+export function adopt(entries: ReadonlyMap<string, Entry>, shell: HostSession): SavedSession {
+  const { ptyId, cols, rows } = shell
+  // Use the id the shell remembers as is, so it matches the same session next time. It becomes a folder name, so check the format.
+  const { sessionId = '' } = metaOf(shell)
+  const id = UUID.test(sessionId) && !entries.has(sessionId) ? sessionId : randomUUID()
+  const details = { pid: 0, ptyId, hostPid: 0, cwd: '', shell: '', createdAt: new Date().toISOString(), cols, rows }
+  return { id, ...details, alive: true, gap: true }
+}
+
+/** Throws if a file that cannot be read is in the way, so the autosave and the shutdown both leave it alone. */
+export function saveSession(dir: string, saved: SavedSession, write: WriteFile = writeFile): void {
+  const path = join(dir, 'session.json')
+  const json = JSON.stringify(saved)
+  keepDamaged(dir, saved.id, write)
+  write(`${path}.tmp`, json, 'w')
+  renameSync(`${path}.tmp`, path)
+  takeSnapshot(dir, json, write)
+}
+
+export function checkSize(cols: number, rows: number): void {
+  for (const n of [cols, rows]) {
+    if (!Number.isInteger(n) || n < 2 || n > MAX_SIZE)
+      throw new DaemonError('bad_size', `Invalid terminal size: ${cols}x${rows}`)
+  }
+}
+
+export async function replay(
+  host: HostClient,
+  entry: Entry,
+): Promise<{ replay: Buffer<ArrayBuffer>; truncated: boolean; total?: number }> {
+  const { dataBase64, truncated, total } = await host.call<{
+    dataBase64: string
+    truncated: boolean
+    total?: number
+  }>({
+    op: 'getReplayBuffer',
+    ...(host.hello.holder ? { from: entry.log?.outputBytes ?? 0 } : {}),
+    ptyId: entry.saved.ptyId,
+  })
+  return { replay: Buffer.from(dataBase64, 'base64'), truncated, total }
 }
 
 export async function attachViewer(entry: Entry, sink: SessionSink) {

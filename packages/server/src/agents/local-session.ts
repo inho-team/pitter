@@ -108,6 +108,13 @@ export class LocalSessions {
     return s
   }
 
+  fleetSession(target: Target) {
+    const s = this.get(target)
+    if (s.phase === 'uncertain' || s.summary.hidden || s.summary.status === 'unknown') return
+    const busy = s.phase !== 'idle' || s.summary.status !== 'idle' || !!s.queue?.messages.length
+    return { worktreeId: s.summary.worktreeId, busy }
+  }
+
   directTurn({ hostId, sessionId }: Target) {
     const s = this.history.sessions.get(sessionId)
     return s?.summary.hostId === hostId && s.directTurn === true
@@ -287,7 +294,8 @@ export class LocalSessions {
     s.profile = profile
     s.automation = origin.automation ?? (req?.admission ? req.key : undefined)
     s.directTurn = s.continuation ? old?.directTurn : origin.directTurn
-    const active = new ActiveTurn(files.cleanup, (session, items) => this.update(session, items))
+    const current = () => this.history.sessions.get(sessionId)!
+    const active = new ActiveTurn(files.cleanup, (session, items) => this.update(session, items), current)
     this.active.set(sessionId, active)
     try {
       const handoff = m.type === 'agent.create' ? m.handoff : undefined
@@ -383,6 +391,7 @@ export class LocalSessions {
       if (this.options.checkpoint)
         await this.options.checkpoint({ hostId, worktreeId, sessionId, turnId: initial.userId }, text, dispatch)
       else await dispatch(text)
+      active.flush()
       if (this.get(initial.summary).phase !== 'running' || active.pending) throw new Error(changed)
       if (signal.aborted) label = 'interrupted'
       else {

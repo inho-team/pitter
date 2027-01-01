@@ -32,3 +32,12 @@ export const ProjectDefaults = z
   })
   .refine(({ engine, access }) => !engine || !access || channelAccessModes[engine].includes(access))
 export type ProjectDefaults = z.infer<typeof ProjectDefaults>
+
+export type ProjectCatalog = {
+  projects: { id: string; name: string; folders: { id: string; name: string }[] }[]
+  teams: { id: string; name: string; memberIds: string[] }[]
+  bots: { id: string; name: string }[]
+  canRegister: boolean
+}
+
+export type ProjectSettings = { defaults: ProjectDefaults; effective: ProjectDefaults }

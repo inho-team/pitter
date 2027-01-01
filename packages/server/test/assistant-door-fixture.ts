@@ -11,14 +11,14 @@ import { fixture } from './project-fixture.js'
 import { cleanup } from './cli-fixture.js'
 import { TOKEN } from './helpers.js'
 
-export const ADDRESS = 'https://mac.tail1.ts.net:10000'
-export const SITE = 'mac.tail1.ts.net:10000'
+export const ADDRESS = 'https://mac.tail1.ts.net'
+export const SITE = 'mac.tail1.ts.net:443'
 export const API = '/api/v1/assistant-connections'
 type Config = { TCP?: object; Web?: object; AllowFunnel?: object; Foreground?: object }
-export const proxy = (target: string, open = true): Config => ({
-  TCP: { 10000: { HTTPS: true } },
-  Web: { [SITE]: { Handlers: { '/': { Proxy: target } } } },
-  ...(open ? { AllowFunnel: { [SITE]: true } } : {}),
+export const proxy = (target: string, open = true, port = 443): Config => ({
+  TCP: { [port]: { HTTPS: true } },
+  Web: { [`mac.tail1.ts.net:${port}`]: { Handlers: { '/': { Proxy: target } } } },
+  ...(open ? { AllowFunnel: { [`mac.tail1.ts.net:${port}`]: true } } : {}),
 })
 
 /** Behaves like the tailscale CLI, with a configuration of its own. */
