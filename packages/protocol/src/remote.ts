@@ -16,7 +16,7 @@ export type RemoteStatus = {
 /** One-time device registration code. */
 export type PairCode = { code: string; expiresAt: number; url?: string }
 
-export type DeviceSummary = { id: string; name: string; createdAt: number; lastSeenAt?: number }
+export type DeviceSummary = { id: string; name: string; createdAt: number; lastSeenAt?: number; restricted?: boolean }
 
 /** Who this screen is: local (the window on the local Mac) or a registered device. */
 export type WhoAmI = {

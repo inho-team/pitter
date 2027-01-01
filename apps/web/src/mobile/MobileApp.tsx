@@ -1,4 +1,7 @@
 import { tabTarget } from '../chrome/panel-routing.js'
+import { useRooms } from '../chrome/rooms.js'
+import type { Thread } from '../chrome/pending-requests.js'
+import { ThreadScreen } from './TicketThread.js'
 import { startAgentSource } from '../terminal/start-agents.js'
 import { Recovery } from '../errors/recovery.js'
 import { preferred } from '../device/opening.js'
@@ -227,14 +230,21 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   const inset = useKeyboardInset()
 
   useEffect(() => store.start(), [store])
-  useOpenSpace(store, (screen) => {
-    setSettings(undefined)
-    setSheetFor(undefined)
-    setDeviceFor(undefined)
-    setNewIn(undefined)
-    setRemoving(undefined)
-    setScreen(screen)
-  })
+  const rooms = useRooms(store)
+  const [thread, visit] = useState<Thread>()
+  useOpenSpace(
+    store,
+    (screen) => {
+      visit(undefined)
+      setSettings(undefined)
+      setSheetFor(undefined)
+      setDeviceFor(undefined)
+      setNewIn(undefined)
+      setRemoving(undefined)
+      setScreen(screen)
+    },
+    { ...rooms, visit },
+  )
 
   const inSession = screen === 'session' && tabs.length > 0
   const openSheet = () => {
@@ -249,6 +259,9 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   }
 
   return {
+    rooms,
+    thread,
+    visit,
     t,
     notices,
     hosts,
@@ -303,6 +316,23 @@ function mobileScreen(
     inSession,
     openSheet,
   } = navigation
+  if (navigation.thread)
+    return (
+      <ThreadScreen
+        key={navigation.thread.threadId}
+        store={store}
+        thread={navigation.thread}
+        shared={navigation.rooms}
+        back={() => {
+          navigation.visit(undefined)
+          goHome()
+        }}
+        onOpen={() => {
+          navigation.visit(undefined)
+          setScreen('session')
+        }}
+      />
+    )
   return (
     <Recovery area="screen" key={screen}>
       {inSession ? (
@@ -339,6 +369,7 @@ function mobileScreen(
         />
       ) : (
         <SpacesScreen
+          inbox={{ data: navigation.rooms.data, visit: navigation.visit, process: () => setScreen('teams') }}
           store={store}
           onOpen={() => setScreen('session')}
           onNewTab={setSheetFor}

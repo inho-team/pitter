@@ -195,7 +195,7 @@ export class CliTasks {
   /** Hands it out again to a new chat in the same worktree. The earlier task ends after the new one starts. */
   async retry(id: string, q: CliTaskRetry, caller: CliCaller): Promise<CliTaskStarted> {
     return await this.inTurn(taskId(q.requestId), async (nextId) => {
-      const input = hash(['retry', id, q.body, q.agent, q.model, q.effort])
+      const input = hash(['retry', id, q.body, q.agent, q.model, q.effort, ...(q.reopen ? ['reopen'] : [])])
       const known = this.tasks.get(nextId)
       if (known && known.input !== input)
         throw new LookupError(400, 'Same request ID, but the content differs from the first time.')
@@ -205,7 +205,7 @@ export class CliTasks {
       const old = this.tasks.get(id)
       if (old && old.state !== 'retried') {
         const news = old.news?.how === 'held' ? { ...old.news, how: 'taken' as const } : old.news
-        this.tasks.update(id, { state: 'retried', retriedBy: nextId, news })
+        this.tasks.update(id, { state: 'retried', retriedBy: nextId, news, outcome: old.state })
       }
       return this.started(next)
     })
@@ -237,7 +237,7 @@ export class CliTasks {
     await this.preflight.knows(to, agent)
     if (effort) await this.preflight.offers(to, agent, model!, effort)
     const owner = { hostId: caller.hostId, sessionId: from.sessionId ?? null, chat: from.chat === true }
-    checkRetry(this.tasks, old)
+    const series = checkRetry(this.tasks, old, q.reopen)
     // The earlier task ends soon, so do not count it.
     const nesting = readmit(this.tasks, old, owner, from.sessionId ?? q.from.me, oldId)
     const at = Date.now()
@@ -252,6 +252,7 @@ export class CliTasks {
       ...(permissionMode ? { permissionMode } : {}),
       body,
       retryOf: oldId,
+      ...series,
       state: 'starting',
       owner,
       hostId: old.hostId,

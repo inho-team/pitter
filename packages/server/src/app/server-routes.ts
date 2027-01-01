@@ -19,6 +19,8 @@ import { ExternalAccess } from './external.js'
 import { createApi, sessionTokenApiAuth } from './http.js'
 import { mountReviewRoutes } from '../git/review-routes.js'
 import { type WhoAmI } from '@pitter/protocol'
+import { fleetReader } from './fleet-runtime.js'
+import { mountFleetInbox } from '../hosts/fleet-inbox.js'
 import { mountMachineRoutes } from '../hosts/machine-routes.js'
 import { mountLogRoutes } from '../devices/log-routes.js'
 import { mountWorktreeRoutes } from '../git/worktree-routes.js'
@@ -98,6 +100,7 @@ export function createServerRoutes(
     channels,
   } = tools
   const app = createApi(hosts, {
+    approveLocalProject: opts.approveLocalProject,
     channels,
     botTools,
     calendar: opts.calendar,
@@ -127,6 +130,7 @@ export function createServerRoutes(
   const wsDeps = {
     ...(tools.homes ? { homes: tools.homes } : {}),
     remote,
+    canExecute: (id: string, token?: string) => remote.canExecute(id, lock.isUnlocked(id, token)),
     leases: flows.leases,
     approvals,
     hosts,
@@ -175,6 +179,7 @@ export function createServerRoutes(
   const execution = executionRoutes(services, tools.executionTunnels)
   mountPracticeApproval(app, approvals)
   const external = new ExternalAccess({
+    approveLocalProject: opts.approveLocalProject,
     phoneGroup: (base) => peers.phoneGroup(base),
     mountPeers: execution.transport,
     tunnelListener: execution.tunnelListener,
@@ -224,6 +229,7 @@ export function createServerRoutes(
   mountAdminLockRoutes(app, lock)
   mountWorktreeRoutes(app, worktrees)
   mountMachineRoutes(app, hosts)
+  if (opts.fleetInbox) mountFleetInbox(app, fleetReader(opts.fleetInbox, hosts, services.sessions))
   mountLogRoutes(app, logs)
   mountReviewRoutes(app, review)
   mountComputerRoutes(app, computer)

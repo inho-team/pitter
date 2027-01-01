@@ -13,7 +13,10 @@ test('one pending approval reaches two screens and accepts exactly one decision'
         approval: {
           state: 'pending',
           title: 'Write?',
-          options: [{ id: 'deny', label: 'Deny', intent: 'reject_once' }],
+          options: [
+            { id: 'allow', label: 'Deny', intent: 'allow_once' },
+            { id: 'deny', label: 'Deny', intent: 'reject_once' },
+          ],
         },
       }),
     ),
@@ -40,7 +43,11 @@ test('one pending approval reaches two screens and accepts exactly one decision'
   await agents.attach(phone, 'h', sessionId)
   await expect(agents.respond({ ...reply, revision: 99 }, true)).rejects.toThrow(QuestionGone)
   await expect(agents.respond({ ...reply, optionId: 'invalid' }, true)).rejects.toThrow(QuestionGone)
-  const accepted = agents.respond(reply, true)
+  await expect(agents.respond({ ...reply, optionId: 'allow' }, true, () => false)).rejects.toThrow(
+    'Unlock admin access',
+  )
+  expect(decision).not.toHaveBeenCalled()
+  const accepted = agents.respond(reply, true, () => false)
   await expect(agents.respond(reply)).rejects.toThrow(QuestionGone)
   await accepted
   await vi.waitFor(() => expect(decision).toHaveBeenCalledWith('deny'))

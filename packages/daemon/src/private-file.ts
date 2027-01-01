@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -27,14 +28,17 @@ export function createPrivateToken(path: string, input: string) {
     writeFileSync(path, input, { mode: 0o600, flag: 'wx' })
     return
   }
-  runWindows(path, input, false)
+  const { file, args, options } = command(path, false)
+  execFileSync(file, args, { ...options, input, stdio: 'pipe' })
 }
 
-export function restrictExistingToken(path: string) {
-  runWindows(path, '', true)
+/** Runs each time the app connects to its terminals, so it must not block the screen while PowerShell starts. */
+export async function restrictExistingToken(path: string): Promise<void> {
+  const { file, args, options } = command(path, true)
+  await promisify(execFile)(file, args, options)
 }
 
-function runWindows(path: string, input: string, existing: boolean) {
+function command(path: string, existing: boolean) {
   const powershell = join(
     process.env.SystemRoot ?? 'C:\\Windows',
     'System32',
@@ -42,11 +46,13 @@ function runWindows(path: string, input: string, existing: boolean) {
     'v1.0',
     'powershell.exe',
   )
-  execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', createPrivateFile], {
-    env: { ...process.env, PITTER_PRIVATE_PATH: path, PITTER_FIX_EXISTING: existing ? '1' : '0' },
-    input,
-    timeout: 10000,
-    windowsHide: true,
-    stdio: 'pipe',
-  })
+  return {
+    file: powershell,
+    args: ['-NoProfile', '-NonInteractive', '-Command', createPrivateFile],
+    options: {
+      env: { ...process.env, PITTER_PRIVATE_PATH: path, PITTER_FIX_EXISTING: existing ? '1' : '0' },
+      timeout: 10000,
+      windowsHide: true,
+    },
+  }
 }

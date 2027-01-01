@@ -125,6 +125,7 @@ export const agent = {
   'ask.newerHelp': '대화에 답을 기다리는 다른 질문이 있어요.',
   'ask.unsupported': '이 컴퓨터의 Pitter를 업데이트해야 답할 수 있어요.',
   'ask.failed': '답을 보내지 못했어요. 다시 시도하세요.',
+  'ask.locked': '답을 보내지 못했어요. 관리 PIN으로 잠금을 풀고 다시 답하세요.',
   'ask.tooLong': '답이 너무 길어요. 줄여서 보내세요.',
   'ask.offline': '연결되면 답할 수 있어요.',
   'talk.placeholder': '할 말 쓰기 (/ 스킬, @ 에이전트)',

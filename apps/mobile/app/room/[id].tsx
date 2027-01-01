@@ -7,8 +7,8 @@ import { findWorktree } from '../../src/state/views'
 import { roomLines } from '../../src/state/rooms'
 import { BesideDm } from '../../src/ui/dm'
 import { View } from 'react-native'
-import { Button, JumpButton, Note, Screen } from '../../src/ui/parts'
-import { RoomFaces, roomActivity } from '../../src/ui/room-surface'
+import { IconButton, JumpButton, Note, Screen } from '../../src/ui/parts'
+import { RoomTitle, roomActivity } from '../../src/ui/room-surface'
 import { RoomList } from '../../src/ui/room'
 import { RoomComposer } from '../../src/ui/room-composer'
 
@@ -38,7 +38,7 @@ export default function Room() {
       linked
       fill
       chat
-      mark={<RoomFaces people={people} />}
+      renderTitle={(props) => <RoomTitle {...props} people={people} />}
       title={thread ? t('room.thread') : `#${room.name}`}
       {...(thread ? {} : { onTitle: () => router.push({ pathname: '/room-info/[id]', params: { id } }) })}
       action={<RoomActions id={id} />}
@@ -70,7 +70,7 @@ function Dm({ bot, thread }: { bot: Member; thread: string | undefined }) {
       linked
       fill
       chat
-      mark={<RoomFaces people={[bot]} />}
+      renderTitle={(props) => <RoomTitle {...props} people={[bot]} />}
       title={thread ? t('room.thread') : bot.name}
       subtitle={
         thread
@@ -95,7 +95,11 @@ function Dm({ bot, thread }: { bot: Member; thread: string | undefined }) {
 function RoomActions({ id }: { id: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Button label={t('tab.tickets')} onPress={() => router.push({ pathname: '/tickets', params: { roomId: id } })} />
+      <IconButton
+        name="ticket"
+        label={t('tab.tickets')}
+        onPress={() => router.push({ pathname: '/tickets', params: { roomId: id } })}
+      />
       <JumpButton />
     </View>
   )

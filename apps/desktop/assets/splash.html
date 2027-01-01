@@ -1,0 +1,188 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>Pitter</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      body {
+        -webkit-app-region: drag;
+        user-select: none;
+        cursor: default;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 32px 32px 0;
+        background: #0d1320 url('splash.webp') center / cover no-repeat;
+        color: #fff8ef;
+        font:
+          13px/1.5 system-ui,
+          'Segoe UI',
+          'Malgun Gothic',
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      svg {
+        width: 48px;
+        height: 64px;
+        overflow: visible;
+        animation: arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      .light {
+        animation: glow 2.4s ease-in-out infinite;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 700;
+      }
+      header p {
+        margin: 2px 0 0;
+        color: #b9c1cf;
+        font-variant-numeric: tabular-nums;
+      }
+      footer {
+        margin: 0 -32px;
+        padding: 40px 32px 24px;
+        background: linear-gradient(transparent, #0d1320 60%);
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 32px;
+      }
+      #text {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      button {
+        -webkit-app-region: no-drag;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid #77839a;
+        border-radius: 6px;
+        background: #172033;
+        color: inherit;
+        font: inherit;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: #29354b;
+      }
+      button:focus-visible {
+        outline: 2px solid #ffcfae;
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none;
+      }
+      #bar {
+        height: 4px;
+        margin-top: 10px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: #333d51;
+      }
+      #bar div {
+        height: 100%;
+        border-radius: 2px;
+        background: #f07454;
+        transform-origin: left;
+      }
+      #bar:not([aria-valuenow]) div {
+        width: 30%;
+        animation: slide 1.4s ease-in-out infinite;
+      }
+      @keyframes arrive {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      @keyframes glow {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(334%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        svg,
+        .light,
+        #bar:not([aria-valuenow]) div {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 384 512" aria-hidden="true">
+        <path
+          class="light"
+          d="M 108 195.5 A 84 86.5 0 0 0 201.42 281.45 A 146.9 146.9 0 0 0 358.29 98.03 A 192 196 0 0 1 108 372.25 Z"
+          fill="#FFF4E6"
+        />
+        <path
+          d="M 0 507 L 0 196 A 192 196 0 0 1 358.29 98.03 A 146.9 146.9 0 0 1 201.42 281.45 A 84 86.5 0 1 0 108 195.5 L 108 416 C 108 470 76.5 512 14.5 512 L 5 512 Q 0 512 0 507 Z"
+          fill="#F07454"
+        />
+      </svg>
+      <div>
+        <h1>Pitter</h1>
+        <p id="version"></p>
+      </div>
+    </header>
+    <footer>
+      <div class="line">
+        <p id="text" role="status"></p>
+        <button id="skip" type="button" hidden></button>
+      </div>
+      <div id="bar" role="progressbar" aria-labelledby="text"><div></div></div>
+    </footer>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const query = new URLSearchParams(location.search)
+      document.documentElement.lang = query.get('lang')
+      $('version').textContent = query.get('version')
+      // The app calls this for each step. Without progress the bar only shows that something is going on.
+      function show({ text, progress, skip }) {
+        $('text').textContent = text
+        $('skip').hidden = !skip
+        $('skip').textContent = skip ?? ''
+        const known = progress !== undefined
+        if (known) $('bar').setAttribute('aria-valuenow', progress)
+        else $('bar').removeAttribute('aria-valuenow')
+        $('bar').firstChild.style.transform = known ? `scaleX(${progress / 100})` : ''
+      }
+      show({ text: query.get('text') })
+      // The app watches the address, so this page needs no access to it.
+      $('skip').onclick = () => (location.hash = 'skip')
+    </script>
+  </body>
+</html>

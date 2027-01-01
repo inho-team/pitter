@@ -128,16 +128,28 @@ function Pages() {
     <ReportHosts.Provider value={lists.hosts}>
       <GitHubControls.Provider value={paired ? renderGitHub : null}>
         <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
-          {paired && <PushListener locked={appLock.locked} />}
+          {paired && (
+            <NativeRecovery quiet>
+              <PushListener locked={appLock.locked} />
+            </NativeRecovery>
+          )}
           <ColumnsProvider value={columns}>
-            {paired && prompt.required && <UpdateRequired update={prompt.update} />}
+            {paired && prompt.required && (
+              <NativeRecovery quiet>
+                <UpdateRequired update={prompt.update} />
+              </NativeRecovery>
+            )}
             <StripProvider value={banner ? bannerHeight : 0}>
               <View
                 style={
                   wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }
                 }
               >
-                {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />}
+                {banner && (
+                  <NativeRecovery quiet>
+                    <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />
+                  </NativeRecovery>
+                )}
                 <View
                   style={{
                     flex: 1,
@@ -147,7 +159,9 @@ function Pages() {
                 >
                   {wide && (
                     <View style={{ flexDirection: 'row', ...(band && { width: band.left, marginRight: band.gap }) }}>
-                      <Rail />
+                      <NativeRecovery quiet>
+                        <Rail />
+                      </NativeRecovery>
                       {columns === 'split' && <ListPane divided={!!band} />}
                     </View>
                   )}
@@ -160,7 +174,11 @@ function Pages() {
               </View>
             </StripProvider>
           </ColumnsProvider>
-          {paired && <LiveNotice />}
+          {paired && (
+            <NativeRecovery quiet>
+              <LiveNotice />
+            </NativeRecovery>
+          )}
         </WindowInsetsProvider>
       </GitHubControls.Provider>
     </ReportHosts.Provider>
