@@ -5586,6 +5586,7 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "terminal.input" },
+          "unlockToken": { "type": "string", "maxLength": 256 },
           "automatic": { "type": "boolean", "const": true },
           "hostId": { "type": "string" },
           "terminalId": { "type": "string" },
@@ -5908,6 +5909,7 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "agent.approve" },
+          "unlockToken": { "type": "string", "maxLength": 256 },
           "reqId": { "type": "string" },
           "hostId": { "type": "string" },
           "sessionId": { "type": "string" },

@@ -67,6 +67,7 @@ export type ApiOptions = {
   /** Tools made by bots. */
   botTools?: BotTools
   /** Whether the phone has opened the admin lock. Used by bot tools and knowledge. Absent on the Mac window, which is not blocked. */
+  canExecute?: (c: Context) => boolean
   unlocked?: (c: Context) => boolean
   runner: WorkflowRunner
   /** Images attached to chat messages. */
@@ -138,11 +139,11 @@ export function createApi(hosts: HostsService, opts: ApiOptions): Hono {
   mountProjectHub(app, hosts, opts)
   mountSettingsRoutes(app, hosts, opts.store, opts.suggestions, opts.phoneClient)
   if (!opts.phoneClient) mountHostPreferenceRoutes(app, hosts)
-  if (opts.channels) mountChannels(app, opts.channels, opts.unlocked)
+  if (opts.channels) mountChannels(app, opts.channels, opts.unlocked, opts.canExecute)
   if (opts.botTools) mountBotTools(app, opts.botTools, opts.unlocked)
   mountTeamsRoutes(app, opts.teams, opts.tickets, opts.unlocked)
   mountPersonal(app, opts.teams.assistant.personal, opts.unlocked)
-  mountWorkflowRoutes(app, opts.workflows, opts.runner)
+  mountWorkflowRoutes(app, opts.workflows, opts.runner, opts.canExecute)
   mountUnityStudio(app, opts.unityStudio)
   if (opts.video) mountVideoRoutes(app, opts.video)
   if (opts.scenes) mountSceneRoutes(app, opts.scenes)

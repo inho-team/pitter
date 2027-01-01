@@ -1,3 +1,4 @@
+import { unlock } from '../state/admin'
 import { WakeProbe } from '@pitter/app-core/wake-probe'
 import type { ClientMessage, ServerMessage } from '@pitter/protocol'
 import { RequestFailed, type Failure } from './api'
@@ -106,7 +107,11 @@ export class ServerLink {
   send(m: ClientMessage): boolean {
     // The server may still send host changes while suspended. Preserve live subscriptions.
     if (!this.open || !this.socket) return false
-    this.socket.send(JSON.stringify(m))
+    this.socket.send(
+      JSON.stringify(
+        m.type === 'terminal.input' || m.type === 'agent.approve' ? { ...m, unlockToken: unlock.token() } : m,
+      ),
+    )
     return true
   }
 

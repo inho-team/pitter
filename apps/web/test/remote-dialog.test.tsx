@@ -13,6 +13,8 @@ const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
 
 test('remote dialog shows qr and revokes device', async () => {
   const fake = fakeClient()
+  const restrict = vi.fn(async () => {})
+  fake.client.remote.restrict = restrict
   fake.remote.status = {
     enabled: true,
     url: 'https://mac.ts.net:47843',
@@ -28,6 +30,11 @@ test('remote dialog shows qr and revokes device', async () => {
   await flush()
   expect(screen.getByText('https://mac.ts.net:47843')).toBeTruthy()
   expect(screen.getByText('iPhone')).toBeTruthy()
+  const toggle = screen.getByRole('checkbox', { name: 'Require admin unlock to run on iPhone' })
+  fireEvent.click(toggle)
+  await flush()
+  expect(restrict).toHaveBeenCalledWith('d1', true)
+  expect((toggle as HTMLInputElement).checked).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Add phone' }))
   await flush()
   await flush()

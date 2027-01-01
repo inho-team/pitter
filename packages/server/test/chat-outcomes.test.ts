@@ -6,7 +6,7 @@ import type { ApprovalPreview, ChannelSnapshot, TeamsSnapshot } from '@pitter/pr
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { openStore } from '../src/storage/store.js'
 import type { EngineChild } from '../src/video/video.js'
-import { start, pair } from './external-fixture.js'
+import { start, pair, setPhoneRestriction } from './external-fixture.js'
 import { FakeChild, outputs } from './fake-video.js'
 import { screen } from './helpers.js'
 import { phoneFetch } from './socket-ticket.js'
@@ -38,6 +38,7 @@ async function setup() {
   )
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
+  await setPhoneRestriction(t, false)
   const phone = (path: string, body?: object) =>
     phoneFetch(ext + '/api/v1/approvals/' + path, {
       headers: { cookie, 'content-type': 'application/json' },
