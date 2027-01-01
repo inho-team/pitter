@@ -140,7 +140,9 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   return null
 }
 
-/** Notifications in settings. If the server does not have this feature, nothing is shown. */
+type PushNote = { key: TextKey; bad: boolean; settings?: boolean }
+
+/** Notification settings for this phone. */
 export function PushCard() {
   const { phase } = useConnection()
   const api = usePushApi()
@@ -148,7 +150,7 @@ export function PushCard() {
   const [preferences, setPreferences] = useState<{ level: NotificationLevel; failed: boolean }>()
   const [status, setStatus] = useState<AppPushStatus>()
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ key: TextKey; bad: boolean; settings?: boolean }>()
+  const [note, setNote] = useState<PushNote>()
   const turn = useRef(0)
   const [failedAttempt, setFailedAttempt] = useState<number>()
   const [attempt, retry] = useState(0)
@@ -266,24 +268,39 @@ export function PushCard() {
           />
         </>
       )}
-      {(on || !ready || note) && (
-        <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
-          {!ready && (
-            <Text kind="support" color="need">
-              {t(platform === 'ios' ? 'push.noKeyIos' : 'push.noKeyAndroid')}
-            </Text>
-          )}
-          {note && (
-            <Text kind="support" color={note.bad ? 'need' : 'muted'} accessibilityRole="alert">
-              {t(note.key)}
-            </Text>
-          )}
-          {note?.settings && <Button label={t('push.settings')} onPress={() => void Linking.openSettings()} />}
-          {on && ready && (
-            <Button label={t('push.test')} busy={busy} onPress={() => void run(testing, 'push.testFailed')} />
-          )}
-        </View>
-      )}
+      <PushFeedback on={on} ready={ready} note={note} busy={busy} test={() => void run(testing, 'push.testFailed')} />
     </Card>
+  )
+}
+
+function PushFeedback({
+  on,
+  ready,
+  note,
+  busy,
+  test,
+}: {
+  on: boolean
+  ready: boolean
+  note: PushNote | undefined
+  busy: boolean
+  test(): void
+}) {
+  if (!on && ready && !note) return null
+  return (
+    <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
+      {!ready && (
+        <Text kind="support" color="need">
+          {t(platform === 'ios' ? 'push.noKeyIos' : 'push.noKeyAndroid')}
+        </Text>
+      )}
+      {note && (
+        <Text kind="support" color={note.bad ? 'need' : 'muted'} accessibilityRole="alert">
+          {t(note.key)}
+        </Text>
+      )}
+      {note?.settings && <Button label={t('push.settings')} onPress={() => void Linking.openSettings()} />}
+      {on && ready && <Button label={t('push.test')} busy={busy} onPress={test} />}
+    </View>
   )
 }
