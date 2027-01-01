@@ -4,6 +4,29 @@
 
 The Pitter server runs `vengine` to render an MP4, SRT subtitles, and audio tracks. Supply a scene file (`episode.json`) and one narration WAV per sentence. See [source and license notices](NOTICE.md).
 
+## Align edits to beats
+
+Run `vengine audio beats episode.json --out beats.json` to analyze the WAV in
+`audio.bgm.file`. The audio must match the configured playback span within
+10 ms. Use `--wav path.wav` to analyze a standalone track instead. The detector
+uses 5 ms energy rises, a steady 60–180 BPM pulse and groups of four beats.
+It reuses a matching SHA-256 result in the output file. Silence, weak timing,
+or a duration mismatch produces a warning and JSON `null`. Use WAVs between
+2 seconds and 4 hours long. No audio leaves the machine.
+
+Set `"beat_grid": {"bpm": 120, "offset": 0.1}` in the episode to use a grid.
+Offset is the first beat in episode seconds. For an analyzed track add
+`offset_ms / 1000` to the track start. Analysis alone does not change rendering.
+Beat numbers start at one. With this grid `"b12"` means 5.6 seconds and
+`"b12+0.25"` means 5.85 seconds. The beat and adjusted time must both fit
+the episode.
+
+Use `{"at": 0.68, "snap": "beat"}` on a cut, overlay or camera key to move
+only that start to the nearest beat. For any individual time field use
+`"until": {"time": 1.14, "snap": "beat"}`. Other times stay unchanged.
+`vengine check episode.json --deep --json` lists the signed distance from the
+nearest beat in `beat_offsets` and flags differences over 40 ms.
+
 ## Build and test
 
 On macOS you need Rust and Homebrew FFmpeg (`brew install ffmpeg`). If FFmpeg is somewhere else, set `FFMPEG_DIR`.
@@ -56,6 +79,31 @@ Supply publishable `author` and `source` fields alongside `rights` on each bed
 and cue. Rendering writes distinct credit lines to `<movie>.audio-credits.txt`
 beside the movie, using the asset filename without its directory. The sidecar
 uses the episode metadata. It does not infer licenses from the recordings.
+
+## Word edits
+
+Run `vengine narration transcript <recording.wav> <media-id> <request.json>`. It prints JSON. Only the index action writes a file, `transcripts/<media-id>.json` beside the recording. Use a unique media ID made of ASCII letters, digits, underscores and hyphens. The WAV and episode stay unchanged.
+
+Start with timed words in seconds. For example, for a recording at least one second long, use
+
+```json
+{
+  "action": "index",
+  "modelKey": "local",
+  "requestedLanguage": "en",
+  "words": [
+    {"text": "We", "start": 0.05, "end": 0.2},
+    {"text": "left.", "start": 0.3, "end": 0.7}
+  ]
+}
+```
+
+Pass the returned `transcriptId` as `expectedId` on every subsequent request. This is the first 12 lowercase hex digits of SHA-256 over the compact serialized model key, requested language and words. Reindex after a recording changes. Size and modification time are checked separately.
+
+- `{"action":"outline","expectedId":"…","fromSec":0}` returns sentences with playback times in microseconds, a clip index, and half-open source word indices. Follow `nextFromSec` until null, keeping the same clips. A page fits in 40,000 UTF-8 bytes.
+- `{"action":"retakes","expectedId":"…"}` suggests earlier occurrences of consecutive repeated phrases. Review suggestions before cutting.
+- `{"action":"cut","expectedId":"…","clip":0,"ranges":[[0,1]]}` proposes one edit. Ranges are zero-based and exclude the end word. Edges move to quiet gaps in the WAV when available. Fragments shorter than 50 ms are dropped.
+- Supply `clips` to outline or cut to use an edited timeline. Each entry has `startUs` and `endUs` in the source recording. The default is one clip covering the recording. For undo, send `action` set to `undo`, the same `expectedId`, the current `clips` and the whole cut response as `edit`. Only an unchanged result can be undone.
 
 ## Examples
 

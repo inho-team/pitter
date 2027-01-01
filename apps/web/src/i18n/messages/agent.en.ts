@@ -1,4 +1,6 @@
+import { pulse } from './pulse.en.js'
 export const agent = {
+  ...pulse,
   'compareModels.title': 'Compare models',
   'compareModels.hint':
     'Choose 2 or 3 models that support approval prompts. Only the current text is sent. Remove attachments and replies first.',
