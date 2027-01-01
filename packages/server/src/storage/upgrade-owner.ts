@@ -1,7 +1,7 @@
 import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 import { lstat, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { connect } from 'node:net'
+import { get } from 'node:http'
 import { z } from 'zod'
 import type { Store } from './store.js'
 import { ensureUpgradeSnapshot } from './upgrade-snapshot.js'
@@ -15,24 +15,59 @@ async function regular(file: string) {
   return !!s
 }
 
-// Old owners predate the profile lock. Probe the published loopback port without sending credentials.
+const MAX_ANSWER = 1_000_000
+
+/** What a Pitter that accepts the token answers: its devices, or an error in the shape of its API. */
+const OwnerAnswer = z.union([
+  z.object({ hosts: z.array(z.unknown()) }),
+  z.object({ code: z.string(), message: z.string() }),
+])
+function isOwnerAnswer(text: string) {
+  try {
+    return OwnerAnswer.safeParse(JSON.parse(text)).success
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether an older Pitter, from before the profile lock, still serves this folder. Another program or a Pitter with
+ * another folder may have taken the recorded port since, so ask with the recorded token. Every start creates a new
+ * token, so only the server that wrote the file accepts it, and for any other listener it is already worthless.
+ */
 async function priorOwner(dir: string) {
   const file = join(dir, 'cli.json')
   if (!(await regular(file))) return false
-  const { url } = z
-    .object({ url: z.string().regex(/^http:\/\/127\.0\.0\.1:\d{1,5}$/) })
+  const { url, token } = z
+    .object({ url: z.string().regex(/^http:\/\/127\.0\.0\.1:\d{1,5}$/), token: z.string().min(1) })
     .parse(JSON.parse(await readFile(file, 'utf8')))
   const port = Number(url.slice(url.lastIndexOf(':') + 1))
   if (port < 1 || port > 65535) throw new Error(busy)
   return new Promise<boolean>((resolve) => {
-    const socket = connect(port, '127.0.0.1')
-    const finish = (blocked: boolean) => {
-      socket.destroy()
-      resolve(blocked)
+    const finish = (owned: boolean) => {
+      clearTimeout(timer)
+      resolve(owned)
+      request.destroy()
     }
-    socket.once('connect', () => finish(true))
-    socket.once('error', (e: NodeJS.ErrnoException) => finish(e.code !== 'ECONNREFUSED'))
-    socket.setTimeout(1500, () => finish(true))
+    // No complete answer in time may be a busy older Pitter.
+    const timer = setTimeout(() => finish(true), 1500)
+    const request = get(
+      url + '/cli/v1/hosts',
+      { agent: false, headers: { authorization: 'Bearer ' + token } },
+      (res) => {
+        if (res.statusCode === 401) return finish(false)
+        let text = ''
+        res.setEncoding('utf8')
+        res.on('data', (chunk: string) => {
+          text += chunk
+          if (text.length > MAX_ANSWER) finish(true)
+        })
+        res.on('end', () => finish(isOwnerAnswer(text)))
+        res.on('error', () => finish(true))
+      },
+    )
+    // Refused, reset, or an answer that is not HTTP: no Pitter is serving there.
+    request.on('error', () => finish(false))
   })
 }
 
