@@ -99,3 +99,15 @@ export async function terminalDevice(url: string) {
   )
   return { id, daemon }
 }
+
+export async function unlockPhone(
+  t: Awaited<ReturnType<typeof start>>,
+  raw: (path: string, init: RequestInit) => Promise<Response>,
+  pin: string,
+) {
+  const body = JSON.stringify({ pin })
+  await t.local('/api/v1/admin-lock/pin', { method: 'PUT', body })
+  const result = await raw('/unlock/pin', { method: 'POST', headers: { 'content-type': 'application/json' }, body })
+  expect(result.status).toBe(200)
+  return ((await result.json()) as import('@pitter/protocol').Unlocked).token
+}

@@ -1,3 +1,4 @@
+import { phoneFrame, type CheckFrame } from '../shared/phone-frame.js'
 import { DeviceInput, type DeviceCopied } from '@pitter/protocol'
 import type { WebSocket } from 'ws'
 import { clientMessage, DeviceSessionNotFound } from './device-errors.js'
@@ -19,6 +20,7 @@ export function deviceSocket(
   /** For a registered phone, does not send text copied on the device. */
   phone: boolean,
   h264: boolean,
+  check?: CheckFrame,
 ): void {
   const open = () => ws.readyState === ws.OPEN && !isRevoked()
   const viewer: DeviceViewer = {
@@ -55,7 +57,9 @@ export function deviceSocket(
     if (binary) return complain('bad_input')
     let m: DeviceInput
     try {
-      const r = DeviceInput.safeParse(JSON.parse(String(raw)))
+      const { data, token } = phoneFrame(raw)
+      const r = DeviceInput.safeParse(data)
+      if (r.success && r.data.type !== 'video' && check && !check(token)) return complain('input_failed')
       if (!r.success) return complain('bad_input')
       m = r.data
     } catch {

@@ -3,7 +3,7 @@ import { filesUrl, FIND_MS, type FilePlace } from './file-source'
 import { prepareProofKey, proof } from './proof'
 import {
   API_VERSION,
-  manualWorkflow,
+  phoneMutation,
   type BrowserAct,
   daemonFailureIn,
   FileFailure,
@@ -131,6 +131,7 @@ export async function call(
         ...proof(origin, path, method, proofKey),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(token && phoneMutation(path, method) ? executionHeaders().headers : {}),
         ...init.headers,
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
@@ -554,7 +555,6 @@ export async function channelAct(doFetch: Fetch, c: Credentials, action: Channel
   const got = await call(doFetch, c, '/api/v1/channels', {
     method: 'POST',
     body: action,
-    ...(manualWorkflow(action) ? executionHeaders() : {}),
   })
   if (!isSnapshot(got)) throw new RequestFailed('refused')
   return got

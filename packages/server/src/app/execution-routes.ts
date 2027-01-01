@@ -111,7 +111,7 @@ export function executionRoutes({ store, hosts, terminals, peers }: ServerServic
         const input = command.parse(await c.req.json())
         const { id, token, address } = await grants.caller(z.uuid().parse(c.req.param('id')))
         const locked = canExecute && !canExecute(c)
-        if (locked && input.op === 'terminal.input') throw Error()
+        if (locked && ['terminal.input', 'chat.start', 'chat.send', 'terminal.open'].includes(input.op)) throw Error()
         const result = await post(
           address,
           '/peer/run',
