@@ -147,6 +147,36 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
                   openTerminals={openTerminals}
                   notify={store.notify}
                   onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
+                  tasks={(hostId, worktreeId) => {
+                    const at = { hostId, worktreeId }
+                    const sessions = (model.workAgents[hostId] ?? []).filter(
+                      (s) => s.hostId === hostId && s.worktreeId === worktreeId,
+                    )
+                    const terminals =
+                      trees[hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === worktreeId)?.terminals ?? []
+                    return [
+                      ...sessions
+                        .filter((s) => !s.hidden && !s.done)
+                        .map((s) => ({
+                          kind: 'chat' as const,
+                          id: s.sessionId,
+                          title: s.title,
+                          open: () => model.roomProps.openSession({ ...at, sessionId: s.sessionId }),
+                        })),
+                      ...terminals
+                        .filter((t) => !t.ended && !sessions.some((s) => s.terminalId === t.id))
+                        .map((t) => ({
+                          kind: 'terminal' as const,
+                          id: t.id,
+                          title: t.paneTitle || t.title,
+                          open: model.opening(() => {
+                            model.setOverview(false)
+                            model.selectTarget(at)
+                            store.attachTerminal(hostId, t.id, t.title, worktreeId)
+                          }),
+                        })),
+                    ]
+                  }}
                   nameOf={(hostId, worktreeId) => {
                     const owner = trees[hostId]?.find((r) => r.worktrees.some((w) => w.id === worktreeId))
                     const at = owner?.worktrees.find((w) => w.id === worktreeId)

@@ -652,7 +652,7 @@ pub(crate) fn spec_errors(spec: &Spec) -> Vec<String> {
         }
     }
     if let Some(u) = until {
-        if at.line.is_none() && u.line.is_none() && u.offset <= at.offset {
+        if at.is_absolute() && u.is_absolute() && u.offset <= at.offset {
             out.push(format!("until ({u}) must be later than at ({at})"));
         }
     }
@@ -705,7 +705,7 @@ fn key_errors(s: &ImageSpec) -> Vec<String> {
         let mut last: Option<f32> = None;
         let mut b = (s.x, s.y, s.w, s.h);
         for (i, k) in s.keys.iter().enumerate().filter(|(_, k)| k.applies(tall)) {
-            if k.at.line.is_none() {
+            if k.at.is_absolute() {
                 if last.is_some_and(|p| k.at.offset < p) {
                     out.push(format!(
                         "keys[{i}]: at {} is earlier than the previous key (list keys in time order)",

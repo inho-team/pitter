@@ -1,5 +1,21 @@
 import { expect, test, type Page } from '@playwright/test'
 
+test('resources return to the running link check after visiting the build terminal', async ({ page }) => {
+  await page.goto('/?demo=1&scenario=resources&viewport=desktop&lang=ko&theme=dark&skin=pitter')
+  const app = page.getByTestId('demo-frame').contentFrame()
+  const resources = app.getByRole('contentinfo').getByRole('button', { name: '리소스' })
+  const menu = app.getByRole('dialog', { name: '리소스' })
+  await resources.click()
+  await expect(menu).toContainText('15.6GB')
+  await menu.getByRole('button', { name: /^터미널 열기/ }).click()
+  await expect(menu).toBeHidden()
+  await expect(app.locator('.xterm').first()).toBeVisible()
+  await resources.click()
+  await menu.getByRole('button', { name: /^대화 열기/ }).click()
+  await expect(menu).toBeHidden()
+  await expect(app.getByText(/check:links/).first()).toBeVisible()
+})
+
 const shot = async (page: Page, name: string) => {
   if (process.env.PITTER_E2E_SHOTS) await page.screenshot({ path: `${process.env.PITTER_E2E_SHOTS}/${name}.png` })
 }

@@ -54,6 +54,8 @@ export const connections = {
   'machine.terminals': '이 창에 열린 터미널 {count}개',
   'machine.memory': '메모리 {used} / {total} · {percent}%',
   'machine.processes': 'Pitter와 에이전트 {memory} · CPU {cpu}%',
+  'machine.openChat': '대화 열기 · {title}',
+  'machine.openTerminal': '터미널 열기 · {title}',
   'machine.use': '{memory} · CPU {cpu}%',
   'machine.failed': '읽지 못했어요: {message}',
   'machine.loading': '읽는 중…',
