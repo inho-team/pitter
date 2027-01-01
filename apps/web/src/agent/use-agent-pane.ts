@@ -273,13 +273,14 @@ function useControls(data: ReturnType<typeof useSession>) {
     () =>
       sessionId
         ? {
+            chat: JSON.stringify([tabId, hostId, sessionId]),
             read: (file, lang, signal) => store.client.visual(hostId, sessionId, file, lang, signal),
             viewImage: (gallery) => composer.current?.view(gallery),
             image: (item, index, signal) => store.client.chatImage(hostId, sessionId, item, index, signal),
             scroller,
           }
         : undefined,
-    [store, hostId, sessionId, composer, scroller],
+    [store, tabId, hostId, sessionId, composer, scroller],
   )
   const review = useTurnReview(
     store,

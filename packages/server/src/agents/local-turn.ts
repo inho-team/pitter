@@ -11,6 +11,9 @@ export type TurnCheckpoint = <T>(
   dispatch: (prompt: string) => Promise<T>,
 ) => Promise<T>
 
+/** How long growing text may wait so that later pieces join it in one update. */
+export const textWindow = 80
+
 type Approval = { item: AgentItem; resolve: (id: string) => void; reject: (error: Error) => void }
 
 function replyPreview(text: string) {
@@ -34,6 +37,8 @@ export class ActiveTurn {
     return { id: request.id, elapsed, force: elapsed >= 10_000 }
   }
   interrupt(publish: () => void) {
+    // Nothing can be published after the abort, so keep the text received so far.
+    this.tryFlush()
     this.stopRequest = { id: randomUUID(), at: Date.now(), timer: setTimeout(publish, 10_000).unref() }
     this.controller.abort()
     this.rejectPending()
@@ -46,6 +51,8 @@ export class ActiveTurn {
   }
   cleanup() {
     clearTimeout(this.stopRequest?.timer)
+    this.tryFlush()
+    clearTimeout(this.window)
     this.release()
   }
   readonly items = new Map<string, AgentItem>()
@@ -57,6 +64,7 @@ export class ActiveTurn {
   question(s: Session, key: string, questions: AgentQuestion[]) {
     const id = s.userId + ':question:' + key
     if (!key || !questions.length || questions.length > 4 || this.items.has(id)) throw new Error(changed)
+    s = this.flush()
     const pending = Promise.withResolvers<AgentAnswer[]>()
     this.questions.set(id, pending)
     this.update({ ...s, summary: { ...s.summary, status: 'attention' } }, [
@@ -89,7 +97,46 @@ export class ActiveTurn {
   constructor(
     private readonly release: () => void,
     private readonly update: (s: Session, items: AgentItem[]) => void,
+    private readonly current: () => Session,
   ) {}
+
+  private held?: AgentItem
+  private window?: NodeJS.Timeout
+
+  /** Publishes the waiting text and returns the session as it is afterwards. */
+  flush() {
+    if (this.held) {
+      this.publish(this.current(), this.held)
+      this.held = undefined
+    }
+    return this.current()
+  }
+
+  // A failed save keeps the text waiting. The next window, item or end of the turn tries again.
+  private tryFlush() {
+    try {
+      this.flush()
+    } catch {
+      this.openWindow()
+    }
+  }
+
+  private openWindow() {
+    clearTimeout(this.window)
+    this.window = setTimeout(() => {
+      this.window = undefined
+      this.tryFlush()
+    }, textWindow).unref()
+  }
+
+  private publish(s: Session, item: AgentItem) {
+    const text = item.kind === 'assistant' || item.kind === 'reasoning'
+    const summary =
+      item.kind === 'assistant' && item.text ? { ...s.summary, lastMessage: replyPreview(item.text) } : s.summary
+    const sequence = this.items.get(item.id)?.sequence
+    this.update({ ...s, summary }, [{ ...item, sequence, turnId: s.turnId }])
+    if (text) this.openWindow()
+  }
 
   connected(s: Session, providerId: string, sessions: ReadonlyMap<string, Session>) {
     if (!providerId.trim() || (s.providerId && s.providerId !== providerId)) throw new Error(changed)
@@ -116,12 +163,15 @@ export class ActiveTurn {
     if (item.kind === 'user' || item.kind === 'turn' || item.kind === 'approval' || item.approval || item.ask)
       throw new Error(changed)
     const id = s.userId + ':' + item.id
-    const old = this.items.get(id)
+    const waiting = this.held?.id === id
+    const old = waiting ? this.held : this.items.get(id)
     if (old && old.revision >= item.revision) return
     if (old && old.kind !== item.kind) throw new Error(changed)
-    const summary =
-      item.kind === 'assistant' && item.text ? { ...s.summary, lastMessage: replyPreview(item.text) } : s.summary
-    this.update({ ...s, summary }, [{ ...item, id, sequence: old?.sequence, turnId: s.turnId }])
+    // Each revision holds the whole text, so the newest one replaces the one that waits.
+    if (!waiting) s = this.flush()
+    const next = { ...item, id }
+    if (old && this.window && (item.kind === 'assistant' || item.kind === 'reasoning')) this.held = next
+    else this.publish(s, next)
   }
 
   ask(s: Session, input: AgentItem) {
@@ -130,6 +180,7 @@ export class ActiveTurn {
     const options = input.approval.options.filter((o) => o.intent === 'allow_once' || o.intent === 'reject_once')
     if (!options.some((o) => o.intent === 'reject_once') || new Set(options.map((o) => o.id)).size !== options.length)
       throw new Error(changed)
+    s = this.flush()
     const item = { ...input, approval: { ...input.approval, options }, id, sequence: undefined, turnId: s.turnId }
     return new Promise<string>((resolve, reject) => {
       this.approvals.set(id, { item, resolve, reject })

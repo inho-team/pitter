@@ -1,5 +1,6 @@
 import { type BrowserFound, type PageKey } from '@pitter/protocol'
-import { shell, type WebContents } from 'electron'
+import type { WebContents } from 'electron'
+import { openExternalLink } from '../open-external.js'
 import { FIT_WORLD, fitWidthScript } from '../browser-fit.js'
 import { pageAgent } from '../browser-identity.js'
 import { applyEmulation, fitView, viewOf } from '../browser-emulate.js'
@@ -22,9 +23,7 @@ export function createInput(state: HostState, host: () => HostRuntime) {
     return m.deltaY < 0 ? 'in' : 'out'
   }
 
-  const openExternal = (url: string) => {
-    if (/^https?:/i.test(url)) void shell.openExternal(url).catch(() => {})
-  }
+  const openExternal = (url: string) => void openExternalLink(url)
 
   const onKey = (p: Page, key: PageKey) => {
     const wc = p.view.webContents

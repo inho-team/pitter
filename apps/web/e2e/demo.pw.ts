@@ -512,3 +512,11 @@ test.describe('touch queue', () => {
     })
   }
 })
+
+test('keyboard approval returns focus to the tour composer', async ({ page }) => {
+  await page.goto(base.href + '?demo=1&lang=ko')
+  const app = frame(page)
+  await app.getByRole('button', { name: '초안 승인', exact: true }).press('Enter')
+  await expect(page.locator('.demo-tour').getByRole('status')).toContainText('초안을 저장했어요')
+  await expect(app.locator('[data-composer] textarea:visible')).toBeFocused()
+})

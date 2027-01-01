@@ -18,6 +18,8 @@ export type DoorOptions = {
   store: Store
   tailscale: Tailscale
   funnel: Funnel
+  /** The port of earlier versions. Only an entry they left behind is removed from it. */
+  oldFunnel: Funnel
   /** Local port. Default 47804; 0 for a free port. */
   port: number
   retryMs: number
@@ -91,6 +93,7 @@ export class AssistantDoor {
       throw new DoorProblem('Tailscale is not on this computer. Install it, sign in, then try again.')
     if (!ts.ok || ts.stopped)
       throw new DoorProblem('Tailscale is off or signed out on this computer. Turn it on and sign in.')
+    await this.unpublish(this.o.oldFunnel)
     let entry = await this.ownEntry()
     this.listener ??= await this.listen()
     const target = funnelTarget(this.listener.port)
@@ -117,7 +120,7 @@ export class AssistantDoor {
     const entry = await this.o.funnel.entry()
     if (entry && (entry === 'other' || entry.target !== this.o.store.getSetting(PUBLISHED, '')))
       throw new DoorProblem(
-        'Another program on this computer already uses Tailscale port 10000. Remove it from Tailscale, then try again.',
+        'Another program on this computer already uses Tailscale port 443, which assistants need. Move it to another port, then try again.',
       )
     return entry
   }
@@ -127,12 +130,17 @@ export class AssistantDoor {
     const { listener } = this
     this.listener = undefined
     await listener?.close()
-    const { store, funnel } = this.o
-    const target = store.getSetting(PUBLISHED, '')
+    await this.unpublish(this.o.oldFunnel)
+    await this.unpublish(this.o.funnel)
+    if (this.o.store.getSetting(PUBLISHED, '')) this.o.store.setSetting(PUBLISHED, '')
+  }
+
+  /** Removes the entry Pitter made on this port. Anyone else's stays. */
+  private async unpublish(funnel: Funnel): Promise<void> {
+    const target = this.o.store.getSetting(PUBLISHED, '')
     if (!target) return
     const entry = await funnel.entry()
     if (entry && entry !== 'other' && entry.target === target) await funnel.close()
-    store.setSetting(PUBLISHED, '')
   }
 
   private async listen() {
