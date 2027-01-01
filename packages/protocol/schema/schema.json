@@ -3720,7 +3720,8 @@
       "hostId": { "type": "string" },
       "createdAt": { "type": "number" },
       "lastUsedAt": { "type": ["number", "null"] },
-      "everywhere": { "type": "boolean" }
+      "everywhere": { "type": "boolean" },
+      "otherChats": { "type": "boolean" }
     },
     "required": ["hostId", "createdAt", "lastUsedAt", "everywhere"]
   },
