@@ -79,6 +79,7 @@ export const collaboration = {
   'room.placeholder': 'Message {name}',
   'room.help': 'Mention a bot or team by name. {name} replies by default. Use @all for the whole channel.',
   'room.mention': 'Mention a teammate',
+  'room.linkDetails': 'View link details',
   'room.reply': 'Reply in thread',
   'room.replyCount': 'Replies: {count}',
   'room.replies': 'View {count} replies',

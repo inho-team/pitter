@@ -3,6 +3,7 @@ import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { ContextMenu } from './ContextMenu.js'
 import { ThreadPrompts } from './ThreadPrompts.js'
 import { RoomTeam } from './RoomTeam.js'
+import { ReferenceLayout } from './RoomReference.js'
 import { messageLine } from './RoomMessage.js'
 import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
 import { DagStarter } from './RoomWorkflows.js'
@@ -72,8 +73,10 @@ export function RoomView(props: RoomViewProps) {
       {roomDetails(model)}
       {model.settingsTab && <RoomTeam model={model} initial={model.settingsTab} />}
       {r.error && <div role="alert">{t('room.offline')}</div>}
-      {roomLog(model, title)}
-      {roomComposer(model, title)}
+      <ReferenceLayout model={model}>
+        {roomLog(model, title)}
+        {roomComposer(model, title)}
+      </ReferenceLayout>
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { clipTimeline, placeClip } from './video-placement.js'
 import { reviewCues } from './video-cues.js'
-import { createReadStream, statSync } from 'node:fs'
+import { createReadStream } from 'node:fs'
+import { statSync } from '../diagnostics/sync-fs.js'
 import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import {

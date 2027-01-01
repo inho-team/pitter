@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync } from 'node:fs'
+import { existsSync, lstatSync } from '../diagnostics/sync-fs.js'
 import type { DiscardRequest, DiscardableChange, GitChange } from '@pitter/protocol'
 import { DiscardChanged } from './discard.js'
 import { Repository, failed, tooLarge, fields } from './local-git-command.js'

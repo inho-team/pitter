@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { HostHello, HostSession } from './host/client.js'
 import type { SavedSession } from './session-types.js'
 import { readIfExists } from './session-log.js'
+import { sanitizeArgv } from './foreground-reader.js'
 
 /** Information kept with the shell. Used to recover when the saved file is corrupt. */
 export type Meta = { sessionId?: string } & Partial<Pick<SavedSession, 'cwd' | 'worktreeId' | 'shell' | 'createdAt'>>
@@ -91,8 +92,33 @@ function parse(raw: Buffer): SavedSession | undefined {
   try {
     const s = JSON.parse(raw.toString('utf8')) as SavedSession | null
     const numbers = [s?.pid, s?.hostPid, s?.ptyId, s?.cols, s?.rows]
-    return s && numbers.every(Number.isInteger) && typeof s.createdAt === 'string' ? s : undefined
+    if (!s || !numbers.every(Number.isInteger) || typeof s.createdAt !== 'string') return
+    const foreground = s.foreground
+    if (foreground && validForeground(foreground)) {
+      s.foreground = {
+        pid: foreground.pid,
+        name: foreground.name,
+        argv: sanitizeArgv(foreground.argv),
+        cwd: foreground.cwd,
+      }
+    } else if (foreground !== null) delete s.foreground
+    if (typeof s.lastCwd !== 'string') delete s.lastCwd
+    if (typeof s.reportedCwd !== 'string') delete s.reportedCwd
+    if (s.agentInputGuard !== true) delete s.agentInputGuard
+    if (!Number.isSafeInteger(s.agentResetAt) || s.agentResetAt! < 0) delete s.agentResetAt
+    return s
   } catch {
     return undefined
   }
+}
+
+function validForeground(value: NonNullable<SavedSession['foreground']>): boolean {
+  return (
+    Number.isSafeInteger(value.pid) &&
+    value.pid > 0 &&
+    typeof value.name === 'string' &&
+    Array.isArray(value.argv) &&
+    value.argv.every((arg) => typeof arg === 'string') &&
+    (value.cwd === null || typeof value.cwd === 'string')
+  )
 }

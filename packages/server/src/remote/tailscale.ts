@@ -1,6 +1,6 @@
 import { windowsExecutable } from './windows-executable.js'
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import * as z from 'zod'
 
 /** The https port only for Pitter. Other serve entries (such as 443) are left alone. */

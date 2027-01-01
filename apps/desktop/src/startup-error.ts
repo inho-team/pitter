@@ -1,3 +1,4 @@
+import { koreanText } from '@pitter/protocol'
 import { QuarantinedDatabase } from '@pitter/server'
 import type { App, Dialog } from 'electron'
 
@@ -40,7 +41,8 @@ export function startupError(
         }
       }
     } else {
-      dialog.showErrorBox(title, error instanceof Error ? error.message : String(error))
+      const message = error instanceof Error ? error.message : String(error)
+      dialog.showErrorBox(title, ko ? koreanText(message) : message)
     }
   } finally {
     app.quit()

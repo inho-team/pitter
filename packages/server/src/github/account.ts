@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from '../diagnostics/sync-fs.js'
 import { GitHubDevice, GitHubLogin, GitHubProfile, type GitHubProgress } from '@pitter/protocol'
 import * as z from 'zod'
 import type { SecretBox } from '../shared/secret-box.js'
