@@ -335,12 +335,18 @@ export function roomComposer(model: RoomViewModel, title: string) {
           {t('room.recordOnly', { names: missing.map((id) => members.find((m) => m.id === id)?.name).join(', ') })}
         </small>
       )}
+      {model.tooLong && (
+        <div id={model.lengthHintId} role="alert">
+          {t('room.tooLong')}
+        </div>
+      )}
       {menu.menu}
       <textarea
         ref={input}
         aria-label={t('room.message')}
         placeholder={thread ? t('room.reply') : t('room.placeholder', { name: title })}
-        maxLength={16000}
+        aria-invalid={model.tooLong || undefined}
+        aria-describedby={model.tooLong ? model.lengthHintId : undefined}
         value={r.draft}
         readOnly={busy}
         {...menu.aria}
@@ -389,7 +395,7 @@ export function roomComposer(model: RoomViewModel, title: string) {
           {recipients.map((id) => members.find((m) => m.id === id)?.name).join(', ')} ·{' '}
           {t(thread ? 'room.thread' : 'room.newThread')}
         </small>
-        <button className="room-send" type="submit" disabled={busy || !r.draft.trim()} aria-label={t('agent.send')}>
+        <button className="room-send" type="submit" disabled={!model.canSend} aria-label={t('agent.send')}>
           <ArrowUpIcon size={18} />
         </button>
       </div>

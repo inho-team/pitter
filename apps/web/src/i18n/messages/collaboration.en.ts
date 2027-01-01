@@ -74,6 +74,7 @@ export const collaboration = {
   'room.openDown': 'Open in split below',
   'room.back': 'Back to conversation',
   'room.latest': 'Jump to the latest message',
+  'room.tooLong': 'This message is too long. Shorten it to 16,000 characters or split it into several messages.',
   'room.message': 'Message',
   'room.placeholder': 'Message {name}',
   'room.help': 'Mention a bot or team by name. {name} replies by default. Use @all for the whole channel.',
