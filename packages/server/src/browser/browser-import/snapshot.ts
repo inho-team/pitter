@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { copyFile, mkdtemp, open, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from '../../diagnostics/sync-sqlite.js'
 import { ImportError } from './error.js'
 
 const TRIES = 5

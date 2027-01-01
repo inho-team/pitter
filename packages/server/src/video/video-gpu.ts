@@ -1,5 +1,5 @@
 import { digest } from './production.js'
-import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmSync } from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 import * as z from 'zod'
 import type { VideoJob, VideoJobCreate } from '@pitter/protocol'

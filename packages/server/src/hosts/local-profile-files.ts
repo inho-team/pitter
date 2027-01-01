@@ -1,4 +1,5 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs'
+import { constants } from 'node:fs'
+import { closeSync, fstatSync, lstatSync, openSync, readSync, realpathSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import * as z from 'zod'
 

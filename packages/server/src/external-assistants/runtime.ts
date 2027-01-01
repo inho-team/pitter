@@ -1,6 +1,6 @@
-import { chmodSync } from 'node:fs'
+import { chmodSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { CliTasks } from '../tasks/cli-tasks.js'
 import type { TicketsService } from '../teams/tickets.js'

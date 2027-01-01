@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join, sep } from 'node:path'
-import { chmodSync, realpathSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { chmodSync, realpathSync } from '../diagnostics/sync-fs.js'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 import type { CheckpointEntry, CheckpointResult, CheckpointRequest } from '@pitter/protocol'
 import { Blocked, capture, verify, digest, preview, restore, type Snapshot, type Contents } from './checkpoint-files.js'
 

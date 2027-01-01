@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import type { ConflictFix, GitAction, GitActionResult } from '@pitter/protocol'
 import { Repository, pushAfterCommitFailed, failed, commitId, lines } from './local-git-command.js'
 import { paused, status, validRef } from './local-git-status.js'
