@@ -5,7 +5,7 @@ import { View } from 'react-native'
 import { useConnection } from '../src/connection/provider'
 import { ago, t, serverText } from '../src/i18n'
 import { Icon } from '../src/ui/icons'
-import { Card, Note, Row, Screen, StatusLabel, Waiting } from '../src/ui/parts'
+import { Card, Note, Row, Screen, SectionTitle, StatusLabel, Waiting } from '../src/ui/parts'
 import { Text, useColors, useLargeText } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
 import { canWatchScreen } from '../src/state/screen'
@@ -75,20 +75,47 @@ function Computer({ host }: { host: HostSummary }) {
   )
 }
 
+/** Computers this phone is registered with but is not using now. The app moves to one when the current one is lost. */
+function OtherComputers({ addresses }: { addresses: string[] }) {
+  const colors = useColors()
+  return (
+    <View>
+      <SectionTitle>{t('computers.others')}</SectionTitle>
+      <Text kind="support" color="muted" style={{ marginBottom: SIZES['space.2'] }}>
+        {t('computers.othersHelp')}
+      </Text>
+      <Card>
+        {addresses.map((address, i) => (
+          <Row key={address} first={i === 0} label={address}>
+            <Icon name="computer" color={colors.muted} />
+            <Text color="strong" selectable style={{ flex: 1 }}>
+              {address}
+            </Text>
+          </Row>
+        ))}
+      </Card>
+    </View>
+  )
+}
+
 export default function Computers() {
-  const { lists } = useConnection()
+  const { lists, session, alternates } = useConnection()
+  const current = session.kind === 'paired' ? session.credentials.origin : undefined
+  const others = [...new Set(alternates)].filter((o) => o !== current).map((o) => o.replace(/^https:\/\//, ''))
   return (
     <Screen back title={t('tab.computers')} linked={!!lists.hosts}>
       {!lists.hosts ? (
         <Waiting />
       ) : (
         <View style={{ gap: SIZES['space.3'] }}>
+          {others.length > 0 && <SectionTitle>{t('computers.current')}</SectionTitle>}
           {lists.hosts.length === 0 && <Note>{t('hosts.empty')}</Note>}
           {lists.hosts.map((h) => (
             <Computer key={h.id} host={h} />
           ))}
         </View>
       )}
+      {others.length > 0 && <OtherComputers addresses={others} />}
     </Screen>
   )
 }

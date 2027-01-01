@@ -5,6 +5,7 @@ import type { HostSummary, PitterSettings } from '@pitter/protocol'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useI18n, type Lang } from '../i18n/index.js'
 import { PreferencePanel } from '../settings/PreferencePanel.js'
+import { RemoteProjects } from '../settings/ProjectDefaultsPanel.js'
 import { isComputerPage, SettingsIndex, titles, type PhonePage } from './SettingsIndex.js'
 import './mobile-settings.css'
 import { MenuEditor, StartAgentEditor } from '../settings/MenuEditor.js'
@@ -49,6 +50,12 @@ const screenStyle = {
   display: 'flex',
   flexDirection: 'column',
 } as const
+function projectPanel(store: Props['store'], live: HostSummary[]) {
+  const host = live.find((h) => h.isLocal)
+  if (!store || !host) return null
+  return <RemoteProjects key={host.id} client={store.client.settings} id={host.id} />
+}
+
 export function SettingsScreen(props: Props) {
   const { hosts, lang, onLang, onBack, note, onAdmin } = props
   const { store, focusAgentMenu = false } = props
@@ -59,13 +66,16 @@ export function SettingsScreen(props: Props) {
   const title = page ? t(titles[page]) : t('settings.title')
   const keys = sendKeys()
   const live = hosts.filter((h) => h.state === 'connected')
-  // Screen status shows the devices reported by the daemon, regardless of the orca connection.
-  const screenHosts = hosts.filter((h) => h.daemon?.screen)
+  const projects = projectPanel(store, live)
   const remote = live.filter((h) => !h.isLocal).length
+  function goBack() {
+    if (page && !focusAgentMenu) setPage(undefined)
+    else onBack()
+  }
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="phone-settings" style={screenStyle}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '12px 8px 8px' }}>
-        <IconButton label={t('mobile.back')} onClick={() => (page && !focusAgentMenu ? setPage(undefined) : onBack())}>
+        <IconButton label={t('mobile.back')} onClick={goBack}>
           <BackIcon size={20} />
         </IconButton>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{title}</h1>
@@ -77,10 +87,12 @@ export function SettingsScreen(props: Props) {
             change={setQuery}
             open={setPage}
             agent={!!store}
+            projects={!!projects}
             {...(onAdmin ? { admin: onAdmin } : {})}
           />
         )}
         {page === 'ai' && <PhoneUsage live={live} />}
+        {page === 'projects' && (projects ?? <p role="status">{t('projectHub.load')}</p>)}
         {page === 'basics' && (
           <>
             <div style={card}>
@@ -142,17 +154,7 @@ export function SettingsScreen(props: Props) {
                 </span>
               </Row>
             </div>
-            {screenHosts.length > 0 && (
-              <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <span className="ui-hint">{t('mobile.screenStatus')}</span>
-                {screenHosts.map((h) => (
-                  <section key={h.id} aria-label={`${h.name} · ${t('screenSwitch.name')}`}>
-                    {screenHosts.length > 1 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{h.name}</span>}
-                    <ScreenSwitch host={h} />
-                  </section>
-                ))}
-              </div>
-            )}
+            <ScreenStatus hosts={hosts} />
           </>
         )}
         {page === 'notifications' && <PhoneNotifications {...props} />}
@@ -173,6 +175,24 @@ export function SettingsScreen(props: Props) {
           <div style={{ padding: '4px 4px 0', fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>{note}</div>
         )}
       </div>
+    </div>
+  )
+}
+
+function ScreenStatus({ hosts }: Pick<Props, 'hosts'>) {
+  const { t } = useI18n()
+  // Screen status shows the devices reported by the daemon, regardless of the orca connection.
+  const screenHosts = hosts.filter((h) => h.daemon?.screen)
+  if (!screenHosts.length) return null
+  return (
+    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <span className="ui-hint">{t('mobile.screenStatus')}</span>
+      {screenHosts.map((h) => (
+        <section key={h.id} aria-label={`${h.name} · ${t('screenSwitch.name')}`}>
+          {screenHosts.length > 1 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{h.name}</span>}
+          <ScreenSwitch host={h} />
+        </section>
+      ))}
     </div>
   )
 }

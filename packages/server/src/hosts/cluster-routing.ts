@@ -130,6 +130,26 @@ export class ClusterRouter {
     return blocked(request, this.hosts.get(host), this.reserved(pool(request), host, exclude))
   }
 
+  // A dashboard read must not expire a lease, schedule waiting work or reserve a slot.
+  aiCapacity(id: string, now: number) {
+    const host = this.hosts.get(id)
+    const observed = this.known.get(id)
+    if (!host?.report || !host.load || !observed || !Number.isFinite(now)) return
+    if (!Number.isFinite(host.until) || now < observed.at || now >= host.until) return
+    const { ai, sleeping, ramGB } = host.report
+    if (sleeping || ramGB < 3) return
+    let free = ai.limit - ai.used
+    for (const { request, status } of this.jobs.values()) {
+      if (request.kind !== 'ai' || !('host' in status) || status.host !== id) continue
+      if (status.until <= now) {
+        if (status.state === 'running') return
+        continue
+      }
+      free--
+    }
+    return Math.max(0, free)
+  }
+
   observations(now: number) {
     this.expire(now)
     return Array.from(this.known, ([id, last]) => {

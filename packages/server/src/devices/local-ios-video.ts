@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { pushH264 } from './device-frames.js'
 import type { Session } from './device-session.js'
 

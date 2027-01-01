@@ -1,6 +1,7 @@
 import { Input } from '../src/ui/controls'
 import { useColors } from '../src/ui/theme'
 import { GitHubControls } from '../src/ui/github-context'
+import { ProjectSettingsCard } from '../src/ui/project-settings'
 import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
 import { haptics } from '../src/ui/haptics'
 import { HapticsCard } from '../src/ui/haptics-card'
@@ -89,6 +90,7 @@ export default function Settings() {
           {renderAccount?.()}
           <BugReport area="settings" log={log} button={ReportButton} appearance={{ input: Input, colors }} />
         </View>
+        <ProjectSettingsCard />
         <HomeWorktreesCard />
         <SkinCard />
         <HapticsCard />

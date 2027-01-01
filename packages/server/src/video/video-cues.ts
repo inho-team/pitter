@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lstatSync, readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from '../diagnostics/sync-fs.js'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { VideoJob, VideoCue } from '@pitter/protocol'
 import { digest } from './production.js'

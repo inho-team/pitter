@@ -1,0 +1,126 @@
+# Random input, a bad network and performance budgets. Too slow for pull requests, which qa.yml covers.
+name: QA stress
+
+on:
+  schedule:
+    # Away from the runs of ci.yml and nightly.yml.
+    - cron: '17 16 * * 0'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed of an earlier run to repeat. Leave it empty for a new one.
+        required: false
+      seconds:
+        description: Seconds for each of the four random runs
+        required: false
+        default: '300'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-stress-${{ github.ref }}
+
+env:
+  PITTER_STRESS_SEED: ${{ inputs.seed }}
+  PITTER_STRESS_SECONDS: ${{ inputs.seconds || '300' }}
+
+jobs:
+  monkey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm --filter @pitter/web... install --frozen-lockfile
+      - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @pitter/web build:demo
+
+      - name: Prove the checks, then act at random
+        run: >-
+          pnpm --filter @pitter/web exec playwright test --config e2e/stress/stress.config.ts
+          --project self-proof --project monkey
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-stress-monkey
+          path: |
+            apps/web/test-results/stress-bundle/
+            apps/web/test-results/stress/
+          retention-days: 30
+
+  network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      # These tests start the server, which is not a dependency of the web package.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm --filter @pitter/web build:demo
+      - run: pnpm --filter @pitter/web build
+
+      - name: Break the network
+        run: >-
+          pnpm --filter @pitter/web exec playwright test --config e2e/stress/stress.config.ts
+          --project network
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-stress-network
+          path: |
+            apps/web/test-results/stress-bundle/
+            apps/web/test-results/stress/
+          retention-days: 30
+
+  # Has a runner to itself, because other work would change the numbers.
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm --filter @pitter/web... install --frozen-lockfile
+      - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @pitter/web build:demo
+      - run: pnpm --filter @pitter/web build
+
+      - name: Measure against the budgets
+        run: >-
+          pnpm --filter @pitter/web exec playwright test --config e2e/stress/stress.config.ts
+          --project perf
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-stress-perf
+          path: |
+            apps/web/test-results/stress-bundle/
+            apps/web/test-results/stress/
+          # Lighthouse keeps its reports in a dot folder.
+          include-hidden-files: true
+          retention-days: 30

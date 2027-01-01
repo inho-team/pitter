@@ -348,8 +348,20 @@ test('revoking a phone cuts it with 4401, and later input does not reach the app
     { headers: { cookie } },
   )
   await phone.live()
-  phone.send(SHIFT)
+  phone.send(CLICK)
+  await until(() => t.launcher.last.count('release') === 1)
+  await t.api('/admin-lock/pin', 'PUT', { pin: '482913' })
+  const result = await phoneFetch(ext + '/api/v1/unlock/pin', {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ pin: '482913' }),
+  })
+  const { token } = (await result.json()) as { token: string }
+  expect(token).toBeTruthy()
+  phone.ws.send(JSON.stringify({ ...SHIFT, unlockToken: token }))
   await until(() => t.launcher.last.count('key') === 1)
+  expect(t.launcher.last.got.find((m) => m.type === 'key')).toEqual(SHIFT)
+  expect(t.launcher.last.count('pointer')).toBe(0)
   const [device] = await t.api<{ id: string }[]>('/devices', 'GET')
   // A phone that does not answer the close. The timer that cuts it after 1 second is blocked too, so release comes only when the daemon connection is cut at once.
   phone.ws.pause()
@@ -361,7 +373,7 @@ test('revoking a phone cuts it with 4401, and later input does not reach the app
   onTestFinished(() => held.mockRestore())
   await t.api(`/devices/${device!.id}`, 'DELETE')
   phone.send(CLICK)
-  await until(() => t.launcher.last.count('release') === 1)
+  await until(() => t.launcher.last.count('release') === 2)
   t.launcher.last.frames(2, 3)
   phone.ws.resume()
   await until(() => phone.closed.length === 1)

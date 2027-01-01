@@ -1,9 +1,9 @@
 import { formatText, type Formatter } from './local-formatter.js'
 import { isUtf8 } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
   accessSync,
-  constants,
   fchmodSync,
   closeSync,
   linkSync,
@@ -14,7 +14,7 @@ import {
   rmSync,
   unlinkSync,
   writeFileSync,
-} from 'node:fs'
+} from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 import type { ChangeFileResult, FileContent, WriteFileResult } from '@pitter/protocol'
 import type { FormatFileRequest, SearchTextRequest, DeleteFileRequest, RenameFileRequest } from '@pitter/protocol'

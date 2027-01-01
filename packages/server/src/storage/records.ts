@@ -42,6 +42,10 @@ export type SavedTask = {
   /** The tasks before and after a retry. */
   retryOf?: string
   retriedBy?: string
+  /** The user asked for this retry after three tries failed in a row, so the count of failed tries starts again here. */
+  reopened?: boolean
+  /** How this task ended before it was handed out again, because state then becomes retried. Missing on tasks from before this field existed. */
+  outcome?: CliTaskState
   state: CliTaskState
   /** Who handed it out. sessionId is the first ID, the one shown in lists. With chat, news can be sent to a chat. */
   owner: { hostId: string | undefined; sessionId: string | null; chat: boolean }

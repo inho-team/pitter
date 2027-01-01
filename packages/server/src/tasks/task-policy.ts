@@ -1,8 +1,12 @@
 import { isOver, type TaskStore } from './task-store.js'
+import { failuresOf, FAILURES_MAX } from './task-chain.js'
 import type { ChannelAccess, ChannelRef, CliTask, CliTaskRetry, CliTaskStart } from '@pitter/protocol'
 import type { CliCaller } from '../callers/cli-caller.js'
-import { LookupError } from '../shared/errors.js'
+import { CircuitBroken, LookupError } from '../shared/errors.js'
 import type { SavedTask } from '../storage/records.js'
+
+/** Said when three tries in a row failed. The same sentence in Korean is in the protocol i18n rows. */
+const BROKEN = 'Three tries in a row failed, so Pitter stopped this task. Only the user can ask for another try.'
 
 export function checkExternalAnswer(caller: CliCaller, task: SavedTask, view: () => CliTask) {
   if (!caller.external) return
@@ -135,10 +139,17 @@ export function startFields(q: CliTaskStart) {
   ]
 }
 
-export function checkRetry(tasks: TaskStore, old: SavedTask) {
+/**
+ * Checks that the work can be handed out again and returns what to save about the chain of tries.
+ * Three tries that failed in a row stop it, unless the user asked to start the count again.
+ */
+export function checkRetry(tasks: TaskStore, old: SavedTask, reopen?: boolean) {
   const oldId = old.id
   if (tasks.get(oldId) !== old || tasks.all().some((t) => t.retryOf === oldId && t.state === 'starting'))
     throw new LookupError(400, 'The original task changed or a retry is already starting.')
+  if (reopen) return { reopened: true as const }
+  if (failuresOf(tasks, old) >= FAILURES_MAX) throw new CircuitBroken(BROKEN)
+  return {}
 }
 
 export function readmit(

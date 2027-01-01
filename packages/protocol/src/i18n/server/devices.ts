@@ -213,6 +213,7 @@ export const devices: Row[] = [
   ],
   ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
+  ['Check the project settings and try again.', '프로젝트 설정을 확인한 후 다시 시도하세요.'],
   ['Choose the project folder again.', '프로젝트 폴더를 다시 선택하세요.'],
   ['Check the project folder and branch and try again.', '프로젝트 폴더와 브랜치를 확인하고 다시 시도하세요.'],
   ['Review the local setup commands again.', '이 컴퓨터에 저장한 준비 명령을 다시 검토하세요.'],

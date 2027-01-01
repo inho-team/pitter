@@ -175,6 +175,20 @@ fn check_episode(
 
     r.checked.push("build");
     for (i, s) in ep.scenes.iter().enumerate() {
+        if s.kind == "map"
+            && s.body["fronts"].as_array().is_some_and(|a| !a.is_empty())
+            && s.body["credit"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+        {
+            r.warnings.push(
+                Issue::new(
+                    "front_credit",
+                    "Add a source credit for the map boundaries.",
+                )
+                .scene(i),
+            );
+        }
         if bad_scenes.contains(&i) {
             continue;
         }
@@ -222,6 +236,11 @@ fn check_episode(
             r.total_secs = Some(tl.total);
             r.scene_spans = Some(tl.scene_spans());
             for (index, scene) in ep.scenes.iter().enumerate() {
+                if scene.kind == "map" && !bad_scenes.contains(&index) {
+                    for msg in vengine_map::front_timing_errors(&scene.body, &tl) {
+                        r.errors.push(Issue::new("front_time", msg).scene(index));
+                    }
+                }
                 if scene.kind != "footage" || scene.body.get("cuts").is_some() {
                     continue;
                 }
