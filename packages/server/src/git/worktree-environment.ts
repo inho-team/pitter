@@ -1,4 +1,4 @@
-import { symlinkSync } from 'node:fs'
+import { symlinkSync } from '../diagnostics/sync-fs.js'
 import { isAbsolute, relative, sep } from 'node:path'
 import { readBytes, target, validPath } from '../projects/local-files-path.js'
 import { prepareCopies } from '../projects/local-project-options.js'

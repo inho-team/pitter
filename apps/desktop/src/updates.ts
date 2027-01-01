@@ -8,6 +8,7 @@ import { unlinkSync } from 'node:fs'
 import { mkdtemp, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { unattendedUpdate, unused } from './unattended-update.js'
+import { updateAtStart, type StartView } from './startup-update.js'
 import { UPDATE_NEWS } from './commands.js'
 import { download } from './update-download.js'
 import { authenticUpdate } from './update-signature.js'
@@ -480,14 +481,17 @@ export function startUpdates(
   // Unless a reference is kept, the notification disappears when memory is cleaned up. It may be clicked much later.
   const held: { note?: Notification } = {}
   const tell: UpdateDeps['tell'] = (title, body, onClick) => {
-    if (!Notification.isSupported()) return
+    // The start window already says it.
+    if (watcher || !Notification.isSupported()) return
     held.note = new Notification({ title, body })
     held.note.on('click', onClick)
     held.note.show()
   }
   let news: UpdateNews | undefined
+  let watcher: ((news: UpdateNews | undefined) => void) | undefined
   const changed: UpdateDeps['changed'] = (next) => {
     news = next
+    watcher?.(next)
     const contents = get()?.webContents
     if (contents && (!origin || URL.parse(contents.getURL())?.origin === origin())) contents.send(UPDATE_NEWS, next)
   }
@@ -508,6 +512,16 @@ export function startUpdates(
   })
   setInterval(() => void unattended(), 60_000).unref()
   return Object.assign(() => void check(true), {
+    /** Call before opening the window. Installs a new version first if the user chose that. */
+    atStart: (view: StartView, held: () => Promise<boolean>) =>
+      updateAtStart({
+        options,
+        view,
+        held,
+        check: () => check(false),
+        install: unattended,
+        watch: (tell) => (watcher = tell),
+      }),
     news: () => news,
     act: (action: DesktopUpdateAction, version: string) => check.act(action, version),
     refresh: check.refresh,

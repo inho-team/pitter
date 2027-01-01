@@ -1,5 +1,5 @@
 {
-  "todo": 205,
+  "todo": 207,
   "calls": {
     "GET /api/v1/assistant-connections": { "user": "Only the user connects assistants and opens the address they use" },
     "PATCH /api/v1/assistant-connections": {
@@ -82,6 +82,9 @@
     },
     "DELETE /api/v1/hosts/:id/computer": {
       "user": "Turning app control by agents on and off"
+    },
+    "DELETE /api/v1/hosts/:id/project-hub/:project": {
+      "user": "Removing a project requires confirmation on the screen."
     },
     "DELETE /api/v1/hosts/:id/daemon": {
       "todo": "P5",
@@ -298,6 +301,12 @@
     "GET /api/v1/hosts/:id/preferences": {
       "todo": "P5"
     },
+    "GET /api/v1/hosts/:id/project-hub": {
+      "todo": "P5"
+    },
+    "GET /api/v1/hosts/:id/project-hub/:project": {
+      "todo": "P5"
+    },
     "GET /api/v1/hosts/:id/project-preferences": {
       "todo": "P5"
     },
@@ -434,7 +443,7 @@
       "command": "ticket list"
     },
     "GET /api/v1/tickets/:id/events": {
-      "todo": "P2"
+      "command": "ticket events"
     },
     "GET /api/v1/transfers": {
       "todo": "P5"
@@ -846,6 +855,9 @@
       "todo": "P5",
       "grade": "confirm"
     },
+    "POST /api/v1/hosts/:id/project-hub": {
+      "command": "project add"
+    },
     "POST /api/v1/hosts/:id/project-preferences/action/models": {
       "todo": "P5"
     },
@@ -1099,6 +1111,9 @@
     "POST /api/v1/ws-ticket": {
       "screen": "Exchanges screen credentials for a single WebSocket upgrade"
     },
+    "PUT /api/v1/admin-lock/devices/:id/restriction": {
+      "user": "Only the person at the server computer can change a phone's execution permissions."
+    },
     "PUT /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
     },
@@ -1136,6 +1151,9 @@
     "PUT /api/v1/hosts/:id/daemon/screen": {
       "todo": "P5",
       "grade": "ask"
+    },
+    "PUT /api/v1/hosts/:id/project-hub/:project": {
+      "todo": "P5"
     },
     "PUT /api/v1/knowledge/folder": {
       "todo": "P5",

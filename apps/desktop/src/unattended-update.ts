@@ -51,18 +51,19 @@ export function unattendedUpdate({
 }) {
   const file = join(app.getPath('userData'), 'unattended-update.txt')
   let running = false
-  return async () => {
+  /** allowed: whether it may install now. Asked again right before quitting. */
+  return async (allowed = free) => {
     const update = news()
     if (running || options().automaticUpdateMode !== 'install' || update?.phase !== 'verified') return
     if (update.snoozedUntil && Date.parse(update.snoozedUntil) > Date.now()) return
     running = true
     try {
       // One attempt per version. If it does not work, the app must not keep restarting itself.
-      if (readReceipt(file) === update.version || !(await free())) return
+      if (readReceipt(file) === update.version || !(await allowed())) return
       writeReceipt(file, update.version)
       let returned = false
       const started = await install(update.version, async () => {
-        returned = !(await free().catch(() => false))
+        returned = !(await allowed().catch(() => false))
         return !returned
       })
       if (!started || returned) unlinkSync(file)

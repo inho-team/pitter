@@ -56,6 +56,8 @@ pitter terminal close term_4f9d922d5c9afdc8
 
 ## Find terminals
 
+When available, the program and last known folder follow the terminal ID. Use them to find a terminal. Always check that you have permission before sending input.
+
 ```bash
 pitter terminal list
 pitter terminal list --worktree "r1::/path/to/worktree"

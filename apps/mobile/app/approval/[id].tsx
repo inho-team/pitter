@@ -1,5 +1,6 @@
 import { formatDateTime, type ApprovalPreview } from '@pitter/protocol'
-import { Redirect, useLocalSearchParams } from 'expo-router'
+import { RequestFailed } from '../../src/connection/api'
+import { router, Redirect, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { useConnection } from '../../src/connection/provider'
@@ -62,7 +63,8 @@ function Decision({ id }: { id: string }) {
     setFailed(false)
     try {
       await approvalApi(fetch, credentials, id).decide({ decision, token: request.token, digest: request.digest })
-    } catch {
+    } catch (e) {
+      if (e instanceof RequestFailed && e.code === 'locked') router.push('/admin')
       setFailed(true)
     } finally {
       setBusy(false)

@@ -87,6 +87,56 @@ test('does not lose the bottom when content grows first and the scroll event arr
   expect(el.scrollTop).toBe(900)
 })
 
+/** Content got shorter, which pulls the position up, and then grew to `next` before the scroll event arrived. */
+async function replace(el: HTMLElement, next: number) {
+  el.querySelector('p')!.append('formatted')
+  await Promise.resolve()
+  height = 949
+  el.scrollTop = Math.min(el.scrollTop, 549)
+  height = next
+}
+
+test.each([976, 1000, 1027])(
+  'stays at the bottom when content shrinks and is %ipx again before the event',
+  async (next) => {
+    const { el, scroll } = open()
+    act(() => stick.settle())
+    await replace(el, next)
+    scroll()
+    expect(el.scrollTop).toBe(next - 400)
+  },
+)
+
+test.each([
+  ['the user scrolls up', 'wheel'],
+  ['a button outside the chat jumps to a message', 'pointerdown'],
+])('lets go when %s while content changes', async (_, input) => {
+  const { el, scrollTo } = open()
+  act(() => stick.settle())
+  el.querySelector('p')!.append('more')
+  await Promise.resolve()
+  const target = input === 'wheel' ? el : document.body
+  target.dispatchEvent(new Event(input, { bubbles: true }))
+  scrollTo(560)
+  height = 1300
+  grow()
+  expect(el.scrollTop).toBe(560)
+})
+
+test('lets go without any input when content changed long ago', async () => {
+  const { el, scrollTo } = open()
+  act(() => stick.settle())
+  el.querySelector('p')!.append('more')
+  await Promise.resolve()
+  const now = performance.now()
+  vi.spyOn(performance, 'now').mockReturnValue(now + 600)
+  scrollTo(560)
+  vi.restoreAllMocks()
+  height = 1300
+  grow()
+  expect(el.scrollTop).toBe(560)
+})
+
 test('leaves the position alone while reading above, and sticks again after returning to the bottom', () => {
   const { el, scrollTo } = open()
   scrollTo(600)

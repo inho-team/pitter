@@ -6,6 +6,36 @@ import { run } from '../src/run.js'
 import { netError, rig, ticket, TOKEN } from './helpers.js'
 
 const BASE = 'http://127.0.0.1:47800/cli/v1/tickets'
+const page = {
+  events: [
+    {
+      id: 42,
+      createdAt: 1,
+      kind: 'commented',
+      actor: { kind: 'member', name: 'A' },
+      data: { body: 'hello\n\u001b[31m' },
+    },
+  ],
+  nextAfter: 42,
+  hasMore: true,
+}
+test.each(['events', 'show'])('%s reads one exclusive page', async (command) => {
+  const r = rig({ reply: page })
+  expect(await run(['ticket', command, 'pit-12', '--after', 'e41', '--json'], r.io)).toBe(0)
+  expect(r.calls[0]?.url).toBe(BASE + '/PIT-12/events?after=41')
+  expect(JSON.parse(r.out())).toEqual(page)
+})
+test('prints a continuation and escapes control characters', async () => {
+  const r = rig({ reply: page })
+  expect(await run(['ticket', 'events', 'PIT-12'], r.io)).toBe(0)
+  expect(r.out()).toContain('--after e42')
+  expect(r.out()).not.toContain('\u001b')
+})
+test.each(['-1', 'e', '1.1', '9007199254740992'])('rejects invalid cursor %s locally', async (after) => {
+  const r = rig()
+  expect(await run(['ticket', 'show', 'PIT-12', '--after', after], r.io)).not.toBe(0)
+  expect(r.calls).toHaveLength(0)
+})
 const OFF = 'The Pitter app is not running. Open the app and try again.\n'
 const SANDBOX =
   'The sandbox blocked the connection to Pitter. Ask the user how to allow the connection before retrying.\n'
