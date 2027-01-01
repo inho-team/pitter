@@ -74,6 +74,8 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-spellchecker: true
+          # Without animations, a development build covers the tabs with a warning about them.
+          disable-animations: false
           script: node apps/mobile/scripts/qa-phone.mjs apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
