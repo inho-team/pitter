@@ -21,18 +21,25 @@ export function usePreloadMarkdown(active: boolean) {
   }, [active])
 }
 
-function LoadingReply() {
+/** Reserves roughly the height of the answer, so buttons below it do not move away when the renderer arrives. */
+function LoadingReply({ text }: { text: string }) {
   const { t } = useI18n()
   return (
-    <div className="md" aria-busy="true">
-      {t('quick.loading')}
+    <div className="md" aria-busy="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <span style={{ gridArea: '1 / 1' }}>{t('quick.loading')}</span>
+      <span
+        aria-hidden
+        style={{ gridArea: '1 / 1', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+      >
+        {text}
+      </span>
     </div>
   )
 }
 
 export function Markdown(props: ComponentProps<typeof Renderer>) {
   return (
-    <Suspense fallback={<LoadingReply />}>
+    <Suspense fallback={<LoadingReply text={props.text} />}>
       <Renderer {...props} />
     </Suspense>
   )
