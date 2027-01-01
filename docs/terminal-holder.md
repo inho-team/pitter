@@ -12,6 +12,16 @@ The holder keeps reading output while the daemon is away. It exits after 15 seco
 
 Each installed version has its own socket. The new daemon recovers sessions from earlier holders and asks them to drain. Only the current holder accepts new terminals. Draining holders exit when the last terminal ends. The daemon identifies sessions by holder PID and PTY number. It uses the original commands when attaching to an older native host.
 
+## Unexpected holder loss
+
+On Linux and macOS, each new local terminal receives a random `PITTER_SCOPE` value with a monotonic timestamp. Its children normally inherit that value. During recovery the daemon checks that the recorded holder has disappeared before looking for leftover programs owned by the same user. A disconnected socket alone is insufficient. A normal shell exit or an explicit terminal close skips this cleanup. Windows continues to use job objects.
+
+The daemon keeps a private record for each launch next to `session.json`. The holder removes that record when the shell exits, even while the daemon is disconnected. Older holders that cannot remove records do not participate.
+
+The daemon checks process start times, scope values and parent links. It excludes Pitter runtimes marked with `PITTER_RUNTIME=1` and their descendants. A detached program that retains its scope can still be found. A program that both detaches and clears its environment (for example with `setsid` and `env -i`) can escape detection. Missing records or restricted access to process information can also leave programs running.
+
+The daemon retries an empty first scan once after 50 ms. It sends SIGHUP, waits 500 ms, sends SIGTERM, waits another 500 ms, then sends SIGKILL and waits 2 seconds. It checks for survivors before each stage and stops when none remain.
+
 ## Upgrade requirements
 
 Use the full installer for the first upgrade. Updating the daemon script alone leaves the driver and native modules missing. A rollback uses the previous runtime together with the previous application. On Windows, verify detached child cleanup and test signed modules with Smart App Control enabled before release.

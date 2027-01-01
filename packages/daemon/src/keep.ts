@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import { DaemonError } from './errors.js'
 import type { SavedSession } from './session-types.js'
 import { defaultShell, posixShells, windowsShells, type Shell } from './shells.js'
-import { notify, type Entry } from './session-entry.js'
+import { lostDuringSpawn, notify, scopeForHost, type Entry } from './session-entry.js'
 import { resumeLaunch } from './resume.js'
 import { StartupDa1 } from './host/startup-da1.js'
 import type { HostClient } from './host/client.js'
@@ -65,6 +65,7 @@ type Operations = {
   active(): Promise<HostClient>
   current(): boolean
   save(): void
+  discard(): void
   update(): void
   answer(): void
   spawn(host: HostClient, shell: Shell): Promise<void>
@@ -84,6 +85,7 @@ export function recoverEntry(saved: SavedSession, entry: Entry, until: number, o
       const shell = await recoveryShell(saved)
       const boundary = entry.screenReady ? undefined : divider(await entry.screen.alternatePage())
       const host = await ops.active()
+      const scope = await scopeForHost(host)
       if (!next.alive || !ops.current()) return
       if (!next.shellPath) {
         next.shellPath = shell.file
@@ -91,6 +93,7 @@ export function recoverEntry(saved: SavedSession, entry: Entry, until: number, o
       }
       delete next.resume
       delete next.resumeAt
+      entry.scope = scope
       Object.assign(next, resumeLaunch().fields, { hostPid: host.hello.pid, ptyId: host.hello.nextPtyId++ })
       try {
         ops.save()
@@ -106,6 +109,9 @@ export function recoverEntry(saved: SavedSession, entry: Entry, until: number, o
         }
         await ops.spawn(host, shell)
       } catch (e) {
+        if (scope && lostDuringSpawn(e)) return
+        if (scope) ops.discard()
+        delete entry.scope
         next.ptyId = 0
         throw e
       }

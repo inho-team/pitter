@@ -1,7 +1,7 @@
 import type { AgentState, TerminalCommand } from '@pitter/protocol'
 import { randomUUID } from 'node:crypto'
 import { renameSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Screen } from './screen.js'
 import type { StartupDa1 } from './host/startup-da1.js'
 import { writeFile, type SessionLog, type Checkpoint, type WriteFile } from './session-log.js'
@@ -10,8 +10,11 @@ import type { TitleStatus } from './title-status.js'
 import { metaOf, type Meta } from './restore.js'
 import { sessionInfo } from './resume.js'
 import type { HostClient, HostSession } from './host/client.js'
+import { newScope, terminalEnv } from './host/sweep.js'
 import { shellEnv, type Shell } from './shells.js'
 import { DaemonError } from './errors.js'
+import { saveScope } from './session-scope.js'
+import { recover } from './recover.js'
 export type CreateSession = {
   profile?: () => { ref: NonNullable<SavedSession['managedProfile']>; env: NodeJS.ProcessEnv }
   cwd: string
@@ -34,6 +37,7 @@ export type Entry = {
   recovery?: { stop(): void }
   screenReady?: boolean
   saved: SavedSession
+  scope?: string
   /** Absent if the records cannot be opened. The terminal keeps working without records. */
   log?: SessionLog
   screen: Screen
@@ -58,6 +62,15 @@ export function byPty(entries: Iterable<Entry>, host: HostClient, ptyId: number)
   return undefined
 }
 
+export function disposeEntry(entry: Entry): void {
+  entry.viewers.clear()
+  clearTimeout(entry.retry)
+  clearTimeout(entry.statusTimer)
+  entry.recovery?.stop()
+  entry.hint.reset()
+  entry.screen.dispose()
+}
+
 const MAX_SIZE = 1000
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
@@ -75,6 +88,20 @@ export function saveSession(dir: string, saved: SavedSession, write: WriteFile =
   const path = join(dir, 'session.json')
   write(`${path}.tmp`, JSON.stringify(saved), 'w')
   renameSync(`${path}.tmp`, path)
+}
+
+export function saveLaunch(dir: string, entry: Entry, write?: WriteFile): void {
+  saveSession(dir, entry.saved, write)
+  if (entry.scope) saveScope(dir, entry.saved, entry.scope, write)
+}
+
+export function scopeForHost(host: HostClient): Promise<string | undefined> | undefined {
+  if (host.hello.scopeCleanup) return newScope()
+}
+
+/** A disconnected holder may have launched the shell before sending its reply. */
+export function lostDuringSpawn(error: unknown): boolean {
+  return error instanceof DaemonError && error.failure === 'host_lost'
 }
 
 export function checkSize(cols: number, rows: number): void {
@@ -98,6 +125,27 @@ export async function replay(
     ptyId: entry.saved.ptyId,
   })
   return { replay: Buffer.from(dataBase64, 'base64'), truncated, total }
+}
+
+export type ReplayData = { received?: Buffer; replay: Buffer; truncated: boolean; total?: number }
+
+/** Appends the missing output before the terminal resumes live streaming. */
+export function joinReplay(entry: Entry, from: ReplayData, output: (data: Buffer) => void): void {
+  if (from.total !== undefined) {
+    // The holder selected only unseen bytes and switched to streaming in the same turn.
+    const first = from.total - from.replay.length
+    if (first !== entry.log?.outputBytes) {
+      entry.saved.gap = true
+      entry.log?.skipTo(first)
+    }
+    if (from.replay.length) output(from.replay)
+    if (from.received?.length) output(from.received)
+  } else {
+    // Compare more than the 512 KiB legacy replay buffer.
+    const { gap, rest } = recover({ log: entry.log?.tail(1024 * 1024) ?? Buffer.alloc(0), ...from })
+    if (gap) entry.saved.gap = true
+    if (rest.length) output(rest)
+  }
 }
 
 export async function attachViewer(entry: Entry, sink: SessionSink) {
@@ -145,8 +193,9 @@ export function info({ saved, title, hint, agent = hint.current }: Entry): Sessi
 
 export async function spawnShell(
   host: HostClient,
-  saved: SavedSession,
+  { saved, scope }: Entry,
   shell: Shell,
+  dir: string,
   conptyDllPath?: string,
   env?: NodeJS.ProcessEnv,
 ) {
@@ -156,10 +205,11 @@ export async function spawnShell(
     file: shell.file,
     args: shell.args,
     cwd: saved.cwd,
-    env: Object.entries({ ...shellEnv(env), PITTER_RESUME_KEY: saved.resumeKey }),
+    env: Object.entries({ ...terminalEnv(shellEnv(env), scope), PITTER_RESUME_KEY: saved.resumeKey }),
     cols: saved.cols,
     rows: saved.rows,
     meta: JSON.stringify(meta(saved)),
+    ...(scope ? { scopeDir: resolve(dir) } : {}),
     ...(conptyDllPath ? { conptyDllPath } : {}),
   })
   saved.pid = pid
