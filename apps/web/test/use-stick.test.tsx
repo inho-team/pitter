@@ -1,7 +1,8 @@
-import { act, render } from '@testing-library/react'
+import { act, render, renderHook } from '@testing-library/react'
 import { useLayoutEffect, useRef } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { useStick, type Stick } from '../src/agent/use-stick.js'
+import type { Navigation } from '../src/agent/VirtualRows.js'
 
 let grow: () => void
 let stick: Stick
@@ -317,4 +318,115 @@ test('stays at the bottom even when the browser reduces the scroll first as the 
   scrollTo(556)
   grow()
   expect(el.scrollTop).toBe(600)
+})
+
+/** Rows by name with their heights, stacked from the top. Removing or adding a name changes the page like a render would. */
+function openRows(rows: Record<string, number>, virtual = false) {
+  const scroller = { current: document.body.appendChild(document.createElement('div')) }
+  const content = { current: scroller.current.appendChild(document.createElement('div')) }
+  const list = virtual ? content.current.appendChild(document.createElement('div')) : content.current
+  if (virtual) list.toggleAttribute('data-virtual-rows', true)
+  onTestFinished(() => scroller.current.remove())
+  const el = scroller.current
+  let top = 0
+  let now = rows
+  const total = () => Object.values(now).reduce((a, b) => a + b, 0)
+  Object.defineProperties(el, {
+    scrollHeight: { get: total },
+    clientHeight: { get: () => 400 },
+    scrollTop: {
+      get: () => top,
+      set: (v: number) => {
+        top = Math.max(0, Math.min(v, total() - 400))
+      },
+    },
+  })
+  el.getBoundingClientRect = () => ({ top: 100, bottom: 500 }) as DOMRect
+  list.getBoundingClientRect = () => ({ top: 100 - top, bottom: 100 - top + total() }) as DOMRect
+  const nodes = new Map<string, HTMLElement>()
+  const startOf = (name: string) => {
+    let at = 0
+    for (const [key, size] of Object.entries(now)) {
+      if (key === name) return at
+      at += size
+    }
+    throw new Error(name)
+  }
+  /** `mounted` is the part of the list that is on the page. The rest is only known by the virtual list. */
+  const draw = (next: Record<string, number>, mounted = Object.keys(next)) => {
+    now = next
+    for (const name of nodes.keys()) if (!mounted.includes(name)) nodes.delete(name)
+    list.replaceChildren(
+      ...mounted.map((name) => {
+        const node = nodes.get(name) ?? document.createElement('p')
+        nodes.set(name, node)
+        if (virtual) Object.assign(node.dataset, { index: '0', row: name })
+        node.getBoundingClientRect = () => {
+          const y = 100 + startOf(name) - top
+          return { top: y, bottom: y + now[name]! } as DOMRect
+        }
+        return node
+      }),
+    )
+  }
+  draw(rows)
+  const navigation = {
+    current: { offsetOf: (id: string) => (id in now ? startOf(id) : undefined) } as Navigation,
+  }
+  const { result } = renderHook(() => useStick(scroller, content, true, navigation))
+  const read = (at: number) => act(() => result.current.restore(at))
+  return {
+    el,
+    draw,
+    read,
+    onScroll: () => act(() => result.current.onScroll()),
+    yOf: (name: string) => startOf(name) - top,
+  }
+}
+
+test.each([false, true])('keeps the next row in place when the row being read is removed (virtual %s)', (virtual) => {
+  const { draw, read, yOf } = openRows({ a: 300, b: 100, c: 100, d: 900 }, virtual)
+  read(300)
+  expect(yOf('c')).toBe(100)
+  draw({ a: 500, c: 100, d: 900 })
+  grow()
+  expect(yOf('c')).toBe(100)
+  grow()
+  expect(yOf('c')).toBe(100)
+})
+
+test.each([false, true])('keeps the next row in place when the row being read is replaced (virtual %s)', (virtual) => {
+  const { draw, read, yOf } = openRows({ a: 300, b: 100, c: 100, d: 900 }, virtual)
+  read(300)
+  draw({ a: 200, n: 150, c: 100, d: 900 })
+  grow()
+  expect(yOf('c')).toBe(100)
+})
+
+test('brings the next row to the line being read when it was below the view', () => {
+  const { draw, read, yOf } = openRows({ a: 300, b: 600, c: 900 })
+  read(300)
+  draw({ a: 500, c: 900 })
+  grow()
+  expect(yOf('c')).toBe(0)
+})
+
+test('does not pull the chat back when the row being read only left the virtual list', () => {
+  const rows = { a: 300, b: 100, c: 100, d: 900, e: 900 }
+  const { el, draw, read, onScroll } = openRows(rows, true)
+  read(300)
+  el.scrollTop = 450
+  draw(rows, ['c', 'd', 'e'])
+  onScroll()
+  expect(el.scrollTop).toBe(450)
+  grow()
+  expect(el.scrollTop).toBe(450)
+})
+
+test('stays where it is when no later row is left', () => {
+  const { el, draw, read } = openRows({ a: 300, b: 900 })
+  read(300)
+  draw({ a: 1200 })
+  grow()
+  expect(el.scrollTop).toBe(300)
 })

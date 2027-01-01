@@ -78,7 +78,7 @@ function useSession(data: PaneProps & { mobile: boolean }) {
   const fill = useRef({ pages: 0, height: 0 })
   const log = useRef<HTMLDivElement>(null)
   // While the user has scrolled up to read, new items or growing images do not pull the view down.
-  const stick = useStick(scroller, log)
+  const stick = useStick(scroller, log, true, navigation)
 
   useEffect(() => {
     if (!sessionId) return

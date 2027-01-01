@@ -100,8 +100,8 @@ function useChatTranscript(chat: Chat, focus: boolean) {
       observer.disconnect()
     }
   }, [open, focus, problem, chat.offline, history])
-  const stick = useStick(scroller, log, open)
   const navigation = useRef<Navigation | null>(null)
+  const stick = useStick(scroller, log, open, navigation)
   const { memory } = chat
   const source = view?.source
   const ready = open && !!view

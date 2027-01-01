@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { Navigation } from './VirtualRows.js'
 
 // Auto-scroll resumes only at the very bottom, and the button stays hidden when scrolled up by just a line or two.
 const FOLLOW_PX = 4
@@ -68,6 +69,52 @@ function firstVisible(list: Element, top: number, bottom: number): Element | und
   return cut
 }
 
+/** The line being read and where it was. The row that holds it and the rows after it stand in when it goes away. */
+type Anchor = {
+  el: Element
+  /** Distance from the top of its virtual row, or of the view when the list is not virtual. */
+  offset: number
+  top: number
+  virtual: boolean
+  row: Element
+  rowTop: number
+  /** Rows after it in order. Only the ones that were in view have a position. */
+  later: { row: Element; top?: number }[]
+}
+const VIRTUAL_ROW = '[data-virtual-rows] > [data-index]'
+
+function anchorOn(el: Element, list: Element, top: number, bottom: number): Anchor {
+  const virtual = el.closest(VIRTUAL_ROW)
+  let row = virtual ?? el
+  while (!virtual && row.parentElement && row.parentElement !== list) row = row.parentElement
+  const at = el.getBoundingClientRect().top - top
+  const rowTop = row.getBoundingClientRect().top - top
+  const later: Anchor['later'] = []
+  let inView = true
+  for (let next = row.nextElementSibling; next; next = next.nextElementSibling) {
+    const y: number = inView ? next.getBoundingClientRect().top : bottom
+    inView = y < bottom
+    later.push(inView ? { row: next, top: y - top } : { row: next })
+  }
+  return { el, offset: virtual ? at - rowTop : at, top: at, virtual: !!virtual, row, rowTop, later }
+}
+
+/** How far the page moved under the reader, when `scrolled` of it is known to be the reader's own scroll. */
+function drift(old: Anchor, top: number, scrolled: number, navigation: Navigation | null | undefined) {
+  const at = (el: Element) => el.getBoundingClientRect().top - top
+  if (old.row.isConnected) {
+    // The virtual list moves whole rows itself, so only changes inside the row are left to correct.
+    if (old.virtual) return old.el.isConnected ? at(old.el) - at(old.row) - old.offset : 0
+    return old.el.isConnected ? at(old.el) - old.offset + scrolled : at(old.row) - old.rowTop + scrolled
+  }
+  // A virtual row also leaves the page when it is scrolled out of view. That is not a change under the reader.
+  const id = old.row.getAttribute('data-row')
+  if (old.virtual && (!id || !navigation || navigation.offsetOf(id) !== undefined)) return 0
+  const next = old.later.find(({ row }) => row.isConnected)
+  if (!next) return 0
+  return at(next.row) - (next.top ?? Math.max(0, old.top)) + (old.virtual ? 0 : scrolled)
+}
+
 /**
  * At the bottom, stays at the bottom as content grows; while reading above, keeps the line being read in place.
  * Used with the browser's own correction off (overflow-anchor: none on the scroller). WebKit skips its correction when several images grow together.
@@ -76,6 +123,7 @@ export function useStick(
   scrollerRef: RefObject<HTMLElement | null>,
   contentRef: RefObject<HTMLElement | null>,
   mounted = true,
+  navigation?: RefObject<Navigation | null>,
 ): Stick {
   const [showJump, setShowJump] = useState(false)
   const stuck = useRef(true)
@@ -83,7 +131,7 @@ export function useStick(
   const lastHeight = useRef(0)
   const lastChange = useRef(-Infinity)
   const lastInput = useRef(-Infinity)
-  const anchor = useRef<{ el: Element; offset: number }>(undefined)
+  const anchor = useRef<Anchor>(undefined)
 
   const settle = useCallback(() => {
     const view = scrollerRef.current
@@ -102,18 +150,13 @@ export function useStick(
     if (!view || !list || view.clientHeight === 0) return
     const { top, bottom } = view.getBoundingClientRect()
     const old = anchor.current
-    if (old?.el.isConnected) {
-      const row = old.el.closest('[data-virtual-rows] > [data-index]')
-      const expected = old.offset - (row ? 0 : view.scrollTop - lastTop.current)
-      const shift = old.el.getBoundingClientRect().top - (row?.getBoundingClientRect().top ?? top) - expected
-      if (Math.abs(shift) >= 1) view.scrollTop += shift
-    }
+    const shift = old ? drift(old, top, view.scrollTop - lastTop.current, navigation?.current) : 0
+    if (Math.abs(shift) >= 1) view.scrollTop += shift
     const el = firstVisible(list, top, bottom)
-    const row = el?.closest('[data-virtual-rows] > [data-index]')
-    anchor.current = el && { el, offset: el.getBoundingClientRect().top - (row?.getBoundingClientRect().top ?? top) }
+    anchor.current = el && anchorOn(el, list, top, bottom)
     lastTop.current = view.scrollTop
     setShowJump(distance(view) > JUMP_PX)
-  }, [scrollerRef, contentRef])
+  }, [scrollerRef, contentRef, navigation])
 
   const onScroll = useCallback(() => {
     const view = scrollerRef.current
