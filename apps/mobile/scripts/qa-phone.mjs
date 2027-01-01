@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 const APP = 'dev.pitter.mobile'
 const mobile = join(import.meta.dirname, '..')
@@ -54,6 +55,24 @@ function screenSize() {
     .map(Number)
   const scale = Number(last(adb('shell', 'wm', 'density')).match(/\d+/)[0]) / 160
   return `${Math.round(width / scale)}x${Math.round(height / scale)}`
+}
+
+/**
+ * Waits until the device has been calm for half a minute. Right after the start, programs of the system can be too slow
+ * to answer, and the message about it would cover the app in every flow.
+ */
+async function calmDown() {
+  for (let calm = 0, tries = 0; calm < 6; tries++) {
+    if (tries === 60) throw new Error('The device stayed too slow for five minutes')
+    const [, stuck] = /Application Not Responding: ([\w.]+)/.exec(adb('shell', 'dumpsys', 'window', 'windows')) ?? []
+    if (stuck === APP) throw new Error('Pitter stopped responding')
+    if (stuck) {
+      console.log(`Closing ${stuck}, which stopped responding`)
+      adb('shell', 'am', 'force-stop', stuck)
+    }
+    calm = stuck ? 0 : calm + 1
+    await sleep(5000)
+  }
 }
 
 function runFlows() {
@@ -106,6 +125,7 @@ try {
     adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1')
     return wait(/Bundled \d+ms/, 10)
   })
+  await calmDown()
   process.exitCode = await runFlows()
   importRun()
 } finally {
