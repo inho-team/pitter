@@ -25,10 +25,24 @@ pub struct MixStats {
     /// Largest absolute value after limiting
     pub peak: f32,
     pub bgm_count: usize,
+    #[serde(default)]
+    pub ambience_count: usize,
+    #[serde(default)]
+    pub credits: Vec<String>,
     pub sfx_count: usize,
     /// Number of original clip audio tracks from footage scenes
     #[serde(default)]
     pub clip_count: usize,
+}
+
+impl MixStats {
+    /// Refresh even an empty list so a rerender never leaves stale attributions.
+    pub fn write_credits(&self, movie: &Path) -> std::io::Result<()> {
+        std::fs::write(
+            movie.with_extension("audio-credits.txt"),
+            self.credits.join("\n"),
+        )
+    }
 }
 
 /// Original clip audio: 48kHz mono f32 samples, start time (seconds), gain (dB).
@@ -39,7 +53,30 @@ pub struct ClipAudio {
     pub gain_db: f32,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoopSettings {
+    pub attack_s: f32,
+    pub release_s: f32,
+    pub fade_in_s: f32,
+    pub fade_out_s: f32,
+    pub crossfade_s: f32,
+}
+
+impl Default for LoopSettings {
+    fn default() -> Self {
+        Self {
+            attack_s: ATTACK_S,
+            release_s: RELEASE_S,
+            fade_in_s: FADE_S,
+            fade_out_s: FADE_S,
+            crossfade_s: 0.0,
+        }
+    }
+}
+
 struct BgmTrack {
+    settings: LoopSettings,
     samples: Vec<f32>,
     from: f32,
     to: f32,
@@ -93,7 +130,22 @@ impl Mixer {
 
     /// Repeats samples to fill `from..to`. 1-second fades at both ends; `duck_db` is how much to lower it while there is narration (dB).
     pub fn add_bgm(&mut self, samples: &[f32], from: f32, to: f32, gain_db: f32, duck_db: f32) {
+        self.add_loop(samples, from..to, gain_db, duck_db, LoopSettings::default());
+    }
+
+    /// A repeating bed. Use zero ducking for room tone.
+    pub fn add_loop(
+        &mut self,
+        samples: &[f32],
+        span: std::ops::Range<f32>,
+        gain_db: f32,
+        duck_db: f32,
+        settings: LoopSettings,
+    ) {
+        let from = span.start;
+        let to = span.end;
         self.bgm.push(BgmTrack {
+            settings,
             samples: samples.to_vec(),
             from,
             to,
@@ -123,6 +175,10 @@ impl Mixer {
 
     /// Returns per-sample gains that lower the background music by duck_db during narration.
     pub fn duck_envelope(&self, duck_db: f32) -> Vec<f32> {
+        self.envelope(duck_db, LoopSettings::default())
+    }
+
+    pub fn envelope(&self, duck_db: f32, settings: LoopSettings) -> Vec<f32> {
         let depth = -duck_db.abs();
         let loud: Vec<bool> = self
             .narration
@@ -132,8 +188,8 @@ impl Mixer {
                 rms > 0.0 && 20.0 * rms.log10() > DUCK_THRESHOLD_DB
             })
             .collect();
-        let attack_step_db = depth / (ATTACK_S * SAMPLES_PER_SECOND as f32);
-        let release_step_db = -depth / (RELEASE_S * SAMPLES_PER_SECOND as f32);
+        let attack_step_db = depth / (settings.attack_s * SAMPLES_PER_SECOND as f32).max(1.0);
+        let release_step_db = -depth / (settings.release_s * SAMPLES_PER_SECOND as f32).max(1.0);
         let mut current_db = 0.0f32;
         (0..self.len)
             .map(|i| {
@@ -181,18 +237,30 @@ impl Mixer {
             return;
         }
         let sample_count = end - start;
-        let fade_samples = (FADE_S * SAMPLES_PER_SECOND as f32)
-            .min(sample_count as f32 / 2.0)
-            .max(1.0);
-        let envelope = (track.duck_db != 0.0).then(|| self.duck_envelope(track.duck_db));
+        let settings = track.settings;
+        let fade = |secs: f32| (secs * SAMPLES_PER_SECOND as f32).min(sample_count as f32 / 2.0);
+        let fade_in = fade(settings.fade_in_s);
+        let fade_out = fade(settings.fade_out_s);
+        let envelope = (track.duck_db != 0.0).then(|| self.envelope(track.duck_db, settings));
         let gain = linear_gain(track.gain_db);
+        let samples = &track.samples;
+        let overlap = sample_index(settings.crossfade_s).min(samples.len() / 2);
+        let stride = samples.len() - overlap;
         for offset in 0..sample_count {
-            let fade_gain = ((offset as f32) / fade_samples)
-                .min(((sample_count - offset) as f32) / fade_samples)
-                .min(1.0);
-            let duck_gain = envelope.as_ref().map_or(1.0, |curve| curve[start + offset]);
-            output[start + offset] +=
-                track.samples[offset % track.samples.len()] * gain * fade_gain * duck_gain;
+            let mut level = gain * envelope.as_ref().map_or(1.0, |curve| curve[start + offset]);
+            if fade_in > 0.0 {
+                level *= (offset as f32 / fade_in).min(1.0);
+            }
+            if fade_out > 0.0 {
+                level *= ((sample_count - offset) as f32 / fade_out).min(1.0);
+            }
+            let pos = offset % stride;
+            let mut value = samples[pos];
+            if offset >= stride && pos < overlap {
+                let t = pos as f32 / overlap as f32;
+                value = samples[stride + pos] * (1.0 - t) + value * t;
+            }
+            output[start + offset] += value * level;
         }
     }
 }

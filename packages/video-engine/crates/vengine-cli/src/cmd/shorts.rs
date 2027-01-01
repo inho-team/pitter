@@ -215,19 +215,23 @@ fn derive_vertical(ep: &Episode, from: &str, to: &str) -> Result<Episode> {
             .as_deref()
             .is_none_or(|id| range.side(id).is_none())
     });
-    if let Some(b) = &mut out.audio.bgm {
+    let trim = |b: &mut vengine_core::Bgm| {
         let side = |t: &TimeRef| t.line.as_deref().and_then(|id| range.side(id));
         if side(&b.from).is_some() && side(&b.from) == side(&b.to) {
-            out.audio.bgm = None;
-        } else {
-            if let Some(c) = range.clamp(&b.from) {
-                b.from = c;
-            }
-            if let Some(c) = range.clamp(&b.to) {
-                b.to = c;
-            }
+            return false;
         }
+        if let Some(c) = range.clamp(&b.from) {
+            b.from = c;
+        }
+        if let Some(c) = range.clamp(&b.to) {
+            b.to = c;
+        }
+        true
+    };
+    if out.audio.bgm.as_mut().is_some_and(|b| !trim(b)) {
+        out.audio.bgm = None;
     }
+    out.audio.ambience.retain_mut(trim);
     Ok(out)
 }
 

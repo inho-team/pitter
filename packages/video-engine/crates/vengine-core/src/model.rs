@@ -12,8 +12,11 @@ pub struct Episode {
     pub format: Format,
     #[serde(default)]
     pub timing: Timing,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beat_grid: Option<crate::beats::Grid>,
     #[serde(deserialize_with = "episode_lines")]
     pub lines: Vec<Line>,
+    #[serde(deserialize_with = "scenes_with_snaps")]
     pub scenes: Vec<Scene>,
     #[serde(default)]
     pub audio: AudioSpec,
@@ -25,6 +28,7 @@ pub struct Episode {
     pub base_dir: Option<PathBuf>,
     /// Overlays that stay across scene boundaries (such as the question band on shorts). Item syntax is the same as a scene's `overlays` (`vengine-overlay`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "overlays_with_snaps")]
     pub overlays: Vec<serde_json::Value>,
     /// Default board (`style`) for this episode's board scenes (including panels cells). A scene's own `style` takes precedence.
     /// Changing the board per episode keeps the look from repeating (qa warns when it matches the channel's previous episode).
@@ -34,6 +38,38 @@ pub struct Episode {
     /// Empty means one person reads the episode. Otherwise every sentence must have a `speaker` from the list.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub speakers: BTreeMap<String, Speaker>,
+}
+
+// Normalize item-level opt-in before each renderer parses its own scene body.
+fn normalize_snaps(v: &mut serde_json::Value) {
+    use serde_json::Value;
+    match v {
+        Value::Array(items) => items.iter_mut().for_each(normalize_snaps),
+        Value::Object(item) => {
+            if item.get("snap").and_then(Value::as_str) == Some("beat") && item.contains_key("at") {
+                item.remove("snap");
+                if let Some(at) = item.get_mut("at") {
+                    *at = serde_json::json!({"time":at.take(),"snap":"beat"});
+                }
+            }
+            item.values_mut().for_each(normalize_snaps)
+        }
+        _ => {}
+    }
+}
+fn scenes_with_snaps<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Scene>, D::Error> {
+    let mut scenes = Vec::<Scene>::deserialize(d)?;
+    for scene in &mut scenes {
+        normalize_snaps(&mut scene.body);
+    }
+    Ok(scenes)
+}
+fn overlays_with_snaps<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Vec<serde_json::Value>, D::Error> {
+    let mut overlays = Vec::<serde_json::Value>::deserialize(d)?;
+    overlays.iter_mut().for_each(normalize_snaps);
+    Ok(overlays)
 }
 
 /// One speaker of a conversation episode. Used by the name tag above subtitles and the per-speaker narration copy (`narration prompt --speaker`).
@@ -286,6 +322,7 @@ pub struct Scene {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Anchor {
+    Beat(u32),
     Start,
     End,
     Abs,
@@ -293,6 +330,7 @@ pub enum Anchor {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TimeRef {
+    pub snap: bool,
     pub line: Option<String>,
     pub anchor: Anchor,
     pub offset: f32,
@@ -308,9 +346,15 @@ pub struct WordRef {
 }
 
 impl TimeRef {
+    /// True only when ordering can be checked without a timeline.
+    pub fn is_absolute(&self) -> bool {
+        self.anchor == Anchor::Abs && !self.snap
+    }
+
     /// A single number (absolute seconds)
     pub fn abs(secs: f32) -> TimeRef {
         TimeRef {
+            snap: false,
             line: None,
             anchor: Anchor::Abs,
             offset: secs,
@@ -321,6 +365,7 @@ impl TimeRef {
     /// `<id>.start+offset` / `<id>.end+offset`
     pub fn at_line(id: &str, anchor: Anchor, offset: f32) -> TimeRef {
         TimeRef {
+            snap: false,
             line: Some(id.to_string()),
             anchor,
             offset,
@@ -371,11 +416,31 @@ impl FromStr for TimeRef {
             }
             let (word, offset) = parse_word_part(rest).ok_or_else(bad)?;
             return Ok(TimeRef {
+                snap: false,
                 line: Some(id.to_string()),
                 anchor: Anchor::Start,
                 offset,
                 word: Some(word),
             });
+        }
+        if let Some(rest) = t.strip_prefix('b') {
+            let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+            let (n, tail) = rest.split_at(digits);
+            if digits > 0 && (tail.is_empty() || tail.starts_with(['+', '-'])) {
+                let beat = n.parse::<u32>().ok().filter(|&x| x > 0).ok_or_else(bad)?;
+                let offset = if tail.is_empty() {
+                    0.
+                } else {
+                    tail.parse::<f32>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .ok_or_else(bad)?
+                };
+                return Ok(TimeRef {
+                    anchor: Anchor::Beat(beat),
+                    ..TimeRef::abs(offset)
+                });
+            }
         }
         let (id, rest) = t.split_once('.').ok_or_else(bad)?;
         if id.is_empty() {
@@ -402,6 +467,7 @@ impl FromStr for TimeRef {
 impl std::fmt::Display for TimeRef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match (&self.line, self.anchor, &self.word) {
+            (_, Anchor::Beat(n), _) => write!(f, "b{n}")?,
             (Some(id), _, Some(w)) => {
                 write!(f, "{id}@{}", w.text)?;
                 if w.nth != 1 {
@@ -426,16 +492,27 @@ impl<'de> Deserialize<'de> for TimeRef {
         enum Raw {
             S(String),
             N(f32),
+            Snap { time: Box<TimeRef>, snap: String },
         }
         match Raw::deserialize(d)? {
             Raw::S(s) => s.parse().map_err(serde::de::Error::custom),
             Raw::N(v) => Ok(TimeRef::abs(v)),
+            Raw::Snap { mut time, snap } => {
+                if snap != "beat" || time.snap {
+                    return Err(serde::de::Error::custom("expected one beat snap"));
+                }
+                time.snap = true;
+                Ok(*time)
+            }
         }
     }
 }
 
 impl Serialize for TimeRef {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if self.snap {
+            return serde_json::json!({"time":self.to_string(),"snap":"beat"}).serialize(s);
+        }
         s.serialize_str(&self.to_string())
     }
 }
@@ -456,8 +533,22 @@ pub struct AudioSpec {
     pub profile: Option<NarrationProfile>,
     #[serde(default)]
     pub bgm: Option<Bgm>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ambience: Vec<Bgm>,
     #[serde(default)]
     pub sfx: Vec<Sfx>,
+}
+
+impl AudioSpec {
+    pub(crate) fn beds(&self) -> impl Iterator<Item = (String, &Bgm)> {
+        let music = self.bgm.iter().map(|b| ("audio.bgm".to_owned(), b));
+        let rooms = self
+            .ambience
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (format!("audio.ambience[{i}]"), b));
+        music.chain(rooms)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -469,6 +560,12 @@ pub struct Bgm {
     pub gain_db: f32,
     #[serde(default)]
     pub duck_db: f32,
+    #[serde(flatten)]
+    pub settings: vengine_audio::LoopSettings,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
     #[serde(default)]
     pub rights: String,
 }
@@ -479,6 +576,10 @@ pub struct Sfx {
     pub at: TimeRef,
     #[serde(default)]
     pub gain_db: f32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
     #[serde(default)]
     pub rights: String,
 }
