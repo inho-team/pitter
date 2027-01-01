@@ -12,6 +12,15 @@ const ConnectedWorkflowEditor = lazyPanel(() =>
   import('../../workflow/ConnectedWorkflowEditor.js').then((m) => m.ConnectedWorkflowEditor),
 )
 
+/** Closes everything this group can open, so a render failure here does not block the next dialog. */
+export function closeAppDialogs(model: AppModel) {
+  model.setEditing(undefined)
+  model.setTicketAt(undefined)
+  model.setTeamAt(undefined)
+  model.setEditRequest(undefined)
+  model.store.closeWorkflow()
+}
+
 export function AppDialogs({ model }: { model: AppModel }) {
   const {
     store,

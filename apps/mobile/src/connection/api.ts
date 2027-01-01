@@ -1,7 +1,9 @@
+import { executionHeaders } from '../state/admin'
 import { filesUrl, FIND_MS, type FilePlace } from './file-source'
 import { prepareProofKey, proof } from './proof'
 import {
   API_VERSION,
+  phoneMutation,
   type BrowserAct,
   daemonFailureIn,
   FileFailure,
@@ -129,6 +131,7 @@ export async function call(
         ...proof(origin, path, method, proofKey),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(token && phoneMutation(path, method) ? executionHeaders().headers : {}),
         ...init.headers,
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
@@ -549,7 +552,10 @@ export async function channels(
 
 /** Posts to a channel or picks a workflow. The reason for a refusal is in detail. */
 export async function channelAct(doFetch: Fetch, c: Credentials, action: ChannelAction): Promise<ChannelSnapshot> {
-  const got = await call(doFetch, c, '/api/v1/channels', { method: 'POST', body: action })
+  const got = await call(doFetch, c, '/api/v1/channels', {
+    method: 'POST',
+    body: action,
+  })
   if (!isSnapshot(got)) throw new RequestFailed('refused')
   return got
 }

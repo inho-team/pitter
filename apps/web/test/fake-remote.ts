@@ -120,6 +120,7 @@ export function fakeRemote() {
         mac: 'curl -fsS https://mac.example.ts.net:47844/install.sh | sh -s -- ABCD2345',
         windows: '& ([scriptblock]::Create((irm https://mac.example.ts.net:47844/install.ps1))) ABCD2345',
       }),
+      setOtherChats: async () => undefined,
       setEverywhere: async () => undefined,
       revoke: async () => undefined,
     },

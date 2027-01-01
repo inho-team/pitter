@@ -1,5 +1,5 @@
-import { chmodSync, closeSync, existsSync, openSync, rmSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { chmodSync, closeSync, existsSync, openSync, rmSync } from '../diagnostics/sync-fs.js'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 import type { MailRow } from '@pitter/protocol/mail'
 
 const FORMAT = 1

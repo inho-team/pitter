@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
+import { constants } from 'node:fs'
 import {
   accessSync,
-  constants,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -10,7 +10,7 @@ import {
   realpathSync,
   unlinkSync,
   writeFileSync,
-} from 'node:fs'
+} from '../diagnostics/sync-fs.js'
 import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { LookupError } from '../shared/errors.js'
