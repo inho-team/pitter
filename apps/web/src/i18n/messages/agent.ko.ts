@@ -1,4 +1,6 @@
+import { pulse } from './pulse.ko.js'
 export const agent = {
+  ...pulse,
   'compareModels.title': '여러 모델에 보내기',
   'compareModels.hint':
     '승인을 요청할 수 있는 모델을 2~3개 선택하세요. 현재 입력한 글만 보내요. 첨부 파일과 답글은 먼저 제거해 주세요.',
