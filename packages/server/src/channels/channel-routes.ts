@@ -1,10 +1,16 @@
 import type { Context, Hono } from 'hono'
 import * as z from 'zod'
+import { ExecutionLocked } from '../shared/http.js'
 import { ChannelAction, ChannelError, WorkflowInput, memoryCommand } from '@pitter/protocol'
 import type { ChannelService } from './channels.js'
 import { skills } from './bot-skills.js'
 
-export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c: Context) => boolean) {
+export function mountChannels(
+  app: Hono,
+  service: ChannelService,
+  unlocked?: (c: Context) => boolean,
+  canExecute?: (c: Context) => boolean,
+) {
   app.post('/api/v1/channels/draft', async (c) => {
     try {
       const a = z
@@ -40,9 +46,14 @@ export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c:
         !unlocked(c)
       )
         return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
-      await service.act(input)
+      if (input.kind === 'profile' && canExecute && !canExecute(c)) throw new ExecutionLocked()
+      if (canExecute && (input.kind === 'post' || input.kind === 'choose')) {
+        if ((input.kind === 'post' || input.workflowId) && !canExecute(c)) throw new ExecutionLocked()
+        await service.act(input, undefined, () => canExecute(c))
+      } else await service.act(input)
       return c.json(service.snapshot())
     } catch (e) {
+      if (e instanceof ExecutionLocked) return c.json({ code: 'locked', message: e.message }, 403)
       if (e instanceof ChannelError) return c.json({ code: 'bad_request', message: e.message }, 400)
       throw e
     }

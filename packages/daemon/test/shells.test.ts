@@ -17,6 +17,7 @@ test('PowerShell switches to UTF-8 after loading the profile and adds a mark to 
     expect(args.slice(0, -1)).toEqual(['-NoLogo', '-NoExit', '-Command'])
     expect(args.at(-1)!.startsWith(`${UTF8};`)).toBe(true)
     expect(args.at(-1)).toContain(']133;A')
+    expect(args.at(-1)).toContain(']7;file://')
     // Double quotes can disappear on the way through the command line.
     expect(args.at(-1)).not.toContain('"')
   }

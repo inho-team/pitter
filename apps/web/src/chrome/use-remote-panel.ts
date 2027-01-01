@@ -217,16 +217,26 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
       .catch((e: unknown) => setError(msg(e)))
       .finally(() => create(false))
   }
-  const revoke = (d: DeviceSummary) => {
-    if (busy || !window.confirm(t('remote.confirmRemove', { name: d.name }))) return
+  const changeDevice = async (d: DeviceSummary, remove: boolean) => {
+    if (busy || (remove && !window.confirm(t('remote.confirmRemove', { name: d.name })))) return
+    if (!remove && (!local || !remote.restrict)) return
     setBusy(true)
     revisionRef.current++
     refresh(false)
-    return remote
-      .revoke(d.id)
-      .then(() => setDevices((list) => list.filter((x) => x.id !== d.id)))
-      .catch((e: unknown) => setError(msg(e)))
-      .finally(() => setBusy(false))
+    setError(undefined)
+    try {
+      if (remove) await remote.revoke(d.id)
+      else await remote.restrict!(d.id, !d.restricted)
+      setDevices((list) =>
+        remove
+          ? list.filter((x) => x.id !== d.id)
+          : list.map((x) => (x.id === d.id ? { ...x, restricted: !d.restricted } : x)),
+      )
+    } catch (e) {
+      setError(msg(e))
+    } finally {
+      setBusy(false)
+    }
   }
   const refreshDevices = useCallback(() => {
     const request = ++revisionRef.current
@@ -304,7 +314,8 @@ export function useRemotePanel({ client, local, cloudflarePollMs, settingsPage }
     patch,
     selected,
     addPhone,
-    revoke,
+    restrict: (d: DeviceSummary) => changeDevice(d, false),
+    revoke: (d: DeviceSummary) => changeDevice(d, true),
     refreshDevices,
     canAdd,
     left,

@@ -7,7 +7,7 @@ const path = (url: string) => url.replace('http://127.0.0.1:47800/cli/v1', '')
 test('list: marks created terminals, agents and what could not be checked', async () => {
   const terminals = [
     terminal,
-    { ...terminal, id: 'term_2', title: 'zsh', made: false },
+    { ...terminal, id: 'term_2', title: 'zsh', made: false, program: 'vim', cwd: '/project docs' },
     { ...terminal, id: 'term_3', title: 'Claude', made: false, agent: true },
     { ...terminal, id: 'term_4', title: null, repo: null, workspace: null, agent: null },
   ]
@@ -15,7 +15,7 @@ test('list: marks created terminals, agents and what could not be checked', asyn
   expect(await run(['terminal', 'list', '--host', 'mac', '--worktree', 'r1::/p'], r.io)).toBe(0)
   expect(r.out()).toBe(
     'mac  krill  root  dev server  term_1  (Pitter)\n' +
-      'mac  krill  root  zsh  term_2\n' +
+      'mac  krill  root  zsh  term_2  vim  /project docs\n' +
       'mac  krill  root  Claude  term_3  (agent)\n' +
       'mac  -  -  -  term_4  (Pitter)  (could not check the agent)\n' +
       '! mini: Disconnected.\n',

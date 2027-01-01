@@ -2,6 +2,7 @@
 appId: dev.pitter.mobile
 name: Answer
 ---
+- runScript: shared/admin-pin.js
 - runFlow: shared/pair.yaml
 - tapOn: Activity.*
 - assertVisible: Which way should I fix it\?
@@ -9,6 +10,26 @@ name: Answer
     # iOS reads the button and its description as one label.
     text: Fix the clock.*
     # The app ignores presses for a moment after a question appears.
+    retryTapIfNoChange: true
+# A newly paired phone may not answer until the person unlocks it.
+- extendedWaitUntil:
+    visible: Your answer was not sent\. Unlock with the admin PIN, then answer again\.
+    timeout: 10000
+- takeScreenshot: locked
+- tapOn: Unlock
+# The PIN field has the focus when the screen opens.
+- extendedWaitUntil:
+    visible: PIN
+    timeout: 10000
+- waitForAnimationToEnd
+- inputText: '246810'
+- tapOn: Unlock
+- extendedWaitUntil:
+    visible: Registered devices
+    timeout: 10000
+- tapOn: Back
+- tapOn:
+    text: Fix the clock.*
     retryTapIfNoChange: true
 - extendedWaitUntil:
     notVisible: Which way should I fix it\?

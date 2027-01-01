@@ -1,9 +1,7 @@
-# Starts as a new installation and pairs with scripts/fake-server.mts.
+# Pairs a new installation with scripts/fake-server.mts.
 appId: dev.pitter.mobile
 ---
-- launchApp:
-    clearState: true
-    clearKeychain: true
+- runFlow: launch.yaml
 - runScript: pairing-code.js
 - scrollUntilVisible:
     element: Type it instead

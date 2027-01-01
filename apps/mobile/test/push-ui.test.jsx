@@ -314,15 +314,35 @@ test('a question opens the targeted reply screen without embedding a command', a
 })
 
 vi.mock('../src/ui/app-lock', () => ({ LockedDoor: ({ children }) => children }))
+const decide = vi.fn()
 vi.mock('../src/connection/approvals', () => ({
   approvalApi: () => ({
+    decide,
     preview: async () => ({
       id: 'unit',
+      token: 'preview',
+      digest: 'digest',
+      target: 'Notes',
+      summary: 'Review',
+      impact: 'Change notes',
       state: 'pending',
       expiresAt: new Date(new Date().getFullYear(), 0, 3, 15, 4, 59).getTime(),
     }),
   }),
 }))
+test('a locked decision opens admin access and waits for another deliberate tap', async () => {
+  const { default: Approval } = await import('../app/approval/[id]')
+  route.params = { id: 'unit' }
+  const { RequestFailed: Failure } = await import('../src/connection/api')
+  decide.mockRejectedValueOnce(new Failure('refused', undefined, 'locked', 403))
+  await render(<Approval />)
+  await click('approval.approve')
+  expect(router.push).toHaveBeenCalledWith('/admin')
+  await render(<Approval />)
+  expect(content()).toContain('Change notes')
+  expect(decide).toHaveBeenCalledTimes(1)
+})
+
 test('the pending review labels its deadline without seconds', async () => {
   const { default: Approval } = await import('../app/approval/[id]')
   route.params = { id: 'unit' }
