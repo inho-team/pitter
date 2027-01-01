@@ -10,6 +10,12 @@ const writes = new Set(
     'channels/draft',
     'templates/refine',
     'knowledge/ask',
+    'tickets',
+    'teams',
+    'teams/:id',
+    'members',
+    'members/:id',
+    'assistant',
     'tickets/:id/start',
     'tickets/:id/comments',
     'hosts/:id/agent-message',
@@ -43,6 +49,11 @@ export async function phoneAction(c: Context) {
   if (c.req.method === 'GET' || c.req.method === 'HEAD') return false
   const path = matchedRoutes(c).find((route) => route.method === c.req.method)?.path
   if (!path) return false
+  if (path === '/api/v1/tickets/:id' && c.req.method === 'PATCH') {
+    const patch = await c.req.json<Record<string, unknown>>().catch(() => null)
+    // Both assignment and removal can deliver a message to the previous owner.
+    return !!patch && (Object.hasOwn(patch, 'assigneeId') || Object.hasOwn(patch, 'status'))
+  }
   return needsGrant(path, c)
 }
 

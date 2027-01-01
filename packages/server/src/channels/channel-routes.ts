@@ -46,6 +46,7 @@ export function mountChannels(
         !unlocked(c)
       )
         return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
+      if (input.kind === 'profile' && canExecute && !canExecute(c)) throw new ExecutionLocked()
       if (canExecute && (input.kind === 'post' || input.kind === 'choose')) {
         if ((input.kind === 'post' || input.workflowId) && !canExecute(c)) throw new ExecutionLocked()
         await service.act(input, undefined, () => canExecute(c))

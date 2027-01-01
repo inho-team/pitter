@@ -85,7 +85,7 @@ export function needsPhoneGrant(m: ClientMessage) {
 /** Only send a current grant to first-party action endpoints. The server classifies each operation. */
 export function phoneMutation(path: string, method?: string) {
   if (!method || method === 'GET' || method === 'HEAD') return false
-  return /^\/api\/v1\/(?:channels|hosts|connections|execution|transfers|workflows|runs|tickets|schedule|computer|browser|scenes|video|templates|knowledge|push\/app\/reply)(?:[/?]|$)/.test(
+  return /^\/api\/v1\/(?:channels|hosts|connections|execution|transfers|workflows|runs|tickets|teams|members|assistant|schedule|computer|browser|scenes|video|templates|knowledge|push\/app\/reply)(?:[/?]|$)/.test(
     path,
   )
 }

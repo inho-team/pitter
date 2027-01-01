@@ -1,3 +1,4 @@
+import { WorkflowEngine } from '../src/workflows/engine/engine.js'
 import { screen } from './helpers.js'
 import { Terminals } from '../src/terminals/terminals.js'
 import { UNLOCK_HEADER, type Unlocked, type TeamsSnapshot, type WorkflowsSnapshot } from '@pitter/protocol'
@@ -13,9 +14,9 @@ async function lockedPhone() {
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
   let grant: string | undefined
-  const post = (path: string, body = {}) =>
+  const post = (path: string, body = {}, method = 'POST') =>
     phoneFetch(ext + '/api/v1/' + path, {
-      method: 'POST',
+      method,
       headers: { cookie, ...(grant ? { [UNLOCK_HEADER]: grant } : {}), 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
@@ -29,6 +30,67 @@ async function lockedPhone() {
   }
   return { ...t, ext, cookie, post, unlock }
 }
+
+test('a locked phone cannot trigger pickup through ticket creation or reassignment', async () => {
+  const t = await lockedPhone()
+  const setup = async (path: string, body: object) =>
+    (await t.local('/api/v1/' + path, { method: 'POST', body: JSON.stringify(body) })).json()
+  const member = ((await setup('members', { name: 'Reviewer', engine: 'claude' })) as TeamsSnapshot).members[0]!
+  const team = (
+    (await setup('teams', {
+      name: 'Review',
+      color: 'green',
+      autoStartTickets: true,
+      pickUp: 'assigned',
+      memberIds: [member.id],
+    })) as TeamsSnapshot
+  ).teams[0]!
+  const ticket = { title: 'Test', body: 'Review the change', teamId: team.id }
+  const {
+    tickets: [{ id }],
+  } = (await setup('tickets', ticket)) as { tickets: [{ id: string }] }
+  const event = vi.spyOn(WorkflowEngine.prototype, 'onTicket')
+  onTestFinished(() => {
+    event.mockRestore()
+  })
+  const assigned = { assigneeId: member.id }
+  const patch = (change: object) => t.post('tickets/' + id, change, 'PATCH')
+  expect((await patch({ title: 'Edited' })).ok).toBe(true)
+  const created = await t.post('tickets', { ...ticket, ...assigned })
+  const changed = await patch(assigned)
+  const moved = await patch({ status: 'progress' })
+  expect(event.mock.calls.map(([ev]) => ev.kind)).toEqual([])
+  expect([created.status, changed.status, moved.status]).toEqual([403, 403, 403])
+  await t.unlock()
+  expect((await t.post('tickets', { ...ticket, ...assigned })).ok).toBe(true)
+  expect((await patch(assigned)).ok).toBe(true)
+  expect((await patch({ status: 'progress' })).ok).toBe(true)
+  expect(event.mock.calls.map(([ev]) => ev.kind)).toEqual(['created', 'assigned', 'assigned', 'status'])
+})
+
+test('only an unlocked restricted phone can configure pickup and bot instructions or access', async () => {
+  const t = await lockedPhone()
+  const setup = async (path: string, body: object) =>
+    (await (await t.local('/api/v1/' + path, { method: 'POST', body: JSON.stringify(body) })).json()) as TeamsSnapshot
+  const member = (await setup('members', { name: 'Reviewer', engine: 'claude' })).members[0]!
+  const team = (await setup('teams', { name: 'Review', color: 'green' })).teams[0]!
+  const actions = [
+    () => t.post('teams', { name: 'Auto', color: 'green', autoStartTickets: true }),
+    () => t.post('teams/' + team.id, { autoStartTickets: true }, 'PATCH'),
+    () => t.post('channels', { kind: 'profile', memberId: member.id, access: 'auto', effort: '', limit: 1 }),
+    () => t.post('members', { name: 'New', engine: 'claude', instructions: 'Review' }),
+    () => t.post('members/' + member.id, { instructions: 'Review' }, 'PATCH'),
+    () => t.post('assistant', { instructions: 'Review' }, 'PATCH'),
+  ]
+  const statuses = async () => {
+    const result = []
+    for (const action of actions) result.push((await action()).status)
+    return result
+  }
+  expect(await statuses()).toEqual(actions.map(() => 403))
+  await t.unlock()
+  expect(await statuses()).toEqual(actions.map(() => 200))
+})
 
 test('a newly paired phone needs an unlock for manual runs', async () => {
   const { post } = await lockedPhone()

@@ -340,6 +340,8 @@ test('phone can create teams, members and tickets and move tickets', async () =>
       headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
+  expect((await post('/api/v1/teams', { name: 'QA', color: 'green' })).status).toBe(403)
+  await setPhoneRestriction(t, false)
   expect((await post('/api/v1/teams', { name: 'QA', color: 'green' })).status).toBe(200)
   const m = (await (await post('/api/v1/members', { name: 'Harin', engine: 'antigravity' })).json()) as {
     members: { id: string }[]
@@ -350,6 +352,7 @@ test('phone can create teams, members and tickets and move tickets', async () =>
   const moved = await post(`/api/v1/tickets/${id}`, { status: 'review' }, 'PATCH')
   expect(((await moved.json()) as { tickets: { status: string }[] }).tickets[0]!.status).toBe('review')
   const ensure = () => post('/api/v1/workflows/ensure', { scope: 'member', ownerId: m.members[0]!.id })
+  await setPhoneRestriction(t, true)
   expect((await ensure()).status).toBe(403)
   await setPhoneRestriction(t, false)
   const wf = await ensure()
