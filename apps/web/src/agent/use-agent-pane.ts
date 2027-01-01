@@ -18,6 +18,7 @@ import { usePitter, type AgentTab, type AgentView, type PitterStore } from '../a
 import { useI18n } from '../i18n/index.js'
 import { type VisualSource } from './AgentItems.js'
 import { type ComposerHandle } from './Composer.js'
+import { useReadingPosition } from './reading-position.js'
 import { useStick } from './use-stick.js'
 
 const emptyView: AgentView = { items: [], working: false }
@@ -142,6 +143,8 @@ function useSession(data: PaneProps & { mobile: boolean }) {
   }, [active, offline, ended, view.history])
 
   const { restore } = stick
+  const chat = JSON.stringify([tab.id, hostId, sessionId])
+  useReadingPosition(chat, active && view.items.length > 0, scroller, navigation, restore)
   useLayoutEffect(() => {
     if (view.jumped) restore(0)
   }, [view.jumped, restore])
@@ -153,6 +156,7 @@ function useSession(data: PaneProps & { mobile: boolean }) {
   return {
     ...data,
     t,
+    chat,
     hostId,
     sessionId,
     worktreeId,
@@ -193,6 +197,7 @@ function useControls(data: ReturnType<typeof useSession>) {
   const {
     store,
     tab,
+    chat,
     hostId,
     sessionId,
     worktreeId,
@@ -273,14 +278,14 @@ function useControls(data: ReturnType<typeof useSession>) {
     () =>
       sessionId
         ? {
-            chat: JSON.stringify([tabId, hostId, sessionId]),
+            chat,
             read: (file, lang, signal) => store.client.visual(hostId, sessionId, file, lang, signal),
             viewImage: (gallery) => composer.current?.view(gallery),
             image: (item, index, signal) => store.client.chatImage(hostId, sessionId, item, index, signal),
             scroller,
           }
         : undefined,
-    [store, tabId, hostId, sessionId, composer, scroller],
+    [store, chat, hostId, sessionId, composer, scroller],
   )
   const review = useTurnReview(
     store,
