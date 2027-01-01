@@ -1,3 +1,4 @@
+import { phoneFrame, type CheckFrame } from '../shared/phone-frame.js'
 import type { ComputerControl } from './computer-control.js'
 import { CLOSE } from '@pitter/daemon/protocol'
 import { SCREEN_CLOSE, ScreenInput } from '@pitter/protocol'
@@ -17,6 +18,7 @@ export function screenSocket(
   isRevoked: () => boolean,
   pingMs = PING_MS,
   computer?: ComputerControl,
+  check?: CheckFrame,
 ): void {
   // A close follows errors such as an oversized message.
   ws.on('error', () => undefined)
@@ -43,10 +45,14 @@ export function screenSocket(
   })
   ws.on('message', (raw, binary) => {
     if (binary || !usable() || daemon.readyState !== daemon.OPEN) return
-    const text = String(raw)
-    // Drop input of the wrong shape. It may contain typed characters, so it is not logged.
-    const type = inputType(text)
-    if (type && (!computer?.isPaused() || type === 'release' || type === 'ack')) daemon.send(text)
+    const frame = screenFrame(raw)
+    if (!frame) return
+    const { data, token } = frame
+    if (data.type !== 'release' && data.type !== 'ack') {
+      if (computer?.isPaused()) return
+      if (check && !check(token)) return release()
+    }
+    daemon.send(JSON.stringify(data))
   })
 
   /** The only text the daemon sends is state. */
@@ -78,9 +84,11 @@ function closeCode(why: number): number {
   return SCREEN_CLOSE.retry
 }
 
-function inputType(text: string) {
+function screenFrame(raw: RawData) {
   try {
-    return ScreenInput.safeParse(JSON.parse(text)).data?.type
+    const frame = phoneFrame(raw)
+    const data = ScreenInput.safeParse(frame.data).data
+    return data && { data, token: frame.token }
   } catch {
     return undefined
   }

@@ -432,7 +432,7 @@ export class ExternalAccess {
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
     mountReplyRoute(app, this.opts.review.agents, canExecute)
     mountReviewRoutes(app, this.opts.review)
-    mountWorktreeRoutes(app, this.opts.worktrees, unlocked)
+    mountWorktreeRoutes(app, this.opts.worktrees, unlocked, canExecute)
     mountAwakeRoutes(app, this.opts.awake)
     if (this.opts.logs) mountLogRoutes(app, this.opts.logs, { phone: true })
     mountMachineRoutes(app, this.opts.hosts, unlocked)

@@ -129,6 +129,8 @@ const NEXT: Record<string, string> = {
   user_in_control: 'Wait until the user hands control back in Pitter, then run the same command again.',
   waiting_approval: 'Wait for the user to answer in Pitter, then run the same command again.',
   not_found: 'Check the ID with the matching list command.',
+  circuit_broken:
+    'Tell the user what failed three times and wait for their answer. Do not start this work again on your own.',
   forbidden: 'Ask the user to run this from a chat or computer that has access.',
 }
 
