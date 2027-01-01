@@ -19,15 +19,19 @@ const mac = process.platform === 'darwin'
 const access = () => !mac || systemPreferences.isTrustedAccessibilityClient(false)
 const microphone = () => systemPreferences.getMediaAccessStatus('microphone')
 const allowed = () => access() && !['denied', 'restricted'].includes(microphone())
+/** The screen tells the person when the pane does not open, so a refusal has to come back as one. */
+async function openPane(url: string, scheme: string) {
+  if (!(await openExternalLink(url, [scheme]))) throw Error('Could not open the privacy settings')
+}
 function privacy(action: 'access' | 'microphone') {
-  // Windows opens its own privacy page, which is not a web address.
-  if (!mac) return openExternalLink('ms-settings:privacy-microphone', ['ms-settings:'])
+  // Windows and macOS each open their own privacy pane, which is not a web address.
+  if (!mac) return openPane('ms-settings:privacy-microphone', 'ms-settings:')
   if (action === 'access') systemPreferences.isTrustedAccessibilityClient(true)
   const section = action === 'access' ? 'Accessibility' : 'Microphone'
-  // macOS opens the privacy pane of System Settings, which is not a web address either.
-  return openExternalLink('x-apple.systempreferences:com.apple.preference.security?Privacy_' + section, [
+  return openPane(
+    'x-apple.systempreferences:com.apple.preference.security?Privacy_' + section,
     'x-apple.systempreferences:',
-  ])
+  )
 }
 
 export function installVoice(

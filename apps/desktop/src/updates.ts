@@ -176,7 +176,8 @@ function updateDialogs({
         cancelId: entry ? 2 : 1,
       })
       if (choice === (entry ? 1 : 0)) {
-        await openExternalLink(releases)
+        // A browser that will not take the releases page leaves the warning below as the way out.
+        if (!(await openExternalLink(releases))) throw Error('Could not open the releases page')
         return
       }
       if (!entry || choice !== 0) return
@@ -415,10 +416,7 @@ export function createUpdates({
   async function act(action: DesktopUpdateAction, version: string, still?: () => Promise<boolean>) {
     const update = candidate
     if (!update || !active(update) || update.next !== version || !last) return false
-    if (action === 'openRelease') {
-      await openExternalLink(releases)
-      return true
-    }
+    if (action === 'openRelease') return openExternalLink(releases)
     if (last.snoozedUntil && Date.parse(last.snoozedUntil) > Date.now()) return false
     if (busy || !['available', 'verified'].includes(last.phase)) return false
     if (action === 'later' && !last.mandatory) {

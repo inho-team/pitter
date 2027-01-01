@@ -66,8 +66,7 @@ function listenUpdates(
     if (isStoreBuild()) {
       if (action !== 'openStore') return false
       // The Microsoft Store app takes the update, so this is not a web address.
-      await openExternalLink('ms-windows-store://downloadsandupdates', ['ms-windows-store:'])
-      return true
+      return openExternalLink('ms-windows-store://downloadsandupdates', ['ms-windows-store:'])
     }
     if (!update || (action !== 'openRelease' && action !== 'later' && action !== 'download' && action !== 'install'))
       return false
