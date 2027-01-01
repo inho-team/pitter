@@ -20,6 +20,7 @@ pub struct LineSpan {
 pub struct Timeline {
     pub lines: Vec<LineSpan>,
     pub total: f32,
+    grid: Option<crate::beats::Grid>,
     /// (id of the scene's first sentence, or None for title, start, end) in scene order. Starts are always ascending.
     scenes: Vec<(Option<String>, f32, f32)>,
     /// Signature section before the first scene
@@ -135,14 +136,26 @@ impl Timeline {
             })
             .collect();
         let words = load_word_refs(ep, audio_dir)?;
-        Ok(Timeline {
+        let timeline = Timeline {
+            grid: ep.beat_grid,
             lines,
             total,
             scenes,
             signature,
             words,
             board_style: ep.board_style.clone(),
-        })
+        };
+        if let Some(grid) = timeline.grid {
+            grid.validate(total)?;
+        }
+        for (path, r) in crate::validate::all_refs(ep) {
+            if r.snap || matches!(r.anchor, Anchor::Beat(_)) {
+                timeline
+                    .check_beat(&r)
+                    .map_err(|e| Error::Timeline(format!("{path}: {e}")))?;
+            }
+        }
+        Ok(timeline)
     }
 
     /// (start, end) in scene order
@@ -170,6 +183,7 @@ impl Timeline {
     /// A word reference is sentence start + word start + offset. `build` has already rejected references whose word cannot be found.
     pub fn resolve(&self, r: &TimeRef) -> f32 {
         let base = match (&r.line, r.anchor) {
+            (_, Anchor::Beat(n)) => self.grid.map_or(f32::NAN, |grid| grid.time(n)),
             (Some(id), Anchor::Start) => self
                 .lines
                 .iter()
@@ -190,14 +204,58 @@ impl Timeline {
                 .unwrap_or(0.0),
             _ => 0.0,
         };
-        base + word + r.offset
+        self.maybe_snap(r, base + word + r.offset)
+    }
+
+    fn maybe_snap(&self, r: &TimeRef, t: f32) -> f32 {
+        if r.snap
+            && let Some(grid) = self.grid
+        {
+            return grid.nearest(t, self.total);
+        }
+        t
+    }
+
+    fn check_beat(&self, r: &TimeRef) -> Result<()> {
+        if r.snap || matches!(r.anchor, Anchor::Beat(_)) {
+            let grid = self
+                .grid
+                .ok_or_else(|| Error::Timeline(format!("{r} needs beat_grid")))?;
+            if let Anchor::Beat(n) = r.anchor {
+                let t = grid.time(n);
+                if n == 0 || t > self.total || !(0.0..=self.total).contains(&(t + r.offset)) {
+                    return Err(Error::Timeline(format!("{r} is outside the episode")));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn beat_offsets(&self, ep: &Episode) -> Vec<crate::beats::Offset> {
+        let Some(grid) = self.grid else {
+            return Vec::new();
+        };
+        crate::validate::all_refs(ep)
+            .into_iter()
+            .filter(|(path, _)| path.ends_with(".at"))
+            .map(|(path, r)| {
+                let time = self.resolve(&r);
+                let ms = ((time - grid.nearest(time, self.total)) * 1000.).round() as i64;
+                crate::beats::Offset {
+                    path,
+                    ms,
+                    off_beat: ms.unsigned_abs() > 40,
+                }
+            })
+            .collect()
     }
 
     /// Resolves a time reference from outside the episode (`vengine frame --at`) to seconds. Unlike `resolve`, a missing sentence or word
     /// is reported as a validation error instead of 0 seconds. For word references, the words file is read again if `build` did not read that sentence.
     pub fn resolve_checked(&self, ep: &Episode, audio_dir: &Path, r: &TimeRef) -> Result<f32> {
+        self.check_beat(r)?;
         let Some(id) = &r.line else {
-            return Ok(r.offset);
+            return Ok(self.resolve(r));
         };
         if !self.lines.iter().any(|l| &l.id == id) {
             return Err(Error::Validation(vec![format!(
@@ -246,7 +304,7 @@ impl Timeline {
             .iter()
             .find(|l| &l.id == id)
             .map_or(0.0, |l| l.start);
-        Ok(base + at + r.offset)
+        Ok(self.maybe_snap(r, base + at + r.offset))
     }
 
     /// The span a scene takes. Finds the scene by its first sentence id (title has no sentence, and only one such scene is allowed).

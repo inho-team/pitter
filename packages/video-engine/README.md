@@ -4,6 +4,29 @@
 
 The Pitter server runs `vengine` to render an MP4, SRT subtitles, and audio tracks. Supply a scene file (`episode.json`) and one narration WAV per sentence. See [source and license notices](NOTICE.md).
 
+## Align edits to beats
+
+Run `vengine audio beats episode.json --out beats.json` to analyze the WAV in
+`audio.bgm.file`. The audio must match the configured playback span within
+10 ms. Use `--wav path.wav` to analyze a standalone track instead. The detector
+uses 5 ms energy rises, a steady 60–180 BPM pulse and groups of four beats.
+It reuses a matching SHA-256 result in the output file. Silence, weak timing,
+or a duration mismatch produces a warning and JSON `null`. Use WAVs between
+2 seconds and 4 hours long. No audio leaves the machine.
+
+Set `"beat_grid": {"bpm": 120, "offset": 0.1}` in the episode to use a grid.
+Offset is the first beat in episode seconds. For an analyzed track add
+`offset_ms / 1000` to the track start. Analysis alone does not change rendering.
+Beat numbers start at one. With this grid `"b12"` means 5.6 seconds and
+`"b12+0.25"` means 5.85 seconds. The beat and adjusted time must both fit
+the episode.
+
+Use `{"at": 0.68, "snap": "beat"}` on a cut, overlay or camera key to move
+only that start to the nearest beat. For any individual time field use
+`"until": {"time": 1.14, "snap": "beat"}`. Other times stay unchanged.
+`vengine check episode.json --deep --json` lists the signed distance from the
+nearest beat in `beat_offsets` and flags differences over 40 ms.
+
 ## Build and test
 
 On macOS you need Rust and Homebrew FFmpeg (`brew install ffmpeg`). If FFmpeg is somewhere else, set `FFMPEG_DIR`.
