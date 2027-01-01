@@ -222,7 +222,7 @@ Pitter contains no recording or analytics code and sends nothing to such a servi
 1. Add the vendor's snippet to your own copy of the page. Do not commit it. Record only yourself, with masking on. The demo forbids every connection, so its `Content-Security-Policy` must also allow the address of your server in `connect-src`, and that of the snippet in `script-src`.
    - PostHog: turn on autocapture, [`capture_dead_clicks`, `capture_exceptions`](https://posthog.com/docs/libraries/js/config) and [web vitals](https://posthog.com/docs/web-analytics/web-vitals), and set [`maskAllInputs` and `maskTextSelector: '*'`](https://posthog.com/docs/session-replay/privacy).
    - OpenReplay: point [`ingestPoint`](https://docs.openreplay.com/en/sdk/constructor/) at your own server and set `privateMode: true`.
-2. Save the events as a file. For PostHog, use the answer of the [events API](https://posthog.com/docs/api/events) or a [batch export](https://posthog.com/docs/cdp/batch-exports/s3) as uncompressed JSON lines. For OpenReplay, use the answer of the session events API (`POST /public/:projectKey/sessions/:sessionId/events`).
+2. Save the events as a file. For PostHog, use the answer of the [events API](https://posthog.com/docs/api/events) or a [batch export](https://posthog.com/docs/cdp/batch-exports/s3) as uncompressed JSON lines. For OpenReplay, use the answer of the session events API (`POST /public/:projectKey/sessions/:sessionId/events`). Ask for the `columns` `$current_url`, `$properties` and `issue_type`, because the server leaves out the rest. It sends 200 events at most, so save every `page` in one file, one answer per line.
 3. Import the file. Give the size of the window you recorded.
 
 ```sh
@@ -232,15 +232,15 @@ pnpm --filter @pitter/qa-engine qa:import -- replay --file events.json --out bui
 
 | Signal | PostHog | OpenReplay |
 | --- | --- | --- |
-| Dead click | `$dead_click` | `issue_type` `dead_click` |
-| Rage click | `$rageclick` | `issue_type` `click_rage` |
+| Dead click | `$dead_click` | `issue_type` `dead_click` or `ml_dead_click` |
+| Rage click | `$rageclick` | `issue_type` `click_rage` or `ml_click_rage` |
 | Error | `$exception` | `ERROR` |
 | Slow response | `$web_vitals` with an INP above 200 ms | Not in the documented events |
 | Slow frame or long task | Not in the documented events | Not in the documented events |
 
 The replay file that PostHog exports from a session is not supported, because its contents are not documented.
 
-The PostHog signals were checked with events that posthog-js 1.469.0 recorded in the demo and sent to a local stand-in for the server. No export from a PostHog or OpenReplay server has been imported yet. The OpenReplay format follows its documentation only.
+The PostHog signals were checked with events that posthog-js 1.469.0 recorded in the demo and sent to a local stand-in for the server. No export from a PostHog or OpenReplay server has been imported yet. The OpenReplay format follows its documentation and its server code of January 1, 2027.
 
 The bundle leaves out element texts, attribute values, typed values, query strings, quoted text in errors, and who the person was. A part of an address that is not a plain lowercase word becomes `:id`. A plain word can still be a name, so read the bundle before you share it. Delete the export when you are done.
 

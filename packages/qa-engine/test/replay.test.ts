@@ -143,6 +143,41 @@ test('reads the answer of the OpenReplay events API', async () => {
   expect(ignored).toEqual({ input: 1, 'issue memory': 1 })
 })
 
+const answer = (events: object[], total = events.length) => JSON.stringify({ data: { total, events } })
+
+// The server code escapes every text, and names the problems its own model finds ml_*.
+test('reads what the OpenReplay server sends', async () => {
+  const { bundle } = await run(
+    answer([
+      openreplay('CLICK', 1, { label: 'Tom &amp; Co', selector: 'main &gt; button[title=&#34;hunter2&#34;]' }),
+      openreplay('ISSUE', 2, { context_string: 'Tom &amp; Co' }, { issue_type: 'ml_dead_click' }),
+      openreplay('ISSUE', 3, { context_string: 'Tom &amp; Co' }, { issue_type: 'ml_click_rage' }),
+      openreplay('ERROR', 4, { message: 'No order &#34;hunter2&#34; for &#39;홍길동&#39;' }, { issue_type: '' }),
+    ]),
+  )
+  expect(bundle.findings).toMatchObject([
+    { rule: 'dead-click', where: '/channels main > button[title]' },
+    { rule: 'rage-click', where: '/channels main > button[title]' },
+    { rule: 'js-error', actual: `No order "…" for '…'` },
+  ])
+})
+
+test('joins the pages of an OpenReplay answer', async () => {
+  const pages = [OPENREPLAY.slice(0, 4), OPENREPLAY.slice(4)].map((page) => answer(page, OPENREPLAY.length))
+  const { findings } = await run(pages.join('\n'))
+  expect(findings.map(({ rule }) => rule)).toEqual(['rage-click', 'dead-click', 'js-error'])
+  await expect(run(pages[0]!)).rejects.toThrow('4 of 7 events')
+})
+
+test.each([
+  ['$properties', openreplay('CLICK', 1)],
+  ['$current_url', openreplay('CLICK', 1)],
+  ['issue_type', openreplay('ISSUE', 1, {}, { issue_type: 'dead_click' })],
+])('refuses an OpenReplay answer without %s', async (column, event) => {
+  const { $current_path: _, ...asked } = event
+  await expect(run(answer([{ ...asked, [column]: undefined }]))).rejects.toThrow('Ask OpenReplay for the columns')
+})
+
 test('reads the event names of the OpenReplay documentation', async () => {
   const events = [openreplay('$pageview', 1), openreplay('$click', 2, { selector: '#send' })]
   const { bundle } = await run(JSON.stringify({ data: { events } }))
