@@ -1,7 +1,7 @@
 import { profileEnvironment, profileHome, profileUnavailable, type ProfileRef } from '../hosts/local-profile-files.js'
 import { ResumeArgv, type ShellChoice, type TerminalCommand } from '@pitter/protocol'
 import { setTimeout as delay } from 'node:timers/promises'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 import { launchProfile, windowsShells, posixShells, PTY_DRIVER, SessionManager } from '@pitter/daemon'
 import type { DaemonStreamSink } from '../hosts/daemon-connection.js'
