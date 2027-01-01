@@ -95,9 +95,32 @@ function ErrorScreen({ root, retry }: { root: boolean; retry(): void }) {
   )
 }
 
-export function NativeRecovery({ root = false, children }: { root?: boolean; children: ReactNode }) {
+/** A rail, banner or notice keeps its slot instead of taking over the screen. */
+function QuietError({ retry }: { retry(): void }) {
   return (
-    <Boundary area={root ? 'root' : 'screen'} log={log} fallback={(retry) => <ErrorScreen root={root} retry={retry} />}>
+    <View accessibilityRole="alert" style={{ padding: 12, gap: 8, borderRadius: 10, backgroundColor: FIXED.recovery }}>
+      <Text style={{ color: FIXED.recoveryInk }}>{t('errors.panel')}</Text>
+      <Button title={t('errors.retry')} onPress={retry} />
+    </View>
+  )
+}
+
+export function NativeRecovery({
+  root = false,
+  quiet = false,
+  children,
+}: {
+  root?: boolean
+  /** App chrome around the screens. Its failure shows a notice in place, not the recovery screen. */
+  quiet?: boolean
+  children: ReactNode
+}) {
+  return (
+    <Boundary
+      area={root ? 'root' : quiet ? 'chrome' : 'screen'}
+      log={log}
+      fallback={(retry) => (quiet ? <QuietError retry={retry} /> : <ErrorScreen root={root} retry={retry} />)}
+    >
       {children}
     </Boundary>
   )
