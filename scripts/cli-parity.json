@@ -1,5 +1,5 @@
 {
-  "todo": 208,
+  "todo": 207,
   "calls": {
     "GET /api/v1/assistant-connections": { "user": "Only the user connects assistants and opens the address they use" },
     "PATCH /api/v1/assistant-connections": {
@@ -443,7 +443,7 @@
       "command": "ticket list"
     },
     "GET /api/v1/tickets/:id/events": {
-      "todo": "P2"
+      "command": "ticket events"
     },
     "GET /api/v1/transfers": {
       "todo": "P5"
