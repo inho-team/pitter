@@ -3,6 +3,7 @@ import {
   CliTicketCreate,
   CliTicketUpdate,
   TicketCommentInput,
+  TicketEventCursor,
   TicketFilter,
   parseTicketKey,
   ticketKey,
@@ -86,6 +87,12 @@ export function mountTickets(
     if (!found) throw new LookupError(404, `No such ticket: ${ticketKey({ number: n })}.`)
     return { found, find }
   }
+  cli.get('/tickets/:key/events', (c) => {
+    const cursor = TicketEventCursor.safeParse(c.req.query('after') ?? '0')
+    if (!cursor.success) return fail(c, 400, 'bad_request', 'Use an event number such as e41.')
+    const { found } = lookup(c.req.param('key'))
+    return c.json(tickets.events(found.id, cursor.data))
+  })
   cli.post('/tickets/:key/comments', async (c) => {
     const input = await body(c, TicketCommentInput.extend({ me: z.string().min(1).max(256).optional() }))
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
