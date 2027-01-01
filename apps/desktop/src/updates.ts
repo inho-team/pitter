@@ -3,6 +3,7 @@ import { updateSnooze } from './update-snooze.js'
 import type { DesktopUpdateAction, DesktopOptions, DesktopUpdate, ReleaseNote } from '@pitter/protocol'
 import { releaseAction, verifiedRelease } from './desktop-options.js'
 import { app, dialog, Notification, shell, type BrowserWindow } from 'electron'
+import { openExternalLink } from './open-external.js'
 import { readReceipt, writeReceipt } from './verified-release.js'
 import { unlinkSync } from 'node:fs'
 import { mkdtemp, rm, rmdir } from 'node:fs/promises'
@@ -145,7 +146,7 @@ function updateDialogs({
       buttons: [t('GitHub 릴리스 보기', 'View releases'), t('닫기', 'Close')],
       cancelId: 1,
     }
-    if ((await ask(o, w)) === 0) await shell.openExternal(releases).catch(() => {})
+    if ((await ask(o, w)) === 0) await openExternalLink(releases)
   }
   async function offerRollback() {
     try {
@@ -175,7 +176,8 @@ function updateDialogs({
         cancelId: entry ? 2 : 1,
       })
       if (choice === (entry ? 1 : 0)) {
-        await shell.openExternal(releases)
+        // A browser that will not take the releases page leaves the warning below as the way out.
+        if (!(await openExternalLink(releases))) throw Error('Could not open the releases page')
         return
       }
       if (!entry || choice !== 0) return
@@ -414,10 +416,7 @@ export function createUpdates({
   async function act(action: DesktopUpdateAction, version: string, still?: () => Promise<boolean>) {
     const update = candidate
     if (!update || !active(update) || update.next !== version || !last) return false
-    if (action === 'openRelease') {
-      await shell.openExternal(releases)
-      return true
-    }
+    if (action === 'openRelease') return openExternalLink(releases)
     if (last.snoozedUntil && Date.parse(last.snoozedUntil) > Date.now()) return false
     if (busy || !['available', 'verified'].includes(last.phase)) return false
     if (action === 'later' && !last.mandatory) {

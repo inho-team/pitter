@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   quit: vi.fn(),
   prependListener: vi.fn(),
   openPath: vi.fn(async () => ''),
+  openExternal: vi.fn(async () => {}),
   showMessageBox: vi.fn(),
   fromPartition: vi.fn(),
   runningUnderARM64Translation: true,
@@ -448,4 +449,23 @@ test.each<[string, string, MacInstaller['prepare'], boolean]>([
   expect(installer.forget).toHaveBeenCalled()
   expect(['available', 'verified']).toContain(news.at(-1)?.phase)
   expect(readdirSync(dir)).not.toContain('pending-update.txt')
+})
+
+test('a releases page that will not open is reported, and rollback falls back to the warning', async () => {
+  const { check } = setup()
+  await check(true)
+  expect(await check.act('openRelease', '1.1.0')).toBe(true)
+  expect(fake.openExternal).toHaveBeenCalledWith(releases)
+  fake.openExternal.mockRejectedValueOnce(new Error('no browser'))
+  expect(await check.act('openRelease', '1.1.0')).toBe(false)
+  fake.getVersion.mockReturnValue('1.2.0')
+  try {
+    fake.showMessageBox.mockResolvedValue({ response: 0 })
+    fake.openExternal.mockRejectedValueOnce(new Error('no browser'))
+    await check.rollback()
+    // The first dialog offered the releases page. It did not open, so the warning came next.
+    expect(fake.showMessageBox).toHaveBeenCalledTimes(2)
+  } finally {
+    fake.getVersion.mockReturnValue('1.0.0')
+  }
 })

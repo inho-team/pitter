@@ -1,4 +1,5 @@
 import type { AgentVisual } from '@pitter/protocol'
+import { openLink } from '../open-link.js'
 import {
   buildVisualDocument,
   createHeightGovernor,
@@ -65,7 +66,7 @@ export function VisualFrame({
         navigator.userActivation?.isActive === true &&
         (!isolated || links.includes(m.url))
       )
-        window.open(m.url, '_blank', 'noopener,noreferrer')
+        openLink(m.url)
     }
     window.addEventListener('message', onMessage)
     return () => {

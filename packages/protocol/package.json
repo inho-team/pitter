@@ -10,6 +10,7 @@
     "./cli": "./src/domains/cli.ts",
     "./connection": "./src/domains/connection.ts",
     "./device": "./src/domains/device.ts",
+    "./external-url": "./src/external-url.ts",
     "./git": "./src/domains/git.ts",
     "./i18n": "./src/i18n/index.ts",
     "./knowledge": "./src/domains/knowledge.ts",
