@@ -20,7 +20,7 @@ type Wanted = { desktop?: Size; phone?: Size; before?: Size; applied?: Size }
 /** Owner of terminals Pitter runs directly. Daemon connections and SSH connections have this shape. */
 type Owner = Pick<DaemonConnection, 'state' | 'open' | 'resize' | 'closeSession'> & {
   readonly sessions: readonly (Size & { id: string; alive: boolean })[]
-  input(id: string, data: string, automatic?: 'reply' | 'note'): void
+  input(id: string, data: string, automatic?: 'reply' | 'note', check?: () => void): void
 }
 /** SSH terminals. hostId is `ssh:<connection id>`. */
 export type SshOwners = {
@@ -256,17 +256,20 @@ export class Terminals {
     terminalId: string,
     data: string,
     kind: 'human' | 'automatic' | 'note' | 'cli' = 'human',
+    check?: () => void,
   ): Promise<void> {
     const write = async () => {
+      check?.()
       const p = this.pane(hostId, terminalId)
       if (p) {
-        if (kind === 'human') await this.agents!.input(p, data)
+        if (kind === 'human') await this.agents!.input(p, data, check)
         return
       }
       await this.owner(hostId, terminalId).input(
         bareTerminalId(terminalId),
         data,
         kind === 'human' || kind === 'cli' ? undefined : kind === 'note' ? 'note' : 'reply',
+        check,
       )
     }
     if (kind !== 'human') return write()

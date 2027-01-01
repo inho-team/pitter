@@ -4949,6 +4949,8 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "program": { "type": "string" },
+      "cwd": { "type": "string" },
       "hostId": { "type": "string" },
       "host": { "type": "string" },
       "id": { "type": "string" },
@@ -5586,6 +5588,7 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "terminal.input" },
+          "unlockToken": { "type": "string", "maxLength": 256 },
           "automatic": { "type": "boolean", "const": true },
           "hostId": { "type": "string" },
           "terminalId": { "type": "string" },
@@ -5908,6 +5911,7 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "agent.approve" },
+          "unlockToken": { "type": "string", "maxLength": 256 },
           "reqId": { "type": "string" },
           "hostId": { "type": "string" },
           "sessionId": { "type": "string" },
@@ -16319,6 +16323,56 @@
       }
     ]
   },
+  "TerminalForeground": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+      "name": { "type": "string", "maxLength": 256, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+      "argv": { "type": "array", "items": { "type": "string" } },
+      "cwd": {
+        "default": null,
+        "anyOf": [
+          { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+          { "type": "null" }
+        ]
+      }
+    },
+    "required": ["pid", "name", "argv", "cwd"]
+  },
+  "TerminalForegroundEvent": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "v": { "type": "number", "const": 1 },
+      "type": { "type": "string", "const": "terminal.foreground" },
+      "hostId": { "type": "string" },
+      "terminalId": { "type": "string" },
+      "foreground": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              "name": { "type": "string", "maxLength": 256, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+              "argv": { "type": "array", "items": { "type": "string" } },
+              "cwd": {
+                "default": null,
+                "anyOf": [
+                  { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["pid", "name", "argv", "cwd"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "lastCwd": { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" }
+    },
+    "required": ["v", "type", "hostId", "terminalId", "foreground"]
+  },
   "TerminalQuickCommand": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -18077,6 +18131,40 @@
                   "keep": { "type": "boolean" },
                   "detectTitle": { "type": "boolean" },
                   "recoveryError": { "type": "string" },
+                  "foreground": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                          },
+                          "argv": { "type": "array", "items": { "type": "string" } },
+                          "cwd": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 4096,
+                                "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                              },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": ["pid", "name", "argv", "cwd"]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "lastCwd": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                  },
                   "ended": { "type": "boolean", "const": true }
                 },
                 "required": ["id", "title"]
@@ -18100,6 +18188,28 @@
       "keep": { "type": "boolean" },
       "detectTitle": { "type": "boolean" },
       "recoveryError": { "type": "string" },
+      "foreground": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              "name": { "type": "string", "maxLength": 256, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+              "argv": { "type": "array", "items": { "type": "string" } },
+              "cwd": {
+                "default": null,
+                "anyOf": [
+                  { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["pid", "name", "argv", "cwd"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "lastCwd": { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
       "ended": { "type": "boolean", "const": true }
     },
     "required": ["id", "title"]
@@ -18150,6 +18260,40 @@
             "keep": { "type": "boolean" },
             "detectTitle": { "type": "boolean" },
             "recoveryError": { "type": "string" },
+            "foreground": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                    },
+                    "argv": { "type": "array", "items": { "type": "string" } },
+                    "cwd": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4096,
+                          "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["pid", "name", "argv", "cwd"]
+                },
+                { "type": "null" }
+              ]
+            },
+            "lastCwd": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+            },
             "ended": { "type": "boolean", "const": true }
           },
           "required": ["id", "title"]

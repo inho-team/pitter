@@ -143,6 +143,7 @@ export interface HostsClient {
     patch(p: RemoteSettingsPatch): Promise<RemoteStatus>
     practice(lang: 'en' | 'ko'): Promise<{ ok: boolean }>
     code(route?: 'tailscale' | 'cloudflare'): Promise<PairCode>
+    restrict?(id: string, restricted: boolean): Promise<void>
     devices(): Promise<DeviceSummary[]>
     revoke(id: string): Promise<void>
     /** Publishing through Cloudflare Tunnel + Access. */

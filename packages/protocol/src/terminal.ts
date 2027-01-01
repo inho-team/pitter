@@ -160,6 +160,7 @@ export const terminalClientMessages = [
   z.object({
     v: z.literal(1),
     type: z.literal('terminal.input'),
+    unlockToken: z.string().max(256).optional(),
     automatic: z.literal(true).optional(),
     ...Ref,
     data: z.string().max(1_000_000),
