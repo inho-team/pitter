@@ -1,6 +1,7 @@
 import { DEFAULT_ASSISTANT, type AssistantBot, type ServerMessage } from '@pitter/protocol'
 import { expect, test } from 'vitest'
-import { applyMessage, applyTree, BadMessage, EMPTY, type Lists } from '../src/state/lists'
+import { applyForeground, applyMessage, applyTree, BadMessage, EMPTY, type Lists } from '../src/state/lists'
+import { terminalForegroundText } from '@pitter/app-core/terminal-foreground'
 import { assistantBot, botsView, spacesView, ticketsView, whoIs, workRows } from '../src/state/views'
 import { places } from '../src/state/delegate'
 import { jumpItems } from '../src/state/jump'
@@ -8,6 +9,27 @@ import { greeting, hosts, sessions, trees } from './fixture'
 
 const full = (): Lists =>
   Object.entries(trees).reduce((l, [id, repos]) => applyTree(l, id, repos), greeting().reduce(applyMessage, EMPTY))
+
+test('foreground changes update terminal rows without changing the bot list or showing arguments', () => {
+  const terminal = { id: 'term', title: 'Shell' }
+  const repos = [
+    {
+      id: 'p',
+      name: 'Project',
+      worktrees: [{ id: 'w', branch: 'main', isMain: true, displayName: 'Project', terminals: [terminal] }],
+    },
+  ]
+  const state = applyTree(full(), 'pc', repos)
+  const ref = { v: 1, type: 'terminal.foreground', hostId: 'pc', terminalId: terminal.id } as const
+  const lastCwd = 'C:\\project\\src'
+  const foreground = { pid: 3, name: 'vim', argv: ['vim', '…'], cwd: null }
+  const running = applyForeground(state, { ...ref, foreground, lastCwd })
+  const read = (lists: Lists) => lists.trees.pc?.repos[0]?.worktrees[0]?.terminals[0]
+  expect(terminalForegroundText(read(running))).toBe(`vim · ${lastCwd}`)
+  expect(terminalForegroundText(read(applyForeground(running, { ...ref, foreground: null, lastCwd })))).toBe(lastCwd)
+  expect(read(state)).toBe(terminal)
+  expect(running.sessions).toBe(state.sessions)
+})
 
 test('puts the group that needs an answer first and keeps the rest in order', () => {
   const v = botsView(full())

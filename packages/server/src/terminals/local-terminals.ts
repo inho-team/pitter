@@ -61,6 +61,7 @@ export class LocalTerminals {
       .then((manager) => {
         this.manager = manager
         manager.onChange(this.changed)
+        this.changed()
         return manager
       })
       .catch(() => {
