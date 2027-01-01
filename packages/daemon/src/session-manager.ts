@@ -1,7 +1,7 @@
 import type { SessionInfo, SavedSession } from './session-types.js'
 import { resumeLaunch, acceptResume } from './resume.js'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, renameSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentState } from '@pitter/protocol'
@@ -13,11 +13,24 @@ import { Screen } from './screen.js'
 import { AgentStatus } from './program-status.js'
 import { recover } from './recover.js'
 import { loadSessions, metaOf, planRestore } from './restore.js'
-import { SessionLog, writeFile, type WriteFile } from './session-log.js'
+import { SessionLog, type WriteFile } from './session-log.js'
 import { defaultShell } from './shells.js'
-import { attachViewer, notify, spawnShell, info, type Entry, type SessionSink } from './session-entry.js'
+import {
+  adopt,
+  attachViewer,
+  byPty,
+  checkSize,
+  notify,
+  replay,
+  saveSession,
+  spawnShell,
+  info,
+  type Entry,
+  type SessionSink,
+} from './session-entry.js'
 import { recoverEntry, recoveryWindow } from './keep.js'
 import { TitleStatus } from './title-status.js'
+import { SessionForeground, type ForegroundReader } from './session-foreground.js'
 export type { SessionInfo, SavedSession } from './session-types.js'
 
 export type { SessionSink } from './session-entry.js'
@@ -30,11 +43,11 @@ export type ManagerOptions = {
   onHostLost(reason: string): void
   /** Changed only by tests, to simulate write failures. */
   writeFile?: WriteFile
+  readForeground?: ForegroundReader
 }
 
 /** How long to wait for the host's reply when shutting down. Must be shorter than the 10 seconds the launcher waits for the daemon. */
 const DETACH_MS = 5000
-const MAX_SIZE = 1000
 /** Compare more than the 512 KiB legacy replay buffer. */
 const COMPARE_BYTES = 1024 * 1024
 const REPLAY_TRIES = 5
@@ -44,16 +57,22 @@ const MAX_TITLE = 200
 const TITLE_MS = 1000
 /** Even if a program floods status updates, they are saved and reported only at this interval. */
 const STATUS_MS = 100
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
 export class SessionManager {
   private readonly entries = new Map<string, Entry>()
   private readonly listeners = new Set<() => void>()
   private changeTimer: NodeJS.Timeout | undefined
   private readonly pool: Generations
+  private readonly foreground: SessionForeground
 
   private constructor(private readonly opts: ManagerOptions) {
     this.pool = new Generations(opts, (host) => this.watch(host))
+    this.foreground = new SessionForeground(
+      this.entries,
+      (entry) => this.flush(entry),
+      (entry) => this.update(entry),
+      opts.readForeground,
+    )
   }
 
   private host(saved: SavedSession): HostClient {
@@ -64,7 +83,7 @@ export class SessionManager {
 
   private watch(host: HostClient) {
     host.on('data', (ptyId, data) => {
-      const entry = this.byPty(host, ptyId)
+      const entry = byPty(this.entries.values(), host, ptyId)
       if (entry?.held) entry.held.data.push(data)
       else if (entry?.batch) entry.batch.push(data)
       else if (entry) {
@@ -73,7 +92,7 @@ export class SessionManager {
       }
     })
     host.on('exit', (ptyId, code) => {
-      const entry = this.byPty(host, ptyId)
+      const entry = byPty(this.entries.values(), host, ptyId)
       if (entry?.held) entry.held.exitCode = code
       else if (entry) {
         this.flush(entry)
@@ -96,6 +115,7 @@ export class SessionManager {
       mkdirSync(join(opts.dir, 'sessions'), { recursive: true, mode: 0o700 })
       await manager.restore()
       await manager.pool.drain()
+      manager.foreground.start()
       return manager
     } catch (e) {
       manager.destroy()
@@ -107,7 +127,7 @@ export class SessionManager {
     return [...this.entries.values()].map(info)
   }
 
-  /** Called when the list or a title changes. The returned function stops it. */
+  /** Called when session information changes. The returned function stops it. */
   onChange(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => void this.listeners.delete(listener)
@@ -157,7 +177,7 @@ export class SessionManager {
     if (process.platform === 'win32') entry.startupDa1 = new StartupDa1()
     this.answerQueries(entry)
     try {
-      this.save(entry)
+      saveSession(this.sessionDir(saved.id), saved, this.opts.writeFile)
       entry.log?.appendResize(opts.cols, opts.rows)
       await spawnShell(host, saved, shell, this.opts.conptyDllPath, profile?.env)
     } catch (e) {
@@ -175,7 +195,7 @@ export class SessionManager {
     const previous = entry.saved[setting]
     entry.saved[setting] = enabled
     try {
-      this.save(entry)
+      saveSession(this.sessionDir(id), entry.saved, this.opts.writeFile)
     } catch (e) {
       if (previous === undefined) delete entry.saved[setting]
       else entry.saved[setting] = previous
@@ -255,6 +275,7 @@ export class SessionManager {
 
   /** Drops only the connection to the host, right away. The terminals stay alive. */
   destroy(): void {
+    this.foreground.stop()
     this.pool.destroy()
     this.listeners.clear()
     for (const entry of this.entries.values()) {
@@ -281,17 +302,20 @@ export class SessionManager {
     }
     for (const saved of plan.lost) {
       if (saved.keep === true) this.recover(saved)
-      else this.update(this.reopen({ ...saved, alive: false, gap: true }))
+      else {
+        if (saved.foreground) saved.foreground = null
+        this.update(this.reopen({ ...saved, alive: false, gap: true }))
+      }
     }
     for (const { saved, exitCode } of plan.exited) {
       const entry = this.reopen(saved)
       // On resume the host clears the replay buffer of shells that ended, so fetch it first.
-      this.join(entry, await this.replay(entry))
+      this.join(entry, await replay(this.host(entry.saved), entry))
       this.exited(entry, exitCode)
     }
     const live = [
       ...plan.live.map(({ saved, shell }) => this.reattach(saved, shell)),
-      ...plan.unknown.map((shell) => this.reattach(this.adopt(shell), shell)),
+      ...plan.unknown.map((shell) => this.reattach(adopt(this.entries, shell), shell)),
     ]
     await Promise.all(hosts.map((h) => h.call({ op: 'resumeStream' })))
     await Promise.all(live.map((entry) => this.catchUp(entry)))
@@ -304,7 +328,7 @@ export class SessionManager {
     recoverEntry(saved, entry, until, {
       active: () => this.pool.active(),
       current: () => this.entries.get(saved.id) === entry,
-      save: () => this.save(entry),
+      save: () => saveSession(this.sessionDir(saved.id), entry.saved, this.opts.writeFile),
       update: () => this.update(entry),
       answer: () => this.answerQueries(entry),
       spawn: (host, shell) => spawnShell(host, entry.saved, shell, this.opts.conptyDllPath),
@@ -317,7 +341,7 @@ export class SessionManager {
       const log = this.openLog(saved.id)
       const entry = this.add(
         { ...saved, gap: saved.gap || log.damaged },
-        Screen.from(log.load(), saved, saved.status),
+        Screen.from(log.load(saved.agentResetAt), saved, saved.status),
         log,
       )
       // The saved size is the last one, so record the initial size too.
@@ -326,7 +350,10 @@ export class SessionManager {
     } catch (e) {
       // One corrupt file must not stop the whole daemon. Leave the file as it is and continue without records.
       console.error(`Could not open the terminal records: ${(e as NodeJS.ErrnoException).code ?? (e as Error).name}`)
-      return this.add({ ...saved, gap: true }, new Screen(saved.cols, saved.rows, new AgentStatus(saved.status)))
+      return this.add(
+        { ...saved, gap: true },
+        new Screen(saved.cols, saved.rows, new AgentStatus(saved.status), saved.reportedCwd),
+      )
     }
   }
 
@@ -355,23 +382,13 @@ export class SessionManager {
     return entry
   }
 
-  /** Shells missing from the records are not abandoned but become sessions. */
-  private adopt(shell: HostSession): SavedSession {
-    const { ptyId, cols, rows } = shell
-    // Use the id the shell remembers as is, so it matches the same session next time. It becomes a folder name, so check the format.
-    const { sessionId = '' } = metaOf(shell)
-    const id = UUID.test(sessionId) && !this.entries.has(sessionId) ? sessionId : randomUUID()
-    const details = { pid: 0, ptyId, hostPid: 0, cwd: '', shell: '', createdAt: new Date().toISOString(), cols, rows }
-    return { id, ...details, alive: true, gap: true }
-  }
-
   /** Appends output from the disconnected period to the records, then lets output flow again starting with what was collected. */
   private async catchUp(entry: Entry): Promise<void> {
     const held = entry.held!
     let found = { replay: Buffer.alloc(0), truncated: true }
     for (let i = 0; i < REPLAY_TRIES; i++) {
       const before = held.data.length
-      const got = await this.replay(entry)
+      const got = await replay(this.host(entry.saved), entry)
       // If output arrived meanwhile, the end of the replay buffer may differ from the end of the received output.
       if (got.total === undefined && held.data.length !== before) continue
       found = got
@@ -382,20 +399,6 @@ export class SessionManager {
     // Whoever sent a query while we were disconnected may have given up already. A late answer would go into the shell as input.
     this.answerQueries(entry)
     if (held.exitCode !== undefined) this.exited(entry, held.exitCode)
-  }
-
-  private async replay(entry: Entry): Promise<{ replay: Buffer<ArrayBuffer>; truncated: boolean; total?: number }> {
-    const host = this.host(entry.saved)
-    const { dataBase64, truncated, total } = await host.call<{
-      dataBase64: string
-      truncated: boolean
-      total?: number
-    }>({
-      op: 'getReplayBuffer',
-      ...(host.hello.holder ? { from: entry.log?.outputBytes ?? 0 } : {}),
-      ptyId: entry.saved.ptyId,
-    })
-    return { replay: Buffer.from(dataBase64, 'base64'), truncated, total }
   }
 
   private join(entry: Entry, from: { received?: Buffer; replay: Buffer; truncated: boolean; total?: number }): void {
@@ -431,7 +434,13 @@ export class SessionManager {
       if (saved.alive && saved.detectTitle === true) entry.hint.observe(title)
       this.changed(TITLE_MS)
     })
-    screen.onPrompt(() => entry.hint.reset())
+    screen.onPrompt((fromTerminal) => {
+      entry.hint.reset()
+      if (fromTerminal && saved.agentInputGuard && saved.alive && this.entries.get(saved.id) === entry) {
+        delete saved.agentInputGuard
+        this.update(entry)
+      }
+    })
     screen.onAgent((agent) => this.agentChanged(entry, agent))
     return entry
   }
@@ -441,6 +450,7 @@ export class SessionManager {
     const status = screen.status.saved
     if (
       !saved.alive ||
+      this.entries.get(saved.id) !== entry ||
       (entry.recovery && !entry.screenReady) ||
       JSON.stringify(status) === JSON.stringify(saved.status)
     )
@@ -482,11 +492,13 @@ export class SessionManager {
     entry.recovery?.stop()
     entry.hint.reset()
     entry.saved.alive = false
+    if (entry.saved.foreground) entry.saved.foreground = null
     const host = this.pool.hosts.get(entry.saved.hostPid)
     if (host?.hello.holder) void host.call({ op: 'ackExit', ptyId: entry.saved.ptyId }).catch(() => undefined)
     // If the shell ended, the agent inside it ended too.
     delete entry.agent
     delete entry.saved.status
+    delete entry.saved.agentInputGuard
     if (code !== undefined) entry.saved.exitCode = code
     this.update(entry)
     notify(entry, (sink) => sink.exit(code))
@@ -530,20 +542,13 @@ export class SessionManager {
     await rm(this.sessionDir(entry.saved.id), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 
-  private save({ saved }: Entry): void {
-    const path = join(this.sessionDir(saved.id), 'session.json')
-    const write = this.opts.writeFile ?? writeFile
-    write(`${path}.tmp`, JSON.stringify(saved), 'w')
-    renameSync(`${path}.tmp`, path)
-  }
-
   /** If saving fails, retries until it works, so that a restart does not forget the gap or the exit code. */
   private update(entry: Entry): void {
     clearTimeout(entry.retry)
     delete entry.retry
     this.changed()
     try {
-      this.save(entry)
+      saveSession(this.sessionDir(entry.saved.id), entry.saved, this.opts.writeFile)
     } catch (e) {
       console.error(`Could not write the session information: ${(e as NodeJS.ErrnoException).code ?? 'unknown'}`)
       entry.retry = setTimeout(() => this.update(entry), SAVE_RETRY_MS).unref()
@@ -556,21 +561,7 @@ export class SessionManager {
     return entry
   }
 
-  private byPty(host: HostClient, ptyId: number): Entry | undefined {
-    for (const e of this.entries.values()) {
-      if (e.saved.ptyId === ptyId && e.saved.hostPid === host.hello.pid) return e
-    }
-    return undefined
-  }
-
   private sessionDir(id: string): string {
     return join(this.opts.dir, 'sessions', id)
-  }
-}
-
-function checkSize(cols: number, rows: number): void {
-  for (const n of [cols, rows]) {
-    if (!Number.isInteger(n) || n < 2 || n > MAX_SIZE)
-      throw new DaemonError('bad_size', `Invalid terminal size: ${cols}x${rows}`)
   }
 }

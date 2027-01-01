@@ -107,6 +107,13 @@ export class LocalSessions {
     return s
   }
 
+  fleetSession(target: Target) {
+    const s = this.get(target)
+    if (s.phase === 'uncertain' || s.summary.hidden || s.summary.status === 'unknown') return
+    const busy = s.phase !== 'idle' || s.summary.status !== 'idle' || !!s.queue?.messages.length
+    return { worktreeId: s.summary.worktreeId, busy }
+  }
+
   directTurn({ hostId, sessionId }: Target) {
     const s = this.history.sessions.get(sessionId)
     return s?.summary.hostId === hostId && s.directTurn === true

@@ -438,6 +438,7 @@ async function startDesktop() {
     alertLang: () => (ko() ? 'ko' : 'en'),
     onAlert: alerts,
     onLocalWork: (n) => caffeinate.working(n),
+    sleepEvents: powerMonitor,
     // Sleep prevention can be viewed and changed from the phone too.
     awake: { get: () => caffeinate.get(), set: (s) => caffeinate.set(s) },
     menus: captureMenus(!!update, (korean) => startupModeItems(remote, remoteFile, () => korean)),

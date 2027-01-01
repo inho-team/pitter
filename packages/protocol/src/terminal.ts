@@ -4,6 +4,7 @@ import * as z from 'zod'
 import { FileIds } from './composer.js'
 import type { DaemonFailure } from './errors.js'
 import { HostSummary } from './hosts.js'
+import type { TerminalForegroundEvent } from './terminal-foreground.js'
 
 // Orca's temporary file upload accepts up to 24MiB as Base64.
 export const TERMINAL_ATTACHMENT_BYTES = 18 * 1024 * 1024
@@ -159,6 +160,7 @@ export const terminalClientMessages = [
   z.object({
     v: z.literal(1),
     type: z.literal('terminal.input'),
+    unlockToken: z.string().max(256).optional(),
     automatic: z.literal(true).optional(),
     ...Ref,
     data: z.string().max(1_000_000),
@@ -182,6 +184,7 @@ export const terminalClientMessages = [
 
 /** Server → screen (terminals and devices) */
 export type TerminalServerMessage =
+  | TerminalForegroundEvent
   | {
       v: 1
       type: 'terminal.resumeResult'

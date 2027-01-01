@@ -1,4 +1,5 @@
 import { TICKET_STATUSES, type TicketStatus } from '@pitter/protocol'
+import { terminalForegroundText } from '@pitter/app-core/terminal-foreground'
 import { worktrees } from '../../../src/connection/api'
 import { Choice } from '../../../src/ui/field'
 import { MuteButton } from '../../../src/ui/mute-button'
@@ -114,23 +115,31 @@ export default function Worktree() {
       <View style={{ gap: SIZES['space.3'] }}>
         {terminals.length > 0 && (
           <Card>
-            {terminals.map((x, i) => (
-              <Row
-                key={x.id}
-                first={i === 0}
-                label={[x.title, x.ended && t('detail.ended')].filter(Boolean).join(', ')}
-                onPress={() => openTerminal(host, x.id)}
-              >
-                <Text color="strong" style={{ flex: 1 }}>
-                  {x.title}
-                </Text>
-                {x.ended && (
-                  <Text kind="caption" color="muted">
-                    {t('detail.ended')}
-                  </Text>
-                )}
-              </Row>
-            ))}
+            {terminals.map((x, i) => {
+              const foreground = terminalForegroundText(x)
+              return (
+                <Row
+                  key={x.id}
+                  first={i === 0}
+                  label={[x.title, foreground, x.ended && t('detail.ended')].filter(Boolean).join(', ')}
+                  onPress={() => openTerminal(host, x.id)}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text color="strong">{x.title}</Text>
+                    {foreground && (
+                      <Text kind="caption" color="muted" numberOfLines={1} ellipsizeMode="middle">
+                        {foreground}
+                      </Text>
+                    )}
+                  </View>
+                  {x.ended && (
+                    <Text kind="caption" color="muted">
+                      {t('detail.ended')}
+                    </Text>
+                  )}
+                </Row>
+              )
+            })}
           </Card>
         )}
         {problem !== '' && (

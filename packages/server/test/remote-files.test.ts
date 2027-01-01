@@ -14,12 +14,11 @@ import {
   type RemoveCount,
   type Transfer,
   type TransferPlan,
-  type Unlocked,
 } from '@pitter/protocol'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { startFakeSshd, type FakeSshd } from '../../connections/test/fake-sshd.js'
 import { fitWindows } from '../src/connections/transfer-sides.js'
-import { pair, start } from './external-fixture.js'
+import { pair, start, unlockPhone } from './external-fixture.js'
 
 const windows = process.platform === 'win32'
 const until = (f: () => void | Promise<void>, timeout = 8000) => vi.waitFor(f, { timeout, interval: 20 })
@@ -472,15 +471,7 @@ describe('phone', () => {
         ...init,
         headers: { cookie, ...(unlock ? { [UNLOCK_HEADER]: unlock } : {}), ...init.headers },
       })
-    const unlock = async () => {
-      await s.t.local('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin: PIN }) })
-      const r = await raw('/unlock/pin', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ pin: PIN }),
-      })
-      return ((await r.json()) as Unlocked).token
-    }
+    const unlock = () => unlockPhone(s.t, raw, PIN)
     return { ...s, raw, unlock }
   }
 
@@ -510,13 +501,16 @@ describe('phone', () => {
     const s = await phone(false)
     const data = randomBytes(3_000_000)
     const at = `${s.files}/content?${s.q(s.at('photo 1.jpg'))}`
-    expect((await s.raw(at, { method: 'PUT', body: data })).status).toBe(200)
+    expect((await s.raw(at, { method: 'PUT', body: 'locked' })).status).toBe(403)
+    expect(fs.existsSync(join(s.remote, 'photo 1.jpg'))).toBe(false)
+    const grant = await s.unlock()
+    expect((await s.raw(at, { method: 'PUT', body: data }, grant)).status).toBe(200)
     expect(fs.readFileSync(join(s.remote, 'photo 1.jpg')).equals(data)).toBe(true)
     const got = await s.raw(at)
     expect(got.headers.get('content-length')).toBe(String(data.length))
     expect(Buffer.from(await got.arrayBuffer()).equals(data)).toBe(true)
-    expect((await s.raw(at, { method: 'PUT', body: 'new' })).status).toBe(409)
-    expect((await s.raw(`${at}&overwrite=1`, { method: 'PUT', body: 'new' })).status).toBe(200)
+    expect((await s.raw(at, { method: 'PUT', body: 'new' }, grant)).status).toBe(409)
+    expect((await s.raw(`${at}&overwrite=1`, { method: 'PUT', body: 'new' }, grant)).status).toBe(200)
     expect(fs.readFileSync(join(s.remote, 'photo 1.jpg'), 'utf8')).toBe('new')
     expect(parts(s.remote)).toEqual([])
   })

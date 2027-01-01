@@ -1,4 +1,5 @@
-import { createReadStream, realpathSync, statSync } from 'node:fs'
+import { createReadStream } from 'node:fs'
+import { realpathSync, statSync } from '../diagnostics/sync-fs.js'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, resolve, sep } from 'node:path'

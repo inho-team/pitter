@@ -1,4 +1,4 @@
-import type { Unlocked, UnlockStatus } from '@pitter/protocol'
+import { UNLOCK_HEADER, type Unlocked, type UnlockStatus } from '@pitter/protocol'
 
 /** The PIN the server accepts is 6–12 digits. */
 export const isPin = (s: string) => /^\d{6,12}$/.test(s)
@@ -27,6 +27,10 @@ export class Unlock {
   }
 }
 export const unlock = new Unlock()
+export function executionHeaders() {
+  const token = unlock.token()
+  return token ? { headers: { [UNLOCK_HEADER]: token } } : {}
+}
 
 export function watchRegistrations(live: Pick<import('./live').Live, 'join'>, lock: Unlock, read: () => void) {
   return live.join({

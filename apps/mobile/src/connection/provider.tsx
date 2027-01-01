@@ -1,6 +1,7 @@
 import { ticketSocket } from './ws-ticket'
 import Constants from 'expo-constants'
-import type { PendingAsk } from '@pitter/protocol'
+import { TerminalForegroundEvent, type PendingAsk } from '@pitter/protocol'
+import { TerminalForegroundDuringTreeRead } from '@pitter/app-core/terminal-foreground'
 import {
   createContext,
   useCallback,
@@ -16,7 +17,7 @@ import { AppState } from 'react-native'
 import { Outbox } from '../state/outbox'
 import { clearOutbox, deviceOutbox } from '../state/device-outbox'
 import { drafts } from '../state/device-drafts'
-import { applyMessage, applyTree, BadMessage, EMPTY, type Lists } from '../state/lists'
+import { applyForeground, applyMessage, applyTree, BadMessage, EMPTY, type Lists } from '../state/lists'
 import { Live, type Talk } from '../state/live'
 import { Rooms, type RoomsState } from '../state/rooms'
 import { uploads } from '../state/uploads'
@@ -196,6 +197,27 @@ function observeAppState(link: ServerLink, rooms: Rooms) {
   })
 }
 
+function treeUpdates(
+  credentials: Credentials,
+  current: () => boolean,
+  setLists: (update: (lists: Lists) => Lists) => void,
+) {
+  // For repository lists, use only the reply to the last request for each computer.
+  const asked = new Map<string, number>()
+  const foregroundDuringRead = new TerminalForegroundDuringTreeRead()
+  const loadTree = (hostId: string) => {
+    const n = (asked.get(hostId) ?? 0) + 1
+    asked.set(hostId, n)
+    const finish = foregroundDuringRead.begin(hostId)
+    const put = (repos?: Awaited<ReturnType<typeof tree>>) => {
+      const updated = finish(repos)
+      if (current() && asked.get(hostId) === n) setLists((l) => applyTree(l, hostId, updated))
+    }
+    return tree(fetch, credentials, hostId).then(put, () => put())
+  }
+  return { loadTree, foregroundDuringRead }
+}
+
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ kind: 'loading' })
   const [alternates, setAlternates] = useState<Credentials[]>([])
@@ -252,18 +274,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!credentials) return
     outbox.start(deviceOutbox(credentials))
-    // For repository lists, use only the reply to the last request for each computer.
-    const asked = new Map<string, number>()
     const connected = new Set<string>()
     let current = true
-    const loadTree = (hostId: string) => {
-      const n = (asked.get(hostId) ?? 0) + 1
-      asked.set(hostId, n)
-      const put = (repos?: Awaited<ReturnType<typeof tree>>) => {
-        if (current && asked.get(hostId) === n) setLists((l) => applyTree(l, hostId, repos))
-      }
-      return tree(fetch, credentials, hostId).then(put, () => put())
-    }
+    const { loadTree, foregroundDuringRead } = treeUpdates(credentials, () => current, setLists)
     reloadRef.current = loadTree
     const l = new ServerLink(
       { check: () => check(fetch, credentials), socket: () => ticketSocket(credentials, 'ws') },
@@ -289,6 +302,12 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
           live.opened((m) => l.send(m))
         },
         message: (m) => {
+          if (m.type === 'terminal.foreground') {
+            const parsed = TerminalForegroundEvent.safeParse(m)
+            if (!parsed.success) return setProblem(m.type)
+            foregroundDuringRead.record(parsed.data)
+            return setLists((l) => applyForeground(l, parsed.data))
+          }
           live.receive(m)
           if (m.type === 'hosts.changed')
             for (const h of m.hosts) {

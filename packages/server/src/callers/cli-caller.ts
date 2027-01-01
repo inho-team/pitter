@@ -13,7 +13,10 @@ export type CliCaller = {
   local: boolean
   /** Can also start, stop and close agents and use terminals and app control on other devices. */
   everywhere: boolean
+  otherChats?: boolean | undefined
 }
+
+export const allChats = (caller: CliCaller) => caller.local || caller.everywhere || caller.otherChats === true
 
 /** Commands that run something or view terminals work only on the caller's own device unless it was allowed more. */
 export function allow(caller: CliCaller, at: At): void {

@@ -43,7 +43,7 @@ export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, 
           <>
             {open && <DaemonLink host={h} api={client.daemon} />}
             <ScreenSwitch host={h} {...(open ? { api: client.daemon } : {})} />
-            {open && !h.isLocal && <CliDevice host={h} api={client.cliDevices} />}
+            {open && !h.isLocal && <CliDevice local={local} host={h} api={client.cliDevices} />}
             {open && <HostComputer compact={!!compact} local={local} host={h} api={client.computer} />}
           </>
         )

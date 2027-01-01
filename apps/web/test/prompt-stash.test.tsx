@@ -110,6 +110,8 @@ test('named local drafts wrap at narrow widths and restore only text in a second
     target: { files: [new File(['secret'], 'a.txt')] },
   })
   click('초안 보관함')
+  const empty = '보관한 메시지 초안이 없어요.'
+  expect(screen.getByText(empty)).toBeTruthy()
   fireEvent.change(screen.getByLabelText('초안 이름'), { target: { value: name } })
   click('보관하기')
   expect(field().value).toBe('')
@@ -120,6 +122,7 @@ test('named local drafts wrap at narrow widths and restore only text in a second
   })
   show(1)
   click('초안 보관함')
+  expect(screen.queryByText(empty)).toBeNull()
   expect(screen.getByText(name).closest('li')?.style.overflowWrap).toBe('anywhere')
   expect(screen.getByText(/a.txt.*6 B/)).toBeTruthy()
   click('꺼내기')

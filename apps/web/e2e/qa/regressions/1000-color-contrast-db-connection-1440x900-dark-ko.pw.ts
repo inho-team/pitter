@@ -10,6 +10,7 @@ import { openView } from '../open-view.js'
 test('#1000: color-contrast in db-connection-1440x900-dark-ko', async ({ page }) => {
   const { frame } = await openView(page, {
     query: { demo: '1', scenario: 'questions', viewport: 'desktop', lang: 'ko', theme: 'dark', skin: 'pitter' },
+    size: { width: 1440, height: 900 },
     ready: 'loc=css:.status-tool [aria-label^="에이전트 업데이트"]',
     steps: [
       { do: 'click', target: 'loc=role:button[name=설정]' },

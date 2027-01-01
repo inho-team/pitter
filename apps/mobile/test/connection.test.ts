@@ -136,6 +136,41 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 const settle = () => vi.advanceTimersByTimeAsync(0)
 
+test('phone grants apply to outgoing chat and notification answers but never to subscriptions', async () => {
+  const { unlock } = await import('../src/state/admin')
+  const { notificationReply } = await import('../src/connection/reply')
+  const { UNLOCK_HEADER } = await import('@pitter/protocol')
+  const { link, sockets } = setup()
+  link.start()
+  await settle()
+  const socket = sockets[0]!
+  socket.onopen!()
+  const ref = { hostId: 'h', sessionId: 's' }
+  unlock.put({ token: 'current', expiresAt: Date.now() + 600000 })
+  try {
+    link.send({ v: 1, type: 'agent.send', ...ref, text: 'hello' })
+    link.send({ v: 1, type: 'agent.attach', reqId: 'read', ...ref })
+    expect(JSON.parse(socket.sent.at(-2)!)).toMatchObject({ unlockToken: 'current' })
+    expect(JSON.parse(socket.sent.at(-1)!)).not.toHaveProperty('unlockToken')
+    const { f, calls } = answers(403, { code: 'locked' })
+    const reply = notificationReply(
+      f,
+      cred,
+      async () => true,
+      () => true,
+    )
+    expect(
+      await reply.answer(ref, { id: 'i', revision: 2, kind: 'question' }, [
+        { questionId: 'q', optionIds: [], other: 'ok' },
+      ]),
+    ).toBe('failed')
+    expect(calls).toHaveLength(1)
+    expect(new Headers(calls[0]!.init.headers).get(UNLOCK_HEADER)).toBe('current')
+  } finally {
+    unlock.clear()
+  }
+})
+
 test('connects and receives messages', async () => {
   const { link, sockets, log } = setup()
   link.start()
