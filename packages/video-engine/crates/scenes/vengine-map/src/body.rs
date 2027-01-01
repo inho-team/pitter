@@ -296,6 +296,8 @@ pub(crate) struct Body {
     #[serde(default)]
     pub(crate) routes: Vec<RouteJson>,
     #[serde(default)]
+    pub(crate) fronts: Vec<crate::fronts::Front>,
+    #[serde(default)]
     pub(crate) markers: Vec<MarkerJson>,
     #[serde(default)]
     pub(crate) callouts: Vec<CalloutJson>,
@@ -440,6 +442,27 @@ pub fn validate_body(kind: &str, body: &serde_json::Value) -> Vec<vengine_core::
             && serde_json::from_value::<crate::camera::Easing>(v.clone()).is_err()
         {
             out.push(format!("camera[{i}].ease needs a boolean or linear, cubic_in_out, ease_out_back, ease_in_cubic"));
+        }
+    }
+    // Keep the coordinate's path even if serde cannot decode the pair.
+    for (i, front) in body["fronts"].as_array().into_iter().flatten().enumerate() {
+        for (k, key) in front["keys"].as_array().into_iter().flatten().enumerate() {
+            let path = format!("fronts[{i}].keys[{k}].points");
+            let Some(points) = key["points"].as_array() else {
+                out.push(format!("{path} must be a list of coordinates"));
+                continue;
+            };
+            if points.len() > 2000 {
+                out.push(format!("{path} exceeds the 2000 point limit"));
+                continue;
+            }
+            if let Some(j) = points.iter().position(|p| {
+                !p.as_array().is_some_and(|v| {
+                    v.len() == 2 && v.iter().all(|c| c.as_f64().is_some_and(f64::is_finite))
+                })
+            }) {
+                out.push(format!("{path}[{j}] must contain two finite numbers"));
+            }
         }
     }
     for (i, label) in items("labels").iter().enumerate() {
@@ -709,6 +732,14 @@ impl CalloutJson {
 impl Body {
     pub(crate) fn extra_errors(&self) -> Vec<String> {
         let mut errors = Vec::new();
+        if !self.fronts.is_empty() && self.projection == Projection::Globe {
+            errors.push("fronts require projection: mercator, not globe".into());
+        }
+        for (i, front) in self.fronts.iter().enumerate() {
+            if let Err(e) = front.validate() {
+                errors.push(format!("fronts[{i}].{e}"))
+            }
+        }
         if let Some(latitude) = &self.latitude_scale {
             if self.projection != Projection::Mercator || self.imagery.is_some() {
                 errors.push(

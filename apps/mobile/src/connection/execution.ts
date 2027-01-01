@@ -1,4 +1,3 @@
-import { executionHeaders } from '../state/admin'
 import type { AgentItem } from '@pitter/protocol'
 import { newId } from '../state/rooms'
 import { call, RequestFailed, type Credentials } from './api'
@@ -30,7 +29,6 @@ export async function execute(c: Credentials, { grant, mode }: Target, mutation?
   const result = (await call(fetch, c, path, {
     method: 'POST',
     body,
-    ...(mutation?.op === 'terminal.input' || mutation?.op === 'chat.approve' ? executionHeaders() : {}),
   })) as Snapshot
   if (typeof result?.open !== 'boolean') throw new RequestFailed('refused')
   if (mode === 'terminal' && 'output' in result && typeof result.output === 'string') return result

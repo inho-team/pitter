@@ -1,10 +1,12 @@
 import type { CaptureStep, DesignSize } from '@pitter/protocol'
 import type { QaView } from '@pitter/qa-engine'
 
-// The demo shell always gives its frame one of these two sizes.
+// The demo shell gives its frame the first or the last of these sizes. openView makes the frame smaller for the other.
 const DESKTOP: DesignSize = { width: 1440, height: 900 }
+const LAPTOP: DesignSize = { width: 1280, height: 800 }
 const PHONE: DesignSize = { width: 390, height: 844 }
-const BOTH = [DESKTOP, PHONE]
+const DESKTOPS = [DESKTOP, LAPTOP]
+const ALL = [...DESKTOPS, PHONE]
 
 const CHAT = 'loc=css:[data-agent-pane]'
 /** The app fills in the status bar two seconds after it starts. This is the last item to appear. */
@@ -22,20 +24,20 @@ type Screen = {
 
 const screens: Screen[] = [
   // The tour hides everything around the chat.
-  { id: 'tour', scenario: 'tour', sizes: BOTH, ready: CHAT },
-  { id: 'approval', scenario: 'approval', sizes: BOTH },
-  { id: 'questions', scenario: 'questions', sizes: BOTH },
-  { id: 'changes', scenario: 'changes', sizes: BOTH },
-  { id: 'queue', scenario: 'queue', sizes: BOTH },
-  { id: 'stream', scenario: 'stream', sizes: BOTH },
+  { id: 'tour', scenario: 'tour', sizes: ALL, ready: CHAT },
+  { id: 'approval', scenario: 'approval', sizes: ALL },
+  { id: 'questions', scenario: 'questions', sizes: ALL },
+  { id: 'changes', scenario: 'changes', sizes: ALL },
+  { id: 'queue', scenario: 'queue', sizes: ALL },
+  { id: 'stream', scenario: 'stream', sizes: ALL },
   // Phones show the same chat without the cleanup panel.
-  { id: 'cleanup', scenario: 'cleanup', sizes: [DESKTOP] },
+  { id: 'cleanup', scenario: 'cleanup', sizes: DESKTOPS },
   { id: 'onboarding', scenario: 'onboarding', sizes: [PHONE], ready: 'loc=css:.kr input' },
   {
     // The unreadable form of #1000 opens only from here.
     id: 'db-connection',
     scenario: 'questions',
-    sizes: [DESKTOP],
+    sizes: DESKTOPS,
     steps: [
       { do: 'click', target: 'loc=role:button[name=설정]' },
       { do: 'click', target: 'loc=role:button[name=일반]' },

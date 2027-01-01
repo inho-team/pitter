@@ -14,6 +14,7 @@ pub mod shade;
 mod body;
 mod draw;
 mod extras;
+mod fronts;
 mod layers;
 mod overview;
 mod prepared;
@@ -27,6 +28,7 @@ use vengine_core::{Error, Scene, SceneRenderer};
 
 pub use body::validate_body;
 pub(crate) use body::{Body, Projection, camera_keys};
+pub use fronts::timing_errors as front_timing_errors;
 pub use overview::catalog_episode;
 pub use prepared::{MapScene, partial_polyline};
 
@@ -91,6 +93,12 @@ pub const KIND: vengine_core::kind::KindDef = vengine_core::kind::KindDef {
             "[{text, at, iso | lon+lat, until?}]",
             false,
             "With iso, shows the territory until the scene ends. until hides only the text. Use territory: false when it only points out a location",
+        ),
+        vengine_core::kind::field(
+            "fronts",
+            "[{at?,until?,ease?,keys:[{at,points}],fill?,line?,ghost?}]",
+            false,
+            "Mercator only. Each key has 2 to 2000 [lon,lat] vertices. Fill toward side north/south/east/west or omit side for a polygon. fill accepts color, opacity and land_only. line and ghost accept color, width, glow and dash pairs. ghost.label names the previous boundary. Credit your source.",
         ),
         vengine_core::kind::field(
             "routes",

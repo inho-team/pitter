@@ -1720,7 +1720,7 @@ fn map_view_validation_and_legacy_curves() {
 }
 
 #[test]
-fn tilted_route_and_pin_track_the_same_landmark() {
+fn tilted_route_pin_and_front_track_the_same_landmark() {
     let fx = Fixture::new();
     let camera = r#""camera":[{"at":0,"lon":20,"lat":10,"zoom":2000,"roll":25,"tilt":35}]"#;
     let theme = Theme::default();
@@ -1745,5 +1745,127 @@ fn tilted_route_and_pin_track_the_same_landmark() {
         [c[0], c[1], c[2]],
         12
     ));
+    let front = fx.render(
+        "countries.geojson",
+        &format!(
+            r##"{camera},"fronts":[{{"keys":[{{"at":0,"points":[[15,10],[25,10]]}}],"line":{{"color":"#ff0000","width":6}}}}]"##
+        ),
+        2.,
+    );
+    assert!(near(px(&front, x as u32, y as u32), [255, 0, 0], 12));
     assert!(route.data().chunks_exact(4).all(|p| p[3] == 255));
+}
+
+#[test]
+fn front_moves_across_land_and_preserves_water() {
+    let f = Fixture::new();
+    let scene = r#""camera":[{"at":0,"lon":20,"lat":10,"zoom":1600}],"overview":false"#;
+    let body = format!(
+        r##"{scene},"fronts":[{{"at":0,"keys":[{{"at":1,"points":[[0,5],[40,5]]}},{{"at":3,"points":[[0,15],[20,15],[40,15]]}}],"fill":{{"side":"north","color":"#00ff00","opacity":1,"land_only":true}},"line":{{"color":"#ff0000","width":6,"glow":18}},"ghost":{{"color":"#ffffff","width":4,"dash":[8,8]}}}}]"##
+    );
+    let base = f.render("countries.geojson", scene, 2.);
+    let mid = f.render("countries.geojson", &body, 2.);
+    assert!(px(&mid, 960, 540)[0] > 200, "{:?}", px(&mid, 960, 540));
+    assert!(px(&mid, 960, 470)[1] > 200);
+    assert_eq!(px(&mid, 500, 470), px(&base, 500, 470));
+    assert_eq!(px(&mid, 960, 600), px(&base, 960, 600));
+    assert_ne!(px(&mid, 960, 548), px(&base, 960, 548));
+    assert!(mid.data() == f.render("countries.geojson", &body, 2.).data());
+}
+
+#[test]
+fn front_validation_reports_where_the_input_fails() {
+    use serde_json::json;
+    let check = |value: serde_json::Value, projection: &str| {
+        let body = json!({"camera":[{"at":0,"zoom":1,"lon":0,"lat":0}],"projection":projection,"fronts":[value]});
+        vengine_map::validate_body("map", &body)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut front = json!({"keys":[{"at":1,"points":[[0,0],[1,1]]}]});
+    assert!(check(front.clone(), "mercator").is_empty());
+    assert!(check(front.clone(), "globe").contains("fronts"));
+    front["fill"] = json!({});
+    for points in [
+        json!([[0, 0], [1, 1]]),
+        json!([[0, 0], [0, 0], [0, 0]]),
+        json!([[0, 0], [1, 1], [2, 2]]),
+        json!([[0, 0], [1, 1], [181, 0]]),
+        json!([[0, 0], [1, 1], [0, -86]]),
+        json!([[0, 0], [1, 1], [null, 0]]),
+        json!(vec![[0, 1]; 2001]),
+    ] {
+        front["keys"][0]["points"] = points;
+        let msg = check(front.clone(), "mercator");
+        assert!(msg.contains("fronts[0].keys[0].points"), "{msg}");
+    }
+    let tri = json!({"at":2,"points":[[0,0],[1,1],[1,0]]});
+    front["keys"] = json!([tri]);
+    assert!(check(front.clone(), "mercator").is_empty());
+    front["keys"] = json!([tri, tri]);
+    for t in [1, 2] {
+        front["keys"][1]["at"] = json!(t);
+        assert!(check(front.clone(), "mercator").contains("fronts[0].keys[1].at"));
+    }
+    front["keys"][1]["at"] = json!(3);
+    for (field, bad) in [
+        ("line", json!({"width":-1})),
+        ("ghost", json!({"dash":[1]})),
+        ("line", json!({"color":"red"})),
+        ("fill", json!({"opacity":2})),
+    ] {
+        let mut copy = front.clone();
+        copy[field] = bad;
+        assert!(check(copy, "mercator").contains(&format!("fronts[0].{field}")));
+    }
+}
+
+#[test]
+fn front_area_respects_the_safe_bounds_and_the_previous_key_is_dashed() {
+    let f = Fixture::new();
+    let theme = Theme::default();
+    let body = r##""camera":[{"at":0,"lon":0,"lat":0,"zoom":1000}],"overview":false,
+    "fronts":[{"at":1,"until":3,"keys":[{"at":1,"points":[[-80,3],[80,3]]},{"at":3,"points":[[-80,-3],[80,-3]]}],
+    "fill":{"side":"south","color":"#00ff00","opacity":1},"ghost":{"color":"#ffffff","width":4,"dash":[8,8]},"line":{"color":"#ff0000","width":5,"glow":16}}]"##;
+    let (sc, tl, ep) = f.prepare(&theme, "empty.geojson", body);
+    let mut sc = sc.unwrap();
+    for size in [(1920, 1080), (1080, 1920)] {
+        sc.prepare(&PrepareCtx {
+            size,
+            theme: &theme,
+            timeline: &tl,
+            episode_dir: f.dir.path(),
+        })
+        .unwrap();
+        let draw = |t| {
+            let mut pm = Pixmap::new(size.0, size.1).unwrap();
+            sc.draw(
+                &mut pm,
+                &DrawCtx {
+                    t,
+                    frame: 0,
+                    span: tl.scene_span(&ep.scenes[0]),
+                    size,
+                    theme: &theme,
+                    timeline: &tl,
+                },
+            );
+            pm
+        };
+        let before = draw(0.);
+        let frame = draw(2.);
+        let (x, y) = (size.0 / 2, size.1 / 2);
+        assert!(px(&frame, x, y)[0] > 220);
+        assert!(px(&frame, x, y + 35)[1] > 220);
+        for (a, b) in [(5, y + 35), (size.0 - 5, y + 35), (x, size.1 * 4 / 5)] {
+            assert_eq!(px(&before, a, b), px(&frame, a, b))
+        }
+        let row = y - if size.0 > size.1 { 52 } else { 39 };
+        let dots = (x..x + 96).filter(|&a| px(&frame, a, row)[0] > 200).count();
+        assert!((30..70).contains(&dots), "{dots}");
+        assert!(draw(3.6).data() == before.data());
+        assert!(frame.data() == draw(2.).data());
+    }
 }
