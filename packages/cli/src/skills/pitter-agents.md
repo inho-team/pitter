@@ -143,6 +143,8 @@ Send up to 32 read-only queries to `pitter batch --json` on standard input or us
 
 ## Check usage on this computer
 
+Use `pitter slot status --json` for this computer's running AI requests, external waits and limit. `pitter slot queue --json` lists requests in admission order. `pitter slot cancel <request-id>` needs user approval. Only the user can mark a queued direct request urgent in settings. Build and device reservations are separate.
+
 Use `pitter usage report --period day --json` to see request counts, input text bytes and failures grouped by bot and project. Use `--period month` for a calendar month and `--date YYYY-MM-DD` to select an earlier UTC date. A missing bot or project means no binding was known at dispatch. Do not treat a missing cost or token count as zero. The provider may not supply a reading. When provider history is off, requests still count toward the budget, but Pitter does not retain token totals.
 
 Only change a budget when the user asks. For example, `pitter usage budget --period day --estimate-cents 20 --warn-cents 400 --limit-cents 500` counts each attempt as 20 US cents, warns on reaching $4 and stops new requests above $5. Either threshold can be omitted. The user must approve every replacement or `pitter usage disable`. A setting applies to all tracked requests on this server. The current estimate applies to the entire selected period, including attempts before the change. It is a planning allowance. Provider bills can be higher or lower.
