@@ -153,7 +153,11 @@ struct Control {
       guard let action = try? JSONDecoder().decode(Input.self, from: JSONSerialization.data(withJSONObject: q)),
             !running.isTerminated else { return nil }
       let target = InputTarget(app: running, root: root, window: window, tree: tree)
-      guard try await target.perform(action) else { return nil }
+      do {
+        guard try await target.perform(action) else { return nil }
+      } catch InputFailure.layoutStale {
+        return ["refused": true, "layoutStale": true] as Object
+      }
       tree = Tree(pid: pid)
       tree.visit(window.node)
       if let number = action.action.element, tree.nodes.indices.contains(number),
@@ -171,6 +175,8 @@ struct Control {
     }
     var state: Object = ["app": info, "window": window.record, "treeText": tree.lines.joined(separator: "\n"),
                          "partial": tree.partial, "disabled": tree.disabled, "shot": NSNull()]
+    // Taken before the capture. A change in between makes the capture stale, never the other way around.
+    if op == "read" { state["layout"] = tree.layout(window) }
     if op == "read", q["shot"] as? Bool == true {
       if let image = try? await window.screenshot(pid) { state["shot"] = image }
       else { state["shotFailed"] = "Window capture unavailable." }

@@ -225,8 +225,29 @@ pub unsafe fn handle(q: &Value, ready: impl FnOnce() -> bool) -> Option<Value> {
     let was_front = GetForegroundWindow() == hwnd;
     if op == "act" {
         let before = tree.text(None)?;
+        // A place on the screen is only good for the layout it was chosen from.
+        let by_point = ["at", "fromAt", "toAt"]
+            .iter()
+            .any(|k| q["action"].get(k).is_some());
+        let fresh = |now: &Tree| {
+            !by_point
+                || now
+                    .layout(hwnd)
+                    .is_some_and(|layout| q["expectedLayout"].as_str() == Some(layout.as_str()))
+        };
+        let stale = || Some(json!({"refused":true,"layoutStale":true}));
+        if !fresh(&tree) {
+            return stale();
+        }
         let write = tree.prepare(q, &ui, hwnd, pid)?;
-        if !ready() || !valid() || IsIconic(hwnd).as_bool() {
+        if !ready() {
+            return None;
+        }
+        // The window may have changed while the server confirmed.
+        if by_point && !Tree::scan(&ui, hwnd, pid).is_some_and(|now| fresh(&now)) {
+            return stale();
+        }
+        if !valid() || IsIconic(hwnd).as_bool() {
             return None;
         }
         if !write() {
@@ -244,6 +265,12 @@ pub unsafe fn handle(q: &Value, ready: impl FnOnce() -> bool) -> Option<Value> {
         };
         let mut state = json!({"app":identity,"window":record(hwnd,pid)?,"treeText":tree.text(selected)?,
             "partial":tree.partial,"disabled":tree.disabled,"shot":null});
+        // Taken before the capture. A change in between makes the capture stale, never the other way around.
+        if op == "read" {
+            if let Some(layout) = tree.layout(hwnd) {
+                state["layout"] = json!(layout);
+            }
+        }
         if q["shot"] == true {
             if let Some(shot) = (!tree.partial && valid())
                 .then(|| crate::capture::capture(hwnd))
