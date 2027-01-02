@@ -14,6 +14,8 @@ const bundle = (outdir, entryPoints, first = '', more = {}) =>
     outdir,
     outExtension: { '.js': '.mjs' },
     bundle: true,
+    minify: true,
+    keepNames: true,
     platform: 'node',
     format: 'esm',
     // ws is CommonJS, so it uses require.
