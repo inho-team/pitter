@@ -3,6 +3,7 @@ import type { AgentItem } from '@pitter/protocol'
 import { createContext, useContext, memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown, FileIcon, GlobeIcon, PencilIcon, SearchIcon, TerminalIcon, ThoughtIcon } from '../theme/icons.js'
+import { useDisclosure, useGroupDisclosure } from './disclosures.js'
 import { Markdown } from './LazyMarkdown.js'
 
 // Shows tools and thinking as single lines without boxes. The layout and grouping come from orca chat (NOTICE.md).
@@ -117,8 +118,8 @@ function ToolOutput({ tool, item }: { tool: Tool; item: AgentItem }) {
   )
 }
 
-export function ToolLine({ tool, item }: { tool: Tool; item: AgentItem }) {
-  const [open, setOpen] = useState(false)
+export function ToolLine({ tool, item, grouped = false }: { tool: Tool; item: AgentItem; grouped?: boolean }) {
+  const [open, toggle] = useDisclosure(item.id, 'tool', grouped)
   // Commands that do not fit on one line can also be expanded.
   const long = tool.input.length > 80 || tool.input.includes('\n')
   const hasOutput = !!tool.output || tool.outputBytes !== undefined
@@ -129,7 +130,7 @@ export function ToolLine({ tool, item }: { tool: Tool; item: AgentItem }) {
         icon={<ToolIcon name={tool.name} />}
         open={open}
         live={tool.state === 'running'}
-        onToggle={more ? () => setOpen((o) => !o) : undefined}
+        onToggle={more ? toggle : undefined}
       >
         {/* The icon already identifies a command. The name is kept only for screen readers. */}
         <span className={tool.input && isCommand(tool.name) ? 'sr-only' : 'tool-line-name'}>{tool.name} </span>
@@ -191,17 +192,13 @@ function ReasoningBody({ text, live }: { text: string; live: boolean }) {
   )
 }
 
-export function Reasoning({ text, live }: { text?: string | undefined; live: boolean }) {
+type ReasoningProps = { id: string; text?: string | undefined; live: boolean; grouped?: boolean }
+export function Reasoning({ id, text, live, grouped = false }: ReasoningProps) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [open, toggle] = useDisclosure(id, 'thought', grouped)
   return (
     <div data-item="reasoning">
-      <Line
-        icon={<ThoughtIcon size={14} />}
-        open={open}
-        live={live}
-        onToggle={text ? () => setOpen((o) => !o) : undefined}
-      >
+      <Line icon={<ThoughtIcon size={14} />} open={open} live={live} onToggle={text ? toggle : undefined}>
         {t(live ? 'agent.thinking' : 'agent.thought')}
       </Line>
       {open && text && <ReasoningBody text={text} live={live} />}
@@ -213,7 +210,7 @@ export function Reasoning({ text, live }: { text?: string | undefined; live: boo
 export const ToolRun = memo(
   function ToolRun({ items, live }: { items: AgentItem[]; live: boolean }) {
     const { t } = useI18n()
-    const [open, setOpen] = useState(false)
+    const [open, toggle] = useGroupDisclosure(items)
     const tools = items.flatMap((i) => i.tool ?? [])
     const interrupted = tools.filter((x) => x.state === 'interrupted').length
     const failed = tools.filter((x) => x.state === 'failed').length
@@ -236,7 +233,7 @@ export const ToolRun = memo(
           complete={tools.every((x) => x.state === 'completed')}
           open={open}
           live={!!now}
-          onToggle={() => setOpen((o) => !o)}
+          onToggle={toggle}
         >
           <span className="tool-line-target">{now ? now.input || now.name : summary}</span>
           {now && <span className="tool-line-name">{t('agent.toolRun', { count: tools.length })}</span>}
@@ -255,9 +252,9 @@ export const ToolRun = memo(
           <div className="tool-run-rows">
             {items.map((i) =>
               i.tool ? (
-                <ToolLine key={i.id} tool={i.tool} item={i} />
+                <ToolLine key={i.id} tool={i.tool} item={i} grouped />
               ) : i.kind === 'reasoning' ? (
-                <Reasoning key={i.id} text={i.text} live={false} />
+                <Reasoning key={i.id} id={i.id} text={i.text} live={false} grouped />
               ) : null,
             )}
           </div>

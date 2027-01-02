@@ -7,7 +7,6 @@
   min-width: 0;
 }
 .kr .quick-settings > button,
-.quick-host,
 .quick-scopes summary,
 .kr .quick-remove button,
 .quick-query {
@@ -32,31 +31,6 @@
   opacity: 0.5;
   cursor: default;
 }
-.quick-host {
-  order: 1;
-  color: var(--muted);
-}
-.quick-host:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.quick-host > .ui-field {
-  align-self: stretch;
-  align-content: stretch;
-}
-/* The box around the name and the list is the control, so the list has no border of its own. */
-.kr .quick-host .ui-compact > .ui-input.ui-pick {
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-.quick-settings > button,
-.quick-results {
-  order: 2;
-}
 .quick-new {
   margin-left: auto;
 }
@@ -76,9 +50,12 @@
 .quick-scopes {
   position: relative;
 }
+.quick-scopes summary {
+  --fold-margin: 0 3px 0 2px;
+}
 .quick-scopes > div {
   position: absolute;
-  z-index: var(--z-raised);
+  z-index: var(--z-dropdown);
   inset: 36px 0 auto auto;
   background: var(--panel);
   padding: 6px;

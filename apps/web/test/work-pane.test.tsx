@@ -15,6 +15,9 @@ import { I18nProvider } from '../src/i18n/index.js'
 import { shortPath, workViews } from '../src/work/work-view.js'
 import { WorkPane } from '../src/work/WorkPane.js'
 import { fakeClient } from './fake-client.js'
+import { AgentActivity } from '../src/chrome/AgentActivity.js'
+import { agentActivityItems, type ActivityItem } from '../src/chrome/agent-activity-model.js'
+import { useAsks } from '../src/work/useWork.js'
 
 const ref = { hostId: 'h', sessionId: 's' }
 const card = (more: Partial<WorkCard> = {}): WorkCard => ({
@@ -162,7 +165,11 @@ test('filters cards, and clicking one opens the chat and video', async () => {
   t.emit({ v: 1, type: 'video.changed', status, jobs: [job] })
   const cards = [card(), card({ sessionId: 'q', state: 'attention', ask: 'pnpm deploy' })]
   t.emit({ v: 1, type: 'work.changed', cards })
-  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('62')
+  const bar = screen.getByRole('progressbar')
+  expect(bar.getAttribute('aria-valuenow')).toBe('62')
+  const fill = bar.firstElementChild as HTMLElement
+  expect(fill.style.transform).toBe('scaleX(0.62)')
+  expect(fill.style.width).toBe('')
   fireEvent.click(screen.getByRole('button', { name: 'Build the page: Open video' }))
   expect(t.onVideo).toHaveBeenCalledWith('v')
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
@@ -264,6 +271,17 @@ test('an approval is decided on its card, and a question still opens the chat', 
   t.close()
   expect(t.fake.sent).toContainEqual({ v: 1, type: 'asks.watch', on: false })
 })
+test('a card shows the question of its approval once', async () => {
+  const t = await open()
+  const title = 'Run deploy?'
+  const waiting = { ...session, status: 'attention' as const, lastMessage: title }
+  t.emit({ v: 1, type: 'agents.changed', hostId: 'h', sessions: [waiting], available: [] })
+  t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention', task: title })] })
+  const approval = { state: 'pending' as const, title, options: [{ id: 'yes', label: 'Allow', intent: 'allow_once' }] }
+  t.emit({ v: 1, type: 'asks.changed', asks: [{ ...ref, item: { id: 'p', revision: 1, kind: 'approval', approval } }] })
+  expect(screen.getAllByText(title)).toHaveLength(1)
+})
+
 test('an approval with its own review window is not offered twice', async () => {
   const t = await open()
   t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention' })] })
@@ -274,4 +292,152 @@ test('an approval with its own review window is not offered twice', async () => 
   t.emit({ v: 1, type: 'asks.changed', asks: [{ ...ref, item: { id: 'p', revision: 1, kind: 'approval', approval } }] })
   expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
   expect(screen.getByRole('button', { name: /: Answer$/ })).toBeTruthy()
+})
+
+const activity: ActivityItem = { id: 'one', agent: 'Writer', title: 'Draft', time: 3, kind: 'started' }
+test('a failed workflow updates the same run and never exposes a raw failure', () => {
+  const run = { id: 'one', workflowId: 'flow', trigger: 'Manual', ticketId: null, number: 1, steps: {}, startedAt: 3 }
+  const names = new Map([['flow', 'Review']])
+  const before = agentActivityItems([], [{ ...run, status: 'running' }], [], 1, names)
+  const after = agentActivityItems(
+    [],
+    [{ ...run, status: 'failed', error: 'internal detail', endedAt: 4 }],
+    [],
+    1,
+    names,
+  )
+  expect(after).toMatchObject([{ id: before[0]!.id, kind: 'failed', target: { run: 'one' } }])
+  expect(JSON.stringify(after)).not.toContain('internal detail')
+})
+const feed = (items: ActivityItem[], props: Partial<React.ComponentProps<typeof AgentActivity>> = {}) => (
+  <I18nProvider lang="en">
+    <AgentActivity items={items} {...props} />
+  </I18nProvider>
+)
+const feedButton = (name: string) => screen.getByRole('button', { name })
+test('an action that disappears keeps keyboard focus in the same card', () => {
+  const view = render(feed([{ ...activity, kind: 'waiting' }], { onDeny: vi.fn() }))
+  const row = screen.getByRole('listitem')
+  act(() => feedButton('Deny').focus())
+  view.rerender(feed([activity]))
+  expect(row.contains(document.activeElement)).toBe(true)
+})
+
+test('one card per id, counts current states and announces only the latest change', () => {
+  const view = render(feed([activity]))
+  const row = screen.getByRole('listitem')
+  const live = screen.getByRole('status')
+  expect(live.textContent).toContain('Writer Started')
+  const waiting = { ...activity, kind: 'waiting' as const, title: 'Review' }
+  view.rerender(feed([activity, waiting]))
+  expect(screen.getByRole('listitem')).toBe(row)
+  expect(screen.getByText('0 working · 1 waiting')).toBeTruthy()
+  expect(live.textContent).toBe('Writer Waiting for input Review')
+  const node = live.firstChild
+  view.rerender(feed([{ ...activity, id: 'other', agent: 'Other' }, waiting]))
+  expect(live.firstChild).toBe(node)
+  expect(live.textContent).not.toContain('Other')
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull()
+})
+
+test('only the front card is interactive until focus, hover or tap expands the pile', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ ...activity, id }))
+  const { container } = render(feed(items, { onDismiss: vi.fn() }))
+  expect(container.querySelectorAll('li:not([hidden])')).toHaveLength(3)
+  expect(container.querySelectorAll('li[inert][aria-hidden=true]')).toHaveLength(3)
+  expect(screen.getAllByRole('button', { name: 'Dismiss' })).toHaveLength(1)
+  const toggle = feedButton('Show all')
+  act(() => toggle.focus())
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getAllByRole('listitem')).toHaveLength(4)
+  fireEvent.keyDown(toggle, { key: 'Escape' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(screen.getByRole('listitem'))
+  fireEvent.click(feedButton('Fold'))
+  fireEvent.mouseEnter(screen.getByRole('region'))
+  expect(feedButton('Fold')).toBe(toggle)
+})
+
+test.each([
+  ['waiting', 'Approve once', 'onApprove'],
+  ['waiting', 'Deny', 'onDeny'],
+  ['finished', 'View', 'onView'],
+  ['failed', 'Try again', 'onRetry'],
+  ['started', 'Dismiss', 'onDismiss'],
+] as const)('%s offers %s only with a callback', (kind, label, prop) => {
+  const call = vi.fn()
+  const view = render(feed([{ ...activity, kind }]))
+  expect(screen.queryByRole('button', { name: label })).toBeNull()
+  view.rerender(feed([{ ...activity, kind }], { [prop]: call }))
+  fireEvent.click(feedButton(label))
+  expect(call).toHaveBeenCalledWith(activity.id)
+})
+
+test('pauses expiry under hover and keyboard focus, then dismisses only the completed item', ({ onTestFinished }) => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const dismiss = vi.fn()
+  render(feed([activity, { ...activity, id: 'done', kind: 'finished' }], { onDismiss: dismiss }))
+  const region = screen.getByRole('region')
+  act(() => {
+    vi.advanceTimersByTime(2000)
+  })
+  fireEvent.mouseEnter(region)
+  act(() => {
+    vi.advanceTimersByTime(9000)
+  })
+  const close = within(screen.getAllByRole('listitem')[0]!).getByRole('button')
+  act(() => close.focus())
+  fireEvent.mouseLeave(region)
+  act(() => {
+    vi.advanceTimersByTime(9000)
+  })
+  expect(dismiss).not.toHaveBeenCalled()
+  act(() => close.blur())
+  act(() => {
+    vi.advanceTimersByTime(6000)
+  })
+  expect(dismiss).toHaveBeenCalledExactlyOnceWith('done')
+})
+
+test('uses scoped session identity, ignores hidden sessions and old completions', () => {
+  const events = [{ ...ref, at: 4, kind: 'workDone' as const }]
+  const model = (status: AgentSummary['status'], since = 1) =>
+    agentActivityItems(
+      [
+        { ...session, status },
+        { ...session, hidden: true, sessionId: 'private' },
+      ],
+      [],
+      events,
+      since,
+      new Map(),
+    )
+  expect(model('working')[0]?.kind).toBe('started')
+  expect(model('attention')[0]).toMatchObject({ kind: 'waiting', id: model('working')[0]?.id })
+  expect(model('idle')[0]?.kind).toBe('finished')
+  expect(model('idle', 5)).toEqual([])
+  expect(model('unknown')).toEqual([])
+})
+
+test('the work floor and activity share one approval feed until both leave', () => {
+  const fake = fakeClient()
+  function Reader() {
+    const asks = useAsks(fake.client, true)
+    return <span>{asks.length}</span>
+  }
+  const first = render(<Reader />)
+  const second = render(<Reader />)
+  const watches = () => fake.sent.flatMap((m) => (m.type === 'asks.watch' ? [m.on] : []))
+  expect(watches()).toEqual([true])
+  second.unmount()
+  expect(watches()).toEqual([true])
+  act(() =>
+    fake.emit({ type: 'asks.changed', v: 1, asks: [{ ...ref, item: { id: 'a', revision: 1, kind: 'approval' } }] }),
+  )
+  expect(first.container.textContent).toBe('1')
+  first.unmount()
+  expect(watches()).toEqual([true, false])
 })

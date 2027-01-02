@@ -8,18 +8,25 @@ import { useDmLocations, useRoomView } from '../chrome/use-room-view.js'
 import { BackIcon } from '../theme/icons.js'
 
 /** Keep the source conversation on the phone, where desktop channel tabs are hidden. */
-export function TicketThread({
-  store,
-  thread,
-  back,
-  onOpen,
-}: {
+type ThreadProps = {
   store: PitterStore
   thread: NonNullable<Ticket['thread']>
   back(): void
   onOpen?(): void
-}) {
-  const rooms = roomAt(useRooms(store), thread.roomId, thread.threadId)
+}
+export function TicketThread(props: ThreadProps) {
+  const shared = useRooms(props.store)
+  return <ThreadScreen {...props} shared={shared} fromTicket />
+}
+export function ThreadScreen({
+  store,
+  thread,
+  back,
+  onOpen,
+  shared,
+  fromTicket,
+}: ThreadProps & { shared: ReturnType<typeof useRooms>; fromTicket?: boolean }) {
+  const rooms = roomAt(shared, thread.roomId, thread.threadId)
   const hosts = usePitter(store, (s) => s.hosts)
   const trees = usePitter(store, (s) => s.trees)
   const spaces = useMemo(
@@ -69,14 +76,14 @@ export function TicketThread({
       <div className="ch-head">
         <button onClick={back}>
           <BackIcon size={18} />
-          {t('mobile.tickets')}
+          {t(fromTicket ? 'mobile.tickets' : 'wf.back')}
         </button>
         {title}
       </div>
       {rooms.error && <div role="alert">{t('room.offline')}</div>}
       {model.messages.some((m) => m.id === thread.threadId) ? (
         <>
-          {roomLog(model, title)}
+          {roomLog(model)}
           {roomComposer(model, title)}
         </>
       ) : (

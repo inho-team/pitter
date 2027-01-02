@@ -23,11 +23,11 @@ Only changed files are checked: `oxlint` when `node_modules` is installed, then 
 
 ## Affected tests
 
-After the guard passes, the pre-commit hook runs `node scripts/test-affected.mjs --staged`. It selects tests from the index and executes them on the working tree. A failure blocks the commit. Merge commits skip this step. Preview with `pnpm test:affected --staged --dry-run`. If you already have custom Git hooks, chain this repository’s pre-commit hook from your existing hooks directory instead of replacing it.
+After the guard passes, the pre-commit hook runs `node scripts/test-affected.mjs --staged`. It selects tests from the index and executes them on the working tree. A failure blocks the commit. Merge commits skip this step. Desktop tests that open Electron windows do not run here. The `desktop` job runs them on macOS for every pull request that affects the desktop app. Preview with `pnpm test:affected --staged --dry-run`. If you already have custom Git hooks, chain this repository’s pre-commit hook from your existing hooks directory instead of replacing it.
 
 ## Exceptions
 
 - Example env templates, and test placeholders that carry no real key material, are allowed.
 - Emergency bypass only: `AGENT_GUARD_SKIP=1 git commit ...` (or `git push`). Say why in the commit message or pull request; never use it for secrets or for pushing main.
 
-See also the secrets and personal-data rules in `CLAUDE.md` and the allowlist in `.gitleaks.toml`.
+See also the secrets and personal-data rules in `AGENTS.md`, the [dev-security](.agents/skills/dev-security/SKILL.md) skill, and the allowlist in `.gitleaks.toml`.

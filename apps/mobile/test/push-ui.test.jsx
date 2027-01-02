@@ -19,22 +19,25 @@ import { RequestFailed } from '../src/connection/api'
 const api = { preferences: vi.fn(), enable: vi.fn(), disable: vi.fn(), status: vi.fn(), test: vi.fn() }
 const notifications = {
   DEFAULT_ACTION_IDENTIFIER: 'open',
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { LOW: 4, DEFAULT: 5, HIGH: 6 },
   setNotificationHandler: vi.fn(),
   getPermissionsAsync: vi.fn(),
   requestPermissionsAsync: vi.fn(),
   setNotificationCategoryAsync: vi.fn(),
   setNotificationChannelAsync: vi.fn(),
   getDevicePushTokenAsync: vi.fn(),
+  addPushTokenListener: vi.fn(),
   clearLastNotificationResponse: vi.fn(),
   useLastNotificationResponse: vi.fn(),
   getLastNotificationResponse: vi.fn(),
 }
+const appleEnvironment = vi.fn()
 let connection, enabled, handler, PushCard, PushListener
 const save = vi.fn((value) => {
   enabled = value
 })
 vi.mock('expo-notifications', () => notifications)
+vi.mock('expo-application', () => ({ getIosPushNotificationServiceEnvironmentAsync: appleEnvironment }))
 vi.mock('../src/connection/provider', () => ({ useConnection: () => connection }))
 vi.mock('../src/state/device-prefs', () => ({ pushOn: () => enabled, savePushOn: save }))
 vi.mock('../src/connection/push', () => ({ appPush: () => api }))
@@ -54,6 +57,8 @@ beforeEach(async () => {
   notifications.getPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.requestPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.getDevicePushTokenAsync.mockResolvedValue({ data: 123 })
+  notifications.addPushTokenListener.mockReturnValue({ remove: () => {} })
+  appleEnvironment.mockResolvedValue('production')
   api.preferences.mockRejectedValue(new RequestFailed('refused'))
   api.status.mockResolvedValue(status)
   api.enable.mockResolvedValue(subscribed)
@@ -144,11 +149,19 @@ test('Android renewal creates a channel before reading the token and repeats onl
     'workDone',
     'failed',
     'approval',
+    'pr',
+    'workflow',
+    'usage',
+    'bell',
   ])
   expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith('default', {
     name: 'Pitter',
-    importance: 4,
+    importance: 6,
   })
+  const channel = (id) => notifications.setNotificationChannelAsync.mock.calls.find(([name]) => name === id)[1]
+  expect(channel('pr')).toEqual({ name: 'push.pr', importance: 5, enableVibrate: false })
+  expect(channel('usage')).toEqual({ name: 'push.usage', importance: 4 })
+  for (const id of ['needsYou', 'approval', 'workflow', 'bell']) expect(channel(id).importance).toBe(6)
   expect(notifications.setNotificationChannelAsync).toHaveBeenCalledBefore(notifications.getDevicePushTokenAsync)
   expect(api.enable).toHaveBeenCalledExactlyOnceWith(registration)
   connection.phase.kind = 'offline'
@@ -172,21 +185,30 @@ test.each(['disabled', 'unpaired', 'offline', 'denied'])('no renewal when %s', a
   expect(notifications.getDevicePushTokenAsync).not.toHaveBeenCalled()
   expect(api.enable).not.toHaveBeenCalled()
 })
-test('temporary renewal failure warns but does not unregister or disable the preference', async () => {
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+test('temporary renewal failure is noted but does not unregister or disable the preference', async () => {
+  const note = vi.spyOn(console, 'info').mockImplementation(() => {})
   const error = new RequestFailed('unreachable')
   enabled = true
   api.enable.mockRejectedValueOnce(error)
   await render(<PushListener />)
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('renew'), error)
+  expect(note).toHaveBeenCalledWith(expect.stringContaining('renew'), error)
   expect(api.disable).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
   expect(enabled).toBe(true)
 })
-test('old server without push support hides the card, retrying on reconnect', async () => {
+test('a dismissal is never shown and never opens a screen', async () => {
+  tap({ kind: 'dismiss', notificationId: 'n' })
+  await render(<PushListener />)
+  expect(router.navigate).not.toHaveBeenCalled()
+  expect(await handler(notification({ kind: 'dismiss', notificationId: 'n' }))).toMatchObject({
+    shouldShowBanner: false,
+    shouldShowList: false,
+  })
+})
+test('failed notification load explains how to retry and recovers on reconnect', async () => {
   api.status.mockRejectedValueOnce(new RequestFailed('refused'))
   await render(<PushCard />)
-  expect(content()).toBe('')
+  expect(content()).toContain('push.readFailed')
   connection.phase.kind = 'offline'
   await render(<PushCard />)
   expect(api.status).toHaveBeenCalledOnce()
@@ -195,6 +217,20 @@ test('old server without push support hides the card, retrying on reconnect', as
   expect(api.status).toHaveBeenCalledTimes(2)
   expect(content()).toContain('push.title')
 })
+test('an unavailable service never prompts for permission, but allows an existing subscription to be disabled', async () => {
+  const ready = { android: false, ios: false }
+  api.status.mockResolvedValueOnce({ ...status, ready })
+  await render(<PushCard />)
+  expect(button('push.title').disabled).toBe(true)
+  expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled()
+  await render(null)
+  enabled = true
+  api.status.mockResolvedValueOnce({ ...subscribed, ready })
+  await render(<PushCard />)
+  await click('push.title')
+  expect(api.disable).toHaveBeenCalledOnce()
+})
+
 test('missing Android key explains the missing test action even if iOS is ready', async () => {
   enabled = true
   api.status.mockResolvedValueOnce({ ...subscribed, ready: { android: false, ios: true } })
@@ -298,7 +334,12 @@ test('iOS shows its own key warning and registers the APNs token without Android
         expect(a.options).toMatchObject({ isAuthenticationRequired: true, opensAppToForeground: true })
     }
     expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledTimes(2)
-    expect(api.enable).toHaveBeenCalledExactlyOnceWith({ platform: 'ios', token: '123', lang: 'en' })
+    expect(api.enable).toHaveBeenCalledExactlyOnceWith({
+      platform: 'ios',
+      token: '123',
+      lang: 'en',
+      environment: 'production',
+    })
     expect(notifications.setNotificationChannelAsync).not.toHaveBeenCalled()
     expect(save).toHaveBeenCalledWith(true)
   } finally {
@@ -314,15 +355,35 @@ test('a question opens the targeted reply screen without embedding a command', a
 })
 
 vi.mock('../src/ui/app-lock', () => ({ LockedDoor: ({ children }) => children }))
+const decide = vi.fn()
 vi.mock('../src/connection/approvals', () => ({
   approvalApi: () => ({
+    decide,
     preview: async () => ({
       id: 'unit',
+      token: 'preview',
+      digest: 'digest',
+      target: 'Notes',
+      summary: 'Review',
+      impact: 'Change notes',
       state: 'pending',
       expiresAt: new Date(new Date().getFullYear(), 0, 3, 15, 4, 59).getTime(),
     }),
   }),
 }))
+test('a locked decision opens admin access and waits for another deliberate tap', async () => {
+  const { default: Approval } = await import('../app/approval/[id]')
+  route.params = { id: 'unit' }
+  const { RequestFailed: Failure } = await import('../src/connection/api')
+  decide.mockRejectedValueOnce(new Failure('refused', undefined, 'locked', 403))
+  await render(<Approval />)
+  await click('approval.approve')
+  expect(router.push).toHaveBeenCalledWith('/admin')
+  await render(<Approval />)
+  expect(content()).toContain('Change notes')
+  expect(decide).toHaveBeenCalledTimes(1)
+})
+
 test('the pending review labels its deadline without seconds', async () => {
   const { default: Approval } = await import('../app/approval/[id]')
   route.params = { id: 'unit' }
@@ -418,4 +479,14 @@ test('a replacement can reuse the notification ID and still open the newest sess
   tap({ kind: 'workDone', hostId: 'h', sessionId: 'latest', turnId: 'b' })
   await render(<PushListener />)
   expect(router.navigate.mock.calls).toEqual([['/session/h/first?turnId=a'], ['/session/h/latest?turnId=b']])
+})
+
+test('late preferences remain visible after subscription changes', async () => {
+  const slow = pending()
+  api.preferences.mockReturnValueOnce(slow.promise)
+  await render(<PushCard />)
+  await click('push.title')
+  expect(api.enable).toHaveBeenCalled()
+  await act(async () => slow.resolve({ level: 'summary', failed: false }))
+  expect(content()).toContain('push.detail')
 })

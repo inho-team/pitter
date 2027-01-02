@@ -31,7 +31,6 @@ import type {
   ToolChange,
   ToolPage,
   ToolData,
-  QuickChange,
   QuickLibrary,
   CleanupReport,
   CleanupRules,
@@ -58,6 +57,9 @@ import type {
   ProjectActionEdit,
   ProjectActionState,
   ProjectChange,
+  ProjectCatalog,
+  ProjectDefaults,
+  ProjectSettings,
   ProjectPreferences,
   HostPreferenceChange,
   TerminalShellInfo,
@@ -79,6 +81,7 @@ export type BrowserScreenConnection = { send(m: BrowserScreenInput): void; close
 export interface PreferencesClient {
   /** Pitter settings (shared by the local screen and the phone). */
   settings: {
+    slots?(action?: import('@pitter/protocol').SlotAction): Promise<import('@pitter/protocol').SlotStatus>
     terminalShell(id: string): Promise<TerminalShellInfo>
     setTerminalShell(id: string, choice: ShellChoice): Promise<TerminalShellInfo>
     host(id: string): Promise<HostPreferenceState>
@@ -86,7 +89,6 @@ export interface PreferencesClient {
     tools(id: string, page: ToolPage): Promise<ToolData>
     changeTool(id: string, change: ToolChange): Promise<ToolData>
     quick(id: string): Promise<QuickLibrary>
-    changeQuick(id: string, change: QuickChange): Promise<QuickLibrary>
     cleanupReport(id: string): Promise<CleanupReport>
     cleanup(id: string): Promise<CleanupRules>
     previewCleanup(id: string, draft: CleanupDraft): Promise<CleanupPreview>
@@ -116,6 +118,11 @@ export interface PreferencesClient {
     templates(target: DraftTarget): Promise<DraftLayers>
     saveTemplate(edit: DraftEdit): Promise<DraftLayers>
     projects(id: string): Promise<ProjectPreferences[]>
+    projectCatalog(host: string): Promise<ProjectCatalog>
+    projectSettings(host: string, project: string): Promise<ProjectSettings>
+    saveProjectDefaults(host: string, project: string, values: ProjectDefaults): Promise<ProjectDefaults>
+    registerProject(host: string, path: string): Promise<{ id: string }>
+    removeProject(host: string, project: string): Promise<{ id: string }>
     changeProject(id: string, change: ProjectChange): Promise<ProjectPreferences>
     changeHost(id: string, change: HostPreferenceChange): Promise<HostPreferenceState>
     get(): Promise<PitterSettings>

@@ -1,11 +1,20 @@
 import { validateEpisode } from './project-path.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from '../diagnostics/sync-fs.js'
 import { tmpdir } from 'node:os'
 import { dirname, join, isAbsolute, basename } from 'node:path'
 import { StudioProject, StudioTimeline, type StudioEdit, type StudioRequest, type StudioResult } from '@pitter/protocol'
 import * as z from 'zod'
-import { StudioState, type Session } from './studio-state.js'
+import { timelineLayers, normalizeLayers, validateTimeline } from './studio-time.js'
+import { StudioState, pushSnapshot, type Session } from './studio-state.js'
 import { VideoError } from './video-error.js'
 import { failure, parseJson } from './video-response.js'
 
@@ -114,7 +123,7 @@ export class Studio {
     dir: string,
     private now: () => number = Date.now,
   ) {
-    this.state = new StudioState(dir)
+    this.state = new StudioState(dir, this.now)
   }
   private cursor(p: StudioProject, actor: string, at: number, edit?: StudioEdit, proposalId?: string) {
     if (at > p.totalSecs) invalid('Cursor is outside the timeline.')
@@ -125,7 +134,7 @@ export class Studio {
     ].slice(0, 32)
     p.seq = ++this.seq
   }
-  private async load(path: string, raw: string) {
+  private async load(path: string, raw: string, previousFps?: number) {
     validateEpisode(path, raw)
     const doc = decode(raw)
     const r = await this.run(['timeline', '--episode', path, '--json'])
@@ -134,6 +143,21 @@ export class Studio {
     if (r.code !== 0 || !timeline.success) invalid(failure(report, r.err))
     const t = timeline.data
     if (t.scenes.length !== doc.scenes.length || t.lines.length !== doc.lines.length) invalid('Incomplete timeline.')
+    if (t.fps < 1 || t.fps > 1000) invalid('Choose a supported frame rate.')
+    const refs = doc.scenes.map((scene) => {
+      if (scene.lines === undefined) return []
+      if (!Array.isArray(scene.lines) || !scene.lines.every((id) => typeof id === 'string'))
+        invalid('Check the narration for each scene.')
+      return scene.lines as string[]
+    })
+    const layers = timelineLayers(t, refs)
+    const grid = previousFps === undefined ? normalizeLayers(layers, t.fps) : layers
+    const issues = validateTimeline(grid, t.fps, previousFps)
+    if (issues.length) invalid('Check scene timing and narration references before saving.')
+    for (const [i, span] of [...t.lines, ...t.scenes].entries()) {
+      span.start = grid[i]!.startUs / 1_000_000
+      span.end = grid[i]!.endUs / 1_000_000
+    }
     const lines = t.lines.map((l, i) => {
       const line = doc.lines[i]!
       if (line.id !== l.id) invalid('Unexpected narration order.')
@@ -212,6 +236,7 @@ export class Studio {
     if (q.action === 'open' || q.action === 'poll')
       return q.action === 'poll' && q.since === p.seq ? {} : { project: p }
     if (q.action === 'preview') return this.preview(q, p, raw)
+    if (q.action === 'history' || q.action === 'undo') return this.historyAction(q, session, raw)
     return this.change(q, session, raw)
   }
   private expire(p: StudioProject) {
@@ -274,10 +299,11 @@ export class Studio {
           pending: session.project.pending,
           history: session.project.history,
           canUndo: session.undo.length > 0,
+          canRedo: !!session.redo.length,
         })
       } else {
         if (this.sessions.size >= 32 && !this.sessions.has(path)) {
-          const free = [...this.sessions].find(([k]) => !this.busy.has(k))
+          const free = [...this.sessions].find(([k, s]) => !this.busy.has(k) && !s.history.locked())
           if (!free) invalid('Too many active Studio projects.')
           this.sessions.delete(free[0])
         }
@@ -289,8 +315,41 @@ export class Studio {
     }
     return session
   }
+  private async historyAction(
+    q: Extract<StudioRequest, { action: 'history' | 'undo' }>,
+    s: Session,
+    raw: string,
+  ): Promise<StudioResult> {
+    const { project, history } = s
+    const op = q.action === 'undo' ? 'undo' : q.operation
+    if (op === 'lock') return { lockId: history.acquire(q.lockId) }
+    history.check(q.lockId)
+    if (op === 'release') {
+      history.release(q.lockId)
+      return {}
+    }
+    const name = q.action === 'history' ? q.name : undefined
+    if ((op === 'checkpoint' || op === 'restore') && !name) invalid('Name the checkpoint first.')
+    if (op === 'checkpoint') {
+      history.checkpoint(name!, raw)
+      return {}
+    }
+    if (project.pending.length) invalid('Review pending changes before undoing.')
+    const entry =
+      op === 'restore' ? { raw: history.get(name!), change: undefined } : (op === 'undo' ? s.undo : s.redo).at(-1)
+    if (!entry?.raw) invalid('This version is no longer available.')
+    await this.save(s, entry.raw, raw, op, entry.change, q.lockId)
+    if (entry.change) {
+      const status = op === 'undo' ? ('undone' as const) : ('edited' as const)
+      project.history = [{ ...entry.change, status, time: this.now() }, ...project.history].slice(0, 100)
+    }
+    project.cursors = []
+    project.seq = ++this.seq
+    this.state.save(s)
+    return { project }
+  }
   private async change(
-    q: Extract<StudioRequest, { action: 'propose' | 'review' | 'edit' | 'undo' }>,
+    q: Extract<StudioRequest, { action: 'propose' | 'review' | 'edit' }>,
     session: Session,
     raw: string,
   ) {
@@ -312,17 +371,12 @@ export class Studio {
       this.state.save(session)
       return { project: p }
     }
-    const previous = session.undo.at(-1)
     const change =
-      q.action === 'review'
-        ? p.pending.find((x) => x.id === q.id)
-        : q.action === 'undo'
-          ? previous?.change
-          : { id: randomUUID(), actor: '', edit: q.edit }
+      q.action === 'review' ? p.pending.find((x) => x.id === q.id) : { id: randomUUID(), actor: '', edit: q.edit }
     if (!change) invalid('This change is no longer available.')
     const status: StudioProject['history'][number]['status'] =
-      q.action === 'undo' ? 'undone' : q.action === 'edit' ? 'edited' : q.accept ? 'accepted' : 'rejected'
-    if (status !== 'rejected') await this.save(session, change, raw, q.action === 'undo')
+      q.action === 'edit' ? 'edited' : q.accept ? 'accepted' : 'rejected'
+    if (status !== 'rejected') await this.save(session, apply(raw, change.edit), raw, 'edit', change)
     p.pending = p.pending.filter((x) => x.id !== change.id)
     p.history = [{ ...change, status, time: this.now() }, ...p.history].slice(0, 100)
     this.finishCursors(p, change, status === 'rejected')
@@ -337,38 +391,37 @@ export class Studio {
     }
     p.cursors = p.cursors?.filter((c) => c.proposalId !== change.id && (rejected || !c.draftId))
   }
-  private async save(session: Session, change: Proposal, raw: string, undo: boolean) {
+  private async save(
+    session: Session,
+    next: string,
+    raw: string,
+    op: 'edit' | 'undo' | 'redo' | 'restore',
+    change?: Proposal,
+    lockId?: string,
+  ) {
     const p = session.project
     const { episode: path, revision } = p
-    if (undo && p.pending.length) invalid('Review pending changes before undoing.')
-    const next = undo ? session.undo.at(-1)!.raw : apply(raw, change.edit)
     if (Buffer.byteLength(next) > 8 * 1024 * 1024) invalid('The episode exceeds 8 MB.')
     const temp = join(dirname(path), '.studio-' + randomUUID() + '.json')
     this.busy.add(path)
     try {
       writeFileSync(temp, next, { flag: 'wx', mode: statSync(path).mode & 0o777 })
-      const updated = await this.load(temp, next)
+      const updated = await this.load(temp, next, p.fps)
       const check = await this.run(['check', temp, '--json', '--themes', this.themes])
       const report = parseJson(check.out)
       if (check.code !== 0 || report?.ok !== true) invalid(failure(report, check.err))
       if (digest(read(path)) !== revision) stale()
+      if (op !== 'edit') session.history.check(lockId)
       renameSync(temp, path)
-      if (undo) session.undo.pop()
-      else {
-        session.undo.push({ raw, change })
-        let bytes = 0
-        for (let i = session.undo.length - 1; i >= 0; i--) {
-          bytes += Buffer.byteLength(session.undo[i]!.raw)
-          if (bytes > 16 * 1024 * 1024 || session.undo.length - i > 20) {
-            session.undo.splice(0, i + 1)
-            break
-          }
-        }
-      }
+      if (op === 'undo') session.undo.pop()
+      else if (op === 'redo') session.redo.pop()
+      else session.redo = []
+      pushSnapshot(op === 'undo' ? session.redo : session.undo, { raw, change })
       Object.assign(p, {
         ...updated,
         episode: path,
         canUndo: !!session.undo.length,
+        canRedo: !!session.redo.length,
         pending: p.pending,
         history: p.history,
       })

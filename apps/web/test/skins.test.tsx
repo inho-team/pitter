@@ -39,6 +39,8 @@ test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘�
         check(`${skin} ${theme}`, colors, inks, grounds, least)
       const grounds = ['--deep', '--bg', '--panel', '--surface', '--menu']
       at(['--skin-accent-on'], ['--skin-accent-fill'])
+      at(['--btn-disabled-fg'], ['--btn-disabled-bg'])
+      at(['--brand-ink', '--brand-muted'], ['--brand-bar'])
       at(['--ui-line'], ['--bg', '--panel', '--menu', '--surface'], 3)
       at(['--brand-on'], ['--brand-bar', '--brand-selected'])
       at([alias('--bot-tag-ink', '--brand-muted')], [alias('--bot-tag-bg', '--taggray')])
@@ -147,8 +149,19 @@ test('index.html의 첫 스크립트가 화면을 그리기 전에 남긴 색을
   localStorage.clear()
   const first = page()
   run(first, () => ({ matches: true }))
-  expect(first.documentElement.classList.contains('light')).toBe(false)
-  expect(first.querySelector('meta')!.content).toBe('#111827')
+  expect(first.documentElement.classList.contains('light')).toBe(true)
+  expect(first.querySelector('meta')!.content).toBe(skinTokens('pitter', 'light')['--bg'])
+  const dark = page()
+  run(dark, () => ({ matches: false }))
+  expect(dark.documentElement.classList.contains('light')).toBe(false)
+  expect(dark.querySelector('meta')!.content).toBe(skinTokens('pitter', 'dark')['--bg'])
+  for (const theme of ['light', 'dark'] as const) {
+    rememberLook({ ...DEFAULT_SETTINGS, theme })
+    const saved = page()
+    run(saved, () => ({ matches: theme === 'dark' }))
+    expect(saved.documentElement.classList.contains('light')).toBe(theme === 'light')
+    expect(saved.querySelector('meta')!.content).toBe(skinTokens('pitter', theme)['--bg'])
+  }
 })
 
 test('설정에서 스킨 6개를 보고 고르면 화면과 저장된 값이 바뀐다', async () => {
@@ -174,7 +187,9 @@ test('스킨은 탐색 색과 강조색만 바꾸고 테마는 본문 색과 강
   const pick = (id: (typeof SKINS)[number], theme: (typeof THEMES)[number], keep: RegExp) =>
     Object.fromEntries(Object.entries(skinTokens(id, theme)).filter(([k]) => keep.test(k)))
   for (const id of SKINS) {
-    expect(pick(id, 'light', /^--brand-/)).toEqual(pick(id, 'dark', /^--brand-/))
+    // The default skin is the only one whose navigation follows the theme.
+    const same = JSON.stringify(pick(id, 'light', /^--brand-/)) === JSON.stringify(pick(id, 'dark', /^--brand-/))
+    expect([id, same]).toEqual([id, id !== 'pitter'])
     for (const theme of THEMES) {
       const content = /^--(?!brand-|skin-accent)/
       expect(pick(id, theme, content)).toEqual(pick('pitter', theme, content))

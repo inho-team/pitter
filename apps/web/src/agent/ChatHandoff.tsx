@@ -71,11 +71,8 @@ function HandoffButton(p: Props) {
     <>
       {(!p.busy || loading) && (
         <button
-          aria-label={t('handoff.menu')}
-          title={t('handoff.menu')}
           type="button"
-          className="ui-btn small"
-          style={{ alignSelf: 'flex-end' }}
+          className="ui-btn"
           disabled={blocked || loading}
           onClick={() => {
             if (p.history) {
@@ -84,9 +81,8 @@ function HandoffButton(p: Props) {
             } else setDraft(p.items)
           }}
         >
-          <Forward className="draft-icon" size={17} aria-hidden="true" />
-          <span className="draft-full">{t('handoff.menu')}</span>
-          <span className="draft-short">{t('handoff.short')}</span>
+          <Forward size={16} aria-hidden="true" />
+          {t('handoff.menu')}
         </button>
       )}
       {draft !== undefined && <Preview {...p} offline={blocked} snapshot={draft} done={() => setDraft(undefined)} />}
@@ -172,21 +168,28 @@ function Preview({
           ))}
         </select>
       </label>
-      <details>
-        <summary>{t('control.budget', { count: text.length })}</summary>
-        {t('control.omitted', info.omitted)} · {t('control.private')}
-      </details>
+      <p>
+        {t('handoff.summary', { turns: info.turns, tools: info.tools })}
+        {(info.omitted.turns > 0 || info.omitted.tools > 0) && ` · ${t('handoff.omitted', info.omitted)}`}
+      </p>
+      <p>{t('control.private')}</p>
       {changed && <p role="alert">{t('handoff.recheck')}</p>}
-      <label>
-        {t('handoff.preview')}
-        <textarea className="ui-input" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
+      <details className="ui-more">
+        <summary>{t('handoff.preview')}</summary>
+        <textarea
+          aria-label={t('handoff.preview')}
+          className="ui-input"
+          rows={9}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <ActionButton type="button" size="small" disabled={text === original} onClick={() => setText(original)}>
+          {t('handoff.restore')}
+        </ActionButton>
+      </details>
       {!agents.length && <p role="alert">{t('handoff.none')}</p>}
       {!quickPromptFits(text) && <p role="alert">{t('handoff.incomplete')}</p>}
       <footer>
-        <ActionButton type="button" disabled={text === original} onClick={() => setText(original)}>
-          {t('handoff.restore')}
-        </ActionButton>
         <ActionButton type="button" onClick={done}>
           {t('add.cancel')}
         </ActionButton>

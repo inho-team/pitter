@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { chmodSync, existsSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { chmodSync, existsSync } from '../diagnostics/sync-fs.js'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 import {
   ASSISTANT_CREDENTIAL,
   AssistantConnection,

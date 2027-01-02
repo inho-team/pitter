@@ -6,6 +6,7 @@ import { Select } from '../theme/pick.js'
 import { formatDateTime, type RemoteSettingsPatch, type RemoteStatus } from '@pitter/protocol'
 import { AdminLockSection } from '../admin/AdminLockSection.js'
 import { useI18n, serverText } from '../i18n/index.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { CloseIcon } from '../theme/icons.js'
 import { CloudflareSection } from './CloudflareSection.js'
 
@@ -28,8 +29,8 @@ export function RemotePanel(props: RemotePanelProps & { compact?: boolean }) {
       )}
       {props.local && props.computersFirst && <Computers client={props.client} status={status} />}
       {pairingSection(model, props.compact)}
-      {registeredDevices(model, props.computersFirst)}
-      {!settingsPage && (
+      {registeredDevices(model, props.computersFirst, props.compact)}
+      {!settingsPage && props.compact && (
         <>
           <label style={row}>
             <input
@@ -129,7 +130,7 @@ function pairingSection(model: RemotePanelModel, compact = false) {
         </div>
       )}
       <details open={!!cf?.enabled}>
-        <summary style={{ cursor: 'pointer', fontSize: 13, marginBottom: 8 }}>Cloudflare</summary>
+        <summary>Cloudflare</summary>
         <CloudflareSection
           remote={remote}
           status={cf}
@@ -226,17 +227,10 @@ function pairingCode(model: RemotePanelModel) {
           </label>
         ) : null}
         <button
+          className="ui-btn small"
           aria-describedby={canAdd ? undefined : setupHint}
           onClick={addPhone}
           disabled={!canAdd || creating || busy}
-          style={{
-            height: 30,
-            padding: '0 12px',
-            borderRadius: 8,
-            border: '1px solid var(--line2)',
-            color: 'var(--text)',
-            opacity: canAdd ? 1 : 0.45,
-          }}
         >
           {t(code ? 'remote.newCode' : 'remote.addPhone')}
         </button>
@@ -259,11 +253,11 @@ function PracticeApproval({ model }: { model: RemotePanelModel }) {
     }
   }
   return (
-    <div>
-      <button disabled={state === 'busy'} onClick={() => void practice()}>
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      <ActionButton size="small" disabled={state === 'busy'} onClick={() => void practice()}>
         {t('remote.practice')}
-      </button>
-      <p role="status">
+      </ActionButton>
+      <span role="status" style={{ fontSize: 13, color: 'var(--muted)' }}>
         {t(
           state === 'sent'
             ? 'remote.practiceSent'
@@ -271,12 +265,12 @@ function PracticeApproval({ model }: { model: RemotePanelModel }) {
               ? 'remote.practiceFailed'
               : 'remote.practiceHelp',
         )}
-      </p>
+      </span>
     </div>
   )
 }
 
-function registeredDevices(model: RemotePanelModel, computersFirst = false) {
+function registeredDevices(model: RemotePanelModel, computersFirst = false, compact = false) {
   const { client, local, settingsPage, t, lang, devices, refreshing, revoke, refreshDevices, label, row } = model
   return (
     <>
@@ -292,10 +286,21 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
           </button>
         </div>
         {devices.length === 0 && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('remote.noDevices')}</span>}
-        {local && devices.length > 0 && <PracticeApproval model={model} />}
         {devices.map((d) => (
           <div key={d.id} data-device style={{ ...row, paddingLeft: 2 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>
+            {local && client.remote.restrict && (
+              <label style={row}>
+                <input
+                  type="checkbox"
+                  checked={!!d.restricted}
+                  disabled={model.busy}
+                  onChange={() => void model.restrict(d)}
+                  aria-label={t('remote.restrictPhone', { name: d.name })}
+                />
+                {t('remote.restricted')}
+              </label>
+            )}
             {d.lastSeenAt ? (
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>
                 {t('remote.lastSeen', { time: formatDateTime(new Date(d.lastSeenAt).getTime(), lang) })}
@@ -327,7 +332,8 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
         ))}
       </div>
       {local && !computersFirst && <Computers client={client} status={model.status} />}
-      {local && (
+      {local && settingsPage && devices.length > 0 && <PracticeApproval model={model} />}
+      {local && (settingsPage || compact) && (
         <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
       )}
     </>

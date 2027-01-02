@@ -19,6 +19,7 @@ import { readPairLink, readTyped, type PairTarget } from '../src/connection/pair
 import { useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { Field } from '../src/ui/field'
+import { Icon } from '../src/ui/icons'
 import { Button, EDGE, Note, Screen } from '../src/ui/parts'
 import { Text, useColors } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
@@ -85,46 +86,54 @@ function Scanner({ onFound }: { onFound(target: PairTarget): void }) {
   return (
     <View style={{ gap: GAP }}>
       <Text>{t('pair.help')}</Text>
-      {/* 폭을 먼저 줄여야 정사각형이 된다. 한 칸에 같이 쓰면 줄이기 전 폭으로 높이를 잡는다. */}
-      <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-        <View
-          style={{
-            aspectRatio: 1,
-            borderRadius: SIZES['radius.card'],
-            overflow: 'hidden',
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.lineSubtle,
-            justifyContent: 'center',
-          }}
-        >
-          {permission?.granted ? (
-            focused && (
+      {permission?.granted ? (
+        // Limit the width first so that it becomes a square.
+        <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+          <View
+            style={{
+              aspectRatio: 1,
+              borderRadius: SIZES['radius.card'],
+              overflow: 'hidden',
+              backgroundColor: colors.card,
+            }}
+          >
+            {focused && (
               <CameraView
                 style={{ flex: 1 }}
                 barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
                 onBarcodeScanned={(e) => read(e.data)}
               />
-            )
+            )}
+          </View>
+        </View>
+      ) : (
+        <View
+          style={{
+            padding: SIZES['space.6'],
+            gap: GAP,
+            borderRadius: SIZES['radius.card'],
+            borderWidth: 1,
+            borderColor: colors.lineSubtle,
+            backgroundColor: colors.card,
+          }}
+        >
+          <View style={{ alignItems: 'center' }}>
+            <Icon name="camera" size={40} color={colors.muted} />
+          </View>
+          <Text center color="muted">
+            {t(denied ? 'pair.cameraDenied' : 'pair.cameraHelp')}
+          </Text>
+          {denied ? (
+            <Button
+              kind="primary"
+              label={t('pair.settings')}
+              onPress={() => void Linking.openSettings().catch(() => setProblem(t('pair.settingsFailed')))}
+            />
           ) : (
-            <View style={{ padding: GAP, gap: GAP }}>
-              {denied ? (
-                <>
-                  <Text center color="muted">
-                    {t('pair.cameraDenied')}
-                  </Text>
-                  <Button
-                    label={t('pair.settings')}
-                    onPress={() => void Linking.openSettings().catch(() => setProblem(t('pair.settingsFailed')))}
-                  />
-                </>
-              ) : (
-                <Button label={t('pair.allowCamera')} onPress={() => void request()} />
-              )}
-            </View>
+            <Button kind="primary" label={t('pair.allowCamera')} onPress={() => void request()} />
           )}
         </View>
-      </View>
+      )}
       {problem ? (
         <Problem>{problem}</Problem>
       ) : (
@@ -151,6 +160,7 @@ function Typed({
   onFound(target: PairTarget): void
   onScan(): void
 }) {
+  const adding = useConnection().session.kind === 'paired'
   const { host, code } = draft
   const insets = useSafeAreaInsets()
   const codeField = useRef<ComponentRef<typeof TextInput>>(null)
@@ -196,7 +206,12 @@ function Typed({
       <Button label={t('pair.scan')} onPress={onScan} />
     </Step>
   )
-  if (!android) return <Screen title={t('pair.title')}>{form}</Screen>
+  if (!android)
+    return (
+      <Screen back={adding} title={t('pair.title')}>
+        {form}
+      </Screen>
+    )
 
   // Android에서 자판이 열려도 다음 단추는 스크롤 영역 밖에 둔다.
   const column = {
@@ -208,6 +223,7 @@ function Typed({
   } as const
   return (
     <Screen
+      back={adding}
       title={t('pair.title')}
       fill
       footer={
@@ -296,17 +312,26 @@ export default function Connect({ initialCode = '' }: { initialCode?: string }) 
   if (!target && typing)
     return <Typed draft={draft} onChange={setDraft} onFound={setTarget} onScan={() => setTyping(false)} />
   return (
-    <Screen title={t('pair.title')}>
+    <Screen back={session.kind === 'paired'} title={t('pair.title')}>
       {target ? (
         <Step key="confirm">
           <Confirm target={target} onCancel={() => setTarget(undefined)} />
         </Step>
       ) : (
         <Step key="scan">
-          <Button label={t('tour.open')} onPress={() => router.push('/tour')} />
+          {session.kind === 'unpaired' && <Button label={t('tour.open')} onPress={() => router.push('/tour')} />}
           <Scanner onFound={setTarget} />
-          <Button label={t('pair.type')} onPress={() => setTyping(true)} />
-          <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
+          <Button kind="text" label={t('pair.type')} onPress={() => setTyping(true)} />
+          <Text
+            kind="caption"
+            color="muted"
+            center
+            accessibilityRole="link"
+            onPress={() => router.push('/privacy')}
+            style={{ paddingVertical: SIZES['space.4'], textDecorationLine: 'underline' }}
+          >
+            {t('privacy.title')}
+          </Text>
         </Step>
       )}
     </Screen>

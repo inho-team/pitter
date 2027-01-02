@@ -7,7 +7,7 @@ import { ChannelService } from '../channels/channels.js'
 import { chat } from '../channels/channel-chat.js'
 import { KnowledgeService, type KnowledgeFiles } from '../knowledge/knowledge.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import { videoFile } from '../video/project-path.js'
 import { join } from 'node:path'
 import { ExecutionGrants } from '../remote/execution-grants.js'
@@ -15,6 +15,7 @@ import { deviceRoutes } from './forward-routes.js'
 import type { PageConsole } from '../browser/browser-host.js'
 import { BrowserService } from '../browser/browser.js'
 import { BrowserError } from '../browser/browser-url.js'
+import { PaperTrades } from '../trading/paper-trades.js'
 import { publicArticle } from '../knowledge/public-article.js'
 import { BrowserAgents } from '../browser/browser-agent.js'
 import { LentTabs } from '../browser/browser-lent.js'
@@ -176,6 +177,7 @@ export function createServerTools(
     })
   void knowledge?.start()
   const homes = opts.botsDir ? new BotHomes({ dir: opts.botsDir, hosts, teams }) : undefined
+  const paperTrades = new PaperTrades(store)
   const channels = new ChannelService({
     tickets,
     log,
@@ -183,6 +185,7 @@ export function createServerTools(
     onReply: (reply, session) => alerter.onChat(reply, session),
     outcomes: {
       video,
+      paperTrades,
       approvals,
       lang: opts.alertLang,
       revision: episodeRevision,
@@ -222,6 +225,7 @@ export function createServerTools(
     computer,
     video,
     scenes,
+    paperTrades,
     knowledge,
     channels,
   }

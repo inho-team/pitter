@@ -1,87 +1,100 @@
+import { Bell, ChevronRight, MonitorSmartphone, Settings, Smartphone } from 'lucide-react'
+import { useId } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { fold, searchSettings } from '../settings/SettingsNav.js'
+import type { MessageKey } from '../i18n/en.js'
+import { fold } from '../settings/SettingsNav.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { useSearchTranslation } from '../settings/use-search-translation.js'
 import type { AdminKind } from './AdminScreen.js'
 
-const computer = ['conversation', 'terminal', 'editor', 'review', 'linkRouting', 'launch', 'general'] as const
 export const titles = {
-  ai: 'settings.ai',
   basics: 'settings.general',
   notifications: 'settings.notifications',
-  newTab: 'settings.newTabMenuLayout',
   agent: 'settings.startAgentMenu',
-  fonts: 'settings.fonts',
-  conversation: 'settings.conversation',
-  terminal: 'settings.terminal',
-  editor: 'settings.editor',
-  review: 'settings.review',
-  linkRouting: 'settings.linkRouting',
-  launch: 'settings.launch',
-  general: 'mobile.moreGeneral',
   hosts: 'mobile.admin.hosts',
   remote: 'mobile.admin.remote',
 } as const
+/** Labels inside each page, so searching for a visible setting finds the page that holds it. */
+const labels: Record<keyof typeof titles, readonly MessageKey[]> = {
+  basics: [
+    'settings.theme',
+    'settings.language',
+    'settings.chatSendShortcut',
+    'settings.chatQueueFollowUps',
+    'screenSwitch.name',
+    'mobile.remoteDaemons',
+  ],
+  notifications: [
+    'mobile.push',
+    'mobile.alert80',
+    'mobile.moreAlerts',
+    'settings.notify.needsYou',
+    'settings.notify.level',
+    'settings.notify.workDone',
+    'settings.notify.failed',
+    'settings.notify.inbox',
+    'settings.notify.pushPr',
+    'settings.notify.prChecks',
+    'settings.notify.prPassed',
+    'settings.notify.dnd',
+  ],
+  agent: [],
+  hosts: ['screenSwitch.name', 'hostComputer.allow', 'daemonLink.add'],
+  remote: ['remote.addPhone', 'remote.keepPhoneSize', 'remote.restoreAfter'],
+}
 export type PhonePage = Exclude<keyof typeof titles, AdminKind>
 
-export function isComputerPage(page: PhonePage): page is (typeof computer)[number] {
-  return computer.some((id) => page === id)
-}
+const icons = { basics: Settings, notifications: Bell, hosts: MonitorSmartphone, remote: Smartphone } as const
 
 export function SettingsIndex({
   query,
   change,
   open,
   admin,
-  agent,
 }: {
   query: string
   change(value: string): void
   open(page: PhonePage): void
   admin?: (kind: AdminKind) => void
-  agent: boolean
 }) {
   const { lang, t } = useI18n()
-  const { settings } = usePitterSettings()
   const other = useSearchTranslation(lang, query)
+  const { hasNotificationLevel } = usePitterSettings()
   const q = fold(query)
-  const hits = q ? searchSettings(false, settings, q, t, other, true).flatMap((group) => group.rows) : []
   function matches(id: keyof typeof titles) {
     const key = titles[id]
     if (!q || fold(t(key) + other(key)).includes(q)) return true
-    if (id === 'basics')
-      return (
-        [
-          'settings.theme',
-          'settings.language',
-          'settings.chatSendShortcut',
-          'settings.chatQueueFollowUps',
-          'screenSwitch.name',
-          'mobile.remoteDaemons',
-        ] as const
-      ).some((k) => fold(t(k) + other(k)).includes(q))
-    if (id === 'remote') return ['qr', 'tailscale', 'cloudflare'].some((word) => word.includes(q))
-    if (id === 'ai' && fold(t('usage.dashboard') + other('usage.dashboard')).includes(q)) return true
-    if (
-      id === 'notifications' &&
-      fold(t('mobile.push') + other('mobile.push') + t('mobile.alert80') + other('mobile.alert80')).includes(q)
-    )
+    const keys = labels[id].filter((label) => {
+      if (label === 'screenSwitch.name' || label === 'mobile.remoteDaemons') return id === 'hosts' || !admin
+      if (label === 'settings.notify.level' || label === 'settings.notify.failed') return hasNotificationLevel
       return true
-    return hits.some((hit) => hit.id === id && (id !== 'general' || !!hit.target))
+    })
+    if (keys.some((label) => fold(t(label)).includes(q) || fold(other(label)).includes(q))) return true
+    if (id === 'remote') return ['qr', 'tailscale', 'cloudflare'].some((word) => word.includes(q))
+    return false
   }
-  function row(id: keyof typeof titles) {
+  const hints = useId()
+  function row(id: keyof typeof icons) {
+    const Icon = icons[id]
     return (
-      <button key={id} type="button" onClick={() => (id === 'hosts' || id === 'remote' ? admin?.(id) : open(id))}>
-        {t(titles[id])}
-        <span aria-hidden>›</span>
+      <button
+        key={id}
+        type="button"
+        aria-label={t(titles[id])}
+        aria-describedby={hints + id}
+        onClick={() => (id === 'hosts' || id === 'remote' ? admin?.(id) : open(id))}
+      >
+        <Icon size={20} aria-hidden="true" />
+        <strong>
+          {t(titles[id])}
+          <small id={hints + id}>{t(`mobile.settingsHint.${id}`)}</small>
+        </strong>
+        <ChevronRight size={18} aria-hidden="true" />
       </button>
     )
   }
-  const main = (['ai', 'basics', 'notifications', 'newTab', 'agent', 'fonts'] as const).filter(
-    (id) => (agent || id !== 'agent') && matches(id),
-  )
+  const main = (['basics', 'notifications'] as const).filter(matches)
   const devices = admin ? (['hosts', 'remote'] as const).filter(matches) : []
-  const shared = computer.filter(matches)
   return (
     <>
       <input
@@ -99,14 +112,7 @@ export function SettingsIndex({
           <div className="phone-links">{devices.map(row)}</div>
         </>
       )}
-      {shared.length > 0 && (
-        <details key={q ? 'results' : 'closed'} open={!!q} className="phone-links">
-          <summary>{t('mobile.computerSettings')}</summary>
-          <p className="mobile-shared-hint">{t('mobile.sharedHint')}</p>
-          {shared.map(row)}
-        </details>
-      )}
-      {!main.length && !devices.length && !shared.length && <p role="status">{t('field.noMatch')}</p>}
+      {!main.length && !devices.length && <p role="status">{t('field.noMatch')}</p>}
     </>
   )
 }

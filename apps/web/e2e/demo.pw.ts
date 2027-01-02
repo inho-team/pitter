@@ -1,42 +1,36 @@
-import { expect, test as baseTest, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { base, test } from './demo-fixture.js'
 import { scenarios } from '../src/demo/scenarios.js'
 
 type Scenario = (typeof scenarios)[number]
 type Viewport = Scenario['viewport']
 const sizes = { desktop: [1440, 900], mobile: [390, 844] }
-const base = new URL(process.env.PITTER_DEMO_URL!)
 const frame = (page: Page) => page.getByTestId('demo-frame').contentFrame()
 
-// Keep these checks active for navigation, reloads and interactions, including requests from child frames.
-const test = baseTest.extend({
-  page: async ({ context, page }, runTest) => {
-    const problems: string[] = []
-    page.on('popup', () => problems.push('Unexpected popup'))
-    page.on('pageerror', (error) => problems.push(error.message))
-    page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(message.text())
-    })
-    context.on('serviceworker', () => problems.push('Unexpected service worker'))
-    await context.routeWebSocket('**/*', (socket) => {
-      problems.push('Unexpected WebSocket')
-      return socket.close()
-    })
-    await context.route('**/*', (route) => {
-      const request = route.request()
-      const url = new URL(request.url())
-      if (
-        url.origin !== base.origin ||
-        !url.pathname.startsWith(base.pathname) ||
-        /\/(api|cli)(\/|$)/i.test(decodeURIComponent(url.pathname))
-      ) {
-        problems.push(request.method() + ' ' + url.origin + url.pathname)
-        return route.abort()
-      }
-      return route.continue()
-    })
-    await runTest(page)
-    expect(problems).toEqual([])
-  },
+test('the first formatted reply never exposes markup while the renderer loads', async ({ page }) => {
+  const gate = Promise.withResolvers<void>()
+  const chunk = /\/assets\/Markdown-[^/]+\.js$/
+  let requested = false
+  await page.route(chunk, async (route) => {
+    requested = true
+    await gate.promise
+    await route.fallback()
+  })
+  const app = frame(page)
+  const answer = app.getByRole('log').locator('.md').first()
+  try {
+    await open(page, byKey('empty'), 'mobile', 'light')
+    await expect.poll(() => requested).toBe(true)
+    await app.locator('[data-composer] textarea').first().fill('릴리스 노트 초안 써 줘')
+    await app.locator('[data-composer-action="send"]').click()
+    await expect(answer).toBeVisible()
+    await expect(answer).toHaveAttribute('aria-busy', 'true')
+    expect(await answer.innerText()).not.toContain('##')
+  } finally {
+    gate.resolve()
+  }
+  await expect(answer.getByRole('heading', { name: '릴리스 노트 초안' })).toBeVisible()
+  await expect(answer.getByRole('listitem')).toHaveCount(2)
 })
 
 for (const lang of ['ko', 'en']) {
@@ -123,9 +117,14 @@ async function ready(page: Page, scenario: Scenario, viewport: Viewport) {
     )
   }
   if (scenario.key === 'offline') await expect(app.locator('[data-offline]')).toBeVisible()
-  else if (scenario.key === 'onboarding') await expect(app.locator('.kr input').first()).toBeVisible()
   else {
-    await expect(app.locator(viewport === 'desktop' ? '.kr.ch-mode' : '.kr[data-layout="mobile"]')).toBeVisible()
+    if (scenario.key === 'onboarding') {
+      await expect(app.locator('.kr input').first()).toBeVisible()
+      await expect(app.locator('.kr')).toHaveCSS(
+        'background-color',
+        display.theme === 'light' ? 'rgb(247, 248, 249)' : 'rgb(23, 32, 51)',
+      )
+    } else await expect(app.locator(viewport === 'desktop' ? '.kr.ch-mode' : '.kr[data-layout="mobile"]')).toBeVisible()
     await expect(root).toHaveAttribute('data-skin', display.skin!)
     await expect.poll(() => root.evaluate((html) => html.classList.contains('light'))).toBe(display.theme === 'light')
     if (scenario.query.session) await expect(app.locator('[data-agent-pane]').first()).toBeVisible()
@@ -149,8 +148,10 @@ for (const scenario of scenarios) {
         await expect(app.locator('body')).not.toContainText(/401 Unauthorized|GET usage failed|NaN일|20818일/)
         if (viewport === 'mobile' && scenario.key === 'empty') {
           await expect(app.locator('[data-mobile-tab]')).toHaveCount(0)
-          await app.getByRole('button', { name: '첫 메시지 쓰기' }).click()
+          const example = app.locator('.start-examples button').first()
+          await example.click()
           await expect(app.locator('[data-composer] textarea').first()).toBeFocused()
+          await expect(app.locator('[data-composer] textarea').first()).toHaveValue(await example.innerText())
         }
         if (scenario.key === 'stream' || scenario.key === 'stream-mobile') {
           const code = app.locator('.md-code').first()
@@ -287,25 +288,22 @@ for (const viewport of ['desktop', 'mobile'] as const) {
   })
 }
 
-test('mobile draft actions share the toolbar with send', async ({ page }) => {
+test('mobile draft actions open from one button beside send', async ({ page }) => {
   await open(page, byKey('changes'), 'mobile')
   const app = frame(page)
   const bar = app.locator('.composer-toolbar')
-  const stash = bar.getByRole('button', { name: 'Draft stash' })
-  const handoff = bar.getByRole('button', { name: 'Hand off to agent' })
-  await expect(stash.locator('svg')).toBeVisible()
-  await expect(handoff.locator('svg')).toBeVisible()
-  await expect(bar).not.toContainText('Draft stash', { useInnerText: true })
-  const send = bar.locator('[data-composer-action]')
-  for (const action of [stash, handoff]) {
-    const box = await action.boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(44)
-    expect(box?.y).toBeCloseTo((await send.boundingBox())!.y, 0)
-  }
-  await stash.click()
-  await expect(bar.getByRole('textbox')).toBeVisible()
-  await stash.click()
-  await expect(bar.getByRole('textbox')).toBeHidden()
+  const add = bar.getByRole('button', { name: 'Add', exact: true })
+  const box = (await add.boundingBox())!
+  const send = (await bar.locator('[data-composer-action]').boundingBox())!
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  expect(box.y + box.height / 2).toBeCloseTo(send.y + send.height / 2, 0)
+  await add.click()
+  await expect(bar.getByRole('button', { name: 'Hand off to agent' })).toBeVisible()
+  await bar.getByRole('button', { name: 'Draft stash' }).click()
+  await expect(bar.getByText('No saved drafts')).toBeVisible()
+  await add.click()
+  await bar.getByRole('button', { name: 'Draft stash' }).click()
+  await expect(bar.getByText('No saved drafts')).toBeHidden()
 })
 
 test('answer both questions in the sample conversation', async ({ page }) => {
@@ -393,6 +391,7 @@ test('the Korean tour opens in navy, offers developer controls and advances afte
   await expect(page.locator('.demo-tour').getByRole('status')).toContainText('초안을 저장했어요')
   await page.locator('.tour-next').click()
   await expect(page.getByTestId('demo-shell')).toHaveAttribute('data-scenario', 'questions')
+  await expect(page.getByTestId('demo-frame')).toHaveAttribute('data-viewport', 'desktop')
 })
 
 test('the developer approval still edits both guides', async ({ page }) => {
@@ -506,4 +505,12 @@ test.describe('touch queue', () => {
       await expect(app.getByText('Check the last column.')).toHaveCount(0)
     })
   }
+})
+
+test('keyboard approval returns focus to the tour composer', async ({ page }) => {
+  await page.goto(base.href + '?demo=1&lang=ko')
+  const app = frame(page)
+  await app.getByRole('button', { name: '초안 승인', exact: true }).press('Enter')
+  await expect(page.locator('.demo-tour').getByRole('status')).toContainText('초안을 저장했어요')
+  await expect(app.locator('[data-composer] textarea:visible')).toBeFocused()
 })

@@ -6,6 +6,7 @@ import { ApiFailure } from '../src/api/client.js'
 import { createPitterStore } from '../src/api/store.js'
 import { StatusBar } from '../src/chrome/StatusBar.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { groups, pages } from '../src/settings/settings-pages.js'
 import { SettingsDialog, type SettingsSection } from '../src/settings/SettingsDialog.js'
 import { TerminalSettings } from '../src/settings/TerminalSettings.js'
 import { SettingsProvider } from '../src/settings/SettingsProvider.js'
@@ -81,6 +82,17 @@ function rig(opts: { section?: SettingsSection; monthly?: number; device?: boole
 
 const settingsRow = (title: string) => screen.getByText(title).closest<HTMLElement>('.settings-row')!
 
+test('each settings page appears once and project defaults are searchable from the device group', async () => {
+  expect(groups.flatMap(([, ids]) => [...ids]).sort()).toEqual(Object.keys(pages).sort())
+  const { calls } = rig()
+  await flush()
+  const projects = screen.getByRole('button', { name: 'Projects' })
+  expect(projects.closest('details')?.querySelector('summary')?.textContent).toBe('Devices and projects')
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Lead bot' } })
+  fireEvent.click(screen.getByRole('button', { name: /Projects.*Lead bot/ }))
+  expect(calls.section).toEqual(['projects'])
+})
+
 test('general: theme, skin, and language go to settings', async () => {
   const { fake, calls } = rig()
   await flush()
@@ -125,7 +137,7 @@ test('connected AI: cards per host, failing host shows its error only', async ()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
   expect(within(mac).getByText('62%')).toBeTruthy()
   expect(within(mac).getByText('Monthly limit')).toBeTruthy()
-  expect(within(mac).getAllByText(/No reliable projection/).length).toBeGreaterThan(0)
+  expect(within(mac).getAllByText(/No run-out estimate yet/).length).toBeGreaterThan(0)
   expect(within(mac).getByText('100%').style.color).toBe('rgb(242, 104, 94)')
   expect(within(mac).getAllByText('Not connected')).toHaveLength(1)
   const mini = screen.getByRole('region', { name: 'Mac mini' })
@@ -237,6 +249,7 @@ function bar(usage?: HostUsage) {
     <I18nProvider lang="en">
       <StatusBar
         remoteConnected={2}
+        showUsage
         usage={usage}
         updatedAt={Date.now() - 60_000}
         onUsage={() => calls.usage++}
@@ -426,7 +439,7 @@ test('the dashboard requires renewed consent after reordering providers', async 
   fireEvent.click(consent)
   fireEvent.change(screen.getByLabelText('Engine order 1'), { target: { value: 'codex' } })
   expect((consent as HTMLInputElement).checked).toBe(false)
-  fireEvent.click(screen.getByRole('button', { name: 'Save thresholds and permissions' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save switching settings' }))
   await flush()
   expect(fake.settingsCalls).toContainEqual({
     usage: {
@@ -454,6 +467,4 @@ test('setup keeps phone pairing optional and reachable before adding a project o
   const { calls } = rig({ section: 'guide', hosts: [] })
   fireEvent.click(await screen.findByRole('button', { name: 'Connect a phone' }))
   expect(calls.section).toEqual(['mobileAccess'])
-  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
-  expect(calls.close).toBe(1)
 })

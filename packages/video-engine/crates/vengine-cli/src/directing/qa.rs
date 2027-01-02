@@ -46,7 +46,7 @@ fn duck(ep: &Episode, tl: &Timeline, voice: &[f32]) -> Option<Value> {
     let from = tl.resolve(&b.from);
     let to = tl.resolve(&b.to);
     let count = mixer
-        .duck_envelope(b.duck_db)
+        .envelope(b.duck_db, b.settings)
         .iter()
         .take((to * 48000.) as usize)
         .skip((from * 48000.) as usize)

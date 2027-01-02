@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { request } from 'node:http'
 import { phoneFetch } from './socket-ticket.js'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
@@ -45,6 +46,16 @@ async function setup(more: Parameters<typeof start>[2] = {}) {
   expect((await setPin(t)).status).toBe(200)
   return { t, ext, ...(await phoneOf(t, ext)) }
 }
+
+test('even an unlocked phone cannot grant cross-computer chat access', async () => {
+  const { unlock } = await setup()
+  const admin = await unlock()
+  for (const grant of [{ otherChats: true }, { everywhere: true }]) {
+    const response = await admin('/hosts/h1/cli', { method: 'PATCH', body: JSON.stringify(grant) })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ code: 'forbidden' })
+  }
+})
 
 test('a phone cannot remove a local checkout even while unlocked', async () => {
   const { call, unlock } = await setup()
@@ -254,6 +265,7 @@ test('confirms when a phone attached over Cloudflare changes that access, and do
   const key = accessKey('k1')
   const calls: string[] = []
   const { t } = await setup({
+    secrets: tokenBox,
     cloudflarePort: 0,
     cloudflared: {
       start: () => void calls.push('start'),

@@ -55,3 +55,5 @@ export function koreanReviewLabel(text: string): string {
     .replace(/^\[Fix round (\d+) → ([^\n]*)\]\n/, (_, n: string, who: string) => `[수정 ${n}차 → ${who}]\n`)
     .replace(/^\[Re-review passed\]\n/, '[재검수 통과]\n')
 }
+
+export { koreanSettingsPreview } from './settings.js'

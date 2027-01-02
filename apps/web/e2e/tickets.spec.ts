@@ -25,20 +25,26 @@ test.afterAll(async () => {
       .click({ timeout: 3_000 })
       .catch(() => undefined)
   }
+  await page.getByRole('button', { name: 'Tickets', exact: true }).click()
   if (await ticketRow().count()) {
     await ticketRow().click()
     const dlg = page.getByRole('dialog')
     await dlg.getByRole('button', { name: 'Delete ticket' }).click()
-    await dlg.getByRole('button', { name: /^Delete PIT-/ }).click()
+    await dlg.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(ticketRow()).toHaveCount(0)
   }
   await page.getByRole('button', { name: 'Team', exact: true }).click()
   const row = page.locator('[data-member]', { hasText: NAME })
   if (await row.count()) {
-    await row.getByRole('button', { name: 'Bot settings' }).click()
+    await row
+      .getByRole('button', { name: /^More: / })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Bot settings' }).click()
     const dlg = page.getByRole('dialog')
-    await dlg.getByRole('button', { name: 'Delete bot' }).click()
-    await dlg.getByRole('button', { name: `Delete ${NAME}?` }).click()
+    await dlg.getByRole('button', { name: 'More', exact: true }).click()
+    await dlg.getByRole('menuitem', { name: 'Delete bot' }).click()
+    await dlg.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(row).toHaveCount(0)
   }
   await page.close()
@@ -56,6 +62,7 @@ test('create a member and a ticket assigned to it', async () => {
   await m.getByRole('button', { name: 'Save' }).click()
   await expect(m).toBeHidden()
 
+  await page.getByRole('button', { name: 'Tickets', exact: true }).click()
   await page.getByRole('button', { name: 'New ticket' }).click()
   const dlg = page.getByRole('dialog', { name: 'New ticket' })
   await dlg.getByLabel('Title').fill(TITLE)

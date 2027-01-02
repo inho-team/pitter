@@ -1,21 +1,20 @@
-import { notificationChannels, notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
+import { notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, useRootNavigationState, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, Linking, Platform, View } from 'react-native'
+import { Alert, AppState, Linking, View } from 'react-native'
 import { notificationDecision } from '../connection/approvals'
 import { appPush } from '../connection/push'
 import { RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
-import { lang, t, type TextKey } from '../i18n'
+import { t, type TextKey } from '../i18n'
 import { pushOn, savePushOn } from '../state/device-prefs'
 import { placeOfPush, showPush } from '../state/push'
-import { Check, Choice } from './field'
+import { Choice, Toggle } from './field'
 import { Button, Card } from './parts'
+import { platform, pushToken, useRegistrationRenewal } from './push-registration'
 import { Text } from './theme'
 import { SIZES } from './tokens'
-
-const platform = Platform.OS === 'ios' ? 'ios' : 'android'
 
 /** The screen being viewed now. Its notifications are not shown while the app is in front. */
 let watching = ''
@@ -27,30 +26,6 @@ Notifications.setNotificationHandler({
     return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false }
   },
 })
-
-/** The address Apple or Google gave this phone's app. Fails if the app was built without notifications. */
-async function pushToken() {
-  if (platform === 'android')
-    for (const id of notificationChannels)
-      await Notifications.setNotificationChannelAsync(id, {
-        name: id === 'default' ? 'Pitter' : t(id === 'failed' ? 'push.workflowFailed' : `push.${id}`),
-        importance: Notifications.AndroidImportance.HIGH,
-      })
-  if (platform === 'ios') {
-    const options = { isAuthenticationRequired: true, opensAppToForeground: true }
-    const deny = { identifier: 'deny', buttonTitle: t('approval.deny'), options: { ...options, isDestructive: true } }
-    await Notifications.setNotificationCategoryAsync('approval', [
-      { identifier: 'review', buttonTitle: t('approval.review'), options },
-      deny,
-    ])
-    await Notifications.setNotificationCategoryAsync('approvalOnce', [
-      { identifier: 'approve', buttonTitle: t('approval.approve'), options },
-      deny,
-    ])
-  }
-  const { data } = await Notifications.getDevicePushTokenAsync()
-  return { platform, token: String(data), lang } as const
-}
 
 function opensPath(action: string, path: string) {
   return (
@@ -84,7 +59,7 @@ function usePushTap() {
   return platform === 'android' ? ready && tap : response
 }
 
-/** Renews the registration on every connection and opens the screen of a tapped notification. Rendered only on a connected phone. */
+/** Keeps the registration current and opens the screen of a tapped notification. Rendered only on a connected phone. */
 export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   const { phase, session, lists } = useConnection()
   const generation = useRef(0)
@@ -103,17 +78,11 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   useEffect(() => {
     watching = path
   }, [path])
-  useEffect(() => {
-    if (!api || !connected || !pushOn()) return
-    // The address changes when the app is reinstalled or moved to another phone. On failure, it is sent again on the next connection.
-    void (async () => {
-      if (!(await Notifications.getPermissionsAsync()).granted) return
-      await api.enable(await pushToken())
-    })().catch((e: unknown) => console.warn('Could not renew the notification registration', e))
-  }, [api, connected])
+  useRegistrationRenewal(api, connected)
   useEffect(() => {
     if (!tapped) return
     const payload = tapped.notification.request.content.data
+    if (payload?.kind === 'dismiss') return
     const path = placeOfPush(payload, lists.teams?.assistant)
     if (path === '/new?assistant=1' && !lists.teams) return
     const action = tapped.actionIdentifier
@@ -140,7 +109,9 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   return null
 }
 
-/** Notifications in settings. If the server does not have this feature, nothing is shown. */
+type PushNote = { key: TextKey; bad: boolean; settings?: boolean }
+
+/** Notification settings for this phone. */
 export function PushCard() {
   const { phase } = useConnection()
   const api = usePushApi()
@@ -148,25 +119,37 @@ export function PushCard() {
   const [preferences, setPreferences] = useState<{ level: NotificationLevel; failed: boolean }>()
   const [status, setStatus] = useState<AppPushStatus>()
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ key: TextKey; bad: boolean; settings?: boolean }>()
+  const [note, setNote] = useState<PushNote>()
   const turn = useRef(0)
+  const [failedAttempt, setFailedAttempt] = useState<number>()
+  const [attempt, retry] = useState(0)
   const on = !!status?.subscribed && pushOn()
 
   useFocusEffect(
     useCallback(() => {
       if (!api || !connected) return
       const mine = ++turn.current
+      let active = true
+      setFailedAttempt(undefined)
       setPreferences(undefined)
       api.preferences().then(
-        (p) => mine === turn.current && setPreferences(p),
+        (p) => active && setPreferences(p),
         () => {},
       )
       api.status().then(
         (s) => mine === turn.current && setStatus(s),
-        // An old server, or briefly disconnected. It asks again on the next visit.
-        () => {},
+        () => {
+          if (mine === turn.current) {
+            setStatus(undefined)
+            setFailedAttempt(attempt)
+          }
+        },
       )
-    }, [api, connected]),
+      return () => {
+        active = false
+        ++turn.current
+      }
+    }, [api, connected, attempt]),
   )
 
   const run = async (work: () => Promise<void>, failed: TextKey) => {
@@ -203,16 +186,25 @@ export function PushCard() {
     setNote({ key: 'push.sent', bad: false })
   }
 
-  if (!api || !status) return null
+  if (!api || (!status && !connected)) return null
+  if (!status)
+    return failedAttempt === attempt ? (
+      <View style={{ gap: SIZES['space.3'] }}>
+        <Text accessibilityRole="alert">{t('push.readFailed')}</Text>
+        <Button label={t('update.retry')} onPress={() => retry((n) => n + 1)} />
+      </View>
+    ) : (
+      <Text color="muted">{t('common.loading')}</Text>
+    )
   const ready = status.ready[platform]
   return (
     <Card>
-      <Check
+      <Toggle
         first
         label={t('push.title')}
         help={t('push.help')}
         on={on}
-        disabled={busy || !connected}
+        disabled={busy || !connected || (!ready && !on)}
         onPress={() => void run(on ? turnOff : turnOn, 'push.failed')}
       />
       {preferences && (
@@ -232,7 +224,7 @@ export function PushCard() {
               onPress={() => void run(async () => setPreferences(await api.preferences({ level })), 'push.failed')}
             />
           ))}
-          <Check
+          <Toggle
             label={t('push.workflowFailed')}
             on={preferences.failed}
             disabled={busy || !connected}
@@ -245,24 +237,39 @@ export function PushCard() {
           />
         </>
       )}
-      {(on || !ready || note) && (
-        <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
-          {!ready && (
-            <Text kind="support" color="need">
-              {t(platform === 'ios' ? 'push.noKeyIos' : 'push.noKeyAndroid')}
-            </Text>
-          )}
-          {note && (
-            <Text kind="support" color={note.bad ? 'need' : 'muted'} accessibilityRole="alert">
-              {t(note.key)}
-            </Text>
-          )}
-          {note?.settings && <Button label={t('push.settings')} onPress={() => void Linking.openSettings()} />}
-          {on && ready && (
-            <Button label={t('push.test')} busy={busy} onPress={() => void run(testing, 'push.testFailed')} />
-          )}
-        </View>
-      )}
+      <PushFeedback on={on} ready={ready} note={note} busy={busy} test={() => void run(testing, 'push.testFailed')} />
     </Card>
+  )
+}
+
+function PushFeedback({
+  on,
+  ready,
+  note,
+  busy,
+  test,
+}: {
+  on: boolean
+  ready: boolean
+  note: PushNote | undefined
+  busy: boolean
+  test(): void
+}) {
+  if (!on && ready && !note) return null
+  return (
+    <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
+      {!ready && (
+        <Text kind="support" color="need">
+          {t(platform === 'ios' ? 'push.noKeyIos' : 'push.noKeyAndroid')}
+        </Text>
+      )}
+      {note && (
+        <Text kind="support" color={note.bad ? 'need' : 'muted'} accessibilityRole="alert">
+          {t(note.key)}
+        </Text>
+      )}
+      {note?.settings && <Button label={t('push.settings')} onPress={() => void Linking.openSettings()} />}
+      {on && ready && <Button label={t('push.test')} busy={busy} onPress={test} />}
+    </View>
   )
 }

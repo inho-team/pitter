@@ -10,7 +10,7 @@
     "test": "vitest run --dir test"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@hyzyla/pdfium": "3.0.1",
     "@mozilla/readability": "0.6.0",
     "@pitter/browser": "workspace:*",

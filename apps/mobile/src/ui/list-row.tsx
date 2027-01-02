@@ -1,9 +1,9 @@
 import { RowPress } from './press'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon, type IconName } from './icons'
 import { EDGE } from './parts'
+import { useSide } from './columns'
 import { Text, useColors, useLargeText } from './theme'
 import { SIZES } from './tokens'
 
@@ -20,17 +20,7 @@ export const Divider = () => (
 )
 
 export { CountBadge } from './count-badge'
-/** Collapsible group. */
-export function Group({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
-  return (
-    <View>
-      <GroupTitle title={title} open={open} toggle={() => setOpen(!open)} />
-      {open && children}
-    </View>
-  )
-}
-
+/** The heading that folds a group. */
 export function GroupTitle({
   title,
   open,
@@ -100,7 +90,9 @@ export function ListRow({
   onPress?: (() => void) | undefined
 }) {
   const colors = useColors()
-  const large = useLargeText()
+  // The list column of an unfolded phone is narrow, so the name and the last message each get their own lines.
+  const side = useSide()
+  const large = useLargeText() || side
   return (
     <RowPress
       {...hold}
@@ -140,7 +132,7 @@ export function ListRow({
           {label}
         </Text>
         {!!sub && (
-          <Text kind="support" color="muted" numberOfLines={1} style={large ? undefined : { flex: 1 }}>
+          <Text kind="support" color="muted" numberOfLines={side ? 2 : 1} style={large ? undefined : { flex: 1 }}>
             {sub.replace(/\s+/g, ' ')}
           </Text>
         )}

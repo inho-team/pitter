@@ -172,6 +172,47 @@ test('a failed next page keeps the original and retries only the failed offset',
     [path, 4],
   ])
 })
+test('an empty file is read once and stays ready however often the list asks for more', async () => {
+  source.text.mockResolvedValue(page(''))
+  const states = []
+  function List() {
+    const { doc, more } = useTextFile(source, path)
+    states.push(doc.state)
+    // A list asks for more each time it is drawn with its end in view.
+    React.useEffect(() => {
+      if (doc.state === 'ready' && states.length < 20) more()
+    }, [doc, more])
+    return <output>{doc.state}</output>
+  }
+  await render(<List />)
+  expect(source.text).toHaveBeenCalledExactlyOnceWith(path, 0)
+  expect(states.lastIndexOf('loading')).toBeLessThan(states.indexOf('ready'))
+  expect(document.querySelector('output').textContent).toBe('ready')
+})
+test('a failed first read is retried from the start, even when the file turns out to be empty', async () => {
+  source.text.mockRejectedValueOnce(new RequestFailed('unreachable')).mockResolvedValueOnce(page(''))
+  await render(<Reader />)
+  expect(document.querySelector('output').textContent).toBe('failed')
+  await click('more')
+  expect(document.querySelector('output').textContent).toBe('ready')
+  expect(content()).not.toContain('files.offline')
+  await click('more')
+  expect(source.text.mock.calls).toEqual([
+    [path, 0],
+    [path, 0],
+  ])
+})
+test('an empty page that is not the last one still leads to the next page', async () => {
+  source.text
+    .mockResolvedValueOnce(page('', 4))
+    .mockResolvedValueOnce(page('one\n', 8))
+    .mockResolvedValueOnce(page('', 12))
+    .mockResolvedValueOnce(page('two'))
+  await render(<Reader />)
+  for (let i = 0; i < 4; i++) await click('more')
+  expect(original()).toBe('one\ntwo')
+  expect(source.text.mock.calls.map(([, at]) => at)).toEqual([0, 4, 8, 12])
+})
 test('automatic read-ahead stops at eight MiB but a manual request can continue without duplicate reads', async () => {
   const offset = 8 * 1024 * 1024
   const result = pending()
@@ -200,4 +241,11 @@ test('an old link to a removed computer does not display its internal identifier
   const { gitProblem } = await import('../src/ui/use-git')
   const error = new RequestFailed('refused', 'No such device: old-id', 'host_not_found', 404)
   for (const problem of [fileProblem, gitProblem]) expect(problem(error)).toBe('files.missingComputer')
+})
+test('a refused save is not described as a failed load', async () => {
+  const { fileProblem } = await import('../src/ui/use-files')
+  const locked = new RequestFailed('refused', 'Unlock admin access and try again.', 'locked', 403)
+  expect(fileProblem(locked)).toContain('files.failed')
+  expect(fileProblem(locked, 'save')).toContain('edit.failed')
+  expect(fileProblem(new RequestFailed('refused', 'gone', 'host_not_found', 404), 'save')).toBe('files.missingComputer')
 })

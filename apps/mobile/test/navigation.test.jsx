@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { starter } from '@pitter/protocol'
 import React, { act } from 'react'
 import { createRequire } from 'node:module'
 import { beforeEach, test, vi, expect } from 'vitest'
@@ -64,21 +63,23 @@ vi.mock('../src/ui/app-lock', () => ({
 }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
 vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box, log: [] }))
-vi.mock('../src/ui/awake', () => ({ AwakeCard: Empty }))
 vi.mock('../src/ui/skin', () => ({ SkinCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
+  useSide: () => false,
+  useWindowInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   WindowInsetsProvider: Box,
   StripProvider: Box,
   ColumnsProvider: ({ value, children }) => <div data-columns={value}>{children}</div>,
   SidePane: Box,
   WorkPane: Box,
-  usePlace: () => ({ tab }),
+  usePlace: () => ({ list: tab }),
 }))
 vi.mock('../src/ui/rail', () => ({ Rail: () => <span>rail</span> }))
 vi.mock('../app/(tabs)/index', () => ({ default: () => <input aria-label="home search" /> }))
 vi.mock('../app/(tabs)/activity', () => ({ default: () => <span>activity list</span> }))
 vi.mock('../app/(tabs)/dms', () => ({ default: () => <span>dm list</span> }))
 vi.mock('../app/(tabs)/more', () => ({ default: Empty }))
+vi.mock('../app/tickets', () => ({ default: Empty }))
 const paired = { kind: 'paired', credentials: { deviceName: 'Test phone', origin: 'https://host.invalid' } }
 beforeEach(async () => {
   vi.resetModules()
@@ -124,8 +125,8 @@ test('loading exposes only the accessible splash, then unpaired users can reach 
 test.each([
   [640, 'one'],
   [641, 'one'],
-  [700, 'rail'],
-  [899, 'rail'],
+  [700, 'split'],
+  [899, 'split'],
   [900, 'split'],
 ])('paired navigation at %i uses %s columns', async (width, mode) => {
   route.width = width
@@ -134,12 +135,13 @@ test.each([
   expect(routes()).toContain('(tabs)')
   expect(routes()).toContain('session/[host]/[id]')
   expect(routes()).toContain('approval/[id]')
+  expect(routes()).toContain('control/[id]')
   expect(routes()).toContain('reply/[host]/[id]')
   expect(routes()).not.toContain('connect')
   expect(routes()).not.toContain('pair')
   expect(document.querySelector('[data-route=answer]').dataset.presentation).toBe('modal')
   expect(content()).toContain('listener')
-  expect(content().includes('rail')).toBe(mode !== 'one')
+  expect(content().includes('rail')).toBe(mode === 'split')
   expect(!!document.querySelector('input')).toBe(mode === 'split')
 })
 test('split lists retain local search on tab switches but are removed on revocation', async () => {
@@ -163,37 +165,52 @@ test('split lists retain local search on tab switches but are removed on revocat
 test.each([true, false])(
   'settings unpairs only after destructive confirmation, server reachable=%s',
   async (reachable) => {
+    route.params = { page: 'connection' }
     leave.mockResolvedValueOnce(reachable)
     await render(<Settings />)
     expect(content()).toContain('host.invalid')
     expect(content()).not.toContain('https://')
     expect(content()).toContain('Test phone')
-    expect(content()).toContain('1.2.3')
+    expect(content()).not.toContain('1.2.3')
     await click('settings.unpair')
     expect(leave).not.toHaveBeenCalled()
-    const [title, help, actions] = alert.mock.calls[0]
-    expect([title, help]).toEqual(['settings.unpairTitle', 'settings.unpairHelp'])
-    expect(actions[0]).toEqual({ text: 'settings.cancel', style: 'cancel' })
-    expect(actions[1]).toMatchObject({ text: 'settings.unpair', style: 'destructive' })
-    await act(async () => actions[1].onPress())
+    const sheet = document.querySelector('section')
+    expect(sheet.textContent).toContain('settings.unpairTitle')
+    expect(sheet.textContent).toContain('settings.unpairHelp')
+    await click('settings.unpair', sheet)
     expect(leave).toHaveBeenCalledOnce()
     expect(button('settings.unpair').disabled).toBe(true)
-    expect(alert).toHaveBeenCalledTimes(reachable ? 1 : 2)
+    expect(alert).toHaveBeenCalledTimes(reachable ? 0 : 1)
     if (!reachable)
       expect(alert).toHaveBeenLastCalledWith('settings.unpair', 'settings.unpairOffline', [{ text: 'settings.ok' }])
   },
 )
-test('settings routes to administration, bots and logs and hides details once unpaired', async () => {
+test('settings keeps phone controls and leaves operational editors off the phone', async () => {
+  await render(<Settings />)
+  for (const label of [
+    'bot.manage',
+    'logs.open',
+    'draft.title',
+    'projectHub.title',
+    'maintenance.open',
+    'settings.unpair',
+  ]) {
+    expect(findButton(label)).toBeUndefined()
+  }
+  for (const page of ['notifications', 'display', 'connection', 'about']) {
+    await click('settings.' + page)
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/settings', params: { page } })
+  }
+  route.params = { page: 'connection' }
   await render(<Settings />)
   await click('admin.open')
-  await click('bot.manage')
-  await click('logs.open')
-  expect(router.push.mock.calls).toEqual([['/admin'], ['/bots'], ['/logs']])
+  expect(router.push).toHaveBeenLastCalledWith('/admin')
   session = { kind: 'unpaired' }
   await render(<Settings />)
   expect(content()).toBe('')
 })
 test('manual update check prevents duplicate requests and handles no update', async () => {
+  route.params = { page: 'about' }
   const reply = pending()
   updates.checkForUpdateAsync.mockReturnValueOnce(reply.promise)
   await render(<Settings />)
@@ -206,6 +223,7 @@ test('manual update check prevents duplicate requests and handles no update', as
   expect(updates.fetchUpdateAsync).not.toHaveBeenCalled()
 })
 test('an update failure warns once and allows retry before showing pending status', async () => {
+  route.params = { page: 'about' }
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   updates.checkForUpdateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ isAvailable: true })
   await render(<Settings />)
@@ -249,6 +267,7 @@ test('foreground checks use the ten-minute boundary and clean up their native li
   expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce()
 })
 test('a build without OTA support never checks or offers a manual check', async () => {
+  route.params = { page: 'about' }
   updates.isEnabled = false
   updates.useUpdates.mockReturnValue({ isUpdatePending: true })
   await render(
@@ -277,43 +296,14 @@ test.each([
 })
 
 test('privacy is available before and after pairing, but the tour is only available before pairing', async () => {
+  route.params = { page: 'about' }
   await render(<Layout />)
   expect(routes()).toContain('privacy')
   expect(routes()).not.toContain('tour')
   await render(<Settings />)
+  expect(content()).toContain('1.2.3')
   await click('privacy.title')
   expect(router.push).toHaveBeenCalledWith('/privacy')
-})
-
-test('the phone reads drafts on demand without posting an edit', async () => {
-  const request = vi.fn(
-    async () =>
-      new Response(
-        JSON.stringify({ personal: { handoff: { language: 'ko', style: 'brief', body: 'next command' } } }),
-        { headers: { 'content-type': 'application/json' } },
-      ),
-  )
-  const locale = await import('../src/i18n')
-  const initial = locale.lang
-  Object.assign(locale, { lang: 'ko' })
-  vi.stubGlobal('fetch', request)
-  try {
-    await render(<Settings />)
-    await click('draft.title')
-    expect(request).not.toHaveBeenCalled()
-    await click('draft.personal')
-    expect(content()).toContain('next command')
-    expect(content()).toContain(starter('brief_share', 'ko').body.split('\n')[0])
-    expect(content()).toContain(starter('structured_report', 'ko').body.split('\n')[0])
-    expect(request).toHaveBeenCalledTimes(1)
-    expect(request).toHaveBeenCalledWith(
-      'https://host.invalid/api/v1/templates',
-      expect.objectContaining({ method: 'POST' }),
-    )
-  } finally {
-    Object.assign(locale, { lang: initial })
-    vi.unstubAllGlobals()
-  }
 })
 
 test('vibration is enabled by default and a failed save preserves the selection', async () => {

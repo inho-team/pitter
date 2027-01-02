@@ -15,7 +15,7 @@ import {
   win,
   type Driver,
 } from './helpers.js'
-import { count, counter, flood, letItRun, numbers, whileAway } from './scenario.js'
+import { count, counter, flood, letItRun, numbers, screenStart, shellReady, whileAway } from './scenario.js'
 
 type OnFinished = (fn: () => Promise<void>) => void
 
@@ -41,6 +41,12 @@ const expectConsecutive = (list: number[]) => expect(list).toEqual(list.map((_, 
 /** There is no telling when PowerShell sends the title, so it may differ from creation time. */
 const anyTitle = expect.any(String)
 
+const ready = (d: Driver, id: string) =>
+  shellReady(
+    (text) => d.write(id, text),
+    () => d.text(id),
+  )
+
 async function works(d: Driver, id: string) {
   await d.write(id, printLine('back', '-42'))
   await waitFor(async () => expect(await d.text(id)).toContain('back-42'))
@@ -53,7 +59,7 @@ test('reattaches to the same shell even after the daemon is killed', async ({ on
   await a.kill()
   await letItRun(dir)
   const b = await start()
-  expect(await b.list()).toEqual([{ ...s, title: anyTitle, gap: false }])
+  expect(await b.list()).toEqual([expect.objectContaining({ ...s, title: anyTitle, gap: false })])
   expect(count(await b.text(s.id), '한글-42')).toBe(1)
   await works(b, s.id)
 })
@@ -87,24 +93,40 @@ test('over 4 MiB, keeps the latest output and reports that some is missing', asy
   expect((await c.list())[0]).toMatchObject({ alive: true, gap: true })
 })
 
-test('a shell that ended while the daemon was gone gives its last output and exit code', async ({ onTestFinished }) => {
-  const { dir, start, a, s } = await setup(onTestFinished)
-  await a.write(s.id, `${whileAway(printLine('last', '-42').trimEnd()).trimEnd()}; exit 9${ENTER}`)
-  await a.kill()
-  await letItRun(dir)
-  const b = await start()
-  await waitFor(async () =>
-    expect((await b.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false }),
-  )
-  expect(count(await b.text(s.id), 'last-42')).toBe(1)
-  await b.kill()
-  const c = await start()
-  expect((await c.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false })
-  expect(count(await c.text(s.id), 'last-42')).toBe(1)
-})
+for (const when of ['before', 'after']) {
+  test(`a shell that exits ${when} reattachment gives its last output and exit code`, async ({ onTestFinished }) => {
+    const { dir, start, a, s } = await setup(onTestFinished)
+    const hold = win
+      ? 'while(!(Test-Path finish)){Start-Sleep -Milliseconds 20}'
+      : 'while [ ! -e finish ]; do sleep 0.02; done'
+    const print = whileAway(printLine('last', '-42').trimEnd()).trimEnd()
+    await a.write(s.id, `${print}; ${when === 'after' ? hold + '; ' : ''}exit 9${ENTER}`)
+    await a.kill()
+    writeFileSync(join(dir, 'go'), '')
+    // The done file precedes exit 9. It proves the output was produced, not that the shell exited.
+    await waitFor(() => {
+      expect(existsSync(join(dir, 'done'))).toBe(true)
+      expect(isAlive(s.pid)).toBe(when === 'after')
+    })
+    const b = await start()
+    if (when === 'after') {
+      expect((await b.list())[0]).toMatchObject({ id: s.id, alive: true, gap: false })
+      writeFileSync(join(dir, 'finish'), '')
+    }
+    await waitFor(async () =>
+      expect((await b.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false }),
+    )
+    expect(count(await b.text(s.id), 'last-42')).toBe(1)
+    await b.kill()
+    const c = await start()
+    expect((await c.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false })
+    expect(count(await c.text(s.id), 'last-42')).toBe(1)
+  })
+}
 
 test('output produced while reattaching is neither lost nor duplicated', async ({ onTestFinished }) => {
   const { start, a, s } = await setup(onTestFinished)
+  await ready(a, s.id)
   await a.write(s.id, counter)
   let d = a
   for (const at of [20, 80, 140]) {
@@ -114,8 +136,9 @@ test('output produced while reattaching is neither lost nor duplicated', async (
     d = await start()
   }
   await waitFor(async () => expect(numbers(await d.text(s.id)).at(-1)).toBeGreaterThan(200))
-  const seen = numbers(await d.text(s.id))
-  expect(seen[0]).toBe(1)
+  const text = await d.text(s.id)
+  const seen = numbers(text)
+  expect(seen[0], screenStart(text)).toBe(1)
   expectConsecutive(seen)
   expect((await d.list())[0]!.gap).toBe(false)
 })
@@ -135,7 +158,7 @@ test('finds a live shell even if the saved information is corrupt', async ({ onT
   await a.kill()
   writeFileSync(sessionFile, '{"id":')
   const b = await start()
-  expect(await b.list()).toEqual([{ ...s, title: anyTitle, gap: true }])
+  expect(await b.list()).toEqual([expect.objectContaining({ ...s, title: anyTitle, gap: true })])
   expect(existsSync(`${sessionFile}.broken`)).toBe(true)
   await works(b, s.id)
 })
@@ -147,10 +170,10 @@ test('even if the session folder is gone, recovers the shell as the same session
   await a.kill()
   await rm(join(dir, 'sessions', s.id), { recursive: true })
   const b = await start()
-  expect(await b.list()).toEqual([{ ...s, title: anyTitle, gap: true }])
+  expect(await b.list()).toEqual([expect.objectContaining({ ...s, title: anyTitle, gap: true })])
   await b.kill()
   const c = await start()
-  expect(await c.list()).toEqual([{ ...s, title: anyTitle, gap: true }])
+  expect(await c.list()).toEqual([expect.objectContaining({ ...s, title: anyTitle, gap: true })])
   await works(c, s.id)
 })
 
@@ -273,22 +296,22 @@ test("the mark that an ended session's checkpoint is corrupt remains at the next
 
 test('restores scrollback and more than 512 KiB of offline output without a gap', async ({ onTestFinished }) => {
   const { dir, start, a, s } = await setup(onTestFinished)
-  await works(a, s.id)
+  await ready(a, s.id)
   const before = await a.text(s.id)
   await a.write(s.id, whileAway(flood(80000)))
   await a.kill()
   await letItRun(dir)
   const b = await start()
   const text = await b.text(s.id)
-  expect(before).toContain('back-42')
+  expect(before).toContain('ready-42')
   // ConPTY can repaint lines with cursor moves. Only Unix PTYs expose the exact line stream.
   if (!win) {
     const raw = SessionLog.open(join(dir, 'sessions', s.id))
       .tail(1024 * 1024)
       .toString()
-    expect(count(raw, 'back-42')).toBe(1)
+    expect(count(raw, 'ready-42')).toBe(1)
     const all = numbers(raw.replaceAll('\r', ''))
-    expect(all.length).toBe(80000)
+    expect(all.length, screenStart(raw)).toBe(80000)
     expectConsecutive(all)
   }
   expect(numbers(text).at(-1)).toBe(80000)

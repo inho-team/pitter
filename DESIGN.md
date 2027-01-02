@@ -1,6 +1,6 @@
 # Pitter design system
 
-[Documentation](docs/README.md) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md) · [UI copy](AGENTS.md)
+[Documentation](docs/README.md) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md) · [UI copy](.agents/skills/ui-copy/SKILL.md)
 
 <!-- design-md:section experience -->
 ## 1. Experience
@@ -57,6 +57,10 @@ The type roles and 12px minimum below apply to the native app. [Web and desktop 
 
 - Status conveyed by color alone
 
+- Different colors for the same status. Working is `status.work`, done is `status.done`, a needed reply is `status.need` and waiting is `status.idle` on every screen
+
+- Fading the accent for a button that cannot be pressed. Use `bg.control` with muted text
+
 - Reordering a list when status changes
 
 - Gesture-only actions
@@ -85,12 +89,12 @@ For native dimensions, read px as pt on iOS and dp on Android.
 - **color.dark.bg.control**: `#29354b` — Buttons, selected rows, and pressed controls
 - **color.dark.bg.deep**: `#0d1320` — Conversation and menu backgrounds on wide screens. Phones use bg.canvas
 - **color.dark.bg.raised**: `#172033` — Header, bottom tabs, and input row
-- **color.dark.brand.bar**: `#f07454` — Desktop top bar
-- **color.dark.brand.ink**: `#20191a` — Text in the desktop left list
-- **color.dark.brand.muted**: `#512718` — Group names and secondary text in the desktop left list
-- **color.dark.brand.on**: `#111827` — Text on the desktop top bar and selected rows
-- **color.dark.brand.selected**: `#ffceb9` — Pressed or selected row in the desktop left list
-- **color.dark.brand.side**: `#ff9979` — Desktop left list background
+- **color.dark.brand.bar**: `#2a1a14` — Desktop top bar
+- **color.dark.brand.ink**: `#f5e9e4` — Text in the desktop left list
+- **color.dark.brand.muted**: `#d3b9ae` — Group names and secondary text in the desktop left list
+- **color.dark.brand.on**: `#ffffff` — Text on the desktop top bar and selected rows
+- **color.dark.brand.selected**: `#3a241c` — Pressed or selected row in the desktop left list
+- **color.dark.brand.side**: `#1c1512` — Desktop left list background
 - **color.dark.code.call**: `#8fb4ff` — Functions
 - **color.dark.code.comment**: `#8d939d` — Comments
 - **color.dark.code.keyword**: `#c9a2f2` — Keywords
@@ -128,12 +132,12 @@ For native dimensions, read px as pt on iOS and dp on Android.
 - **color.light.bg.control**: `#eef0f3` — Buttons, selected rows, and pressed controls
 - **color.light.bg.deep**: `#ffffff` — Conversation and menu backgrounds on wide screens. Phones use bg.canvas
 - **color.light.bg.raised**: `#ffffff` — Header, bottom tabs, and input row
-- **color.light.brand.bar**: `#f07454` — Desktop top bar
+- **color.light.brand.bar**: `#ffffff` — Desktop top bar
 - **color.light.brand.ink**: `#20191a` — Text in the desktop left list
-- **color.light.brand.muted**: `#512718` — Group names and secondary text in the desktop left list
+- **color.light.brand.muted**: `#6b4436` — Group names and secondary text in the desktop left list
 - **color.light.brand.on**: `#111827` — Text on the desktop top bar and selected rows
-- **color.light.brand.selected**: `#ffceb9` — Pressed or selected row in the desktop left list
-- **color.light.brand.side**: `#ff9979` — Desktop left list background
+- **color.light.brand.selected**: `#ffcebe` — Pressed or selected row in the desktop left list
+- **color.light.brand.side**: `#fff1ec` — Desktop left list background
 - **color.light.code.call**: `#2d5bc9` — Functions
 - **color.light.code.comment**: `#5c626b` — Comments
 - **color.light.code.keyword**: `#7442b8` — Keywords
@@ -188,6 +192,7 @@ For native dimensions, read px as pt on iOS and dp on Android.
 - **size.fab**: `56px` — Floating button. px means pt on iOS and dp on Android
 - **size.icon**: `24px` — Icon size
 - **size.list**: `320px` — List width in a three-column layout
+- **size.list.narrow**: `280px` — List width in a three-column layout below 800px wide
 - **size.rail**: `76px` — Left rail width on wide screens. Add the left safe area separately
 - **size.row.bot**: `84px` — Minimum bot row height. Grow with larger text
 - **size.tabbar**: `56px` — Bottom tab height. Add the safe area separately
@@ -201,7 +206,7 @@ For native dimensions, read px as pt on iOS and dp on Android.
 
 ### Skins
 
-A skin sets the top bar and left navigation colors together with the accent color. The accent is not chosen separately. Mobile headers and the wide-screen rail share the same `head.*` tokens. In light mode, `head.bar` comes from the skin’s `brand.bar` except for the white skin, which uses a gray control background to separate the header from the body. In dark mode, each skin uses a darker bar to reduce glare. The desktop sidebar uses `brand.*` directly. Body, settings, and conversation backgrounds and text follow the white or dark theme. Status symbols in the navigation area use the skin's text color when their contrast is too low.
+A skin sets the top bar and left navigation colors together with the accent color. The accent is not chosen separately. Mobile headers and the wide-screen rail share the same `head.*` tokens. In light mode, `head.bar` comes from the skin’s `brand.bar` with two exceptions. The orange skin uses the accent fill, and the white skin uses a gray control background to separate the header from the body. In dark mode, each skin uses a darker bar to reduce glare. The desktop sidebar uses `brand.*` directly. In the orange skin, the desktop bar and sidebar stay neutral in both themes, so that the accent marks only the main button, the selected row and the focus ring. The other skins use the same navigation colors in both themes. Body, settings, and conversation backgrounds and text follow the white or dark theme. Status symbols in the navigation area use the skin's text color when their contrast is too low.
 
 | ID | Korean | English |
 | --- | --- | --- |
@@ -217,12 +222,12 @@ A skin sets the top bar and left navigation colors together with the accent colo
 | color.dark.accent.fill | `#f07454` | `#f07454` | `#b98ad6` | `#f07454` | `#f07454` | `#6fa0f2` |
 | color.dark.accent.on | `#111827` | `#111827` | `#111827` | `#111827` | `#111827` | `#111827` |
 | color.dark.accent.text | `#ffcfae` | `#ffcfae` | `#e4c8ee` | `#ffcfae` | `#ffcfae` | `#b9d3ff` |
-| color.dark.brand.bar | `#f07454` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
-| color.dark.brand.side | `#ff9979` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
-| color.dark.brand.selected | `#ffceb9` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
-| color.dark.brand.on | `#111827` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
-| color.dark.brand.ink | `#20191a` | `#f5f8ff` | `#fcf5ff` | `#171b24` | `#f5f5f5` | `#ffffff` |
-| color.dark.brand.muted | `#512718` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
+| color.dark.brand.bar | `#2a1a14` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
+| color.dark.brand.side | `#1c1512` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
+| color.dark.brand.selected | `#3a241c` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
+| color.dark.brand.on | `#ffffff` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
+| color.dark.brand.ink | `#f5e9e4` | `#f5f8ff` | `#fcf5ff` | `#171b24` | `#f5f5f5` | `#ffffff` |
+| color.dark.brand.muted | `#d3b9ae` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
 | color.dark.head.bar | `#1f2a40` | `#1b2840` | `#321c40` | `#2a2f3a` | `#000000` | `#17305e` |
 | color.dark.head.field | `#333d51` | `#303b51` | `#443051` | `#3d424c` | `#212121` | `#2c436c` |
 | color.dark.head.on | `#fff8ef` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` |
@@ -233,12 +238,12 @@ A skin sets the top bar and left navigation colors together with the accent colo
 | color.light.accent.fill | `#f07454` | `#f07454` | `#744192` | `#f07454` | `#f07454` | `#1756ba` |
 | color.light.accent.on | `#111827` | `#111827` | `#ffffff` | `#111827` | `#111827` | `#ffffff` |
 | color.light.accent.text | `#9c4a16` | `#9c4a16` | `#744192` | `#9c4a16` | `#9c4a16` | `#1756ba` |
-| color.light.brand.bar | `#f07454` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
-| color.light.brand.side | `#ff9979` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
-| color.light.brand.selected | `#ffceb9` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
+| color.light.brand.bar | `#ffffff` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
+| color.light.brand.side | `#fff1ec` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
+| color.light.brand.selected | `#ffcebe` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
 | color.light.brand.on | `#111827` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
 | color.light.brand.ink | `#20191a` | `#f5f8ff` | `#fcf5ff` | `#171b24` | `#f5f5f5` | `#ffffff` |
-| color.light.brand.muted | `#512718` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
+| color.light.brand.muted | `#6b4436` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
 | color.light.head.bar | `#f07454` | `#111827` | `#39164b` | `#eef0f3` | `#000000` | `#1047ac` |
 | color.light.head.field | `#f59e87` | `#303643` | `#533462` | `#ffffff` | `#212121` | `#2f5fb7` |
 | color.light.head.on | `#111827` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
@@ -701,7 +706,7 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 **Semantics:** Switch between screens at the same level.
 
 - Anatomy: icon (filled when selected), name, red dot when an answer is needed (a count on the rail)
-- Variants: Four home tabs (Home, DM, Activity, More), five work tabs, left rail on tablets
+- Variants: Four bottom tabs on phones (Home, DM, Activity, More), five work tabs, left rail on wide screens (Home, DM, Activity, Tickets and More, with Search and Settings at the bottom)
 - States: default, hover, focus-visible, pressed, selected
 - Token references: color.dark.bg.canvas, color.light.bg.canvas, color.dark.text.strong, color.light.text.strong, color.dark.text.muted, color.light.text.muted, color.dark.badge.fill, color.light.badge.fill, size.tabbar, size.touch
 
@@ -928,15 +933,33 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 
 - On the web, show channel name, teams, bots, lead, and work location in a right panel beside the conversation. Use a right drawer in narrow windows. Open short team, bot, and ticket edits in dialogs. Manage the default space and workflow in team settings.
 
+- On the web, open tickets from the left rail, next to channels and bots. The list takes the left panel, or the left drawer in narrow windows. The Kanban board opens as a tab.
+
+- On the web, the right panel holds the tools for a selected workspace in advanced mode: files, Git, checks, and past sessions. With no workspace selected, and in basic mode, leave out the panel and its button.
+
 - If the shorter side is under 600 or width is under 700, use bottom tabs and a single screen, including on landscape phones.
 
-- A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right.
+- A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right in `accent.fill`.
 
-- With a shorter side of at least 600 and width of at least 700, use 20px margins, a maximum content width of 720px, and a maximum sheet width of 480px. Below 900px wide, use a left rail and one screen. Selecting the rail closes the detail view and shows the list.
+- Home starts with one line of counts (working, to do, today, waiting). Each count opens its list, and a count of zero is left out. Do not put dashboard tiles above the list.
+
+- In the list column of an unfolded phone, the name and the last message get their own lines and wrap to two lines.
+
+- The phone app and the phone web page share skin colors, bot icons, and the rounded square avatar. Their menus differ on purpose: the app opens conversations first (Home, DMs, Activity, More), and the web page carries the desktop panels (bots, tickets, spaces).
+
+- On the phone, a setting that is on or off is a switch, one choice from a list is a row with a check at the end, and only picking several uses a square. iOS text fields are filled without a line. A screen has one filled button; the other actions are text buttons. A setting has at most one short line of help.
+
+- Before an action that cannot be undone, ask with a red button on both systems. Android dialogs have one button color, so Android asks in a sheet (`useAskDanger`).
+
+- With a shorter side of at least 600 and width of at least 700, use 20px margins, a maximum content width of 720px, and a maximum sheet width of 480px. Place the rail, list, and work view side by side, as on the desktop, in both orientations of an unfolded phone. The list is 280px wide below 800px and 320px from there, which leaves the work view as wide as a phone.
+
+- The rail shows Home, DM, Activity, Tickets, and More in that order, with Search and Settings at the bottom. Choosing a list on the rail changes only the list column, and the open screen stays. Tickets uses the list column and opens a ticket in the work view. Phones keep four bottom tabs and reach Tickets and Settings from More. Define every menu item once, in `apps/mobile/src/state/menu.ts`.
+
+- More lists every screen that the tabs or the rail do not show, without a collapsed group. Settings comes last on a phone. Requests that need an answer stay in Activity.
+
+- Folding and unfolding keeps the open screen and unsent text.
 
 - The rail stays visible when a screen opens and shares its icons and labels with the bottom tabs. Choosing a skin in Settings immediately updates the rail background (`head.bar`), selected and pressed icon backgrounds (`head.field`), and icons and labels (`head.on`). In the light Pitter skin, `head.on` has 6.19:1 contrast against the rail and 8.55:1 against the selected icon background.
-
-- With a shorter side of at least 600 and width from 900 through 1159, place the rail, list, and work view side by side.
 
 - With a shorter side of at least 600 and width of at least 1160, add a secondary pane.
 

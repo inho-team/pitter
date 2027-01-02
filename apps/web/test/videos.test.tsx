@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { ClipPlacement } from '../src/video/ClipPlacement.js'
 import { Videos } from '../src/video/Videos.js'
 import { fakeClient } from './fake-client.js'
 
@@ -176,11 +177,11 @@ test('목록은 만든 순서(새것이 위)이고, 진행률과 상태를 글�
   expect(rows().map((r) => r.getAttribute('data-job'))).toEqual(['run', 'old'])
   expect(rows()[0]!.textContent).toContain('prices')
   expect(rows()[0]!.textContent).toContain('Rendering 25% · Review copy')
-  expect(
-    within(rows()[0] as HTMLElement)
-      .getByRole('progressbar')
-      .getAttribute('aria-valuenow'),
-  ).toBe('25')
+  const bar = within(rows()[0] as HTMLElement).getByRole('progressbar')
+  expect(bar.getAttribute('aria-valuenow')).toBe('25')
+  const fill = bar.firstElementChild as HTMLElement
+  expect(fill.style.transform).toBe('scaleX(0.25)')
+  expect(fill.style.width).toBe('')
   // 끝나도 자리를 옮기지 않는다.
   act(() =>
     fake.emit({
@@ -404,6 +405,29 @@ test('places a clip only after selecting a scene and accepting the exact hold', 
   await flush()
   expect(place).toHaveBeenCalledWith('a', expect.objectContaining({ scene: 1, from: 0.5, hold: true, fit: 'cover' }))
   expect(fake.videoCalls.join(' ')).toContain('/v/edit/episode.json')
+})
+
+test('writes when each narration take was made in the app language', async () => {
+  const fake = fakeClient()
+  const clip = job({ kind: 'clip', clipHash: 'a'.repeat(64) })
+  const createdAt = new Date(2026, 0, 2, 15, 4).getTime()
+  fake.video.snapshot = {
+    status,
+    jobs: [clip, job({ id: 'take', kind: 'synthesize', audioDir: '/v/take', createdAt })],
+  }
+  const store = createPitterStore(fake.client)
+  store.start()
+  await flush()
+  render(
+    <I18nProvider lang="ko">
+      <ClipPlacement job={clip} store={store} onStarted={() => {}} />
+    </I18nProvider>,
+  )
+  const details = document.querySelector('details')!
+  details.open = true
+  fireEvent(details, new Event('toggle'))
+  await flush()
+  expect(screen.getByRole('option', { name: /1월 2일 오후 3:04 · take/ })).toBeTruthy()
 })
 
 test('a late response for a previous narration cannot replace the selected timeline', async () => {

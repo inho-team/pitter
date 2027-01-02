@@ -1,5 +1,6 @@
 import { DagAction, WorkflowInput, WorkflowScope, type ApiError } from '@pitter/protocol'
-import type { Hono } from 'hono'
+import { ExecutionLocked } from '../shared/http.js'
+import type { Context, Hono } from 'hono'
 import * as zod from 'zod'
 import { body, id, run } from '../teams/teams-routes.js'
 import { TeamBadInput } from '../teams/teams.js'
@@ -20,7 +21,15 @@ const On = zod.object({ on: zod.boolean() }).strict()
 const Decide = zod.object({ option: zod.string().min(1).max(40) }).strict()
 
 /** REST for workflows. All return the full snapshot after the change. Phones (device cookie) use it too. */
-export function mountWorkflowRoutes(app: Hono, workflows: WorkflowsService, runner: WorkflowRunner): void {
+export function mountWorkflowRoutes(
+  app: Hono,
+  workflows: WorkflowsService,
+  runner: WorkflowRunner,
+  canExecute?: (c: Context) => boolean,
+): void {
+  const check = (c: Context) => {
+    if (canExecute && !canExecute(c)) throw new ExecutionLocked()
+  }
   app.get('/api/v1/workflows', (c) => run(c, () => workflows.snapshot()))
   app.post('/api/v1/workflows/ensure', (c) =>
     run(c, async () => {
@@ -47,6 +56,7 @@ export function mountWorkflowRoutes(app: Hono, workflows: WorkflowsService, runn
   app.delete('/api/v1/workflows/:id', (c) => run(c, () => workflows.delete(id(c))))
   app.post('/api/v1/workflows/:id/run', (c) =>
     run(c, () => {
+      check(c)
       runner.start(id(c))
       return workflows.snapshot()
     }),
@@ -59,6 +69,7 @@ export function mountWorkflowRoutes(app: Hono, workflows: WorkflowsService, runn
       if (!runner.dag) throw new TeamBadInput('DAG unavailable')
       const input = brief.safeParse(await c.req.json().catch(() => null))
       if (!input.success) throw new TeamBadInput('Enter a workflow request of up to 12,000 characters.')
+      check(c)
       runner.dag.plan(id(c), input.data.brief, undefined, undefined, input.data.ticket)
       return workflows.snapshot()
     }),
@@ -68,13 +79,17 @@ export function mountWorkflowRoutes(app: Hono, workflows: WorkflowsService, runn
       if (!runner.dag) throw new TeamBadInput('DAG unavailable')
       const input = DagAction.safeParse(await c.req.json().catch(() => null))
       if (!input.success) throw new TeamBadInput('Check the task list and dependencies before running.')
+      // Even stopping one task pumps the remaining graph. Whole-run cancellation stays available.
+      check(c)
       runner.dag.action(id(c), input.data)
       return workflows.snapshot()
     }),
   )
   app.post('/api/v1/runs/:id/decide', (c) =>
     run(c, async () => {
-      runner.decide(id(c), (await body(c, Decide)).option)
+      const { option } = await body(c, Decide)
+      check(c)
+      runner.decide(id(c), option)
       return workflows.snapshot()
     }),
   )

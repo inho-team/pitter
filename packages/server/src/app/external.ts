@@ -1,3 +1,4 @@
+import { mountSlots } from '../agents/slot-routes.js'
 import type { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
 import { executionUpgrade } from './execution-tunnels.js'
@@ -25,6 +26,7 @@ import {
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { studioAccess } from './studio-access.js'
 import { createApi } from './http.js'
+import { listedOnly } from './phone-surface.js'
 import { claimBodyLimit, cookieValue } from '../shared/http.js'
 import type { VideoService } from '../video/video.js'
 import type { KnowledgeService } from '../knowledge/knowledge.js'
@@ -43,6 +45,7 @@ import type { BrowserService } from '../browser/browser.js'
 import type { DeviceService } from '../devices/devices.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { ClaimRefused, type RemoteAccess } from '../remote/remote.js'
+import { isOn } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import type { Tailscale } from '../remote/tailscale.js'
 import { DeviceProofs } from '../remote/proofs.js'
@@ -104,11 +107,12 @@ type WsHandler = {
 export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string; path: string }[]) => void
 
 export type ExternalOptions = {
+  approveLocalProject?: ((path: string) => Promise<boolean>) | undefined
   phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
   tunnelListener?: (() => import('./execution-tunnels.js').TunnelListener) | undefined
   mountPeers?: (app: Hono) => void
   mountReports?: (app: Hono, deviceOf: (c: Context) => string) => void
-  mountDeviceTools?: ((app: Hono) => void)[]
+  mountDeviceTools?: ((app: Hono, canExecute: (c: Context) => boolean) => void)[]
   calendar?: CalendarService
   drive?: DriveService
   store: Store
@@ -204,12 +208,12 @@ export class ExternalAccess {
 
   /** Opens again if the setting is on at startup. */
   async resume(): Promise<void> {
-    if (this.opts.store.getSetting('remoteEnabled', false))
+    if (isOn(this.opts.store, 'remoteEnabled'))
       await this.open().catch((e: unknown) => this.opts.log(`could not open external access: ${(e as Error).message}`))
   }
 
   async status(): Promise<RemoteStatus> {
-    const enabled = this.opts.store.getSetting('remoteEnabled', false)
+    const enabled = isOn(this.opts.store, 'remoteEnabled')
     return {
       enabled,
       ...(this.url ? { url: this.url } : {}),
@@ -319,11 +323,14 @@ export class ExternalAccess {
       this.proofs.check(c.req.header('dpop') ?? '', c.req.method, new URL(c.req.url).pathname, origins(bound))
     const deviceOf = (c: Context) => this.device(c)!.id
     const unlocked = (c: Context) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER))
+    const canExecute = (c: Context) => !!this.device(c) && this.opts.remote.canExecute(deviceOf(c), unlocked(c))
     const guard = unlockedOnly(this.opts.lock, deviceOf)
     const studio = studioAccess(this.opts.remote)
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
+      canExecute,
+      approveLocalProject: this.opts.approveLocalProject,
       unityStudio: this.opts.unityStudio,
       previewDevice: deviceOf,
       onPreviewRevoker: (revoke) => {
@@ -331,10 +338,11 @@ export class ExternalAccess {
       },
       auth: async (c) => {
         if (media.allows(c) || (await studio.authorized(c))) return true
-        const jkt = await proof(c)
-        if (!jkt) return false
-        const d = this.opts.remote.verify(deviceToken(c.req.header('authorization'), c.req.header('cookie')), jkt)
-        if (!d) return false
+        const signed = await proof(c)
+        if (!signed) return false
+        const token = deviceToken(c.req.header('authorization'), c.req.header('cookie'))
+        const d = this.opts.remote.verify(token, signed.jkt)
+        if (!d || !signed.use()) return false
         this.authenticated.set(c, d)
         return true
       },
@@ -362,6 +370,7 @@ export class ExternalAccess {
               403,
             )
           })
+        a.use('*', listedOnly)
         studio.mount(a, proof)
         if (!gate) this.opts.mountPeers?.(a)
         a.post('/api/v1/pair', claimBodyLimit, async (c) => {
@@ -379,7 +388,8 @@ export class ExternalAccess {
               403,
             )
           try {
-            const jkt = await proof(c)
+            // Anyone can call this, so the proof is not recorded. The code works only once.
+            const jkt = (await proof(c))?.jkt
             if (!jkt) return c.json({ code: 'unauthorized', message: 'Invalid device proof.' }, 401)
             const { token, device } = this.opts.remote.claim(
               body.data.code,
@@ -409,7 +419,7 @@ export class ExternalAccess {
     media.mount(app, deviceOf)
     tickets.mount(app, (c) => ({ kind: 'device', id: deviceOf(c) }))
     this.opts.mountReports?.(app, deviceOf)
-    for (const mount of this.opts.mountDeviceTools ?? []) mount(app)
+    for (const mount of this.opts.mountDeviceTools ?? []) mount(app, canExecute)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
     app.delete('/api/v1/pair', (c) => {
@@ -424,11 +434,12 @@ export class ExternalAccess {
       originOf(() => origins(bound)),
     )
     this.mountAdmin(app, gate ? 'cloudflare' : 'tailscale', deviceOf, guard)
-    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '')
+    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '', canExecute)
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
-    mountReplyRoute(app, this.opts.review.agents)
+    mountReplyRoute(app, this.opts.review.agents, canExecute)
     mountReviewRoutes(app, this.opts.review)
-    mountWorktreeRoutes(app, this.opts.worktrees, unlocked)
+    mountWorktreeRoutes(app, this.opts.worktrees, unlocked, canExecute)
+    mountSlots(app, this.opts.hosts, canExecute)
     mountAwakeRoutes(app, this.opts.awake)
     if (this.opts.logs) mountLogRoutes(app, this.opts.logs, { phone: true })
     mountMachineRoutes(app, this.opts.hosts, unlocked)

@@ -226,6 +226,13 @@ fn blank(v: Option<&serde_json::Value>) -> bool {
 /// Finds times like `n01.start+0.5` in every string of the scene body and passes them on with their paths.
 fn walk_refs(v: &serde_json::Value, path: &str, f: &mut dyn FnMut(&str, &TimeRef)) {
     use serde_json::Value;
+    let field = path.rsplit('.').next().unwrap_or_default();
+    if (matches!(field, "at" | "from" | "to" | "until" | "step_at") || field.starts_with("steps["))
+        && let Ok(t) = serde_json::from_value::<TimeRef>(v.clone())
+    {
+        f(path, &t);
+        return;
+    }
     match v {
         Value::String(s) => {
             if let Ok(t) = s.parse::<TimeRef>() {
@@ -251,6 +258,13 @@ fn walk_refs(v: &serde_json::Value, path: &str, f: &mut dyn FnMut(&str, &TimeRef
 /// Collects every sentence-based time in the episode (scene bodies + audio.bgm and sfx) as (place, time).
 /// A place looks like `scene 3(chart).bars[0].at` (scene numbers count from 1) or `audio.sfx[0].at`.
 pub fn time_refs(ep: &Episode) -> Vec<(String, TimeRef)> {
+    all_refs(ep)
+        .into_iter()
+        .filter(|(_, t)| t.line.is_some())
+        .collect()
+}
+
+pub(crate) fn all_refs(ep: &Episode) -> Vec<(String, TimeRef)> {
     let mut out = Vec::new();
     for (si, sc) in ep.scenes.iter().enumerate() {
         walk_refs(
@@ -264,14 +278,14 @@ pub fn time_refs(ep: &Episode) -> Vec<(String, TimeRef)> {
             out.push((place.to_string(), t.clone()))
         });
     }
-    if let Some(b) = &ep.audio.bgm {
-        out.push(("audio.bgm.from".to_string(), b.from.clone()));
-        out.push(("audio.bgm.to".to_string(), b.to.clone()));
+    for (field, b) in ep.audio.beds() {
+        out.push((format!("{field}.from"), b.from.clone()));
+        out.push((format!("{field}.to"), b.to.clone()));
     }
     for (i, s) in ep.audio.sfx.iter().enumerate() {
         out.push((format!("audio.sfx[{i}].at"), s.at.clone()));
     }
-    out.retain(|(_, t)| t.line.is_some());
+
     out
 }
 
@@ -416,14 +430,14 @@ pub fn validate_with(ep: &Episode, validate_body: BodyCheck) -> Result<(), Vec<V
             check_ref(&mut errs, place, t)
         });
     }
-    if let Some(b) = &ep.audio.bgm {
+    for (field, b) in ep.audio.beds() {
         if b.rights.trim().is_empty() {
             errs.push(ValidationError::MissingRights {
-                place: format!("audio.bgm({})", b.file),
+                place: format!("{field}({})", b.file),
             });
         }
-        check_ref(&mut errs, "audio.bgm.from", &b.from);
-        check_ref(&mut errs, "audio.bgm.to", &b.to);
+        check_ref(&mut errs, &format!("{field}.from"), &b.from);
+        check_ref(&mut errs, &format!("{field}.to"), &b.to);
     }
     for (i, s) in ep.audio.sfx.iter().enumerate() {
         if s.rights.trim().is_empty() {

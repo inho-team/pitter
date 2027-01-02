@@ -109,6 +109,7 @@ export const workspace = {
   'tab.dms': 'DMs',
   'tab.activity': 'Activity',
   'tab.more': 'More',
+  'tab.search': 'Search',
   'split.empty': 'Pick something on the left to open it here.',
   'jump.servers': 'Servers',
 } as const

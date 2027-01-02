@@ -1,5 +1,7 @@
+import { mountSlots } from '../agents/slot-routes.js'
 import { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
+import { mountPaperTrades, type PaperTrades } from '../trading/paper-trades.js'
 import { trendRoutes } from '../trends/trends-routes.js'
 import { executionRoutes } from './execution-routes.js'
 import { assistants } from '../external-assistants/runtime.js'
@@ -15,10 +17,12 @@ import { mountConnectionRoutes } from '../connections/connection-routes.js'
 import { mountRemoteFileRoutes } from '../connections/remote-file-routes.js'
 import { configureReports } from '../github/reports.js'
 import { mountMailRoutes } from '../mail/mail-routes.js'
-import { ExternalAccess } from './external.js'
+import { ExternalAccess, type ExternalOptions } from './external.js'
 import { createApi, sessionTokenApiAuth } from './http.js'
 import { mountReviewRoutes } from '../git/review-routes.js'
 import { type WhoAmI } from '@pitter/protocol'
+import { fleetReader } from './fleet-runtime.js'
+import { mountFleetInbox } from '../hosts/fleet-inbox.js'
 import { mountMachineRoutes } from '../hosts/machine-routes.js'
 import { mountLogRoutes } from '../devices/log-routes.js'
 import { mountWorktreeRoutes } from '../git/worktree-routes.js'
@@ -39,7 +43,9 @@ function mountIntegrations(
   opts: PitterServerOptions,
   { store, log }: Pick<ServerServices, 'store' | 'log'>,
   flows: ServerWorkflows,
+  paperTrades: PaperTrades,
 ) {
+  mountPaperTrades(app, paperTrades)
   const drive = opts.drive ? new DriveService(opts.drive, store) : undefined
   mountDrive(app, drive)
   app.route('/api/v1/trends', trendRoutes(flows.trends))
@@ -47,6 +53,17 @@ function mountIntegrations(
   reports.mount(app)
   return { drive, reports }
 }
+
+/** Routes that paired devices get on top of the shared API. */
+const deviceTools = (
+  execution: ReturnType<typeof executionRoutes>['client'],
+  assistantRuntime: () => ReturnType<typeof assistants>,
+  paperTrades: PaperTrades,
+): NonNullable<ExternalOptions['mountDeviceTools']> => [
+  execution,
+  (app) => assistantRuntime()?.mount(app),
+  (app) => mountPaperTrades(app, paperTrades),
+]
 
 export function createServerRoutes(
   opts: PitterServerOptions,
@@ -98,6 +115,7 @@ export function createServerRoutes(
     channels,
   } = tools
   const app = createApi(hosts, {
+    approveLocalProject: opts.approveLocalProject,
     channels,
     botTools,
     calendar: opts.calendar,
@@ -116,7 +134,7 @@ export function createServerRoutes(
     scenes,
     ...(knowledge ? { knowledge } : {}),
   })
-  const { drive, reports } = mountIntegrations(app, opts, services, flows)
+  const { drive, reports } = mountIntegrations(app, opts, services, flows, tools.paperTrades)
   const localTickets = new WsTickets()
   localTickets.mount(app, () => ({ kind: 'local' }))
   const remote = new RemoteAccess(store)
@@ -127,6 +145,7 @@ export function createServerRoutes(
   const wsDeps = {
     ...(tools.homes ? { homes: tools.homes } : {}),
     remote,
+    canExecute: (id: string, token?: string) => remote.canExecute(id, lock.isUnlocked(id, token)),
     leases: flows.leases,
     approvals,
     hosts,
@@ -175,13 +194,14 @@ export function createServerRoutes(
   const execution = executionRoutes(services, tools.executionTunnels)
   mountPracticeApproval(app, approvals)
   const external = new ExternalAccess({
+    approveLocalProject: opts.approveLocalProject,
     phoneGroup: (base) => peers.phoneGroup(base),
     mountPeers: execution.transport,
     tunnelListener: execution.tunnelListener,
     approvals,
     mountReports: (app, deviceOf) => reports.mount(app, { deviceOf, lock }),
     connections: { store: connections, terminals: ssh, files: services.fileServices },
-    mountDeviceTools: [execution.client, (app) => assistantRuntime()?.mount(app)],
+    mountDeviceTools: deviceTools(execution.client, assistantRuntime, tools.paperTrades),
     botTools,
     channels,
     review,
@@ -223,7 +243,9 @@ export function createServerRoutes(
   mountPeerAdmin(app, peers, externalUrl, () => remote.sharePhoneCode())
   mountAdminLockRoutes(app, lock)
   mountWorktreeRoutes(app, worktrees)
+  mountSlots(app, hosts)
   mountMachineRoutes(app, hosts)
+  if (opts.fleetInbox) mountFleetInbox(app, fleetReader(opts.fleetInbox, hosts, services.sessions))
   mountLogRoutes(app, logs)
   mountReviewRoutes(app, review)
   mountComputerRoutes(app, computer)

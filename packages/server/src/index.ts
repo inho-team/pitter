@@ -10,6 +10,7 @@ import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
 import { assistantAccess } from './external-assistants/access.js'
 import { installProcessErrorLogging } from './shared/process-errors.js'
+import { startEventLoopStall } from './diagnostics/event-loop-stall.js'
 import { knowledgeCliRoutes } from './knowledge/knowledge-cli-routes.js'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -44,6 +45,7 @@ export type { ReaderSpawn } from './knowledge/reader-process.js'
 export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
 
+export { restrictFolder } from '@pitter/daemon'
 export { terminalsHeld } from './app/server-busy.js'
 export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'
@@ -57,7 +59,7 @@ export type { BrowserService } from './browser/browser.js'
 export { siteOf } from './browser/browser-site.js'
 
 import type { PitterServerOptions } from './app/server-options.js'
-import { createServerServices } from './app/server-services.js'
+import { createServerLogging, createServerServices, type ServerServices } from './app/server-services.js'
 import { createServerWorkflows } from './app/server-workflows.js'
 import { createServerTools, isChat, type ServerTools } from './app/server-tools.js'
 import { createServerRoutes } from './app/server-routes.js'
@@ -82,23 +84,35 @@ export type PitterServer = {
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
   const release = await ownProfile(opts.dataDir, true)
+  let stopStalls: (() => void) | undefined
+  let logging: ReturnType<typeof createServerLogging> | undefined
   try {
-    const owner = await startOwner(opts)
+    logging = createServerLogging(opts.log)
+    stopStalls = startEventLoopStall({ dataDir: opts.dataDir, log: logging.log, sleepEvents: opts.sleepEvents })
+    const owner = await startOwner(opts, createServerServices(opts, logging))
     return {
       ...owner,
       close: async () => {
-        await owner.close()
-        release()
+        try {
+          await owner.close()
+          release()
+        } finally {
+          stopStalls?.()
+        }
       },
     }
   } catch (error) {
-    release()
+    try {
+      stopStalls?.()
+      logging?.logs.close()
+    } finally {
+      release()
+    }
     throw error
   }
 }
-async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
+async function startOwner(opts: PitterServerOptions, services: ServerServices): Promise<PitterServer> {
   let port = 0
-  const services = createServerServices(opts)
   const flows = createServerWorkflows(opts, services, () => tools)
   const tools: ServerTools = createServerTools(
     opts,
@@ -160,6 +174,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   const cli = {
     drive: routes.drive,
     trendsRoutes: trendRoutes(flows.trends),
+    paperTrades: tools.paperTrades,
     knowledgeRoutes: knowledgeCliRoutes(knowledge),
     teamRun: agentTeams.request,
     approvals,
@@ -178,8 +193,8 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     tools: { service: botTools, botOf },
   }
   const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store))
-  const cliDevices = new CliDevices(store, hosts)
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store, logs))
+  const cliDevices = new CliDevices(store, hosts, (id) => daemons.awaitingLogin(id))
   const cliRemote = new CliRemote({
     devices: cliDevices,
     services: cli,
@@ -191,6 +206,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     log,
   })
   const cloudflare = new CloudflareAccess({
+    box: opts.secrets,
     store,
     ext: external,
     cloudflared:
@@ -210,7 +226,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     mountRemoteRoutes(a, external, remote)
     mountComputerSettingRoutes(a, computerLinks, computer, a === app)
     mountDaemonRoutes(a, hosts, daemons)
-    mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
+    mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote, a === app)
     mountCloudflareRoutes(a, cloudflare)
     access.mount(a)
   }
@@ -236,7 +252,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   if (!opts.firstPaint) await published
   await external.resume()
   peers.start()
-  await cloudflare.resume()
+  void cloudflare.resume()
   await cliRemote.sync()
   await access.start()
   log(`server started: http://127.0.0.1:${port}`)
@@ -248,9 +264,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     openLocalProject: (path: string) => hosts.openLocalProject(path),
     localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
-      await connections.reseal(reseal)
-      await peers.reseal(reseal)
-      await flows.push.reseal(reseal)
+      for (const service of [connections, peers, flows.push, cloudflare, daemons]) await service.reseal(reseal)
     },
     wake: () => mail?.wake(),
     busy: () => serverBusy({ ...services, video }),

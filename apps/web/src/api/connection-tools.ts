@@ -16,6 +16,7 @@ type Deps = {
   get(): { ssh: SshState; tabs: Tab[] }
   set(patch: { ssh: SshState; tabs?: Tab[] }): void
   notify(e: unknown): void
+  openFilesTab(connectionId: string): void
   attach(hostId: string, terminalId: string, title: string): void
 }
 
@@ -134,10 +135,20 @@ export function createConnectionTools(d: Deps) {
       if (d.get().ssh.connecting.includes(id)) return
       const terminal = await openShell(id)
       if (!terminal) return
-      const name =
-        d.get().ssh.connections.find((c) => c.id === id)?.name ??
-        d.get().ssh.temporary?.find((c) => c.id === id)?.name ??
-        ''
+      const connection = d.get().ssh.connections.find((c) => c.id === id)
+      if (connection?.startupCommand)
+        patch({
+          startup: {
+            ...d.get().ssh.startup,
+            [terminal.terminalId]: { hostId: terminal.hostId, command: connection.startupCommand, ready: false },
+          },
+        })
+      if (connection?.openSftpOnConnected) {
+        d.openFilesTab(id)
+        // The shell tab takes focus. Start SFTP even if inactive panes are not mounted.
+        void openFiles(id)
+      }
+      const name = connection?.name ?? d.get().ssh.temporary?.find((c) => c.id === id)?.name ?? ''
       d.attach(terminal.hostId, terminal.terminalId, name)
     },
     /** Answers the open dialog. null stops. */

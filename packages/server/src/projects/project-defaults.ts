@@ -17,18 +17,28 @@ export class ProjectDefaultsStore {
   ) {}
 
   async read(target: ProjectScope) {
+    return (await this.load(target)).defaults
+  }
+
+  async load(target: ProjectScope) {
     const scope = ProjectScope.parse(target)
     const catalog = await this.hosts.worktrees(scope.hostId)
     const defaults = ProjectDefaults.parse(this.store.getSetting(key(scope), {}))
     this.validate(scope, defaults, catalog)
-    return defaults
+    return { defaults, catalog }
   }
 
-  async replace(target: ProjectScope, input: ProjectDefaults) {
+  async replace(target: ProjectScope, input: ProjectDefaults, expected?: ProjectDefaults, signal?: AbortSignal) {
     const scope = ProjectScope.parse(target)
     const defaults = ProjectDefaults.parse(input)
     const catalog = await this.hosts.worktrees(scope.hostId)
     this.validate(scope, defaults, catalog)
+    if (
+      signal?.aborted ||
+      (expected &&
+        JSON.stringify(ProjectDefaults.parse(this.store.getSetting(key(scope), {}))) !== JSON.stringify(expected))
+    )
+      throw new Error('Reload the project defaults.')
     this.store.setSetting(key(scope), defaults)
   }
 

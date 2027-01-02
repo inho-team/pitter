@@ -22,6 +22,44 @@
 }
 
 /*
+ * Fold-out sections. Replaces the browser's own triangle, so a screen only sets size and spacing.
+ * A heading laid out with flex and a gap sets --fold-margin, or the gap adds to the arrow's own space.
+ */
+.kr :where(summary) {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+.kr :where(summary)::-webkit-details-marker {
+  display: none;
+}
+.kr :where(summary)::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  box-sizing: content-box;
+  width: 5px;
+  height: 5px;
+  margin: var(--fold-margin, 0 9px 0 2px);
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  vertical-align: 2px;
+  transform: rotate(-45deg);
+}
+.kr :where(details[open] > summary)::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+.kr .fold-title {
+  font-weight: 600;
+}
+.kr :where(details:not([class])) {
+  font-size: 13px;
+}
+.kr :where(details:not([class])[open] > summary) {
+  margin-bottom: 8px;
+}
+
+/*
  * Browsers match :focus-visible on a text field even after a click, so its ring is part of normal use.
  * Draw it over the field's own border instead of inside it. Bare inputs that hide it keep winning.
  */
@@ -52,6 +90,24 @@
 .kr .field-box[data-fill]:has(input:focus-visible) {
   outline: none;
   background: color-mix(in srgb, var(--ch-on) 24%, transparent);
+}
+/*
+ * The accent also disappears on a button filled with it. Draw the ring in the text color of the button, and far enough
+ * inside that the fill surrounds it. On the edge, a dark ring would blend into a dark screen.
+ */
+.kr
+  :is(
+    [style*='--accent-fill'],
+    .approval-card:not(.approval-card ~ .approval-card) .approval-actions button[data-primary],
+    .question-footer button:last-child:enabled,
+    .room-send,
+    .browser-note-card footer .main,
+    .bot-tool-actions button.primary,
+    .file-preview button[aria-pressed='true'],
+    .sc-grid button[aria-pressed='true']
+  ) {
+  --focus-ring: var(--accent-on);
+  --focus-offset: -4px;
 }
 /* The accent disappears on the colored bars. */
 .ch-mode :is(.ch-top, .rail, [data-region='left']) :focus-visible {

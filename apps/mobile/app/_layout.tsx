@@ -1,24 +1,25 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { observeAccessibility } from '../src/ui/accessibility'
+import { observeAccessibility, useAccessibility } from '../src/ui/accessibility'
 import { GitHubControls } from '../src/ui/github-context'
 import { renderGitHub } from '../src/ui/github-account'
 import { ReportHosts } from '../src/ui/bug-report'
 import { NativeRecovery } from '../src/ui/error-boundary'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Text, Image, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { Animated, Text, Image, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { useHinge, splitAtHinge } from '../src/state/fold'
-import { columnsOf, TABS, type Tab } from '../src/state/layout'
+import { columnsOf, listWidth } from '../src/state/layout'
+import { LISTS, type List } from '../src/state/menu'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
-import { headStatusBar } from '../src/ui/parts'
 import { Rail } from '../src/ui/rail'
 import { useColors } from '../src/ui/theme'
-import { SIZES } from '../src/ui/tokens'
+import { useFade } from '../src/ui/conversation-motion'
+import { bodyStatusBar, headStatusBar, MOTION } from '../src/ui/tokens'
 import { UpdateBanner } from '../src/ui/update-banner'
 import { UpdateRequired } from '../src/ui/update-required'
 import { useForegroundUpdate, useUpdatePrompt } from '../src/updates'
@@ -26,6 +27,7 @@ import Activity from './(tabs)/activity'
 import Dms from './(tabs)/dms'
 import Home from './(tabs)/index'
 import More from './(tabs)/more'
+import Tickets from './tickets'
 
 export default function Layout() {
   const colors = useColors()
@@ -128,16 +130,28 @@ function Pages() {
     <ReportHosts.Provider value={lists.hosts}>
       <GitHubControls.Provider value={paired ? renderGitHub : null}>
         <WindowInsetsProvider key={session.kind === 'paired' ? session.credentials.origin : 'unpaired'} value={insets}>
-          {paired && <PushListener locked={appLock.locked} />}
+          {paired && (
+            <NativeRecovery quiet>
+              <PushListener locked={appLock.locked} />
+            </NativeRecovery>
+          )}
           <ColumnsProvider value={columns}>
-            {paired && prompt.required && <UpdateRequired update={prompt.update} />}
+            {paired && prompt.required && (
+              <NativeRecovery quiet>
+                <UpdateRequired update={prompt.update} />
+              </NativeRecovery>
+            )}
             <StripProvider value={banner ? bannerHeight : 0}>
               <View
                 style={
                   wide || banner ? { flex: 1, paddingTop: insets.top, backgroundColor: colors.headBar } : { flex: 1 }
                 }
               >
-                {banner && <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />}
+                {banner && (
+                  <NativeRecovery quiet>
+                    <UpdateBanner update={prompt.update} later={prompt.later} onHeight={setBannerHeight} />
+                  </NativeRecovery>
+                )}
                 <View
                   style={{
                     flex: 1,
@@ -147,67 +161,88 @@ function Pages() {
                 >
                   {wide && (
                     <View style={{ flexDirection: 'row', ...(band && { width: band.left, marginRight: band.gap }) }}>
-                      <Rail />
-                      {columns === 'split' && <ListPane divided={!!band} />}
+                      <NativeRecovery quiet>
+                        <Rail />
+                      </NativeRecovery>
+                      <ListPane width={band ? undefined : listWidth(width)} />
                     </View>
                   )}
 
                   {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
                   <View style={{ flex: 1 }}>
-                    <Screens paired={paired} wide={wide} />
+                    <Screens paired={paired} underHead={wide || banner} />
                   </View>
                 </View>
               </View>
             </StripProvider>
           </ColumnsProvider>
-          {paired && <LiveNotice />}
+          {paired && (
+            <NativeRecovery quiet>
+              <LiveNotice />
+            </NativeRecovery>
+          )}
         </WindowInsetsProvider>
       </GitHubControls.Provider>
     </ReportHosts.Provider>
   )
 }
 
-const LISTS: Record<Tab, () => React.JSX.Element> = { index: Home, dms: Dms, activity: Activity, more: More }
+const PAGES: Record<List, () => React.JSX.Element> = {
+  index: Home,
+  dms: Dms,
+  activity: Activity,
+  tickets: Tickets,
+  more: More,
+}
 
-/** 세 칸 배치의 목록. 한 번 연 탭은 남겨 두어 보던 자리와 찾던 말을 지킨다. */
-function ListPane({ divided }: { divided: boolean }) {
+function PaneList({ name, active }: { name: List; active: boolean }) {
+  const Page = PAGES[name]
+  const { opacity } = useFade(active, MOTION.change, 0, false)
+  return (
+    <Animated.View style={{ flex: 1, display: active ? 'flex' : 'none', opacity }}>
+      <NativeRecovery>
+        <Page />
+      </NativeRecovery>
+    </Animated.View>
+  )
+}
+
+/** The list column. Lists stay mounted once opened, so they keep their scroll position and search text. */
+function ListPane({ width }: { width: number | undefined }) {
   const colors = useColors()
-  const { tab } = usePlace()
-  const [seen, setSeen] = useState<Tab[]>([tab])
-  if (!seen.includes(tab)) setSeen([...seen, tab])
+  const { list } = usePlace()
+  const [seen, setSeen] = useState<List[]>([list])
+  if (!seen.includes(list)) setSeen([...seen, list])
   return (
     <View
       style={{
-        ...(divided ? { flex: 1 } : { width: SIZES['size.list'] }),
+        ...(width ? { width } : { flex: 1 }),
         borderRightWidth: 1,
         borderRightColor: colors.lineSubtle,
       }}
     >
       <SidePane>
-        {TABS.filter((x) => seen.includes(x)).map((x) => {
-          const List = LISTS[x]
-          return (
-            <View key={x} style={{ flex: 1, display: x === tab ? 'flex' : 'none' }}>
-              <NativeRecovery>
-                <List />
-              </NativeRecovery>
-            </View>
-          )
-        })}
+        {LISTS.filter((x) => seen.includes(x.name)).map(({ name }) => (
+          <PaneList key={name} name={name} active={name === list} />
+        ))}
       </SidePane>
     </View>
   )
 }
 
-function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
+/** underHead means the head color is behind the clock on every screen, not only on the tabs. */
+function Screens({ paired, underHead }: { paired: boolean; underHead: boolean }) {
   const colors = useColors()
   const statusBarStyle = headStatusBar(colors)
+  const { reduced } = useAccessibility()
   return (
     <Stack
       screenOptions={{
         headerShown: false,
+        ...(reduced ? { animation: 'fade' as const, animationDuration: MOTION.reduced } : {}),
         contentStyle: { backgroundColor: colors.canvas },
-        ...(wide ? { statusBarStyle } : {}),
+        // Android turns the icons white on a screen without its own style once any other screen has one.
+        statusBarStyle: underHead ? statusBarStyle : bodyStatusBar(colors),
       }}
       screenLayout={({ route, options, children }) => (
         <WorkPane id={route.key} modal={options.presentation === 'modal'}>
@@ -247,8 +282,10 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         <Stack.Screen name="room-info/[id]" />
         <Stack.Screen name="session/[host]/[id]" />
         <Stack.Screen name="approval/[id]" />
+        <Stack.Screen name="control/[id]" />
         <Stack.Screen name="reply/[host]/[id]" />
         <Stack.Screen name="checks/[target]" />
+        <Stack.Screen name="usage" />
         <Stack.Screen name="worktree/[host]/[id]" />
         <Stack.Screen name="terminal/[host]/[id]" />
         <Stack.Screen name="screen/[host]" />

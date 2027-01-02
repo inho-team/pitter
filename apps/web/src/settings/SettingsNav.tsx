@@ -6,7 +6,14 @@ import { actions, actionLabel, localOnly } from './bindings.js'
 import { hostPreferenceKeys, type PreferenceKey } from '@pitter/protocol'
 import { visiblePreference, preferenceGroups, type PreferencePage } from './preference-groups.js'
 import { useCoarsePointer } from '../mobile/layout.js'
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useSearchTranslation } from './use-search-translation.js'
 import { useI18n } from '../i18n/index.js'
 import { SearchIcon } from '../theme/icons.js'
@@ -26,6 +33,11 @@ export function SettingsNav({
   const { settings } = usePitterSettings()
   const { t, lang } = useI18n()
   const input = useSearchInput()
+  const links = useRef<HTMLDivElement>(null)
+  // Filtering can remove the previous Tab stop, including after a translation loads.
+  useLayoutEffect(() => {
+    if (links.current) setTabStop(links.current)
+  })
   const [query, setQuery] = useState('')
   const other = useSearchTranslation(lang, query)
   const q = fold(query)
@@ -75,21 +87,32 @@ export function SettingsNav({
           }}
         />
       </label>
-      <div className="settings-links">
+      <div
+        className="settings-links"
+        ref={links}
+        onKeyDown={moveFocus}
+        onFocus={(event) => setTabStop(event.currentTarget, event.target)}
+      >
         {!results.length && <p role="status">{t('settings.empty')}</p>}
         {results.map(({ name, rows }) => (
-          <details key={name + (q ? '-search' : '')} open className="settings-cluster">
-            <summary className="settings-group">{t(`settings.${name}`)}</summary>
+          <Cluster
+            key={name + (q ? '-search' : '')}
+            title={t(`settings.${name}`)}
+            closed={!q && rarelyOpened.has(name)}
+            active={rows.some((row) => row.id === section)}
+            onClose={() => links.current && setTabStop(links.current)}
+          >
             {rows.map(({ id, match, target }) => {
               const Icon = pages[id].icon
               const title = t(`settings.${id}`)
               return (
                 <button
                   key={target ?? id}
+                  tabIndex={-1}
                   aria-current={section === id ? 'page' : undefined}
                   onClick={() => pick(id, target)}
                 >
-                  <Icon size={16} stroke={1.8} />
+                  <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     {title}
                     {match !== title && <small>{match}</small>}
@@ -97,11 +120,79 @@ export function SettingsNav({
                 </button>
               )
             })}
-          </details>
+          </Cluster>
         ))}
       </div>
     </>
   )
+}
+
+/** One group of pages. It opens with the page inside it, and then stays as the person left it. */
+function Cluster(p: { title: string; closed: boolean; active: boolean; onClose(): void; children: ReactNode }) {
+  const [open, setOpen] = useState(!p.closed || p.active)
+  const [active, setActive] = useState(p.active)
+  if (active !== p.active) {
+    setActive(p.active)
+    if (p.active) setOpen(true)
+  }
+  return (
+    <details
+      open={open}
+      className="settings-cluster"
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open)
+        if (!event.currentTarget.open) p.onClose()
+      }}
+    >
+      <summary tabIndex={-1} className="settings-group">
+        {p.title}
+      </summary>
+      {p.children}
+    </details>
+  )
+}
+
+function visibleLinks(root: HTMLElement) {
+  return [...root.querySelectorAll<HTMLElement>('summary, details[open] > button')]
+}
+
+function setTabStop(root: HTMLElement, focused?: HTMLElement) {
+  const items = visibleLinks(root)
+  const stop =
+    focused ??
+    items.find((item) => item.tabIndex === 0) ??
+    items.find((item) => item.hasAttribute('aria-current')) ??
+    items[0]
+  for (const item of root.querySelectorAll<HTMLElement>('[tabindex="0"]')) {
+    if (item !== stop) item.tabIndex = -1
+  }
+  if (stop && stop.tabIndex !== 0) stop.tabIndex = 0
+}
+
+function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const items = visibleLinks(event.currentTarget)
+  const index = items.findIndex((item) => item === event.target)
+  if (index < 0) return
+  let next
+  switch (event.key) {
+    case 'Home':
+      next = items[0]
+      break
+    case 'End':
+      next = items.at(-1)
+      break
+    case 'ArrowUp':
+      next = items.at(index - 1)
+      break
+    case 'ArrowDown':
+      next = items[(index + 1) % items.length]
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  next?.focus()
 }
 
 function useSearchInput() {
@@ -129,8 +220,30 @@ function useSearchInput() {
   return input
 }
 
+/** Groups that start closed. Searching, or opening one of their pages, opens them. */
+const rarelyOpened = new Set<string>(['advanced', 'tools'])
+
 export const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
 function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
+  if (id === 'projects') {
+    for (const field of [
+      'defaults',
+      'teamId',
+      'leadId',
+      'worktreeId',
+      'model',
+      'engine',
+      'effort',
+      'access',
+      'language',
+      'instructions',
+      'register',
+      'remove',
+    ] as const) {
+      const key = `projectHub.${field}` as const
+      if (fold(t(key)).includes(q) || fold(other(key)).includes(q)) return t(key)
+    }
+  }
   if (
     id === 'dictation' &&
     fold(t('voice.setup') + other('voice.setup') + t('search.speech') + other('search.speech')).includes(q)
@@ -282,6 +395,8 @@ export function searchSettings(
       name,
       rows: ids.flatMap((id) => {
         if (id === 'dev' && (!import.meta.env.DEV || !local)) return []
+        // Only the desktop app can change these. Elsewhere the page would hold a single sentence.
+        if (id === 'advanced' && !window.pitter?.network) return []
         if (
           !local &&
           !(phone && id === 'launch') &&
@@ -298,7 +413,6 @@ export function searchSettings(
               'quick',
               'cleanup',
               'launch',
-              'projects',
               'taskFilters',
               'dictation',
               'hostOptions',

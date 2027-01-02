@@ -113,7 +113,8 @@ test('approval resolves across desktop and phone widths and rejects replay', asy
   const card = page.getByRole('group', { name: 'Review smoke change' })
   await expect(card.getByRole('button', { name: 'Allow' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: 'Spaces' }).click()
+  await expect(page.locator('[data-layout="mobile"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Spaces', exact: true }).click()
   await page
     .locator('section')
     .filter({ has: page.getByText('Needs you · 1', { exact: true }) })

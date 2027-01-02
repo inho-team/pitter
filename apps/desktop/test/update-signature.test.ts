@@ -14,6 +14,9 @@ test('only an unmodified tagged manifest signed by a pinned key is eligible', ()
   expect(check({})).toBe(true)
   expect(authenticUpdate(r)).toBe(false)
   expect(releaseText(r.body)).toBe('Release details')
+  // Files for other uses may be published beside the installers.
+  const other = { ...r.assets[0]!, name: 'pitter-background-win-x64.zip', digest: 'sha256:' + '2'.repeat(64) }
+  expect(check({ assets: [...r.assets, other] })).toBe(true)
   expect(check({ tag_name: 'v1.1.1' })).toBe(false)
   expect(check({ body: '' })).toBe(false)
   expect(check({ body: r.body + r.body })).toBe(false)

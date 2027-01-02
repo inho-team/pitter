@@ -6,6 +6,8 @@ import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { fakeClient } from './fake-client.js'
 
+const right = () => document.querySelector<HTMLElement>('[data-region="right"]')
+
 async function setup() {
   const fake = fakeClient()
   const ref = { hostId: 'h1', worktreeId: 'main' }
@@ -62,7 +64,7 @@ async function setup() {
 
 test('selected bots stay above the team list during search and team selection', async () => {
   await setup()
-  const panel = within(document.querySelector<HTMLElement>('[data-region="right"]')!)
+  const panel = within(right()!)
   const expectPinned = (names: string[]) => {
     const selected = panel.getByText(`Selected bots (${names.length})`).closest('details')!
     const team = panel.getByRole('checkbox', { name: 'Docs' })
@@ -79,7 +81,7 @@ test('selected bots stay above the team list during search and team selection', 
 
 test('channel settings keep selection during search and save team locations from the right panel', async () => {
   const { save, ref, id } = await setup()
-  const panel = within(document.querySelector<HTMLElement>('[data-region="right"]')!)
+  const panel = within(right()!)
   const search = panel.getByRole('searchbox')
   fireEvent.change(search, { target: { value: 'writer' } })
   expect(panel.queryByRole('checkbox', { name: 'Kim' })).toBeNull()
@@ -104,22 +106,32 @@ test('channel settings keep selection during search and save team locations from
       },
     }),
   )
-  await waitFor(() => expect(panel.queryByRole('searchbox')).toBeNull())
+  await waitFor(() => expect(right()).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: 'Work location · 1' }))
-  expect(panel.getByText('Work locations and devices').closest('details')?.open).toBe(true)
-  fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Delegated work · 0' }))
-  expect(screen.getByRole('tab', { name: 'Delegated work', selected: true })).toBeTruthy()
+  const reopened = within(right()!)
+  expect(reopened.getByText('Work locations and devices').closest('details')?.open).toBe(true)
+  fireEvent.click(reopened.getByRole('button', { name: 'Cancel' }))
+  const message = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
+  fireEvent.change(message, { target: { value: 'Unsent' } })
+  fireEvent.click(screen.getByRole('tab', { name: 'Team settings' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Editorial' } })
+  fireEvent.click(screen.getByRole('tab', { name: 'Delegated work' }))
+  expect(screen.getByRole('tabpanel', { name: 'Delegated work' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Team settings' }))
+  expect(screen.getByLabelText('Team name')).toHaveProperty('value', 'Editorial')
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }))
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveProperty('value', 'Unsent')
 })
 
-test('Escape restores the previous right tool and discards the channel draft', async () => {
+test('Escape closes channel settings that have no workspace tools behind them and discards the draft', async () => {
   const { save } = await setup()
-  const right = within(document.querySelector<HTMLElement>('[data-region="right"]')!)
-  fireEvent.change(right.getByLabelText('Channel name'), { target: { value: 'Draft' } })
+  fireEvent.change(within(right()!).getByLabelText('Channel name'), { target: { value: 'Draft' } })
   fireEvent.keyDown(window, { key: 'Escape' })
-  expect(right.getByRole('tab', { selected: true })).toBeTruthy()
+  expect(right()).toBeNull()
   fireEvent.click(screen.getByTitle('Channel settings'))
-  expect(right.getByLabelText('Channel name')).toHaveProperty('value', 'Project')
+  expect(within(right()!).getByLabelText('Channel name')).toHaveProperty('value', 'Project')
   expect(save).not.toHaveBeenCalled()
 })
 

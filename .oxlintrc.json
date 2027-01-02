@@ -5,11 +5,12 @@
   },
   "rules": {
     "typescript/no-explicit-any": "error",
+    "no-empty": "error",
     "import/default": "off"
   },
   "overrides": [
     {
-      "files": ["packages/server/**", "packages/cli/**", "packages/protocol/**", "packages/daemon/**", "apps/web/**"],
+      "files": ["packages/**", "apps/**"],
       "rules": {
         "import/no-cycle": [
           "error",

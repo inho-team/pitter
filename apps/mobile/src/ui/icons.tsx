@@ -13,6 +13,8 @@ const box = (x: number, y: number, w: number, h: number, r: number) =>
 
 const PATHS = {
   close: ['M6 6l12 12M18 6L6 18'],
+  camera: [box(3, 7, 18, 13, 2.5), 'M8.500 7l1.500-3h4l1.500 3', ring(12, 13.5, 3.5)],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
   bots: [box(4, 8, 16, 11, 2), 'M12 4v4', 'M9 13v2', 'M15 13v2'],
   branch: [
     ring(7, 5.5, 2.2),
@@ -77,7 +79,7 @@ export function Icon({
   size?: number
   solid?: string | undefined
 }) {
-  const cut = solid !== undefined && name === 'dm'
+  const cut = solid !== undefined && (name === 'dm' || name === 'ticket')
   return (
     <Svg
       width={size}
@@ -85,7 +87,7 @@ export function Icon({
       viewBox="0 0 24 24"
       fill={solid !== undefined || name === 'more' ? color : 'none'}
       stroke={cut ? solid : color}
-      strokeWidth={cut ? 1.3 : 1.8}
+      strokeWidth={cut && name === 'dm' ? 1.3 : 1.8}
     >
       {PATHS[name].map((d) => (
         <Path key={d} d={d} strokeLinecap="round" strokeLinejoin="round" />

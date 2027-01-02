@@ -1,7 +1,9 @@
-import type { HostSummary } from '@pitter/protocol'
+import type { HostSummary, ChannelSnapshot } from '@pitter/protocol'
+import { pendingRequests, alertThread, type Thread } from '../chrome/pending-requests.js'
 import { QuietHost } from '../chrome/QuietHost.js'
 import { layers } from '../theme/layers.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
+import { CircleHelp } from 'lucide-react'
 import { useMemo } from 'react'
 import { usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { SpaceList } from '../browser/SpaceList.js'
@@ -25,6 +27,7 @@ import { useLongPress } from '../theme/long-press.js'
 import { IconButton, SessionRow, SessionDots } from './parts.js'
 
 type Props = {
+  inbox?: { data: ChannelSnapshot; visit(thread: Thread): void; process(): void } | undefined
   store: PitterStore
   /** 세션을 열었다(세션 화면으로 간다). */
   onOpen(): void
@@ -76,7 +79,7 @@ export function SpacesScreen(props: Props) {
           gap: 14,
         }}
       >
-        <SessionGroups store={store} onOpen={onOpen} attach={attach} agents={agents} />
+        <SessionGroups inbox={props.inbox} store={store} onOpen={onOpen} attach={attach} agents={agents} />
         {hosts.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>{t('mobile.noHosts')}</p>}
         {hosts.map((host) => (
           <section
@@ -231,12 +234,49 @@ const card = {
   overflow: 'hidden',
 } as const
 
+type Snapshot = ReturnType<PitterStore['get']>
+function mobileRequests(
+  inbox: NonNullable<Props['inbox']>,
+  store: PitterStore,
+  approvals: Snapshot['approvals'],
+  runs: Snapshot['runs'],
+  review: string,
+  waiting: string,
+) {
+  const { requests, decisions, threads } = pendingRequests(inbox.data, approvals, runs)
+  return [
+    ...requests.map((a) => ({
+      key: 'approve' + a.id,
+      title: review + ' · ' + a.summary,
+      open: () => {
+        const thread = alertThread(inbox.data, { approvalId: a.id }, approvals)
+        if (thread) inbox.visit(thread)
+        store.selectApproval(a.id)
+      },
+    })),
+    ...decisions.map((r) => ({
+      key: 'run' + r.id,
+      title: r.need?.prompt || waiting,
+      open: () => {
+        const thread = alertThread(inbox.data, { run: r.id })
+        if (thread) inbox.visit(thread)
+        else {
+          store.selectProcess(r.workflowId, r.id)
+          inbox.process()
+        }
+      },
+    })),
+    ...threads.map((m) => ({ key: 'thread' + m.id, title: m.name + ' · ' + m.text, open: () => inbox.visit(m) })),
+  ]
+}
+
 function SessionGroups({
+  inbox,
   store,
   onOpen,
   attach,
   agents,
-}: Pick<Props, 'store' | 'onOpen'> & {
+}: Pick<Props, 'store' | 'onOpen' | 'inbox'> & {
   attach: (host: string, id: string) => void
   agents: ReturnType<PitterStore['get']>['agents']
 }) {
@@ -248,6 +288,9 @@ function SessionGroups({
         .filter((s) => !s.hidden),
     [agents],
   )
+  const approvals = usePitter(store, (s) => s.approvals)
+  const runs = usePitter(store, (s) => s.runs)
+  const extra = inbox ? mobileRequests(inbox, store, approvals, runs, t('approval.review'), t('room.waiting')) : []
   const attention = all.filter((s) => s.status === 'attention')
   const working = all.filter((s) => s.status === 'working')
   const spaces = usePitter(store, (s) => s.browserSpaces)
@@ -263,17 +306,51 @@ function SessionGroups({
         {
           list: attention,
           spaces: waiting,
-          label: t('mobile.needsYou', { count: attention.length + waiting.length }),
+          extra,
+          label: t('mobile.needsYou', { count: attention.length + waiting.length + extra.length }),
         },
         { list: working, spaces: [], label: t('mobile.inProgress', { count: working.length }) },
       ]
-        .filter((g) => g.list.length + g.spaces.length > 0)
+        .filter((g) => g.list.length + g.spaces.length + (g.extra?.length ?? 0) > 0)
         .map((g) => (
           <section key={g.label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="lbl">{g.label}</div>
             <div style={card}>
+              {g.extra?.map((item) => (
+                <button
+                  key={item.key}
+                  onClick={item.open}
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                    borderTop: '1px solid var(--line)',
+                  }}
+                >
+                  <CircleHelp size={17} aria-hidden="true" style={{ flex: 'none', color: 'var(--redtext)' }} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                    {item.title}
+                  </span>
+                  <span style={{ flex: 'none', fontSize: 12, color: 'var(--redtext)' }}>
+                    {t('agent.status.attention')}
+                  </span>
+                </button>
+              ))}
               {g.list.map((s) => (
-                <SessionRow key={`${s.hostId}/${s.sessionId}`} s={s} onClick={() => attach(s.hostId, s.sessionId)} />
+                <SessionRow
+                  key={JSON.stringify([s.hostId, s.sessionId])}
+                  s={s}
+                  strong={s.status === 'attention'}
+                  onClick={() => {
+                    const thread = inbox && s.status === 'attention' && alertThread(inbox.data, s)
+                    if (thread && inbox) inbox.visit(thread)
+                    else attach(s.hostId, s.sessionId)
+                  }}
+                />
               ))}
               {g.spaces.length > 0 && (
                 <div style={rows}>
@@ -400,7 +477,13 @@ function SpaceHeader({
         </IconButton>
       )}
       {onGit && (
-        <IconButton caption label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
+        <IconButton
+          caption="Git"
+          badge={gitChanges}
+          label={t('git.badge', { n: gitChanges })}
+          onClick={onGit}
+          style={{ position: 'relative' }}
+        >
           <BranchIcon size={20} />
         </IconButton>
       )}

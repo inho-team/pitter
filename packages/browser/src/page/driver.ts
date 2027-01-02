@@ -24,6 +24,7 @@ import {
   Gone,
   DialogOpened,
   stale,
+  explained,
 } from './shared.js'
 import { PageElements } from './elements.js'
 
@@ -102,7 +103,7 @@ export class PageDriver extends PageElements {
       value = await this.perform1(run, action)
     } catch (e) {
       if (e instanceof Gone) throw stale()
-      if (!(e instanceof DialogOpened)) throw e
+      if (!(e instanceof DialogOpened)) throw explained(run, e)
       const open = this.dialog as { type: string; message: string } | undefined
       if (/^(wait|eval|snap|screen)/.test(action.do))
         throw new ActionError(

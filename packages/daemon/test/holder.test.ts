@@ -69,6 +69,32 @@ test(
   },
 )
 
+test.skipIf(process.platform === 'win32')(
+  'a normal exit clears ownership while the daemon is away',
+  async ({ onTestFinished }) => {
+    const dir = testDir()
+    onTestFinished(() => cleanup(dir))
+    const manager = await SessionManager.open({ dir, binary: hostBinary, build: 'scope', onHostLost: () => {} })
+    onTestFinished(() => manager.destroy())
+    const session = await manager.create({
+      cwd: dir,
+      cols: 80,
+      rows: 24,
+      shell: {
+        file: '/bin/sh',
+        args: ['-c', 'for i in 1 2 3 4 5 6 7 8 9 10; do test -f finish && exit 0; sleep 1; done'],
+      },
+    })
+    const folder = join(dir, 'sessions', session.id)
+    const { hostPid, ptyId } = JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8'))
+    const record = join(folder, `session.scope.${hostPid}.${ptyId}`)
+    await manager.detach()
+    expect(existsSync(record)).toBe(true)
+    writeFileSync(join(dir, 'finish'), '')
+    await waitFor(() => expect(existsSync(record)).toBe(false))
+  },
+)
+
 test('a new build drains the old generation without mixing equal PTY ids', async ({ onTestFinished }) => {
   const dir = testDir()
   onTestFinished(() => cleanup(dir))

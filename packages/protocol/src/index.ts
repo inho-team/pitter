@@ -61,6 +61,7 @@ export * from './work.js'
 export * from './team-call.js'
 export * from './composer-trigger.js'
 export * from './terminal.js'
+export * from './terminal-foreground.js'
 export * from './ticket.js'
 export * from './tree.js'
 export * from './video.js'
@@ -96,8 +97,16 @@ export type * from './desktop-bridge.js'
 export * from './usage-history.js'
 export * from './channel.js'
 export * from './bot-icon.js'
-export { koreanReviewLabel, koreanText, koreanVideoText, KOREAN_TEXT, KOREAN_VIDEO_TEXT } from './i18n/index.js'
+export {
+  koreanSettingsPreview,
+  koreanReviewLabel,
+  koreanText,
+  koreanVideoText,
+  KOREAN_TEXT,
+  KOREAN_VIDEO_TEXT,
+} from './i18n/index.js'
 export * from './external-assistant.js'
+export * from './external-url.js'
 export * from './assistant-personal.js'
 export * from './plan.js'
 export * from './templates.js'
@@ -122,6 +131,8 @@ export * from './db.js'
 export * from './preview.js'
 export * from './office-zip.js'
 export * from './trends.js'
+export * from './paper-trades.js'
 export * from './report.js'
 export * from './computer-timeline.js'
 export * from './debug.js'
+export type { SlotRequest, SlotWait, SlotStatus, SlotAction } from './ai-slots.js'

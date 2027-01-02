@@ -1,4 +1,5 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs'
+import { constants, type Stats } from 'node:fs'
+import { closeSync, fstatSync, lstatSync, openSync, readSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 
 function same(a: Stats, b: Stats) {

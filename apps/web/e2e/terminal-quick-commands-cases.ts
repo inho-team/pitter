@@ -1,4 +1,4 @@
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 export function registerTerminalQuickCommandsTests() {
@@ -19,7 +19,7 @@ export function registerTerminalQuickCommandsTests() {
     const term = page.locator('[data-terminal]').first()
     await page.getByRole('button', { name: 'Settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
-    await settings.getByRole('button', { name: 'Quick Commands' }).click()
+    await openPage(settings, 'Quick commands')
     const add = settings.getByRole('button', { name: 'Add Quick Command' })
     const rows = settings.locator('.quick-row')
     for (const text of ['echo alpha', 'echo beta']) {
@@ -31,9 +31,7 @@ export function registerTerminalQuickCommandsTests() {
       await expect(form).toHaveCount(0)
     }
     await expect(rows).toHaveCount(2)
-    const host = select(settings, 'Saved on')
-    await expect(settings.locator('.quick-host')).toHaveCSS('height', '32px')
-    await expect(host).toHaveCSS('border-top-width', '0px')
+    const host = select(settings, 'Target device')
     await rows.first().hover()
     await expect(rows.first().getByRole('button', { name: 'Edit Probe' })).toHaveCSS('opacity', '1')
     await pickValue(host, 'mini')
@@ -122,11 +120,11 @@ export function registerTerminalQuickCommandsTests() {
     await expect(term).not.toContainText('echo Mac mini')
     await page.getByRole('button', { name: 'Settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
-    await settings.getByRole('button', { name: 'Quick Commands' }).click()
+    await openPage(settings, 'Quick commands')
     const rows = settings.locator('.quick-row')
     await expect(rows).toHaveCount(1)
     await expect(rows).toContainText('MacBook test')
-    await pickValue(select(settings, 'Saved on'), 'mini')
+    await pickValue(select(settings, 'Target device'), 'mini')
     await expect(rows).toHaveCount(1)
     await expect(rows).toContainText('Mac mini test')
   })

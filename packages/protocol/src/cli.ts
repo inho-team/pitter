@@ -20,6 +20,8 @@ export const CliDevice = z.object({
   createdAt: z.number(),
   lastUsedAt: z.number().nullable(),
   everywhere: z.boolean(),
+  /** Absent on older registrations, which have no separate chat grant. */
+  otherChats: z.boolean().optional(),
 })
 export type CliDevice = z.infer<typeof CliDevice>
 
@@ -44,23 +46,42 @@ export const OLD_CLI_VERSION_HEADER = 'x-krill-cli'
 
 /** Values accepted when creating from the CLI. Length limits match the screen (TicketInput). */
 const assignee = z.string().trim().min(1).max(256).optional()
-export const CliTicketCreate = TicketInput.pick({
+const me = z.string().min(1).max(256).optional()
+/** The work location. host narrows down a worktree that is on several devices. */
+const location = { worktreeId: z.string().min(1).max(256).optional(), host: z.string().min(1).max(256).optional() }
+export const CliTicketRow = TicketInput.pick({
   title: true,
   body: true,
-  issue: true,
   tag: true,
   status: true,
   roomId: true,
   teamId: true,
 })
-  .extend({ assignee, me: z.string().min(1).max(256).optional() })
+  .extend({ assignee, ...location })
   .strict()
+export type CliTicketRow = z.infer<typeof CliTicketRow>
+
+export const CliTicketCreate = CliTicketRow.extend({ issue: TicketInput.shape.issue, me }).strict()
 export type CliTicketCreate = z.infer<typeof CliTicketCreate>
 
-export const CliTicketUpdate = TicketInput.pick({ status: true, link: true, tag: true })
-  .extend({ assignee, me: z.string().min(1).max(256).optional() })
+/** Most tickets one command can create. */
+export const CLI_TICKETS_MAX = 20
+/** Several tickets created together or not at all. The same requestId does not create them twice. */
+export const CliTicketSet = z.strictObject({
+  requestId: z.uuid(),
+  me,
+  rows: z.array(CliTicketRow).min(1).max(CLI_TICKETS_MAX),
+})
+export type CliTicketSet = z.infer<typeof CliTicketSet>
+
+export const CliTicketUpdate = TicketInput.pick({ title: true, body: true, status: true, link: true, tag: true })
+  .partial()
+  .extend({ assignee, ...location, me })
   .strict()
-  .refine((p) => Object.values({ ...p, me: undefined }).some((v) => v !== undefined), 'A ticket change is required.')
+  .refine(
+    (p) => Object.values({ ...p, me: undefined, host: undefined }).some((v) => v !== undefined),
+    'A ticket change is required.',
+  )
 export type CliTicketUpdate = z.infer<typeof CliTicketUpdate>
 
 /** A ticket as shown in the CLI. The assignee is given as the member's name. */
@@ -70,6 +91,8 @@ export const CliTicket = z.object({
   teamId: TicketInput.shape.teamId,
   source: TicketInput.shape.source,
   issue: TicketInput.shape.issue,
+  /** Where the work happens. Left out when none was chosen. */
+  workspace: z.object({ hostId: z.string(), host: z.string(), worktreeId: z.string() }).optional(),
   key: z.string(),
   title: z.string(),
   body: z.string(),
@@ -284,6 +307,8 @@ export const CLI_TERMINAL_READ_MAX = 2000
 
 export { oneLine } from './cli-input.js'
 export const CliTerminal = z.object({
+  program: z.string().optional(),
+  cwd: z.string().optional(),
   hostId: z.string(),
   host: z.string(),
   id: z.string(),

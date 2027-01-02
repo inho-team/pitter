@@ -2,9 +2,15 @@ import { expect, test } from 'vitest'
 import {
   appAlertText,
   DEFAULT_SETTINGS,
+  AppPushInput,
   PushSubscribeInput,
   alertAllowed,
+  alertTarget,
   alertText,
+  notificationChannel,
+  notificationChannels,
+  type Alert,
+  type AlertKind,
   type PitterSettings,
 } from '../src/index.js'
 
@@ -65,6 +71,15 @@ test('a subscription accepts only an https address and keys', () => {
   expect(PushSubscribeInput.safeParse({ ...ok, extra: 1 }).success).toBe(false)
 })
 
+test('only an iPhone may name its Apple server, and older apps may leave it out', () => {
+  const ios = { platform: 'ios', token: 'ab'.repeat(32), lang: 'en' }
+  const android = { platform: 'android', token: 'token:abcdefghijklmnopqrstuvwxyz', lang: 'en' }
+  expect(AppPushInput.parse(ios)).toEqual(ios)
+  expect(AppPushInput.parse({ ...ios, environment: 'sandbox' })).toMatchObject({ environment: 'sandbox' })
+  expect(AppPushInput.safeParse({ ...ios, environment: 'development' }).success).toBe(false)
+  expect(AppPushInput.safeParse({ ...android, environment: 'production' }).success).toBe(false)
+})
+
 test('localized app copy only discloses the selected context', () => {
   for (const lang of ['ko', 'en'] as const)
     for (const kind of [
@@ -103,7 +118,10 @@ test('localized app copy only discloses the selected context', () => {
         expect(summary.title).toContain('[Demo · feat/push]')
         expect(summary.body).toBe('Codex · First')
         expect(detail.body).toBe('Codex · First\nSecond\nThird')
-      } else expect([summary, detail]).toEqual([minimal, minimal])
+      } else if (['approval', 'phone', 'test', 'alert80'].includes(kind))
+        expect([summary, detail]).toEqual([minimal, minimal])
+      else expect(summary.title).toContain('[Demo · feat/push]')
+      expect(JSON.stringify([summary, detail])).not.toMatch(/secret|Fourth/)
     }
   expect(alertAllowed(withNotify({ failed: false }), 'failed', at(12))).toBe(false)
 })
@@ -192,4 +210,120 @@ test('daily briefings keep calendar and mail totals off the lock screen', () => 
     expect(appAlertText(lang, a, 'minimal').body).not.toMatch(/\d/)
     expect(alertText(lang, { ...a, level: 'minimal' }).body).not.toMatch(/\d/)
   }
+})
+
+const pr = { number: 123, failing: ['CI / test'], failed: 1, total: 5 }
+const usage = { host: 'studio', engine: 'Claude', window: 'session', percent: 85 } as const
+test.each<[string, Omit<Alert, 'tag'>, [string, string], [string, string]]>([
+  [
+    'failed checks',
+    { kind: 'prChecks', context: { project: 'pitter', branch: 'feat/push', pr } },
+    ['[pitter · feat/push #123] ❌ PR 검사 실패', 'CI / test · 5개 중 1개 실패'],
+    ['[pitter · feat/push #123] ❌ PR checks failed', 'CI / test · 1 of 5 failed'],
+  ],
+  [
+    'more failed checks than names',
+    { kind: 'prChecks', context: { pr: { ...pr, failing: ['a', 'b', 'c'], failed: 5 } } },
+    ['[#123] ❌ PR 검사 실패', 'a, b, c 외 2개 · 5개 중 5개 실패'],
+    ['[#123] ❌ PR checks failed', 'a, b, c +2 more · 5 of 5 failed'],
+  ],
+  [
+    'passed checks',
+    { kind: 'prPassed', context: { project: 'pitter', pr: { ...pr, failing: [], failed: 0 } } },
+    ['[pitter · #123] ✅ PR 검사 통과', '검사 5개 통과'],
+    ['[pitter · #123] ✅ PR checks passed', '5 passed'],
+  ],
+  [
+    'a workflow question',
+    { kind: 'inbox', context: { title: 'nightly', step: 'deploy', summary: 'Ship it?' } },
+    ['[nightly] ❓ 승인이 필요해요', 'deploy · Ship it?'],
+    ['[nightly] ❓ Approval needed', 'deploy · Ship it?'],
+  ],
+  [
+    'a failed step',
+    { kind: 'failed', context: { title: 'nightly', step: 'deploy', summary: 'Exit 1' } },
+    ['[nightly] ⚠️ 실패', 'deploy · Exit 1'],
+    ['[nightly] ⚠️ Failed', 'deploy · Exit 1'],
+  ],
+  [
+    'a finished step',
+    { kind: 'workDone', context: { title: 'nightly', step: 'build' } },
+    ['[nightly] 완료', 'build 단계가 끝났어요.'],
+    ['[nightly] Done', 'build finished.'],
+  ],
+  [
+    'a push step',
+    { kind: 'pushPr', context: { title: 'nightly', step: 'Open PR' } },
+    ['[nightly] ⬆️ 올렸어요', 'Open PR'],
+    ['[nightly] ⬆️ Pushed', 'Open PR'],
+  ],
+  [
+    'a terminal bell',
+    { kind: 'bell', context: { title: 'feat/x', terminal: 'zsh' } },
+    ['[feat/x] 🔔 터미널 벨', 'zsh'],
+    ['[feat/x] 🔔 Terminal bell', 'zsh'],
+  ],
+  [
+    'a sign-in request',
+    { kind: 'needsYou', bot: 'Seoha', ask: 'login', context: { site: 'example.com' } },
+    ['[example.com] ❓ 답변 대기', 'Seoha · example.com 로그인을 쓰고 싶어 해요.'],
+    ['[example.com] ❓ Needs answer', 'Seoha · Wants to use your example.com sign-in.'],
+  ],
+  [
+    'an app request',
+    { kind: 'needsYou', ask: 'use', context: { app: 'Chrome' } },
+    ['[Chrome] ❓ 답변 대기', 'Chrome 앱을 조작하고 싶어 해요.'],
+    ['[Chrome] ❓ Needs answer', 'Wants to control Chrome.'],
+  ],
+  [
+    'usage',
+    { kind: 'alert80', context: { usage } },
+    ['studio · Claude 세션 85%', '한도에 거의 닿았어요.'],
+    ['studio · Claude session 85%', 'A limit is almost used up.'],
+  ],
+])('says what %s is about, except at the minimal level', (_, alert, ko, en) => {
+  const a = { ...alert, tag: 't' }
+  for (const [lang, [title, body]] of [
+    ['ko', ko],
+    ['en', en],
+  ] as const) {
+    expect(appAlertText(lang, a)).toEqual({ title, body })
+    expect(alertText(lang, a)).toEqual({ title, body })
+    expect(appAlertText(lang, a, 'minimal')).toEqual(appAlertText(lang, { ...a, context: undefined }))
+  }
+})
+
+test('a usage notification gives the local reset date and time', () => {
+  const resetsAt = new Date(2026, 11, 19, 18, 5).getTime()
+  const a = { kind: 'alert80', tag: 't', context: { usage: { ...usage, resetsAt } } } as const
+  expect(appAlertText('ko', a).body).toMatch(/^12\. 19\. 18:05에 초기화돼요\.$/)
+  expect(appAlertText('en', a).body).toMatch(/^Resets 12\/19, 18:05\.$/)
+  const long = { ...a, context: { usage: { ...usage, host: 'x'.repeat(200) } } }
+  expect(appAlertText('en', long).title).toMatch(/… · Claude session 85%$/)
+  expect(appAlertText('en', long).title.length).toBeLessThanOrEqual(120)
+})
+
+test('every kind has an Android channel', () => {
+  const channels: Record<AlertKind, string> = {
+    approval: 'approval',
+    needsYou: 'needsYou',
+    workDone: 'workDone',
+    failed: 'failed',
+    inbox: 'workflow',
+    pushPr: 'workflow',
+    prChecks: 'pr',
+    prPassed: 'pr',
+    bell: 'bell',
+    alert80: 'usage',
+    phone: 'default',
+    test: 'default',
+  }
+  for (const [kind, id] of Object.entries(channels)) expect(notificationChannel(kind as AlertKind)).toBe(id)
+  expect(new Set(Object.values(channels))).toEqual(new Set(notificationChannels))
+})
+
+test('targets carry the checks and usage destinations without the displayed text', () => {
+  const checksTarget = 'a'.repeat(64)
+  expect(alertTarget({ kind: 'prChecks', tag: 't', checksTarget, context: { pr } })).toEqual({ checksTarget })
+  expect(alertTarget({ kind: 'alert80', tag: 't', context: { usage } })).toEqual({ usage: true })
 })

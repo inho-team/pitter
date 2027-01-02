@@ -6,6 +6,7 @@ import type { PitterClient } from '../api/client.js'
 import { eligible, findTarget, identity } from '../device/opening.js'
 import { useI18n } from '../i18n/index.js'
 import { DeviceTools } from './DeviceTools.js'
+import { PreferencePanel } from './PreferencePanel.js'
 import { usePitterSettings } from './SettingsProvider.js'
 
 export function EmulatorPanel({ client, id }: { client: Pick<PitterClient, 'settings' | 'devices'>; id: string }) {
@@ -53,6 +54,10 @@ export function EmulatorPanel({ client, id }: { client: Pick<PitterClient, 'sett
           }}
         />
       </label>
+    </>
+  )
+  const openingChoice = () => (
+    <>
       <label data-setting="emulatorMode">
         <span>{t('settings.emulatorMode')}</span>
         <Select
@@ -123,17 +128,19 @@ export function EmulatorPanel({ client, id }: { client: Pick<PitterClient, 'sett
       )}
     </>
   )
+  const deviceRefresh = () =>
+    mode === 'specific' &&
+    enabled && (
+      <div className="cleanup-actions">
+        {error && <span role="alert">{error}</span>}
+        {list && !list.devices.length && <span>{t('device.pick.empty')}</span>}
+        <button disabled={!error && !list} onClick={() => retry((n) => n + 1)}>
+          {t('settings.emulatorRefresh')}
+        </button>
+      </div>
+    )
   const recentDevices = () => (
     <>
-      {mode === 'specific' && enabled && (
-        <div className="cleanup-actions">
-          {error && <span role="alert">{error}</span>}
-          {list && !list.devices.length && <span>{t('device.pick.empty')}</span>}
-          <button disabled={!error && !list} onClick={() => retry((n) => n + 1)}>
-            {t('settings.emulatorRefresh')}
-          </button>
-        </div>
-      )}
       <div className="prefs-list" data-setting="emulatorRecent">
         <div className="prefs-title" style={{ padding: '12px 16px' }}>
           <span>
@@ -153,23 +160,29 @@ export function EmulatorPanel({ client, id }: { client: Pick<PitterClient, 'sett
               href="https://developer.android.com/studio"
               target="_blank"
               rel="noopener noreferrer"
-              style={{ fontSize: 13, color: 'var(--blue)' }}
+              style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: 'var(--blue)' }}
             >
               {t('device.getStudio')}
             </a>
           </div>
-          <Examples />
         </>
       )}
     </>
   )
   return (
     <>
-      <div className="prefs-list">
-        {openingMode()}
-        {devicePicker()}
-      </div>
+      <div className="prefs-list">{openingMode()}</div>
       {recentDevices()}
+      <details className="ui-more">
+        <summary>{t('settings.emulatorMore')}</summary>
+        <div className="prefs-list">
+          {openingChoice()}
+          {devicePicker()}
+        </div>
+        {deviceRefresh()}
+        <PreferencePanel page="emulator" />
+        {enabled && <Examples />}
+      </details>
     </>
   )
 }

@@ -9,23 +9,6 @@
   font-size: 15px;
   line-height: 20px;
 }
-.mobile-prefs .prefs-title {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.mobile-prefs .prefs-group {
-  margin-bottom: 12px;
-  min-width: 0;
-}
-.mobile-prefs .prefs-list label {
-  padding: 9px 10px;
-}
-.mobile-prefs .prefs-list input {
-  max-width: 100%;
-}
-.mobile-prefs .prefs-list span {
-  overflow-wrap: anywhere;
-}
 .mobile-prefs p,
 .mobile-shared-hint {
   margin: 6px 4px 12px;
@@ -38,13 +21,6 @@
   min-width: 0;
   padding: 8px 0;
 }
-.mobile-prefs .prefs-title button {
-  min-height: 44px;
-}
-.mobile-prefs .prefs-list .ui-pick {
-  min-height: 44px;
-}
-
 .phone-page {
   min-height: 0;
   overflow-y: auto;
@@ -64,8 +40,7 @@
   margin: 6px 4px 0;
 }
 .phone-search,
-.phone-links,
-.phone-usage {
+.phone-links {
   border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -77,35 +52,34 @@
   padding: 0 14px;
   font-size: 16px;
 }
-.phone-links button,
-.phone-links summary,
-.phone-usage > summary {
+.phone-links button {
   width: 100%;
   min-height: 50px;
   padding: 14px;
   text-align: left;
   line-height: 22px;
   cursor: pointer;
-}
-.phone-links button {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   color: var(--text);
 }
 .phone-links button + button {
   border-top: 1px solid var(--line);
 }
-.phone-links button span {
+.phone-links button strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.phone-links button small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.phone-links button :is(small, svg) {
+  flex: none;
   color: var(--muted);
-}
-.phone-links p {
-  padding: 0 10px;
-}
-.phone-usage[open] {
-  padding-bottom: 10px;
-}
-.phone-usage > div {
-  margin: 6px 8px 0;
 }
 .phone-page :is(button, select, .ui-pick) {
   min-height: 44px;
@@ -136,7 +110,8 @@
   border-radius: 50%;
 }
 .kr :is(.phone-page, [data-admin]) input[role='switch']:checked {
-  background: var(--green);
+  border-color: transparent;
+  background: var(--accent-fill);
 }
 .kr :is(.phone-page, [data-admin]) input[role='switch']:checked::before {
   transform: translateX(18px);
@@ -185,51 +160,36 @@
   padding-block: 12px;
   cursor: pointer;
 }
-[data-admin] details > summary {
+:is([data-admin] details, .mobile-prefs) > summary {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-[data-admin] details > summary::-webkit-details-marker {
-  display: none;
-}
-[data-admin] details > summary::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(-45deg);
-}
-[data-admin] details[open] > summary::before {
-  transform: rotate(45deg);
 }
 [data-admin] .phone-actions > div {
   margin-block: 12px;
 }
-[data-admin] div:has(> .computer-pause) {
-  flex-wrap: wrap;
+/* Break Korean between words. Long codes and addresses still wrap anywhere. */
+:is(.phone-page, [data-admin]) {
   word-break: keep-all;
 }
+[data-admin] div:has(> .computer-pause) {
+  flex-wrap: wrap;
+  padding: 14px 16px 0 !important;
+}
+[data-admin] .mobile-shared-hint {
+  /* The padding and border of the cards around it. */
+  margin: 0 17px;
+}
+/* Fading a disabled control makes its label unreadable, so only the text color changes. */
+.kr [data-admin] button:disabled,
+[data-admin] label:has(> input[type='number']:disabled) {
+  opacity: 1 !important;
+  color: var(--muted) !important;
+}
 [data-admin] .computer-pause {
+  margin-left: -8px;
   white-space: nowrap;
 }
 
-.phone-page details.prefs-group > summary {
-  cursor: pointer;
-  padding: 14px 4px;
-  min-height: 50px;
-  font-size: 15px;
-}
-.phone-page details.prefs-group + details.prefs-group {
-  border-top: 1px solid var(--line);
-}
-.phone-page details.prefs-group .prefs-title h3 {
-  display: none;
-}
-.phone-page details.prefs-group .prefs-title {
-  justify-content: flex-end;
-}
 .phone-page .menu-editor li > svg {
   display: none;
 }

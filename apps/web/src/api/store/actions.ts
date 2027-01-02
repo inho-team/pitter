@@ -7,6 +7,7 @@ type PaneRef = Pick<Pane, 'hostId' | 'terminalId'>
 export interface StoreActions {
   loadDatabases(): Promise<void>
   openBrowser: (url?: string, options?: { background: boolean; split: boolean }, host?: string) => Promise<void>
+  openFilesTab: (connectionId: string) => void
   openFile: (ref: WorktreeRef, path: string, diff?: DiffSource, line?: number, column?: number) => string
   closeTerminal: (pane: Pane) => void
   openAssistant: () => boolean

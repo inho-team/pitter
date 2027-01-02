@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import type { ApprovalPreview, ChannelSnapshot, TeamsSnapshot } from '@pitter/protocol'
+import type { ApprovalPreview, ChannelSnapshot, PaperTradeList, TeamsSnapshot } from '@pitter/protocol'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { openStore } from '../src/storage/store.js'
 import type { EngineChild } from '../src/video/video.js'
-import { start, pair } from './external-fixture.js'
+import { start, pair, setPhoneRestriction } from './external-fixture.js'
 import { FakeChild, outputs } from './fake-video.js'
 import { screen } from './helpers.js'
 import { phoneFetch } from './socket-ticket.js'
@@ -38,6 +38,7 @@ async function setup() {
   )
   const ext = 'http://127.0.0.1:' + (await t.enable()).port
   const { cookie } = await pair(t, ext)
+  await setPhoneRestriction(t, false)
   const phone = (path: string, body?: object) =>
     phoneFetch(ext + '/api/v1/approvals/' + path, {
       headers: { cookie, 'content-type': 'application/json' },
@@ -90,6 +91,7 @@ async function setup() {
     children,
     episode,
     json,
+    hold: () => json('paper-trades', { id: randomUUID(), side: 'buy', symbol: 'DEMO', quantity: 10, price: '1' }),
     run,
     events: () => client.ofType('video.changed'),
   }
@@ -119,6 +121,7 @@ test('a reconnected phone approves only its paper trade, then renders and downlo
   const replies = async (id: string) => (await t.channels()).messages.filter((m) => m.threadId === id && m.author)
   await vi.waitFor(async () => expect(await replies(paper)).toHaveLength(1))
   expect((await replies(paper))[0]!.text).toContain('36.90')
+  expect((await t.json<PaperTradeList>('paper-trades')).trades).toMatchObject([{ symbol: 'DEMO', total: '36.90' }])
   expect((await t.decide(render.id, await t.decision(render.id))).status).toBe(200)
   await vi.waitFor(() => expect(t.children).toHaveLength(1))
   const child = t.children[0]!
@@ -160,6 +163,7 @@ test('stale projects and expired trades cannot run, malformed orders never reach
   const answer = await t.decision(project)
   writeFileSync(t.episode, '{"changed":true}')
   expect((await t.decide(project, answer)).status).toBe(409)
+  await t.hold()
   await t.post('/paper-trade sell DEMO 3 12.30')
   const request = (await t.pending(1))[0]!
   const order = await t.decision(request.id)
@@ -181,6 +185,7 @@ test('stale projects and expired trades cannot run, malformed orders never reach
 test('identical simulated orders in different threads require separate decisions', async () => {
   const t = await setup()
   const text = '/paper-trade sell DEMO 6 0.10'
+  await t.hold()
   const first = await t.post(text)
   const second = await t.post(text)
   const requests = await t.pending(2)
@@ -200,6 +205,20 @@ test('identical simulated orders in different threads require separate decisions
   const replies = (await t.channels()).messages.filter((m) => m.author)
   expect(replies).toHaveLength(1)
   expect(replies[0]).toMatchObject({ threadId: second, text: expect.stringContaining('0.60') })
+})
+
+test('a chat sale beyond the holdings is refused before approval and again if holdings changed meanwhile', async () => {
+  const t = await setup()
+  await t.post('/paper-trade sell DEMO 6 1')
+  await vi.waitFor(async () => expect((await t.channels()).runs[0]?.state).toBe('failed'))
+  expect((await t.channels()).runs[0]!.reason).toContain('You can sell only what you hold')
+  await t.hold()
+  await t.post('/paper-trade sell DEMO 6 1')
+  const { id } = (await t.pending(1))[0]!
+  await t.json('paper-trades', { id: randomUUID(), side: 'sell', symbol: 'DEMO', quantity: 5, price: '1' })
+  expect((await t.decide(id, await t.decision(id))).status).toBe(200)
+  await vi.waitFor(async () => expect((await t.channels()).runs[1]?.state).toBe('failed'))
+  expect((await t.json<PaperTradeList>('paper-trades')).holdings).toMatchObject([{ symbol: 'DEMO', quantity: 5 }])
 })
 
 test('a paired phone reconnects after duplicate approvals with one render and no reusable grant', async () => {

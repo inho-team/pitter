@@ -353,6 +353,7 @@ function Links({ form, locked, set }: Part) {
         <Check
           first
           label={t('cal.alert')}
+          {...(!locked && !form.time.trim() ? { help: t('cal.alertTime') } : {})}
           on={form.alert}
           disabled={locked || !form.time.trim()}
           onPress={() => set({ alert: !form.alert })}

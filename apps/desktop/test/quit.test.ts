@@ -132,30 +132,34 @@ test('asks before quitting with unsaved text, and stays if Go Back is chosen', a
 test('discarding unsaved text continues the blocked reload or close', async () => {
   const asked = async (app: ElectronApplication) => {
     const t = await unsaved(app)
-    const act = (what: 'reload' | 'close') =>
-      app.evaluate(({ BrowserWindow }, a) => {
-        const w = BrowserWindow.getAllWindows()[0]!
-        if (a === 'reload') w.webContents.reload()
-        else w.close()
-      }, what)
+    const reload = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.reload())
     const draft = () => t.page.evaluate(() => (window as unknown as { draft?: boolean }).draft ?? null)
-    await act('reload')
+    await reload()
     await t.asks(1)
     await t.answer(1)
     expect(await draft()).toBe(true)
-    await act('reload')
+    await reload()
     await t.asks(2)
     await t.answer(0)
     await expect.poll(() => draft().catch(() => true)).toBe(null)
 
     const again = await unsaved(app)
     // Closing while asking about a reload asks only once and then closes.
-    await act('reload')
+    await reload()
     await again.asks(1)
-    await act('close')
-    await again.blocked(2)
+    const deferred = await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows()[0]!
+      return new Promise<boolean>((resolve) => {
+        w.once('close', (event) => resolve(event.defaultPrevented))
+        w.close()
+      })
+    })
+    expect(deferred).toBe(true)
+    await again.blocked(1)
+    expect(await draft()).toBe(true)
     await again.answer(0)
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0)
+    await again.blocked(2)
     await again.asks(1)
   }
   expect(await quits(tmp(), {}, asked)).toBe('exited')

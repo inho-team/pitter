@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { t } from '../i18n'
 import { setHomeWorktrees, useHomeWorktrees } from '../state/home-worktrees'
-import { Check } from './field'
+import { Toggle } from './field'
 import { Card, SectionTitle } from './parts'
 import { Text } from './theme'
 
@@ -18,9 +18,9 @@ export function HomeWorktreesCard() {
   }
   return (
     <>
-      <SectionTitle>{t('settings.advanced')}</SectionTitle>
+      <SectionTitle>{t('tab.home')}</SectionTitle>
       <Card>
-        <Check first label={t('settings.homeWorktrees')} on={on} onPress={toggle} />
+        <Toggle first label={t('settings.homeWorktrees')} on={on} onPress={toggle} />
         {failed && (
           <Text color="need" accessibilityRole="alert">
             {t('settings.homeWorktreesFailed')}

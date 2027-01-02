@@ -2,7 +2,6 @@ import {
   ConnectableAssistant,
   formatDateTime,
   type AssistantAccess,
-  type AssistantApprovalCode,
   type AssistantConnection,
   type HostSummary,
 } from '@pitter/protocol'
@@ -10,32 +9,25 @@ import { useCallback, useEffect, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { errorMessage } from '../api/api-failure.js'
 import type { PitterClient } from '../api/client.js'
-import { serverText, useI18n } from '../i18n/index.js'
+import { useI18n } from '../i18n/index.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { Select } from '../theme/pick.js'
+import { AccessState, AssistantGuide, type AssistantProject } from './AssistantGuide.js'
 import { card } from './SettingsControls.js'
 
 const POLL_MS = 3000
 const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const
 const box = { ...card, padding: 14, display: 'grid', gap: 10 } as const
 
-/** The opening of the message to paste. An assistant without one signs in on a web page instead. */
-const MESSAGES = {
-  pickle: 'assistants.message.pickle',
-  muse: 'assistants.message.muse',
-  dots: undefined,
-} as const satisfies Record<ConnectableAssistant, string | undefined>
-
 type Client = Pick<PitterClient, 'assistants' | 'tree'>
-type Project = { id: string; hostId: string; worktreeId: string; label: string }
 
 const projectId = (hostId: string, worktreeId: string) => JSON.stringify([hostId, worktreeId])
 
 /** The projects on connected computers. A project stands for its main folder. */
-function useProjects(client: Client, hosts: HostSummary[]): Project[] {
+function useProjects(client: Client, hosts: HostSummary[]): AssistantProject[] {
   const connected = hosts.filter((h) => h.state === 'connected')
   const key = JSON.stringify(connected.map((h) => [h.id, h.name]))
-  const [projects, setProjects] = useState<Project[]>([])
+  const [projects, setProjects] = useState<AssistantProject[]>([])
   useEffect(() => {
     let live = true
     const computers = JSON.parse(key) as [string, string][]
@@ -69,7 +61,7 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
   const [busy, setBusy] = useState(false)
   /** Keys made while this page is open. The server cannot show them again. */
   const [keys, setKeys] = useState<Record<string, string>>({})
-  const [open, setOpen] = useState<string>()
+  const [guide, setGuide] = useState<{ service: ConnectableAssistant; id?: string }>()
   const fail = (e: unknown) => {
     if (!isDeclined(e)) setError(errorMessage(e))
   }
@@ -79,7 +71,7 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
     void api.status().then(setAccess, fail)
   }, [api])
   // An assistant signs in from elsewhere, and Tailscale may take a while.
-  const watching = open !== undefined || (!!access?.enabled && access.connections.length > 0 && !access.address)
+  const watching = guide?.id !== undefined || (!!access?.enabled && access.connections.length > 0 && !access.address)
   useEffect(() => {
     if (!watching) return
     const timer = setInterval(() => void load(true).catch(() => undefined), POLL_MS)
@@ -98,17 +90,30 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
       setBusy(false)
     }
   }
-  const connect = (service: ConnectableAssistant, project: Project) =>
-    run(async () => {
+  const connect = async (service: ConnectableAssistant, project: AssistantProject) => {
+    let made = false
+    await run(async () => {
       const { hostId, worktreeId } = project
       const added = await api.connect({ service, name: t(`assistants.service.${service}`), hostId, worktreeId })
       if (added.key) setKeys((k) => ({ ...k, [added.connection.id]: added.key! }))
-      setOpen(added.connection.id)
+      setGuide({ service, id: added.connection.id })
+      made = true
     })
+    // The list may fail to reload after the connection was made. Asking again would make a second one.
+    return made
+  }
+
+  const openGuide = (next: { service: ConnectableAssistant; id?: string }) => {
+    setError(undefined)
+    setGuide(next)
+  }
 
   return (
     <section className="prefs-group" data-setting="assistants" style={{ display: 'grid', gap: 12 }}>
-      <h3 className="settings-caption">{t('assistants.title')}</h3>
+      <div className="prefs-title">
+        <h3 className="settings-section">{t('assistants.title')}</h3>
+        {access && <ConnectForm busy={busy} connect={(service) => openGuide({ service })} />}
+      </div>
       <p className="ui-hint">{t('assistants.about')}</p>
       <div className="prefs-list">
         <label>
@@ -127,33 +132,35 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
           />
         </label>
       </div>
+      {access && <h3 className="settings-section">{t('assistants.state')}</h3>}
       {access && <AccessState access={access} />}
       {access?.connections.map((c) => (
         <Connection
           key={c.id}
           connection={c}
           project={projects.find((p) => p.id === projectId(c.hostId, c.worktreeId))?.label}
-          address={access.address}
-          secret={keys[c.id]}
-          open={open === c.id}
-          onOpen={(show) => setOpen(show ? c.id : undefined)}
-          api={api}
+          onOpen={() => openGuide({ service: c.service, id: c.id })}
           busy={busy}
-          disconnect={() =>
-            void run(async () => {
-              await api.disconnect(c.id)
-              setOpen((id) => (id === c.id ? undefined : id))
-            })
-          }
+          disconnect={() => void run(() => api.disconnect(c.id))}
         />
       ))}
-      {access && (
-        <>
-          {!access.connections.length && <p className="ui-hint">{t('assistants.none')}</p>}
-          <ConnectForm projects={projects} busy={busy} connect={(s, p) => void connect(s, p)} />
-        </>
+      {access && !access.connections.length && <p className="ui-hint">{t('assistants.none')}</p>}
+      {access && guide && (
+        <AssistantGuide
+          service={guide.service}
+          connection={access.connections.find((c) => c.id === guide.id)}
+          access={access}
+          projects={projects}
+          secret={guide.id === undefined ? undefined : keys[guide.id]}
+          api={api}
+          busy={busy}
+          error={error}
+          enable={(on) => void run(() => api.enable(on))}
+          connect={(project) => connect(guide.service, project)}
+          onClose={() => setGuide(undefined)}
+        />
       )}
-      {error && (
+      {error && !guide && (
         <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--redtext)' }}>
           {error}
         </p>
@@ -162,69 +169,21 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
   )
 }
 
-function AccessState({ access: { enabled, address, problem, connections } }: { access: AssistantAccess }) {
-  const { t } = useI18n()
-  if (problem)
-    return (
-      <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--redtext)' }}>
-        {serverText(problem)}
-      </p>
-    )
-  if (!enabled) return null
-  return (
-    <p role="status" className="ui-hint">
-      {t(address ? 'assistants.open' : connections.length ? 'assistants.opening' : 'assistants.needsOne')}
-    </p>
-  )
-}
-
-function ConnectForm({
-  projects,
-  busy,
-  connect,
-}: {
-  projects: Project[]
-  busy: boolean
-  connect(service: ConnectableAssistant, project: Project): void
-}) {
+function ConnectForm({ busy, connect }: { busy: boolean; connect(service: ConnectableAssistant): void }) {
   const { t } = useI18n()
   const [service, setService] = useState<ConnectableAssistant>('pickle')
-  const [picked, setPicked] = useState('')
-  const project = projects.find((p) => p.id === picked)
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <div className="prefs-list">
-        <label>
-          <span>{t('assistants.service')}</span>
-          <Select
-            compact
-            aria-label={t('assistants.service')}
-            value={service}
-            onChange={(value) => setService(ConnectableAssistant.parse(value))}
-            options={ConnectableAssistant.options.map((s) => ({ value: s, label: t(`assistants.service.${s}`) }))}
-          />
-        </label>
-        <label>
-          <span>{t('assistants.project')}</span>
-          <Select
-            compact
-            aria-label={t('assistants.project')}
-            placeholder={t('assistants.choose')}
-            value={picked}
-            onChange={setPicked}
-            options={projects.map((p) => ({ value: p.id, label: p.label }))}
-          />
-        </label>
-      </div>
-      <div>
-        <ActionButton
-          variant="primary"
-          disabled={busy || !project}
-          onClick={() => project && connect(service, project)}
-        >
-          {t('assistants.connect')}
-        </ActionButton>
-      </div>
+    <div style={row}>
+      <Select
+        compact
+        aria-label={t('assistants.service')}
+        value={service}
+        onChange={(value) => setService(ConnectableAssistant.parse(value))}
+        options={ConnectableAssistant.options.map((s) => ({ value: s, label: t(`assistants.service.${s}`) }))}
+      />
+      <ActionButton variant="primary" size="small" disabled={busy} onClick={() => connect(service)}>
+        {t('assistants.connect')}
+      </ActionButton>
     </div>
   )
 }
@@ -232,28 +191,19 @@ function ConnectForm({
 function Connection({
   connection,
   project,
-  address,
-  secret,
-  open,
-  onOpen,
-  api,
   busy,
+  onOpen,
   disconnect,
 }: {
   connection: AssistantConnection
   project: string | undefined
-  address: string | undefined
-  secret: string | undefined
-  open: boolean
-  onOpen(show: boolean): void
-  api: Client['assistants']
   busy: boolean
+  onOpen(): void
   disconnect(): void
 }) {
   const { t, lang } = useI18n()
   const [asking, setAsking] = useState(false)
-  const { name, service, lastUsedAt } = connection
-  const message = MESSAGES[service]
+  const { name, lastUsedAt } = connection
   return (
     <article style={box} aria-label={name}>
       <div style={row}>
@@ -267,8 +217,8 @@ function Connection({
               : t('assistants.lastUsed', { time: formatDateTime(lastUsedAt, lang) })}
           </p>
         </div>
-        <ActionButton size="small" aria-expanded={open} onClick={() => onOpen(!open)}>
-          {t(open ? 'assistants.hideSetup' : 'assistants.setup')}
+        <ActionButton size="small" onClick={onOpen}>
+          {t('assistants.setup')}
         </ActionButton>
         {!asking && (
           <ActionButton size="small" disabled={busy} onClick={() => setAsking(true)}>
@@ -287,133 +237,6 @@ function Connection({
           </ActionButton>
         </div>
       )}
-      {open && secret && (
-        <>
-          <p className="ui-hint">{t('assistants.keyOnce')}</p>
-          <Copyable text={secret} label={t('assistants.copyKey')} />
-        </>
-      )}
-      {open &&
-        (!address ? (
-          <p className="ui-hint">{t('assistants.turnOn')}</p>
-        ) : !message ? (
-          <SignInSetup address={address} connection={connection} api={api} />
-        ) : (
-          <>
-            <p className="ui-hint">{t(`assistants.steps.${service}`)}</p>
-            <Copyable
-              text={`${t(message)}\n\n${t('assistants.message.details', { address })}`}
-              label={t('assistants.copyMessage')}
-            />
-            {!secret && lastUsedAt === null && <p className="ui-hint">{t('assistants.keyLost')}</p>}
-          </>
-        ))}
     </article>
-  )
-}
-
-/** Setup of an assistant that signs in on a web page, with a code that only this screen shows. */
-function SignInSetup({
-  address,
-  connection,
-  api,
-}: {
-  address: string
-  connection: AssistantConnection
-  api: Client['assistants']
-}) {
-  const { t } = useI18n()
-  const [shown, setShown] = useState<AssistantApprovalCode & { since: number | null }>()
-  const [left, setLeft] = useState(0)
-  const [error, setError] = useState<string>()
-  const { id, name, service, lastUsedAt } = connection
-  const used = shown && lastUsedAt !== shown.since
-  useEffect(() => {
-    if (!shown) return
-    const timer = setInterval(() => setLeft(Math.max(0, Math.ceil((shown.expiresAt - Date.now()) / 1000))), 1000)
-    return () => clearInterval(timer)
-  }, [shown])
-  const get = async () => {
-    setError(undefined)
-    try {
-      const made = await api.code(id)
-      setLeft(Math.ceil((made.expiresAt - Date.now()) / 1000))
-      setShown({ ...made, since: lastUsedAt })
-    } catch (e) {
-      if (!isDeclined(e)) setError(errorMessage(e))
-    }
-  }
-  return (
-    <>
-      <p className="ui-hint">{t(`assistants.steps.${service}`)}</p>
-      <Copyable text={`${address}/mcp`} label={t('assistants.copyAddress')} />
-      {used ? (
-        <p role="status" className="ui-hint">
-          {t('assistants.connected', { name })}
-        </p>
-      ) : (
-        shown &&
-        (left > 0 ? (
-          <>
-            <p className="ui-hint">
-              {t('assistants.codeHelp', { left: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}
-            </p>
-            <strong className="mono" style={{ fontSize: 22, letterSpacing: '0.1em', userSelect: 'all' }}>
-              {shown.code}
-            </strong>
-          </>
-        ) : (
-          <p role="status" className="ui-hint">
-            {t('assistants.codeExpired')}
-          </p>
-        ))
-      )}
-      <div>
-        <ActionButton size="small" onClick={() => void get()}>
-          {t(shown ? 'assistants.newCode' : 'assistants.getCode')}
-        </ActionButton>
-      </div>
-      {error && (
-        <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--redtext)' }}>
-          {error}
-        </p>
-      )}
-    </>
-  )
-}
-
-function Copyable({ text, label }: { text: string; label: string }) {
-  const { t } = useI18n()
-  const [copied, setCopied] = useState<string>()
-  return (
-    <>
-      <pre
-        className="mono"
-        style={{
-          margin: 0,
-          maxHeight: 180,
-          overflow: 'auto',
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          fontSize: 12,
-          userSelect: 'all',
-        }}
-      >
-        {text}
-      </pre>
-      <div>
-        <ActionButton
-          size="small"
-          onClick={() =>
-            void navigator.clipboard.writeText(text).then(
-              () => setCopied(text),
-              () => undefined,
-            )
-          }
-        >
-          {copied === text ? t('assistants.copied') : label}
-        </ActionButton>
-      </div>
-    </>
   )
 }

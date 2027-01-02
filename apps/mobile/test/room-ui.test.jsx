@@ -36,6 +36,7 @@ const root = {
 }
 let RoomList, RoomComposer
 beforeEach(async () => {
+  vi.doUnmock('../src/ui/suggest')
   ;({ RoomList } = await import('../src/ui/room'))
   ;({ RoomComposer } = await import('../src/ui/room-composer'))
   connection.lists = { ...connection.lists, teams: { teams, members } }
@@ -132,6 +133,7 @@ test('offline room keeps typing available but disables server actions until reco
   connection.phase.kind = 'offline'
   await compose()
   await type(field, 'wait')
+  await click('room.tools')
   expect(content()).toContain('room.offline')
   for (const label of ['talk.send', 'room.call', 'room.skill']) expect(button(label).disabled).toBe(true)
   await click('talk.send')
@@ -250,4 +252,65 @@ test('both room palettes preserve normal text contrast', async () => {
     const { backgroundColor, ink } = ownBubble(dark)
     expect(contrastOf(ink, backgroundColor)).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+test('channel tools insert a mention and close without submitting the draft', async () => {
+  await compose()
+  expect(findButton('room.call')).toBeUndefined()
+  await click('room.tools')
+  await click('room.call')
+  expect(input(field).value).toBe('@')
+  expect(findButton('room.call')).toBeUndefined()
+  expect(post).not.toHaveBeenCalled()
+})
+
+test('DM tools keep the draft while resizing and offer skills without channel mentions', async () => {
+  connection.rooms.skills = vi.fn().mockResolvedValue({ commands: [], pending: false })
+  await render(<RoomComposer roomId="dm:seoha" dm="seoha" name="Release" />)
+  const hint = 'dm.placeholder Release'
+  await type(hint, 'Keep this')
+  await click('room.tools')
+  expect(findButton('room.call')).toBeUndefined()
+  await click('room.grow')
+  expect(input(hint).value).toBe('Keep this')
+  await click('room.tools')
+  await click('room.shrink')
+  expect(input(hint).value).toBe('Keep this')
+  await type(hint, '')
+  await click('room.tools')
+  await click('room.skill')
+  expect(input(hint).value).toBe('/')
+  expect(post).not.toHaveBeenCalled()
+})
+
+test('room title slot preserves its accessible name, navigation and the standard back button', async () => {
+  vi.doMock('expo-status-bar', () => ({ StatusBar: () => null }))
+  vi.doMock('../src/ui/columns', () => ({
+    useSide: () => false,
+    useColumns: () => 'one',
+    useFirst: () => false,
+    useWindowInsets: () => ({ top: 0 }),
+    useStripHeight: () => 0,
+  }))
+  const { Screen } = await vi.importActual('../src/ui/parts')
+  const { RoomTitle } = await import('../src/ui/room-surface')
+  const open = vi.fn()
+  await render(
+    <Screen
+      back
+      fill
+      chat
+      title="#Release"
+      subtitle="Working"
+      onTitle={open}
+      renderTitle={(props) => <RoomTitle {...props} people={members} />}
+    >
+      Body
+    </Screen>,
+  )
+  expect(document.querySelector('[role="header"]').textContent).toBe('#Release')
+  await click('#Release, Working')
+  expect(open).toHaveBeenCalledOnce()
+  await click('common.back')
+  expect(router.back).toHaveBeenCalledOnce()
 })

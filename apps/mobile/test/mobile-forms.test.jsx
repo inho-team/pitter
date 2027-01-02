@@ -44,6 +44,7 @@ test('cancelling bot removal restores the unsaved form and its validation', asyn
   connection.lists = { ...connection.lists, teams: { members, teams } }
   route.params = { id: members[0].id }
   await render(<Bot />)
+  expect(content()).not.toMatch(/bot\.(instructions|model|traits|effort|rules)/)
   await type('bot.role', 'updated role')
   await type('bot.name', '')
   await click('bot.removeBot')
@@ -62,7 +63,12 @@ vi.mock('react-native-webview', () => ({}))
 vi.mock('../src/ui/share-file', () => ({ useShare: () => ({}) }))
 vi.mock('../src/ui/markdown', () => ({ Markdown: Empty }))
 vi.mock('../src/ui/code-view', () => ({ CodeView: Empty, lineHeightOf: () => 16 }))
-vi.mock('../src/state/device-prefs', () => ({ codeFont: () => 13, codeWrap: () => false }))
+vi.mock('../src/state/device-prefs', () => ({
+  codeFont: () => 13,
+  codeWrap: () => false,
+  saveCodeFont: vi.fn(),
+  saveCodeWrap: vi.fn(),
+}))
 
 test('a line opened from search offers copy until the selection is cleared', async () => {
   const { default: File } = await import('../app/file/[host]/[id]')
@@ -75,7 +81,26 @@ test('a line opened from search offers copy until the selection is cleared', asy
   expect(content()).toContain('file.copied')
   await click('file.unpick')
   expect(content()).not.toContain('file.copied')
-  expect(content()).toContain('file.share')
+  expect(content()).toContain('file.toChat')
+})
+
+test('a file keeps one action in the bar and puts editing, sharing and view options in a sheet', async () => {
+  const { default: File } = await import('../app/file/[host]/[id]')
+  const prefs = await import('../src/state/device-prefs')
+  route.params = { host: 'pc', id: 'tree', path: 'a.md' }
+  await render(<File />)
+  for (const key of ['edit.resume', 'file.share', 'file.pretty', 'term.size']) expect(content()).not.toContain(key)
+  await click('file.menu')
+  for (const key of ['edit.resume', 'file.share', 'file.wrap']) expect(content()).toContain(key)
+  await click('14')
+  expect(prefs.saveCodeFont).toHaveBeenCalledWith(14)
+  await click('file.wrap')
+  expect(prefs.saveCodeWrap).toHaveBeenCalledWith(true)
+  await click('file.pretty')
+  expect(content()).not.toContain('edit.resume')
+  await click('file.menu')
+  expect(content()).toContain('file.source')
+  expect(content()).not.toContain('term.size')
 })
 
 test('new task permission changes require confirmation before full access is selected', async () => {
@@ -144,6 +169,36 @@ test('admin lock removes device details and returns to the PIN form', async () =
   }
 })
 
+test('the admin screen says where to set a PIN and why a code cannot be made', async () => {
+  const api = await import('../src/connection/api')
+  const { unlock } = await import('../src/state/admin')
+  const admin = {
+    status: async () => ({ pinSet: false, pinLocked: false, triesLeft: 5 }),
+    devices: async () => [],
+    remote: async () => ({ enabled: false, tailscale: 'on' }),
+  }
+  vi.spyOn(api, 'admin').mockReturnValue(admin)
+  vi.doMock('../src/ui/app-lock', () => ({ LockedDoor: Box }))
+  const { default: Admin } = await import('../app/admin')
+  const previous = connection.live
+  connection.live = { ...previous, join: () => () => {} }
+  try {
+    await render(<Admin />)
+    expect(content()).not.toContain('admin.pinStep1')
+    await click('admin.pinGuide')
+    for (const n of [1, 2, 3]) expect(content()).toContain(`${n}. admin.pinStep${n}`)
+    await render(null)
+    unlock.put({ token: 'unit', expiresAt: Date.now() + 60000 })
+    await render(<Admin />)
+    expect(button('admin.makeCode').disabled).toBe(true)
+    expect(content()).toContain('admin.remoteFirst')
+    expect(content()).not.toContain('admin.addHelp')
+  } finally {
+    connection.live = previous
+    unlock.clear()
+  }
+})
+
 vi.mock('expo-status-bar', () => ({ StatusBar: Empty }))
 vi.mock('expo-updates', () => ({ useUpdates: () => ({ isUpdatePending: false }) }))
 vi.mock('react-native-svg', () => ({ SvgXml: Empty }))
@@ -151,6 +206,7 @@ vi.mock('../src/updates', () => ({ applyUpdate: vi.fn() }))
 
 test('screen keeps the pressable title, navigation and footer in order', async () => {
   vi.doMock('../src/ui/columns', () => ({
+    useSide: () => false,
     useColumns: () => 'one',
     useFirst: () => false,
     useWindowInsets: () => ({ top: 0 }),

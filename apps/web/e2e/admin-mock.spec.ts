@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // 폰과 태블릿의 원격 관리(원격 동등화 설계 7절). 가짜 API의 PIN은 123456이다.
 test.use({ hasTouch: true })
@@ -33,6 +33,7 @@ const checkAppControl = async (page: Page) => {
     await expect(controls.first()).toBeChecked()
     return
   }
+  for (const more of await page.locator('.device-more > summary').all()) await more.tap()
   await expect(controls.first()).toBeChecked()
   await expect(controls.nth(1)).not.toBeChecked()
   await expect(controls.nth(1)).toBeDisabled()
@@ -43,9 +44,8 @@ const fits = async (page: Page, root: string) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const bad = await page.locator(root).evaluate((el) => {
     const wide = [...el.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
-    const small = [...el.querySelectorAll('button')].filter(
-      (b) => b.getClientRects().length && b.getBoundingClientRect().height < 44,
-    )
+    // The layout height, because a button that was just pressed is briefly drawn smaller.
+    const small = [...el.querySelectorAll('button')].filter((b) => b.getClientRects().length && b.offsetHeight < 44)
     return [...wide, ...small].map((e) => e.outerHTML.slice(0, 120))
   })
   expect(bad).toEqual([])
@@ -107,7 +107,10 @@ for (const [width, height] of [
     const control = page.getByRole(width === 390 ? 'switch' : 'checkbox', { name: 'Allow app control' }).first()
     await expect(control).toHaveCount(0)
     await unlock(page)
-    if (width === 390) await page.locator('.phone-actions > summary').first().tap()
+    await page
+      .locator(width === 390 ? '.phone-actions > summary' : '.device-more > summary')
+      .first()
+      .tap()
     await expect(control).toBeChecked()
     await page.clock.setFixedTime(Date.now() + 601_000)
     await control.tap()
@@ -145,6 +148,12 @@ for (const theme of ['다크', '라이트']) {
     await expect(unlock).toBeHidden()
     const devices = admin.locator('.phone-actions > summary')
     await expect(devices.first()).toBeVisible()
+    // Notices line up with the device rows, and Korean wraps between words.
+    const left = async (target: Locator) => Math.round((await target.boundingBox())!.x)
+    const hint = admin.locator('.mobile-shared-hint')
+    expect(await left(hint)).toBe(await left(devices.first()))
+    expect(await left(admin.locator('div:has(> .computer-pause) > span'))).toBe(await left(hint))
+    await expect(hint).toHaveCSS('word-break', 'keep-all')
     for (const device of await devices.all()) {
       await device.tap()
       await expect(admin.locator('.phone-actions[open]')).toHaveCount(1)
@@ -160,5 +169,16 @@ for (const theme of ['다크', '라이트']) {
     await expect(address).toBeVisible()
     await expect(admin.getByRole('button', { name: 'iPhone 해제' })).toHaveCSS('min-width', '44px')
     await fits(page, '[data-admin]')
+    // Turned-off controls stay readable.
+    const muted = await admin.getByText(/^마지막 접속/).evaluate((el) => getComputedStyle(el).color)
+    await pairing.getByLabel('Tailscale로 폰 접속 허용').tap()
+    await admin.getByLabel('폰 크기 유지').tap()
+    for (const off of [
+      admin.getByRole('button', { name: '폰 추가', exact: true }),
+      admin.locator('label').filter({ hasText: '데스크톱 크기로 복원까지' }),
+    ]) {
+      await expect(off).toHaveCSS('opacity', '1')
+      await expect(off).toHaveCSS('color', muted)
+    }
   })
 }

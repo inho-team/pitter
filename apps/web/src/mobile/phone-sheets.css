@@ -1,0 +1,55 @@
+.phone-picker {
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.kr .phone-picker > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px;
+  font-size: 15px;
+  text-align: left;
+}
+.phone-picker > button > span:not([aria-hidden]):first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-picker > button + button {
+  border-top: 1px solid var(--line);
+}
+.phone-picker > button[aria-pressed='true'] {
+  background: var(--active);
+}
+/* Save stays in reach while the form above it scrolls. */
+.phone-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -8px;
+  padding: 10px 8px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.kr .phone-actions > .ui-btn.touch {
+  min-height: 52px;
+  white-space: nowrap;
+}
+.kr .phone-delete {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 4px;
+  margin-top: 2px;
+  color: var(--redtext);
+  font-size: 15px;
+}

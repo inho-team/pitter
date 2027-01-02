@@ -1,4 +1,8 @@
 import { tabTarget } from '../chrome/panel-routing.js'
+import { useRooms } from '../chrome/rooms.js'
+import { LiveActivity } from '../chrome/LiveActivity.js'
+import type { Thread } from '../chrome/pending-requests.js'
+import { ThreadScreen } from './TicketThread.js'
 import { startAgentSource } from '../terminal/start-agents.js'
 import { Recovery } from '../errors/recovery.js'
 import { preferred } from '../device/opening.js'
@@ -42,7 +46,6 @@ export type MobileAppProps = {
 export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProps) {
   const navigation = useMobileNavigation(store, who)
   const {
-    t,
     notices,
     hosts,
     agents,
@@ -87,7 +90,8 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
       }}
     >
       {/* 하단 탭·시트·설정(absolute)은 이 안쪽 칸을 기준으로 놓여 안전 영역 밖으로 나가지 않는다. */}
-      <div style={screenLayout}>
+      <LiveActivity store={store} channels={navigation.rooms.data} onOpen={() => setScreen('session')} />
+      <div className="phone-screen" style={screenLayout}>
         {mobileScreen(navigation, store, who, renderTab)}
         {sheetFor && (
           <NewTabSheet
@@ -146,7 +150,6 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
             lang={lang}
             onLang={onLang}
             onBack={() => setSettings(undefined)}
-            {...(who?.kind === 'device' ? { note: t('mobile.phoneSizeNote') } : {})}
             {...(push ? { push } : {})}
             onError={store.notify}
             onAdmin={setSettings}
@@ -219,22 +222,29 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   const [removing, setRemoving] = useState<WorktreeAt>()
   const [settings, setSettings] = useState<'main' | 'agentMenu' | AdminKind | undefined>()
   // 폰 알림은 기기(폰 쿠키)로 열었을 때만. 맥 창에는 푸시 경로가 없다.
-  const push = useMemo(
-    () => (who?.kind === 'device' ? { env: browserPushEnv(), api: store.client.push } : undefined),
-    [who?.kind, store],
-  )
+  const push = useMemo(() => {
+    // The dev server and mock pages never register a push service worker.
+    if (who?.kind !== 'device' || import.meta.env.DEV || new URLSearchParams(location.search).get('mock') === '1')
+      return undefined
+    return { env: browserPushEnv(), api: store.client.push }
+  }, [who?.kind, store])
 
   const inset = useKeyboardInset()
 
   useEffect(() => store.start(), [store])
-  useOpenSpace(store, (screen) => {
+  const rooms = useRooms(store)
+  const [thread, visit] = useState<Thread>()
+  const showOnly = (screen: 'teams' | 'session') => {
+    visit(undefined)
     setSettings(undefined)
     setSheetFor(undefined)
     setDeviceFor(undefined)
     setNewIn(undefined)
     setRemoving(undefined)
     setScreen(screen)
-  })
+  }
+  // The team screen shows the usage on a phone.
+  useOpenSpace(store, showOnly, { ...rooms, visit }, () => showOnly('teams'))
 
   const inSession = screen === 'session' && tabs.length > 0
   const openSheet = () => {
@@ -249,7 +259,9 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   }
 
   return {
-    t,
+    rooms,
+    thread,
+    visit,
     notices,
     hosts,
     agents,
@@ -303,6 +315,23 @@ function mobileScreen(
     inSession,
     openSheet,
   } = navigation
+  if (navigation.thread)
+    return (
+      <ThreadScreen
+        key={navigation.thread.threadId}
+        store={store}
+        thread={navigation.thread}
+        shared={navigation.rooms}
+        back={() => {
+          navigation.visit(undefined)
+          goHome()
+        }}
+        onOpen={() => {
+          navigation.visit(undefined)
+          setScreen('session')
+        }}
+      />
+    )
   return (
     <Recovery area="screen" key={screen}>
       {inSession ? (
@@ -339,6 +368,7 @@ function mobileScreen(
         />
       ) : (
         <SpacesScreen
+          inbox={{ data: navigation.rooms.data, visit: navigation.visit, process: () => setScreen('teams') }}
           store={store}
           onOpen={() => setScreen('session')}
           onNewTab={setSheetFor}

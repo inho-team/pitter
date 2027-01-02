@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import type { CliBundle } from '@pitter/protocol'
 

@@ -1,5 +1,5 @@
-# Pull requests and main pushes run on Linux. The macOS and Windows jobs run three times a week and on
-# request, because they cost far more on a private repository. A release needs a green full run on its commit:
+# Pull requests and main pushes run on Linux. A pull request that affects the desktop app also runs its tests
+# on macOS. The full macOS and Windows jobs run three times a week and on request. A release needs a green full run on its commit:
 #   gh workflow run ci.yml --ref main
 name: CI
 
@@ -166,6 +166,40 @@ jobs:
       - if: needs.changes.outputs.rust != 'false'
         run: pnpm check:engine
 
+  # Commits skip the tests that open Electron windows, so this job is what runs them before a merge.
+  desktop:
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.docs != 'true' && needs.changes.outputs.desktop != 'false' }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
+      # Electron downloads on first require. Finish extraction before the tests launch it.
+      - run: pnpm --filter @pitter/desktop exec node -e "require('electron')"
+      - run: pnpm --filter @pitter/desktop test
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+
+      - name: Keep the evidence of the window checks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-window-pr
+          path: apps/desktop/test-results/qa-bundle
+          if-no-files-found: warn
+
   mac:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
@@ -217,6 +251,15 @@ jobs:
           VITEST_MAX_WORKERS: '2'
           npm_config_workspace_concurrency: '2'
           PITTER_COVERAGE: '1'
+
+      - name: Keep the evidence of the window checks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-window-macos
+          path: apps/desktop/test-results/qa-bundle
+          if-no-files-found: warn
+
       - run: node scripts/check-independent-artifacts.mjs apps/desktop/out apps/web/dist
       - run: node scripts/coverage.mjs --report-only
 
@@ -294,7 +337,7 @@ jobs:
 
       - name: Windows 화면 공유 도우미와 영상 도구 시험
         run: |
-          pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
+          pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts test/private-folder.test.ts
           pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
           pnpm --filter @pitter/server exec vitest run --maxWorkers=1 test/local-cleanup.test.ts test/local-occupancy.test.ts
           pnpm --filter @pitter/server exec vitest run test/cli-access.test.ts -t 'cli.json is private'
@@ -306,6 +349,18 @@ jobs:
       - name: Windows 로컬 서버와 CLI 시험
         working-directory: apps/desktop
         run: pnpm exec vitest run test/main-smoke.test.ts -t 'app starts server|a second launch|bundled pitter command|local window saves|local menu saves'
+
+      - name: Check the desktop window
+        working-directory: apps/desktop
+        run: pnpm exec vitest run test/window-checks.test.ts
+
+      - name: Keep the evidence of the window checks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-window-windows
+          path: apps/desktop/test-results/qa-bundle
+          if-no-files-found: warn
 
       - name: 원격 모드 시험
         working-directory: apps/desktop
@@ -384,12 +439,13 @@ jobs:
 
       - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke:e2e
-      - name: Check mock sign-in, bot navigation and channel conversations
+      - name: Check mock sign-in, bot navigation, channel conversations, pane headers and tabs
         env:
           PITTER_E2E_PORT: '48684'
         run: >-
           pnpm --filter @pitter/web exec playwright test --project=chromium
           admin-mock.spec.ts bot-sidebar-mock.spec.ts channels-mock.spec.ts first-use-mock.spec.ts
+          pane-header-mock.spec.ts tabs-mock.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -405,6 +461,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs: ${{ steps.paths.outputs.docs }}
+      desktop: ${{ steps.paths.outputs.desktop }}
       rust: ${{ steps.paths.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

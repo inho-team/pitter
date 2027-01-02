@@ -1,7 +1,7 @@
 import { ShellPath, type WindowsShell, type PosixProfile } from '@pitter/protocol'
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, accessSync, constants, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { programFiles, systemRoot, userShell } from './env.js'
 import { DaemonError } from './errors.js'
 
 export type Shell = { file: string; args: string[] }
@@ -36,41 +36,62 @@ export function shellEnv(
 const PROBE_TIMEOUT_MS = 10_000
 const UTF8 = '[Console]::InputEncoding=[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false)'
 const MARK = "''+[char]27+']133;A'+[char]7"
+const DIRECTORY_MARK =
+  "if($PWD.Provider.Name -eq 'FileSystem' -and $PWD.ProviderPath -match '^[a-zA-Z]:\\\\' -and !$PWD.Drive.DisplayRoot){" +
+  "$dir=($PWD.ProviderPath.Split([char]92) | ForEach-Object {[Uri]::EscapeDataString($_)}) -join '/';" +
+  "[Console]::Write(''+[char]27+']7;file://'+[Net.Dns]::GetHostName()+'/'+$dir+[char]7)};"
 /**
  * Writes a mark (OSC 133;A) each time a new command is accepted. This is how we notice an agent that was killed.
  * Wrapping prompt makes PowerShell draw the prompt differently, so wrap the input function called right after it.
  * The input function reads whether the previous command succeeded ($?), so restore that value before calling it.
  * Without PSReadLine there is no input function either. Only then wrap prompt.
  */
-const MARK_PROMPT =
+const markPrompt = (directory: string) =>
   'if($function:PSConsoleHostReadLine){$function:global:PitterRead=$function:PSConsoleHostReadLine;' +
-  `function global:PSConsoleHostReadLine{$s=$?;[Console]::Write(${MARK});if(!$s){Get-Variable PitterNone -ErrorAction Ignore};PitterRead}}` +
-  `else{$function:global:PitterPrompt=$function:prompt;function global:prompt{$p=PitterPrompt;${MARK}+($p -join '')}}`
-const system32 = (...path: string[]) => `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\${path.join('\\')}`
+  `function global:PSConsoleHostReadLine{$s=$?;${directory}[Console]::Write(${MARK});if(!$s){Get-Variable PitterNone -ErrorAction Ignore};PitterRead}}` +
+  `else{$function:global:PitterPrompt=$function:prompt;function global:prompt{$p=PitterPrompt;${directory}${MARK}+($p -join '')}}`
+const POWERSHELL_INIT = UTF8 + ';' + markPrompt(DIRECTORY_MARK)
+const LEGACY_POWERSHELL_INIT = UTF8 + ';' + markPrompt('')
+const CMD_INIT = 'chcp 65001>nul'
+const POWERSHELL_INIT_FLAGS = new Set(['-noexit', '-nologo', '-noprofile'])
+
+/** These launch commands set up the terminal and then leave the shell interactive. */
+export function interactiveWindowsStartup(shell: string, args: string[]): boolean {
+  if (shell === 'cmd') return args[0]?.toLowerCase() === '/k' && args[1] === CMD_INIT && args.length === 2
+  const flags = args.slice(0, -1).map((arg) => arg.toLowerCase())
+  const init = args.at(-1)
+  return (
+    flags.includes('-noexit') &&
+    flags.at(-1) === '-command' &&
+    flags.slice(0, -1).every((flag) => POWERSHELL_INIT_FLAGS.has(flag)) &&
+    (init === POWERSHELL_INIT || init === LEGACY_POWERSHELL_INIT)
+  )
+}
+const system32 = (...path: string[]) => `${systemRoot()}\\System32\\${path.join('\\')}`
 
 /** Default Windows shell. An installed shell may still fail to run (Store aliases and so on), so actually try each one and pick. */
 export async function pickShell(canRun: (file: string) => Promise<boolean>): Promise<Shell> {
   for (const file of ['pwsh.exe', system32('WindowsPowerShell', 'v1.0', 'powershell.exe')]) {
     // -Command runs after the user profile is loaded.
-    if (await canRun(file)) return { file, args: ['-NoLogo', '-NoExit', '-Command', `${UTF8};${MARK_PROMPT}`] }
+    if (await canRun(file)) return { file, args: ['-NoLogo', '-NoExit', '-Command', POWERSHELL_INIT] }
   }
-  return { file: system32('cmd.exe'), args: ['/k', 'chcp 65001>nul'] }
+  return { file: system32('cmd.exe'), args: ['/k', CMD_INIT] }
 }
 
 // Looks only in the OS and install folders, so as not to open an executable with the same name in the working folder.
 export function windowsShells(env: NodeJS.ProcessEnv = process.env, exists: (file: string) => boolean = existsSync) {
-  const root = env.SystemRoot ?? 'C:\\Windows'
-  const program = env.ProgramFiles ?? 'C:\\Program Files'
+  const root = systemRoot(env)
+  const program = programFiles(env)
   const paths: Record<WindowsShell, Shell> = {
     'powershell.exe': {
       file: root + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
-      args: ['-NoLogo', '-NoExit', '-Command', UTF8 + ';' + MARK_PROMPT],
+      args: ['-NoLogo', '-NoExit', '-Command', POWERSHELL_INIT],
     },
     'pwsh.exe': {
       file: program + '\\PowerShell\\7\\pwsh.exe',
-      args: ['-NoLogo', '-NoExit', '-Command', UTF8 + ';' + MARK_PROMPT],
+      args: ['-NoLogo', '-NoExit', '-Command', POWERSHELL_INIT],
     },
-    'cmd.exe': { file: root + '\\System32\\cmd.exe', args: ['/k', 'chcp 65001>nul'] },
+    'cmd.exe': { file: root + '\\System32\\cmd.exe', args: ['/k', CMD_INIT] },
     'wsl.exe': { file: root + '\\System32\\wsl.exe', args: [] },
     'git-bash': { file: program + '\\Git\\bin\\bash.exe', args: ['--login', '-i'] },
   }
@@ -94,11 +115,7 @@ function registeredShells() {
     return ''
   }
 }
-export function posixShells(
-  system = process.env.SHELL || '/bin/sh',
-  registered = registeredShells(),
-  exists = executable,
-) {
+export function posixShells(system = userShell(), registered = registeredShells(), exists = executable) {
   const paths = [system, ...registered.split('\n').map((line) => line.split('#')[0]!.trim())]
   return [...new Set(paths)].filter((file) => ShellPath.safeParse(file).success && exists(file)).slice(0, 128)
 }
@@ -136,6 +153,6 @@ let picked: Promise<Shell> | undefined
 
 /** This device's default shell. On macOS, used only for development and tests. */
 export function defaultShell(): Promise<Shell> {
-  if (process.platform !== 'win32') return Promise.resolve({ file: process.env.SHELL ?? join('/bin', 'sh'), args: [] })
+  if (process.platform !== 'win32') return Promise.resolve({ file: userShell(), args: [] })
   return (picked ??= pickShell(canRun))
 }

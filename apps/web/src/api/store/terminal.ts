@@ -6,7 +6,24 @@ import { newId, REATTACH_DELAYS } from './helpers.js'
 import type { StoreContext } from './context.js'
 
 export function terminalActions(ctx: StoreContext) {
+  type Target = Pick<Pane, 'hostId' | 'terminalId'>
+  const dismiss = (pane: Target) => {
+    const { ssh } = ctx.state
+    if (ssh.startup?.[pane.terminalId]?.hostId !== pane.hostId) return
+    const { [pane.terminalId]: removed, ...startup } = ssh.startup
+    ctx.set({ ssh: { ...ssh, startup } })
+    return removed
+  }
   return {
+    finishSshStartup: (pane: Target, command?: string) => {
+      const offer = dismiss(pane)
+      if (!offer?.ready || offer.command !== command || ctx.state.disconnected) return
+      const { ssh } = ctx.state
+      const terminal = ssh.terminals.find((t) => t.terminalId === pane.terminalId && t.hostId === pane.hostId)
+      if (!terminal || !ssh.connections.some((c) => c.id === terminal.connectionId && c.startupCommand === command))
+        return
+      ctx.sessions.get(paneKey(pane))?.input(command + '\r')
+    },
     setTerminalPreference: ({ hostId, terminalId }: Pane, setting: 'keep' | 'detectTitle', enabled: boolean) =>
       ctx.client.send({ v: 1, type: 'terminal.preference', hostId, terminalId, setting, enabled }),
     setTerminalParent: ({ hostId, terminalId }: Pane, parentId: string | null) =>
@@ -15,13 +32,18 @@ export function terminalActions(ctx: StoreContext) {
       pane: Pick<Pane, 'hostId' | 'terminalId'>,
       size: { cols: number; rows: number },
       sink: PaneSink,
-      opts: { phone?: boolean; observer?: boolean } = {},
+      /** unsized: the pane has no place on the page yet, so size only fills the message and must not reach the shell. */
+      opts: { phone?: boolean; observer?: boolean; unsized?: boolean } = {},
     ): PaneSession => {
       const key = paneKey(pane)
       const ref = { hostId: pane.hostId, terminalId: pane.terminalId }
       const remote = isSshTerminal(pane.terminalId)
       // 끝난 셸에는 다시 붙을 수 없다. 마지막 화면을 남기고 사용자가 새로 연다.
       let resumed = false
+      /** No real size is known yet. */
+      let unsized = opts.unsized === true
+      /** The server has not been told a real size. Until then an attach may not resume quietly with one. */
+      let due = unsized
       let over = false
       let cols = size.cols
       let rows = size.rows
@@ -45,11 +67,13 @@ export function terminalActions(ctx: StoreContext) {
         attaching = newId('req')
         clearTimeout(retryTimer)
         retryTimer = undefined
+        const quiet = unsized || (resumed && !due)
+        if (!unsized) due = false
         ctx.client.send({
           v: 1,
           type: 'terminal.attach',
           reqId: attaching,
-          ...(resumed ? { resumed: true } : {}),
+          ...(quiet ? { resumed: true } : {}),
           ...(opts.observer ? { observer: true } : {}),
           ...ref,
           cols,
@@ -59,16 +83,29 @@ export function terminalActions(ctx: StoreContext) {
       }
       // 서버 WebSocket이 다시 열리면 새 서버 세션에는 붙은 터미널이 없다.
       const offReconnect = ctx.client.onReconnect(() => {
+        if (remote) dismiss(ref)
         if (!remote) sink.reset()
         attach()
       })
+      // A banner can precede the prompt. Leave the final decision to the person at the terminal.
+      const offerStartup = (text: string) => {
+        if (!remote || opts.observer || over || disposed || !resumed) return
+        const { ssh } = ctx.state
+        const offer = ssh.startup?.[ref.terminalId]
+        if (offer && !offer.ready && offer.hostId === ref.hostId && text.trim()) {
+          ctx.set({ ssh: { ...ssh, startup: { ...ssh.startup, [ref.terminalId]: { ...offer, ready: true } } } })
+        }
+      }
       const output = (m: ServerMessage) => {
         if (!('terminalId' in m) || m.hostId !== pane.hostId || m.terminalId !== pane.terminalId) return
         if (m.type === 'terminal.size') return sink.size?.(m.cols, m.rows)
-        if (m.type === 'terminal.data') return sink.write(m.data)
+        if (m.type === 'terminal.data') {
+          offerStartup(m.data)
+          return sink.write(m.data)
+        }
         if (m.type === 'terminal.fit') {
           // 폰 크기가 풀리면 orca는 폰이 붙기 전 크기로 돌아간다. 데스크톱 칸은 제 크기를 다시 알린다.
-          if (m.mode === 'desktop' && !opts.phone && !opts.observer && !disposed)
+          if (m.mode === 'desktop' && !opts.phone && !opts.observer && !disposed && !unsized)
             ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
         } else if (m.type === 'terminal.snapshot') {
           attaching = undefined
@@ -85,12 +122,14 @@ export function terminalActions(ctx: StoreContext) {
           if (m.gap && !ctx.state.gaps[key]) ctx.set({ gaps: { ...ctx.state.gaps, [key]: 'shown' } })
           sink.reset()
           sink.write(m.serialized)
+          offerStartup(m.serialized)
         }
       }
       const off = ctx.actions().onTerminalMessage((m) => {
         if (m.type === 'error' && attaching && m.reqId === attaching) {
           attaching = undefined
           if (remote) {
+            dismiss(ref)
             over = true
             return sink.ended('ssh_lost')
           }
@@ -111,6 +150,7 @@ export function terminalActions(ctx: StoreContext) {
         }
         if (m.type !== 'terminal.ended') return output(m)
         if (m.hostId !== pane.hostId || m.terminalId !== pane.terminalId) return
+        if (remote) dismiss(ref)
         if (m.reason === 'slow-client') attach()
         else {
           over = remote
@@ -128,6 +168,7 @@ export function terminalActions(ctx: StoreContext) {
         },
         input: (data, automatic) => {
           if (opts.observer || disposed || ctx.state.disconnected || (hostState && hostState !== 'connected')) return
+          if (remote && !automatic) dismiss(ref)
           ctx.client.send({
             v: 1,
             type: 'terminal.input',
@@ -137,13 +178,16 @@ export function terminalActions(ctx: StoreContext) {
           })
         },
         resize: (c, r) => {
-          if (opts.observer || (c === cols && r === rows)) return
+          if (opts.observer || (!unsized && c === cols && r === rows)) return
+          unsized = false
+          if (!ctx.state.disconnected) due = false
           cols = c
           rows = r
           ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
         },
         dispose: () => {
           if (disposed) return
+          if (remote && !opts.observer && resumed) dismiss(ref)
           disposed = true
           clearTimeout(retryTimer)
           off()

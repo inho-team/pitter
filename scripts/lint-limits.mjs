@@ -14,6 +14,8 @@ import {
   approvedRaise,
   comparisonBase,
 } from './lint-limit-rules.mjs'
+import { check as checkSourceCounts } from './lint-source-counts.mjs'
+import { check as checkVideoEngine } from './lint-video-engine.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const knownPath = join(root, 'scripts/lint-limits.json')
@@ -71,6 +73,9 @@ if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
       errors.push('Initial ceilings must match the current diagnostics.')
   } else errors.push(...compareLimits(base, known, approved).errors)
 }
+// Oxlint does not read Rust. The video engine keeps its own ceilings and its own --ratchet.
+// Environment reads and SQL interpolations have their own ceilings and --ratchet too.
+if (!update) errors.push(...checkVideoEngine().errors, ...checkSourceCounts().errors)
 if (errors.length) {
   console.error(errors.join('\n'))
   process.exitCode = 1

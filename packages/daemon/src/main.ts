@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Clients } from './clients.js'
 import { startDaemon } from './daemon.js'
+import { localData, programFiles, systemRoot, windowsUser } from './env.js'
+import { enterRuntime } from './host/runtime-env.js'
 import { readCurrent } from './install/current.js'
 import { PTY_DRIVER } from './install/pty-files.js'
 import { install, openTerminals, uninstall, type Exec } from './install/install.js'
@@ -48,7 +50,7 @@ const program =
 
 /** On a Mac, uses the one inside the app even if the command was not installed separately. */
 export function tailscaleCli(platform: NodeJS.Platform = process.platform, exists = existsSync): string {
-  if (platform === 'win32') return join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Tailscale', 'tailscale.exe')
+  if (platform === 'win32') return join(programFiles(), 'Tailscale', 'tailscale.exe')
   const bundled = '/Applications/Tailscale.app/Contents/MacOS/Tailscale'
   return platform === 'darwin' && exists(bundled) ? bundled : 'tailscale'
 }
@@ -155,10 +157,7 @@ export async function main(argv: string[], trustedUpdateKey?: import('node:crypt
     },
   })
   const here = dirname(fileURLToPath(import.meta.url))
-  const base = join(
-    process.env.LOCALAPPDATA ?? join(homedir(), mac ? 'Library/Application Support' : '.local/share'),
-    'krill',
-  )
+  const base = join(localData(), 'krill')
   const dir = values.dir ?? join(base, 'daemon-data')
   const port = values.port === undefined ? DAEMON_PORT : Number(values.port)
   const [command, id] = positionals
@@ -169,6 +168,7 @@ export async function main(argv: string[], trustedUpdateKey?: import('node:crypt
 
   switch (command) {
     case 'serve': {
+      enterRuntime()
       const conptyDllPath = values.conpty
       const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
       const build = buildOf(readFileSync(fileURLToPath(import.meta.url)))
@@ -248,7 +248,7 @@ async function manage(
   }
   if (mac) return await manageMac(command, here, flags)
   if (!win) throw new Error('Installing works only on Windows and macOS')
-  const system32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+  const system32 = join(systemRoot(), 'System32')
   const common = {
     root,
     dataDir,
@@ -259,12 +259,12 @@ async function manage(
     await uninstall({ ...common, ...flags, tailscale })
     return console.log('Removed')
   }
-  const { USERDOMAIN, USERNAME } = process.env
-  if (!USERDOMAIN || !USERNAME) throw new Error('Could not determine the logged-in user')
+  const userId = windowsUser()
+  if (!userId) throw new Error('Could not determine the logged-in user')
   await install({
     ...common,
     pack: here,
-    userId: `${USERDOMAIN}\\${USERNAME}`,
+    userId,
     conhost: join(system32, 'conhost.exe'),
   })
   console.log(`Installed and running. It starts by itself at every login.

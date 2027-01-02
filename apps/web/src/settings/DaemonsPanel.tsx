@@ -34,16 +34,20 @@ export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, 
   const { t } = useI18n()
   const [open, setOpen] = useState(() => local || !!client.unlock.gate.token())
   return (
-    <div style={card}>
-      {store && open && <ComputerPause store={store} />}
-      {compact && open && <p className="mobile-shared-hint">{t('hostComputer.meaning')}</p>}
+    <div style={{ display: 'grid', gap: 12 }}>
+      {store && open && (
+        <div style={card}>
+          <ComputerPause store={store} />
+        </div>
+      )}
+      {open && <p className={compact ? 'mobile-shared-hint' : 'ui-hint'}>{t('hostComputer.meaning')}</p>}
       {hosts.map((h) => {
         const heading = <HostHeading host={h} compact={!!compact} />
+        const link = open && <DaemonLink host={h} api={client.daemon} />
         const controls = (
           <>
-            {open && <DaemonLink host={h} api={client.daemon} />}
             <ScreenSwitch host={h} {...(open ? { api: client.daemon } : {})} />
-            {open && !h.isLocal && <CliDevice host={h} api={client.cliDevices} />}
+            {open && !h.isLocal && <CliDevice local={local} host={h} api={client.cliDevices} />}
             {open && <HostComputer compact={!!compact} local={local} host={h} api={client.computer} />}
           </>
         )
@@ -55,25 +59,34 @@ export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, 
               flexDirection: 'column',
               gap: 10,
               padding: open && compact ? '4px 16px' : '14px 16px',
-              borderBottom: '1px solid var(--line)',
+              ...card,
             }}
           >
             {open && compact ? (
               <details className="phone-actions" name="device-actions">
                 <summary>{heading}</summary>
+                {link}
                 {controls}
               </details>
             ) : (
               <>
                 {heading}
-                {controls}
+                {link}
+                {open ? (
+                  <details className="ui-more device-more">
+                    <summary>{t('settings.deviceMore')}</summary>
+                    {controls}
+                  </details>
+                ) : (
+                  controls
+                )}
               </>
             )}
           </div>
         )
       })}
       {open ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, padding: '14px 16px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 }}>
           <AddComputer api={client.daemon} />
           {local && (
             <ActionButton onClick={onConnectRemote} size="small">
@@ -87,7 +100,7 @@ export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, 
           )}
         </div>
       ) : (
-        <div style={{ padding: '14px 16px' }}>
+        <div>
           <UnlockButton unlock={client.unlock} onOpen={() => setOpen(true)} />
         </div>
       )}
@@ -109,7 +122,7 @@ function HostHeading({ host: h, compact }: { host: HostSummary; compact: boolean
       : t('settings.hostOffline')
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
-      <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>
+      <span style={{ fontSize: compact ? 15 : 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>
         {h.isLocal && !compact ? `${t('settings.thisComputer')} · ${h.name}` : h.name}
       </span>
       <span

@@ -50,7 +50,6 @@ export function fakePreferences() {
       tools: async () => ({ page: 'profiles', items: [] }),
       changeTool: async () => ({ page: 'profiles', items: [] }),
       quick: async () => ({ items: [], agents: [] }),
-      changeQuick: async () => ({ items: [], agents: [] }),
       cleanup: async () => {
         throw new Error('no rules')
       },
@@ -71,6 +70,11 @@ export function fakePreferences() {
       templates: async () => ({}),
       saveTemplate: async () => ({}),
       projects: async () => [],
+      projectCatalog: async () => ({ projects: [], teams: [], bots: [], canRegister: false }),
+      projectSettings: async () => ({ defaults: {}, effective: {} }),
+      saveProjectDefaults: async (_, __, values) => values,
+      registerProject: async (_, path) => ({ id: path }),
+      removeProject: async (_, id) => ({ id }),
       visibility: async () => Promise.reject(new Error()),
       changeVisibility: async () => Promise.reject(new Error()),
       projectHooks: async () => ({

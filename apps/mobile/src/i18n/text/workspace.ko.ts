@@ -106,6 +106,7 @@ export const workspace = {
   'tab.dms': 'DM',
   'tab.activity': '활동',
   'tab.more': '더보기',
+  'tab.search': '검색',
   'split.empty': '왼쪽에서 고르면 여기에 열려요.',
   'jump.servers': '서버',
 } as const

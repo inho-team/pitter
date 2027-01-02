@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { App } from '../src/App.js'
 import { createPitterStore } from '../src/api/store.js'
@@ -68,6 +68,7 @@ test('workspace registration, editing and removal preserve the original folder',
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
   click('Workspaces')
   click('Register workspace')
+  const folder = () => screen.getByRole('dialog').querySelector('.ui-pick')!
   const rename = (value: string) => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value } })
     click('Save')
@@ -78,9 +79,9 @@ test('workspace registration, editing and removal preserve the original folder',
   rename('Scratch')
   click('More: Scratch')
   fireEvent.click(screen.getByText('Unregister workspace'))
-  click('Unregister workspace')
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unregister workspace' }))
   expect(screen.queryByText('Scratch')).toBeNull()
   expect(fake.state.trees.h1).toEqual(sampleTree)
   click('Register workspace')
-  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Folder' }).value).toContain('wt-tabs')
+  expect(folder().getAttribute('data-value')).toContain('wt-tabs')
 })

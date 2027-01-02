@@ -1,5 +1,8 @@
 import * as z from 'zod'
+import { SqlRisk } from './sql-risk.js'
+export { classifySqlRisk, SqlRisk } from './sql-risk.js'
 import { Connection, ConnectionSecrets } from './connection.js'
+export * from './db-catalog.js'
 
 export const DbConnectionSecrets = ConnectionSecrets
 export type DbConnectionSecrets = z.infer<typeof DbConnectionSecrets>
@@ -81,6 +84,7 @@ export const DbQuery = DbQueryCancel.extend({
 })
 export type DbQuery = z.infer<typeof DbQuery>
 export const DbResult = z.strictObject({
+  risk: SqlRisk.optional(),
   columns: z.array(z.string()),
   rows: z.array(z.array(z.string().nullable())).max(200),
   truncated: z.int().nonnegative(),

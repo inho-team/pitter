@@ -4,6 +4,7 @@ import { createDecipheriv, createHash, pbkdf2Sync } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { identifier } from '../../storage/identifier.js'
 import type { ImportedCookie } from '../browser-host.js'
 import { siteOf } from '../browser-site.js'
 import { ImportError } from './error.js'
@@ -22,8 +23,8 @@ const sameSiteOf = (n: unknown): NonNullable<ImportedCookie['sameSite']> => SAME
 const browserTables = ['cookies', 'moz_cookies', 'logins'] as const
 
 export function columnsOf(db: DatabaseSync, table: (typeof browserTables)[number]) {
-  if (!browserTables.includes(table)) throw new Error('Unsupported browser table')
-  const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(table)
+  const name = identifier(table, browserTables, 'browser table')
+  const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(name)
   return new Set(columns.map((c) => String(c.name)))
 }
 

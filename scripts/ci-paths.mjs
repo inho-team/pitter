@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { needsDesktop } from './test-affected.mjs'
 
 export function changedFiles(existingOnly = false) {
   // GitHub checks out a synthetic merge. Include both sides of moves for scope decisions.
@@ -11,8 +12,9 @@ export function changedFiles(existingOnly = false) {
 }
 
 function documentation(file) {
-  if (/^(README|DESIGN|CLAUDE|docs\/(contributing|development)|\.github\/PULL_REQUEST_TEMPLATE)\.md$/.test(file))
+  if (/^(README|DESIGN|CLAUDE|AGENTS|docs\/(contributing|development)|\.github\/PULL_REQUEST_TEMPLATE)\.md$/.test(file))
     return false
+  if (/^\.(agents|claude|codex)\//.test(file)) return false
   if (
     /^docs\/(superpowers\/(plans|specs)|architecture|security-review|release-compliance|video-production)\//.test(file)
   )
@@ -24,6 +26,7 @@ function documentation(file) {
 export function scope(files) {
   return {
     docs: files.length > 0 && files.every(documentation),
+    desktop: needsDesktop(files),
     rust:
       !files.length ||
       files.some((file) =>
@@ -52,7 +55,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (args.length)
       execFileSync('pnpm', ['exec', 'prettier', '--check', '--ignore-unknown', ...args], { stdio: 'inherit' })
   } else {
-    const { docs, rust } = scope(files)
-    console.log(`docs=${docs}\nrust=${rust}`)
+    const { docs, desktop, rust } = scope(files)
+    console.log(`docs=${docs}\ndesktop=${desktop}\nrust=${rust}`)
   }
 }

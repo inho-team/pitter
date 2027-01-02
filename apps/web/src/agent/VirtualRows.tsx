@@ -65,6 +65,8 @@ export function VirtualRows({
   const root = useRef<HTMLDivElement>(null)
   const [margin, setMargin] = useState(mobile ? 16 : 40)
   const [focus, setFocus] = useState<string | null>(null)
+  // Open tool lines are remembered outside the rows. Approval details, file changes and fetched output are not,
+  // so a row the reader opened stays in the list.
   const [expanded, setExpanded] = useState(() => new Set<string>())
   const layout = useMemo(() => {
     const indices = new Map<string, number>()
@@ -161,6 +163,7 @@ export function VirtualRows({
           <div
             key={id}
             data-index={index}
+            data-row={id}
             ref={virtual.measureElement}
             style={{ position: 'absolute', top: start - margin, left: 0, right: 0, display: 'flow-root' }}
             onFocusCapture={() => setFocus(id)}

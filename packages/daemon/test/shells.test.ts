@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest'
-import { posixShells, launchProfile, pickShell, shellEnv, windowsShells } from '../src/shells.js'
+import { afterEach, expect, test, vi } from 'vitest'
+import { defaultShell, posixShells, launchProfile, pickShell, shellEnv, windowsShells } from '../src/shells.js'
+
+afterEach(() => vi.unstubAllEnvs())
 
 const pick = (...broken: string[]) => pickShell((file) => Promise.resolve(!broken.some((b) => file.endsWith(b))))
 const UTF8 = '[Console]::InputEncoding=[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false)'
@@ -17,6 +19,7 @@ test('PowerShell switches to UTF-8 after loading the profile and adds a mark to 
     expect(args.slice(0, -1)).toEqual(['-NoLogo', '-NoExit', '-Command'])
     expect(args.at(-1)!.startsWith(`${UTF8};`)).toBe(true)
     expect(args.at(-1)).toContain(']133;A')
+    expect(args.at(-1)).toContain(']7;file://')
     // Double quotes can disappear on the way through the command line.
     expect(args.at(-1)).not.toContain('"')
   }
@@ -69,4 +72,15 @@ test('passes a WSL distribution as a separate argument to wsl.exe only, and does
   ])
   expect(profiles.get('wsl.exe')?.args).toEqual([])
   expect(() => launchProfile({ windowsShell: 'pwsh.exe', wslDistro: 'Ubuntu' }, profiles, [], undefined)).toThrow()
+})
+
+// Windows does not read SHELL.
+test.skipIf(process.platform === 'win32')('an empty SHELL starts the same shell as an unset one', async () => {
+  const shells = async () => [(await defaultShell()).file, ...posixShells(undefined, '', () => true)]
+  for (const value of [undefined, '']) {
+    vi.stubEnv('SHELL', value)
+    expect(await shells()).toEqual(['/bin/sh', '/bin/sh'])
+  }
+  vi.stubEnv('SHELL', '/bin/zsh')
+  expect(await shells()).toEqual(['/bin/zsh', '/bin/zsh'])
 })

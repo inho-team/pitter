@@ -16,6 +16,7 @@ export type Limit = {
 }
 export type Session = {
   profile?: import('../hosts/local-profile-files.js').ProfileRef
+  awaitingSlot?: boolean
   continuation?: boolean
   limit?: Limit
   directTurn?: boolean

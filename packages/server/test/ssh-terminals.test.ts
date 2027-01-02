@@ -3,26 +3,18 @@ import { TerminalRelay } from '../src/terminals/terminal-relay.js'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  UNLOCK_HEADER,
-  type ApiError,
-  type Connection,
-  type ConnectionResult,
-  type ConnectionsSnapshot,
-  type ServerMessage,
-  type Unlocked,
-} from '@pitter/protocol'
+import { UNLOCK_HEADER, type ApiError, type Connection, type ServerMessage, type Unlocked } from '@pitter/protocol'
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { newKey, startFakeSshd, type FakeSshd, type FakeSshdOptions } from '../../connections/test/fake-sshd.js'
 import { ConnectionsStore } from '../src/connections/connections-store.js'
 import type { SecretBox } from '../src/shared/secret-box.js'
 import { SshTerminals } from '../src/connections/ssh-terminals.js'
 import { openStore } from '../src/storage/store.js'
-import { connect, pair, start } from './external-fixture.js'
+import { connect, pair, setPhoneRestriction, start } from './external-fixture.js'
 import { screen } from './helpers.js'
+import { api, as, PASSWORD } from './ssh-connection-api.js'
 
 const until = (f: () => void) => vi.waitFor(f, { timeout: 5000, interval: 10 })
-const PASSWORD = 'pw-secret'
 const PIN = '482913'
 const box: SecretBox = {
   seal: async (text) => Buffer.from(text).map((b) => b ^ 0x5a) as Buffer,
@@ -37,37 +29,6 @@ async function sshd(opts: FakeSshdOptions = {}) {
   const s = await startFakeSshd({ password: PASSWORD, ...opts })
   running.push(s)
   return s
-}
-type Is<S extends ConnectionResult['state']> = Extract<ConnectionResult, { state: S }>
-function as<S extends ConnectionResult['state']>(r: ConnectionResult, state: S): Is<S> {
-  expect(r).toMatchObject({ state })
-  return r as Is<S>
-}
-type Call = (path: string, method?: string, body?: unknown) => Promise<{ status: number; body: unknown }>
-
-function api(call: Call) {
-  const post = async (path: string, body: unknown) => (await call(path, 'POST', body)).body as ConnectionResult
-  return {
-    call,
-    list: async () => (await call('/connections')).body as ConnectionsSnapshot,
-    create: async (s: FakeSshd, over: Record<string, unknown> = {}) => {
-      const r = await call('/connections', 'POST', {
-        name: 'Test',
-        kind: 'ssh',
-        host: '127.0.0.1',
-        port: s.port,
-        user: 'me',
-        auth: 'password',
-        secrets: { password: PASSWORD },
-        ...over,
-      })
-      expect(r.status).toBe(200)
-      return r.body as Connection
-    },
-    open: (id: string, size = { cols: 100, rows: 30 }) => post(`/connections/${id}/open`, size),
-    answer: (attempt: string, answers: string[] | null) => post('/connections/answer', { attempt, answers }),
-    trust: (id: string, seen: unknown) => call(`/connections/${id}/host-key`, 'POST', { accept: true, seen }),
-  }
 }
 
 async function setup(dataDir?: string) {
@@ -132,6 +93,30 @@ describe('opening', () => {
     expect((await patch([' y ', 'y'])).body).toMatchObject({ tags: ['y'] })
     expect((await patch(null)).status).toBe(200)
     expect((await mac.list()).connections[0]).not.toHaveProperty('tags')
+  })
+  test('startup options share one authenticated link and never run a command on shell creation', async () => {
+    const { mac, opened } = await setup()
+    const s = await sshd({ sftp: { dir: mkdtempSync(join(tmpdir(), 'sftp-start-')), plain: false } })
+    const c = await mac.create(s, { openSftpOnConnected: true, startupCommand: 'pwd', production: true })
+    expect(c).toMatchObject({ openSftpOnConnected: true, startupCommand: 'pwd' })
+    await opened(c.id)
+    const files = await mac.call(`/connections/${c.id}/files/open`, 'POST')
+    expect(files.body).toMatchObject({ state: 'files' })
+    expect(s.events.filter((e) => e === 'auth password')).toHaveLength(1)
+    expect(JSON.stringify(s.events)).not.toContain('pwd')
+    expect(JSON.stringify(await mac.list())).not.toContain(PASSWORD)
+  })
+
+  test('startup leaves a pasted key out of connection metadata and shell input', async () => {
+    const { mac, opened } = await setup()
+    const key = newKey()
+    const s = await sshd({ keys: [key] })
+    const c = await mac.create(s, { auth: 'key', secrets: { privateKey: key.private }, startupCommand: 'pwd' })
+    await opened(c.id)
+    const publicData = JSON.stringify([c, await mac.list(), s.events])
+    expect(publicData).not.toContain('PRIVATE KEY')
+    expect(publicData).not.toContain(key.private.split('\n')[1]!)
+    expect(s.events.join(' ')).not.toContain('pwd')
   })
   test('confirms the SSH host key and exchanges text', async () => {
     const { t, mac } = await setup()
@@ -378,7 +363,9 @@ describe('phone', () => {
       return { status: r.status, body: await r.json() }
     })
     const unlock = async () => {
-      token = ((await phone.call('/unlock/pin', 'POST', { pin: PIN })).body as Unlocked).token
+      const grant = (await phone.call('/unlock/pin', 'POST', { pin: PIN })).body as Unlocked
+      token = grant.token
+      return grant
     }
     const c = await connect(await ticketUrl(`${ext.replace('http', 'ws')}/api/v1/ws`, { cookie }), {
       cookie,
@@ -436,6 +423,35 @@ describe('phone', () => {
     await until(() => expect(got.some((m) => m.type === 'terminal.snapshot')).toBe(true))
   })
 
+  test('an attached production terminal keeps showing output but rejects expired input', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { mac, opened, phone, unlock, send, got } = await phoneSetup()
+    const s = await sshd()
+    const c = await mac.create(s, { production: true })
+    const x = at(await opened(c.id))
+    const grant = await unlock()
+    await phone.list()
+    send({ type: 'terminal.attach', reqId: 'r', ...x, cols: 40, rows: 20 })
+    await until(() => expect(got.some((m) => m.type === 'terminal.snapshot')).toBe(true))
+    const output = () =>
+      got
+        .filter((m) => m.type === 'terminal.data')
+        .map((m) => m.data)
+        .join('')
+    const input = (data: string) => send({ type: 'terminal.input', ...x, unlockToken: grant.token, data })
+    input('allowed')
+    await until(() => expect(output()).toContain('echo:allowed'))
+    vi.setSystemTime(grant.expiresAt)
+    input('expired')
+    await until(() => expect(got).toContainEqual(expect.objectContaining({ type: 'error', code: 'locked' })))
+    s.say('still watching')
+    await until(() => expect(output()).toContain('still watching'))
+    expect(output()).not.toContain('expired')
+  })
+
   test('a connection that goes through a production server also needs the lock to be opened', async () => {
     const { mac, phone } = await phoneSetup()
     const via = await mac.create(await sshd(), { production: true })
@@ -444,9 +460,11 @@ describe('phone', () => {
   })
 
   test('a key seen for the first time is accepted on the phone, but a changed key needs the lock to be opened', async () => {
-    const { mac, phone, unlock } = await phoneSetup()
+    const { mac, phone, unlock, t } = await phoneSetup()
     const s = await sshd()
     const c = await mac.create(s)
+    expect(refused(await phone.call('/connections/' + c.id + '/open', 'POST', { cols: 40, rows: 20 }))[0]).toBe(403)
+    await setPhoneRestriction(t, false)
     as(await phone.open(c.id), 'host_key')
     expect((await phone.trust(c.id, s.hostKey)).status).toBe(200)
     await s.stop()

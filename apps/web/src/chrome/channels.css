@@ -16,7 +16,6 @@
 .light .ch-mode {
   --bg: var(--deep);
 }
-.ch-top,
 .ch-head,
 .ch-top label,
 .ch-head button,
@@ -28,15 +27,22 @@
   gap: 9px;
 }
 .ch-mode .ch-top {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr min(54%, 720px) 1fr;
   background: var(--ch-rail);
   color: var(--ch-on);
   min-height: max(44px, env(titlebar-area-height, 0px));
+  box-shadow: inset 0 -1px 0 var(--brand-line);
   justify-content: center;
   position: relative;
   -webkit-app-region: drag;
 }
+.channel-header {
+  position: relative;
+  flex: none;
+}
 .ch-top:has(.ch-context) {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) min(42%, 720px) minmax(max-content, 1fr);
 }
 .ch-context,
@@ -66,12 +72,9 @@
   font-weight: 700;
   text-align: left;
 }
-.ch-top .ch-context + label {
-  width: auto;
-  min-width: 0;
-}
 .ch-top label {
-  width: min(54%, 720px);
+  grid-column: 2;
+  min-width: 0;
   background: color-mix(in srgb, var(--ch-on) 12%, transparent);
   padding: 0 12px;
   border-radius: 8px;
@@ -98,6 +101,7 @@
 }
 .ch-mode .rail-items {
   gap: 14px;
+  border-right-color: var(--brand-line);
 }
 /* 왼쪽 옆줄은 스킨의 옆줄 색을 쓴다. */
 .ch-mode [data-region='left'] {
@@ -123,6 +127,18 @@
   --hover: var(--brand-hover);
   --active: var(--brand-active);
   color: var(--text);
+}
+/* The ticket list brings buttons, selects and warnings, which must read on the skin color in both themes. */
+.ch-mode [data-region='left'] .tool-body {
+  --surface: var(--brand-hover);
+  --redbg: var(--brand-active);
+  --redtext: var(--brand-ink);
+  --line3: var(--line2);
+  --ui-line: var(--line2);
+}
+.ch-mode [data-region='left'] .task-state {
+  --status-work: var(--brand-work);
+  --status-done: var(--brand-done);
 }
 .titlebar-left {
   box-sizing: border-box;
@@ -322,7 +338,7 @@
   }
 }
 @media (width < 1000px) {
-  .ch-actions span {
+  .ch-actions button:not(.notification-bell) span {
     display: none;
   }
 }
@@ -401,12 +417,6 @@
 .ch-mode .titlebar-left .brand-mark-fold {
   fill: var(--ch-on);
 }
-:root[data-skin='pitter'] .titlebar-left .brand-mark path:last-child {
-  fill: #111827;
-}
-:root[data-skin='pitter'] .titlebar-left .brand-mark-fold {
-  fill: #fff4e6;
-}
 
 /* A short landscape drawer has room for a single scroll area. */
 @media (max-height: 500px) {
@@ -420,33 +430,22 @@
   }
 }
 
-.rail-form {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-  color: var(--text);
-  background: var(--hover);
-  border-radius: 8px;
-  margin: 8px;
-}
-.rail-form label {
-  display: grid;
-  gap: 4px;
+/* Beside a narrow name only the color of the state is left, so that the name itself stays readable. */
+.member-text {
+  container-type: inline-size;
+  flex: 1;
   min-width: 0;
-}
-.rail-form input,
-.rail-form select {
-  min-width: 0;
-  width: 100%;
-  padding: 6px;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--muted);
-  border-radius: 8px;
-}
-.rail-form > div {
   display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+}
+@container (max-width: 150px) {
+  .member-text .member-badge {
+    width: 8px;
+    height: 8px;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    background: currentColor !important;
+    font-size: 0 !important;
+  }
 }

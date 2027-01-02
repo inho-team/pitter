@@ -29,7 +29,7 @@ To test the local desktop build, run `pnpm --filter @pitter/desktop exec electro
 
 ## Run checks
 
-Install the Chromium headless shell before the desktop tests.
+Install the Chromium headless shell before the desktop tests. Before a desktop test file opens a window, it waits until no other checkout on the same computer runs such a file.
 
 ```sh
 pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
@@ -39,6 +39,8 @@ pnpm test
 `pnpm test` (also `pnpm test:affected`) selects packages from staged, unstaged and untracked files. It includes dependent packages and the desktop build for web source changes. Shared configuration and unknown paths trigger all workspace tests. Use `pnpm test --dry-run` to preview the commands. Run `pnpm test:all` to test every workspace package even on a clean checkout.
 
 Before committing, run `pnpm check:static` for type checks, lint and formatting. The [pre-commit hook](../.githooks/README.md) selects tests from staged paths, including deletions, and runs them against the working tree. Review unstaged edits when staging only part of a file. Without the hook, run `pnpm test:affected --staged` after staging.
+
+The hook leaves out desktop tests that open a window and runs the rest with `pnpm --filter @pitter/desktop test:quick`. After changing a window test or the code behind it, run that file yourself, for example `pnpm --filter @pitter/desktop exec vitest run test/quit.test.ts` after `pnpm --filter @pitter/web build` and `pnpm --filter @pitter/desktop build`. CI runs the whole desktop suite on [pull requests that affect it](ci.md#when-each-job-runs).
 
 `pnpm check` runs type checks, lint, Prettier, package tests, and trading engine checks. Run `pnpm --filter @pitter/web test` for the web package alone. CI runs the video engine tests separately.
 
@@ -62,7 +64,8 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [apps/desktop](../apps/desktop) | Electron window, server startup, remote mode, tray, and updates |
 | [apps/web](../apps/web) | React and Vite UI for desktop and browser clients |
 | [apps/mobile](../apps/mobile) | Native iOS and Android app built with Expo |
-| [packages/app-core](../packages/app-core), [packages/recovery](../packages/recovery) | Shared client logic and UI error recovery |
+| [packages/app-core](../packages/app-core) | Shared client logic |
+| [packages/recovery](../packages/recovery) | Redaction and report formatting for clients, the server and QA, plus UI error boundaries. Keep React type-only and add no runtime dependencies. |
 | [packages/server](../packages/server), [packages/protocol](../packages/protocol) | HTTP and WebSocket services, SQLite storage, and shared API types |
 | [packages/core-runtime](../packages/core-runtime) | Shared runtime utilities and historical attribution |
 | [packages/cli](../packages/cli) | Pitter commands and agent skills |
@@ -78,11 +81,25 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 
 Reference source checkouts in `docs/references/` stay outside version control.
 
+### Packages and server folders with the same name
+
+| Name | Shared package | Server folder |
+| --- | --- | --- |
+| connections | `packages/connections` implements SSH, SFTP, Drive and remote path operations. | `packages/server/src/connections` stores connections, manages sessions and transfers, and serves database and file routes. |
+| browser | `packages/browser` inspects and operates pages through CDP. | `packages/server/src/browser` owns browser sessions, profiles, imports, history and routes. |
+| cli | `packages/cli` parses commands and ships agent skills. | `packages/server/src/cli` validates requests, enforces access and serves CLI routes. |
+| design | `packages/design` evaluates layout, text and contrast. | `packages/server/src/design` collects page data and serves design checks. |
+| mail | `packages/mail` parses messages and cleans HTML. | `packages/server/src/mail` manages accounts, sync, local storage and routes. |
+
+Register new pairs in [the module guard](../scripts/lint-module-names.mjs) and describe both roles here. Server folders must use their package's declared exports. Packages must not import the server. The CLI installer and its test still share the server's connection file writer. Remove each exception when its import goes away.
+
 ## Update documentation
 
 Link each new feature guide from the [documentation index](README.md). Link back to its section from the guide. Use the same button names as the locale files. Update both languages in the [first chat guide](../README.md#english) when the entry steps change.
 
 For a new [design record](superpowers/specs/README.md), use a dated filename and record the title, date, status, and scope. Distinguish approved decisions from completed stages and link to verification when available. Preserve historical names in recorded commands and examples. Run `node --test docs/*.test.mjs` from the repository root after editing.
+
+The project rules live in [AGENTS.md](../AGENTS.md), and Claude Code reads them through [CLAUDE.md](../CLAUDE.md). Shared repo skills live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/<name>/SKILL.md` is a generated mirror. Edit the canonical file, run `node scripts/lint-agent-skills.mjs --write`, and run `pnpm lint` (which checks the skills and mirrors) after editing rules or skills.
 
 ## Try the static demo
 

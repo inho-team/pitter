@@ -1,14 +1,31 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { pick } from './pick.js'
-import { openView } from './open-view.js'
+
+/** Opens the message menu, searches for the ticket and links it. */
+async function linkTicket(page: Page, line: Locator, key: string) {
+  await line.hover()
+  await line.getByRole('button', { name: 'More actions for this message' }).click()
+  await page.getByRole('menuitem', { name: 'Link existing ticket' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Link existing ticket' })
+  await dialog.getByLabel('Search').fill(key)
+  await dialog.getByRole('button', { name: new RegExp(key) }).click()
+  await expect(dialog).toBeHidden()
+}
+
+/** Opens the ticket list from the rail. */
+async function showTickets(page: Page) {
+  await page.getByRole('navigation', { name: 'App rail' }).getByRole('button', { name: 'Tickets' }).click()
+  return page.locator('[data-region=left]')
+}
 
 const box = async (loc: import('@playwright/test').Locator) => (await loc.boundingBox())!
 
 // 가짜 API로 티켓(시안 4.0.5·4.7·5.5·5.10절)을 확인한다.
 test('tickets panel matches mockup and badge counts open tickets', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await expect(page.getByRole('tab', { name: 'Tickets 7' })).toBeVisible()
-  const heads = page.locator('[data-region=right] h3')
+  const panel = await showTickets(page)
+  await expect(panel.getByRole('heading', { name: 'Tickets 7' })).toBeVisible()
+  const heads = panel.locator('h3')
   await expect(heads).toHaveText(['In progress 3', 'To do 3', 'Review 1', 'Done 2'])
   const row = page.locator('[data-ticket="k40"]')
   await expect(row).toContainText('PIT-40')
@@ -18,7 +35,8 @@ test('tickets panel matches mockup and badge counts open tickets', async ({ page
 
 test('kanban drag and drop moves a card and the panel follows', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await openView(page, 'Kanban board')
+  const panel = await showTickets(page)
+  await panel.getByRole('button', { name: 'Kanban board' }).click()
   const board = page.getByRole('region', { name: 'Kanban board' })
   const review = board.getByRole('group', { name: 'Review' })
   await expect(review.locator('[data-ticket]')).toHaveCount(1)
@@ -28,13 +46,14 @@ test('kanban drag and drop moves a card and the panel follows', async ({ page })
   await board.getByRole('button', { name: 'Needs you', exact: true }).click()
   // 가짜 데이터에서 Needs you인 담당은 도윤(PIT-44)뿐이다.
   await expect(board.locator('[data-ticket]')).toHaveCount(1)
-  // 보드를 연 채로 오른쪽 목록이 따라온다.
-  await expect(page.locator('[data-region=right] h3')).toHaveText(['In progress 3', 'To do 2', 'Review 2', 'Done 2'])
+  // The list beside the open board follows.
+  await expect(panel.locator('h3')).toHaveText(['In progress 3', 'To do 2', 'Review 2', 'Done 2'])
 })
 
 test('create a ticket from the panel', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await page.getByRole('button', { name: 'New ticket' }).click()
+  const panel = await showTickets(page)
+  await panel.getByRole('button', { name: 'New ticket' }).click()
   const dlg = page.getByRole('dialog', { name: 'New ticket' })
   await dlg.getByLabel('Title').fill('Write B6 docs')
   await dlg.getByRole('combobox', { name: 'Tag' }).fill('Wiki')
@@ -43,7 +62,7 @@ test('create a ticket from the panel', async ({ page }) => {
   await dlg.getByRole('button', { name: 'Create ticket' }).click()
   await expect(dlg).toBeHidden()
   await expect(page.locator('[data-ticket="k47"]')).toContainText('PIT-47')
-  await expect(page.getByRole('tab', { name: 'Tickets 8' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Tickets 8' })).toBeVisible()
 })
 
 test.describe('phone', () => {
@@ -65,6 +84,25 @@ test.describe('phone', () => {
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(dialog).toBeHidden()
+  })
+
+  test('every control on the phone ticket list is easy to tap', async ({ page }) => {
+    await page.goto('/?mock=1&device=1&lang=en')
+    await page.getByRole('button', { name: 'Tickets', exact: true }).click()
+    await expect(page.locator('[data-ticket]').first()).toBeVisible()
+    const short = () =>
+      page
+        .locator('button:visible, select:visible')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((n) => n.getBoundingClientRect().height < 44)
+            .map((n) => `${n.textContent} ${n.getBoundingClientRect().height}px`),
+        )
+    expect.soft(await short()).toEqual([])
+    // A conversation without tickets offers a button to create one.
+    await page.getByLabel('This conversation').selectOption({ label: '@태오' })
+    await expect(page.getByRole('button', { name: 'Create ticket' })).toBeVisible()
+    expect.soft(await short()).toEqual([])
   })
 
   test('tickets screen, sheet and board', async ({ page }) => {
@@ -91,9 +129,13 @@ test.describe('phone', () => {
 
 test('DM ticket creation, inline edits and room isolation', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  const dm = (name: string) => page.locator('.ch-row').filter({ hasText: name }).first()
-  await dm('하린').click()
-  const panel = page.locator('[data-region=right]')
+  const dm = async (name: string) => {
+    await page.getByRole('button', { name: 'Channels', exact: true }).click()
+    await page.locator('.ch-row').filter({ hasText: name }).first().click()
+    await showTickets(page)
+  }
+  await dm('하린')
+  const panel = page.locator('[data-region=left]')
   await panel.getByRole('button', { name: 'Create ticket' }).click()
   const dlg = page.getByRole('dialog', { name: 'New ticket' })
   await dlg.getByLabel('Title').fill('DM regression')
@@ -102,9 +144,12 @@ test('DM ticket creation, inline edits and room isolation', async ({ page }) => 
   await panel.getByLabel('PIT-47 · Status').selectOption('review')
   await panel.getByLabel('PIT-47 · Assignee').selectOption({ label: '서하' })
   await expect(panel.getByLabel('PIT-47 · Assignee').locator('option:checked')).toHaveText('서하')
-  await dm('태오').click()
+  await dm('태오')
   await expect(panel.getByText('DM regression')).toHaveCount(0)
-  await panel.getByRole('button', { name: 'All tickets' }).click()
+  const scope = panel.getByRole('group', { name: 'Tickets shown' })
+  await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true')
+  await scope.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(scope.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.getByText('DM regression')).toBeVisible()
 })
 
@@ -113,14 +158,19 @@ test('a channel message can create a ticket and be quoted in an existing one', a
   await page.locator('.room-compose textarea').fill('Review migration\nCheck schema')
   await page.locator('.room-send').click()
   const line = page.locator('article.room-line').filter({ hasText: 'Review migration' }).first()
-  await line.locator('summary').filter({ hasText: 'Tickets' }).click()
-  await line.getByRole('button', { name: 'Create ticket from message' }).click()
+  await line.hover()
+  const more = line.getByRole('button', { name: 'More actions for this message' })
+  const bubble = await box(line.locator('.room-text'))
+  const beside = await box(more)
+  expect(bubble.x - (beside.x + beside.width)).toBeLessThan(12)
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Create ticket from message' }).click()
   const dlg = page.getByRole('dialog', { name: 'New ticket' })
   await expect(dlg.getByLabel('Title')).toHaveValue('Review migration')
   await expect(dlg.getByLabel('Description')).toHaveValue(/Check schema/)
   await dlg.getByRole('button', { name: 'Create ticket', exact: true }).click()
   await expect(line.getByRole('button', { name: /PIT-47/ })).toBeVisible()
-  await line.getByLabel('Link existing ticket').selectOption('k41')
+  await linkTicket(page, line, 'PIT-41')
   await line.getByRole('button', { name: /PIT-41/ }).click()
   await expect(page.getByRole('dialog').getByText(/Check schema/)).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Open message' }).click()
@@ -150,8 +200,7 @@ test('a linked thread opens the exact run and returns to the original message', 
   await page.locator('.room-compose textarea').fill('Review ticket trace')
   await page.locator('.room-send').click()
   const message = page.locator('article.room-line').filter({ hasText: 'Review ticket trace' }).first()
-  await message.locator('summary').filter({ hasText: 'Tickets' }).click()
-  await message.getByLabel('Link existing ticket').selectOption('k40')
+  await linkTicket(page, message, 'PIT-40')
   await message.getByRole('button', { name: /#11/ }).click()
   const editor = page.getByRole('dialog')
   await expect(editor.getByRole('button', { name: /#11/ })).toHaveAttribute('aria-pressed', 'true')
@@ -161,6 +210,7 @@ test('a linked thread opens the exact run and returns to the original message', 
 })
 test('a linked thread session opens the exact run and ticket from the desktop header', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
+  await showTickets(page)
   await page.locator('[data-ticket="k40"]').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: /#11/ }).click()
@@ -174,6 +224,7 @@ test('a linked thread session opens the exact run and ticket from the desktop he
 })
 test('open a specific ticket run and return to the saved ticket', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
+  await showTickets(page)
   await page.locator('[data-ticket="k40"]').click()
   const dlg = page.getByRole('dialog', { name: 'PIT-40' })
   await dlg.getByLabel('Title').clear()

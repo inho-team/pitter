@@ -13,11 +13,21 @@ const PORTS_MS = 30_000
 const RESOURCES_MS = 5_000
 const UPDATES_MS = 60 * 60_000
 
+export type ResourceTasks = (
+  hostId: string,
+  worktreeId: string,
+) => {
+  kind: 'chat' | 'terminal'
+  id: string
+  title: string
+  open(): void
+}[]
+
 type Props = {
+  tasks?: ResourceTasks | undefined
   client: PitterClient
   hosts: HostSummary[]
   checkUpdates?: boolean
-  openTerminals: number
   notify(e: unknown): void
   /** Opens an address on this computer in the app's browser. */
   /** hostId: the device that the address's localhost refers to. */
@@ -117,7 +127,7 @@ function PerHost<T>(p: {
 export const sizeText = (bytes: number) =>
   bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)}GB` : `${Math.round(bytes / 1024 ** 2)}MB`
 
-function ResourcesTool({ client, hosts, openTerminals, nameOf }: Props) {
+function ResourcesTool({ client, hosts, nameOf, tasks }: Props) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ids = hosts.map((h) => h.id)
@@ -129,49 +139,76 @@ function ResourcesTool({ client, hosts, openTerminals, nameOf }: Props) {
       title={t('machine.resources')}
       onOpen={setOpen}
     >
-      <p>{t('machine.terminals', { count: openTerminals })}</p>
-      <PerHost hosts={hosts} readings={readings}>
-        {(r, h) => {
-          // orca counts one core as 100. Converts so that the whole computer is 100.
-          const cpu = (n: number) => Math.round(n / Math.max(1, r.cores))
-          const percent = Math.round(r.memory.percent)
-          const memory = t('machine.memory', {
-            used: sizeText(r.memory.used),
-            total: sizeText(r.memory.total),
-            percent,
-          })
-          return (
-            <>
-              <p>{memory}</p>
-              <div
-                role="meter"
-                aria-label={memory}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-                className="status-meter"
-              >
-                <span
-                  style={{
-                    width: `${Math.min(100, percent)}%`,
-                    background: percent >= 90 ? 'var(--redtext)' : percent >= 75 ? 'var(--hash)' : 'var(--green)',
-                  }}
-                />
-              </div>
-              <p>{t('machine.processes', { memory: sizeText(r.pitter.memory), cpu: cpu(r.pitter.cpu) })}</p>
-              {[...r.worktrees]
-                .sort((a, b) => b.memory - a.memory)
-                .slice(0, 8)
-                .map((w) => (
-                  <div key={w.worktreeId} className="status-row">
-                    <span>{nameOf(h.id, w.worktreeId) ?? `${w.repo} / ${w.name}`}</span>
-                    <small>{t('machine.use', { memory: sizeText(w.memory), cpu: cpu(w.cpu) })}</small>
+      {(close) => (
+        <>
+          <PerHost hosts={hosts} readings={readings}>
+            {(r, h) => {
+              // orca counts one core as 100. Converts so that the whole computer is 100.
+              const cpu = (n: number) => Math.round(n / Math.max(1, r.cores))
+              const percent = Math.round(r.memory.percent)
+              const memory = t('machine.memory', {
+                used: sizeText(r.memory.used),
+                total: sizeText(r.memory.total),
+                percent,
+              })
+              return (
+                <>
+                  <p>{t('machine.processes', { memory: sizeText(r.pitter.memory), cpu: cpu(r.pitter.cpu) })}</p>
+                  <div
+                    title={memory}
+                    role="meter"
+                    aria-label={memory}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    className="status-meter"
+                  >
+                    <span
+                      style={{
+                        width: `${Math.min(100, percent)}%`,
+                        background: percent >= 90 ? 'var(--redtext)' : percent >= 75 ? 'var(--hash)' : 'var(--green)',
+                      }}
+                    />
                   </div>
-                ))}
-            </>
-          )
-        }}
-      </PerHost>
+                  {r.worktrees
+                    .filter((w) => !tasks || tasks(h.id, w.worktreeId).length > 0)
+                    .sort((a, b) => b.memory - a.memory)
+                    .slice(0, 8)
+                    .map((w) => (
+                      <div key={w.worktreeId}>
+                        <div className="status-row">
+                          <span>{nameOf(h.id, w.worktreeId) ?? `${w.repo} / ${w.name}`}</span>
+                          <small title={t('machine.use', { memory: sizeText(w.memory), cpu: cpu(w.cpu) })}>
+                            {sizeText(w.memory)}
+                          </small>
+                        </div>
+                        {tasks?.(h.id, w.worktreeId).map((task) => {
+                          const label = t(task.kind === 'chat' ? 'machine.openChat' : 'machine.openTerminal', {
+                            title: task.title,
+                          })
+                          return (
+                            <button
+                              type="button"
+                              key={task.kind + task.id}
+                              className="status-act resource-task"
+                              title={label}
+                              onClick={() => {
+                                close()
+                                task.open()
+                              }}
+                            >
+                              {label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ))}
+                </>
+              )
+            }}
+          </PerHost>
+        </>
+      )}
     </StatusMenu>
   )
 }

@@ -1,3 +1,4 @@
+import { StartupCommand } from './connection.js'
 import type { Connection, ConnectionAuth, ConnectionCreate, ConnectionSecrets, ConnectionUpdate } from './connection.js'
 
 /** Tab colors in Pitter. The color of a connection is chosen from these too. */
@@ -24,6 +25,8 @@ export type ConnectionDraft = {
   group: string
   color: string | undefined
   production: boolean
+  openSftpOnConnected: boolean
+  startupCommand: string
   via: string
   /** Whether to give the private key as a file path or paste its contents. */
   keyFrom: 'file' | 'text'
@@ -44,6 +47,8 @@ const EMPTY: ConnectionDraft = {
   group: '',
   color: undefined,
   production: false,
+  openSftpOnConnected: false,
+  startupCommand: '',
   via: '',
   keyFrom: 'file',
   keyPath: '',
@@ -66,6 +71,8 @@ export const connectionDraftOf = (c?: Connection): ConnectionDraft =>
         group: c.group ?? '',
         color: c.color,
         production: c.production,
+        openSftpOnConnected: c.openSftpOnConnected ?? false,
+        startupCommand: c.startupCommand ?? '',
         via: c.via ?? '',
         keyFrom: c.saved.privateKey && !c.keyPath ? 'text' : 'file',
         keyPath: c.keyPath ?? '',
@@ -84,6 +91,7 @@ const word = (s: string) => /^\S+$/.test(s.trim())
 export function canSaveConnection(d: ConnectionDraft, before?: Connection): boolean {
   const tags = tagsOf(d)
   if (tags.length > 16 || tags.some((s) => s.length > 32)) return false
+  if (d.startupCommand && !StartupCommand.safeParse(d.startupCommand).success) return false
   const port = portOf(d)
   if (!d.name.trim() || !word(d.host) || !word(d.user) || !(port >= 1 && port <= 65535)) return false
   if (d.auth !== 'key') return true
@@ -110,13 +118,22 @@ const plain = (d: ConnectionDraft) => ({
 })
 const keyPathOf = (d: ConnectionDraft) => (d.auth === 'key' && d.keyFrom === 'file' ? d.keyPath.trim() : '')
 
+function updatedTags(d: ConnectionDraft, before: Connection) {
+  const tags = tagsOf(d)
+  if (tags.length) return { tags }
+  return before.tags ? { tags: null } : {}
+}
+
 export function connectionCreateOf(d: ConnectionDraft): ConnectionCreate {
+  const tags = tagsOf(d)
   const secrets = typed(d)
   const [group, keyPath] = [d.group.trim(), keyPathOf(d)]
   return {
     ...plain(d),
     kind: 'ssh',
-    ...(tagsOf(d).length ? { tags: tagsOf(d) } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(d.openSftpOnConnected ? { openSftpOnConnected: true } : {}),
+    ...(d.startupCommand ? { startupCommand: d.startupCommand.trim() } : {}),
     ...(group ? { group } : {}),
     ...(d.color ? { color: d.color } : {}),
     ...(d.via ? { via: d.via } : {}),
@@ -136,7 +153,13 @@ export function connectionUpdateOf(d: ConnectionDraft, before: Connection): Conn
   }
   return {
     ...plain(d),
-    ...(tagsOf(d).length ? { tags: tagsOf(d) } : before.tags ? { tags: null } : {}),
+    ...updatedTags(d, before),
+    ...(d.openSftpOnConnected !== (before.openSftpOnConnected ?? false)
+      ? { openSftpOnConnected: d.openSftpOnConnected }
+      : {}),
+    ...(d.startupCommand.trim() !== (before.startupCommand ?? '')
+      ? { startupCommand: d.startupCommand.trim() || null }
+      : {}),
     group: d.group.trim() || null,
     color: d.color ?? null,
     via: d.via || null,

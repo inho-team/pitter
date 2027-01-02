@@ -25,6 +25,18 @@ const saved: Connection = {
 }
 const draft = connectionDraftOf(saved)
 describe('connection-form.ts', () => {
+  it('editing tags preserves the saved SSH startup choices', () => {
+    const before = { ...saved, tags: ['east'], openSftpOnConnected: true, startupCommand: 'pwd' }
+    const input = { ...connectionDraftOf(before), tags: 'west, east, west' }
+    expect(canSaveConnection(input, before)).toBe(true)
+    const update = ConnectionUpdate.parse(connectionUpdateOf(input, before))
+    expect(update.tags).toEqual(['east', 'west'])
+    expect(update).not.toHaveProperty('openSftpOnConnected')
+    expect(update).not.toHaveProperty('startupCommand')
+    expect(connectionUpdateOf({ ...input, tags: '' }, before).tags).toBeNull()
+    expect(canSaveConnection({ ...input, startupCommand: 'pwd\nls' }, before)).toBe(false)
+  })
+
   it('starts new connections independently with the SSH default port', () => {
     const fresh = connectionDraftOf()
     fresh.host = 'example.org'
@@ -105,4 +117,27 @@ describe('connection-form.ts', () => {
       passphrase: 'new',
     })
   })
+})
+
+it('keeps optional SSH actions separate from credentials and clears them explicitly', () => {
+  const input = {
+    ...draft,
+    openSftpOnConnected: true,
+    startupCommand: '  pwd  ',
+    auth: 'password' as const,
+    password: 'secret',
+  }
+  const create = ConnectionCreate.parse(connectionCreateOf(input))
+  expect(create).toMatchObject({ startupCommand: 'pwd', openSftpOnConnected: true })
+  expect(create.startupCommand).not.toContain(input.password)
+  const before = { ...saved, startupCommand: 'pwd', openSftpOnConnected: true }
+  expect(connectionDraftOf(before)).toMatchObject({ startupCommand: 'pwd', openSftpOnConnected: true })
+  expect(connectionUpdateOf({ ...draft, startupCommand: '', openSftpOnConnected: false }, before)).toMatchObject({
+    startupCommand: null,
+    openSftpOnConnected: false,
+  })
+  for (const startupCommand of ['ls\npwd', 'echo\r', '\x1b[2J', '%PASSWORD%', '%PRIVATEKEY%', 'x'.repeat(513)]) {
+    expect(ConnectionUpdate.safeParse({ startupCommand }).success).toBe(false)
+    expect(canSaveConnection({ ...input, startupCommand })).toBe(false)
+  }
 })

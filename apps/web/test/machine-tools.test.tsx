@@ -25,7 +25,11 @@ const port = (over: Partial<MachinePort> = {}): MachinePort => ({
 const local = connectedHost()
 const remote = { ...connectedHost(), id: 'h2', name: 'Mini', isLocal: false }
 
-function rig(setup: (c: ReturnType<typeof fakeClient>['client']) => void = () => {}, hosts = [local]) {
+function rig(
+  setup: (c: ReturnType<typeof fakeClient>['client']) => void = () => {},
+  hosts = [local],
+  tasks?: import('../src/chrome/MachineTools.js').ResourceTasks,
+) {
   const { client } = fakeClient()
   setup(client)
   const notify = vi.fn()
@@ -35,7 +39,7 @@ function rig(setup: (c: ReturnType<typeof fakeClient>['client']) => void = () =>
       <MachineTools
         client={client}
         hosts={hosts}
-        openTerminals={5}
+        tasks={tasks}
         notify={notify}
         onOpenUrl={onOpenUrl}
         nameOf={(_h, w) => (w === 'wt-1' ? 'app / main' : undefined)}
@@ -83,6 +87,40 @@ test('counts only worktree ports, and ends one only after confirmation', async (
   expect(within(menu).getByRole('status').textContent).toBe('Not stopped: Ownership changed.')
 })
 
+test('opens only the selected task for this host and folder and closes the resource menu', async () => {
+  const openChat = vi.fn()
+  const openTerminal = vi.fn()
+  const tasks = vi.fn((host: string, folder: string) =>
+    host === local.id && folder === 'x'
+      ? [
+          { kind: 'chat' as const, id: '1', title: 'Link check', open: openChat },
+          { kind: 'terminal' as const, id: '2', title: 'Build', open: openTerminal },
+        ]
+      : [],
+  )
+  rig(
+    (c) => {
+      c.machine.resources = async () => ({
+        cores: 4,
+        memory: { used: 1024, total: 2048, percent: 50 },
+        pitter: { memory: 512, cpu: 20 },
+        worktrees: [{ worktreeId: 'x', name: 'docs', repo: 'app', memory: 512, cpu: 20, terminals: 1, agents: 1 }],
+      })
+    },
+    [local, remote],
+    tasks,
+  )
+  for (const name of ['Open chat: Link check', 'Open terminal: Build']) {
+    fireEvent.click(screen.getByRole('button', { name: 'Resources' }))
+    await flush()
+    expect(tasks).toHaveBeenCalledWith(remote.id, 'x')
+    fireEvent.click(screen.getByRole('button', { name }))
+    expect(screen.queryByRole('dialog', { name: 'Resources' })).toBeNull()
+  }
+  expect(openChat).toHaveBeenCalledTimes(1)
+  expect(openTerminal).toHaveBeenCalledTimes(1)
+})
+
 test('reads resources only while open, and shows the reason for devices that could not be read', async () => {
   const read = vi.fn(async (h: string) => {
     if (h === 'h2') throw new Error('timeout')
@@ -99,9 +137,9 @@ test('reads resources only while open, and shows the reason for devices that cou
   fireEvent.click(screen.getByRole('button', { name: 'Resources' }))
   await flush()
   const menu = screen.getByRole('dialog', { name: 'Resources' })
-  expect(menu.textContent).toContain('5 terminals open')
-  expect(menu.textContent).toContain('Memory 8.0GB / 16.0GB · 50%')
-  expect(menu.textContent).toContain('Pitter and agents 1.0GB · CPU 20%')
+  expect(menu.textContent).not.toContain('terminals open')
+  expect(within(menu).getByRole('meter').title).toBe('Memory 8.0GB / 16.0GB · 50%')
+  expect(menu.textContent).toContain('App 1.0GB · 20%')
   expect(menu.textContent).toContain('lib / main')
   expect(menu.textContent).toContain('Could not read: Could not reach the server. Check your connection and try again.')
   fireEvent.keyDown(menu, { key: 'Escape' })

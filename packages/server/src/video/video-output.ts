@@ -1,5 +1,5 @@
 import type { VideoJob } from '@pitter/protocol'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 
 const OUTPUT_SUFFIXES = ['mp4', 'srt', 'narration.wav', 'mix.wav', 'render-log.json']

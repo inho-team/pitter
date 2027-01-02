@@ -109,14 +109,15 @@ export function MoveDialog({ model }: { model: AppModel }) {
                 ...(window.pitter?.browser ? ([['menu.browser', '⌘⇧B', newBrowser]] as const) : []),
                 ['find.name', '⌘P', () => setFinding('name')],
                 ['find.text', '⌘⇧F', () => setFinding('text')],
+                ['right.tickets', '', () => model.openLeft('tickets')],
                 ['ticket.new', '', () => setTicketAt({})],
                 ...VIEW_NAMES.map((view) => [VIEWS[view].title, '', () => openView(view)] as const),
                 ['remote.title', '', () => setRemoteOpen(true)],
                 ...(who?.kind !== 'device'
                   ? ([
                       ['menu.logs', '', () => store.openLog({ kind: 'app' }, t('logs.appTab'))],
-                      ['settings.openAutomations', '', () => openSettings('automations')],
-                      ['settings.openPlugins', '', () => openSettings('plugins')],
+                      ['settings.automations', '', () => openSettings('automations')],
+                      ['settings.plugins', '', () => openSettings('plugins')],
                     ] as const)
                   : []),
                 ...(scenesReady

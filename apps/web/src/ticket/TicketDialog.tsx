@@ -16,6 +16,7 @@ import {
 import { useState } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
 import { DialogFrame } from '../theme/DialogFrame.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { Select, Suggest } from '../theme/pick.js'
@@ -142,6 +143,9 @@ export function TicketDialog({
     if (!changed) return go()
     run(() => onSave(clean), go)
   }
+  const save = () => {
+    if (!cannotSave) run(() => onSave(clean), onClose)
+  }
   return (
     <DialogFrame
       title={ticket ? ticketKey(ticket) : gone ? t('ticket.goneTitle') : t('ticket.new')}
@@ -150,42 +154,42 @@ export function TicketDialog({
       onClose={onClose}
       {...(gone ? { alert: t('ticket.gone') } : {})}
       footer={
-        <>
-          {ticket &&
-            (confirm ? (
-              <ActionButton
-                variant="danger"
-                onClick={() => run(onDelete, onClose)}
-                style={{ borderColor: 'var(--redtext)' }}
-              >
-                {t('ticket.deleteConfirm', { key: ticketKey(ticket) })}
-              </ActionButton>
-            ) : (
+        confirm && ticket ? (
+          <DeleteConfirm
+            question={t('ticket.deleteConfirm', { key: ticketKey(ticket) })}
+            busy={busy}
+            onCancel={() => setConfirm(false)}
+            onDelete={() => run(onDelete, onClose)}
+          />
+        ) : (
+          <>
+            {ticket && (
               <ActionButton variant="danger" onClick={() => setConfirm(true)}>
                 {t('ticket.delete')}
               </ActionButton>
-            ))}
-          <span style={{ flex: 1 }} />
-          <TicketAction
-            ticket={ticket}
-            assignee={assignee}
-            disabled={cannotSave}
-            open={() => afterSave(onStart)}
-            start={() =>
-              run(
-                () => onSave(clean),
-                () => {
-                  onStart()
-                  onClose()
-                },
-              )
-            }
-          />
-          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
-          <ActionButton disabled={cannotSave} onClick={() => run(() => onSave(clean), onClose)} variant="primary">
-            {ticket || gone ? t('member.save') : t('ticket.create')}
-          </ActionButton>
-        </>
+            )}
+            <span style={{ flex: 1 }} />
+            <TicketAction
+              ticket={ticket}
+              assignee={assignee}
+              disabled={cannotSave}
+              open={() => afterSave(onStart)}
+              start={() =>
+                run(
+                  () => onSave(clean),
+                  () => {
+                    onStart()
+                    onClose()
+                  },
+                )
+              }
+            />
+            <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
+            <ActionButton disabled={cannotSave} onClick={save} variant="primary">
+              {ticket || gone ? t('member.save') : t('ticket.create')}
+            </ActionButton>
+          </>
+        )
       }
     >
       <div className="ui-form">
@@ -196,6 +200,21 @@ export function TicketDialog({
           label={t('ticket.title')}
           maxLength={200}
           value={d.title}
+          onKeyDown={(event) => {
+            if (
+              !creating ||
+              event.key !== 'Enter' ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229 ||
+              event.altKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              event.defaultPrevented
+            )
+              return
+            event.preventDefault()
+            if (!event.repeat) save()
+          }}
           onChange={(title) => update({ title })}
         />
         <TextArea

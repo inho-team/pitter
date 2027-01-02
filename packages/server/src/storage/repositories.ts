@@ -1,3 +1,4 @@
+import { identifier } from './identifier.js'
 import { tables as replicatedTables } from './replica-state.js'
 import type { Replica } from './replica.js'
 import { ticketEvents } from './ticket-events.js'
@@ -13,6 +14,7 @@ import type {
   AssistantBinding,
   Scene,
   VideoJob,
+  PaperTrade,
 } from '@pitter/protocol'
 import type {
   SavedAnswer,
@@ -57,15 +59,14 @@ const localTables = [
   'transfer_plans',
   'mail_accounts',
   'mail_secrets',
+  'paper_trades',
 ] as const
 
 type RecordStore = [table: (typeof localTables)[number]] | [table: (typeof replicatedTables)[number], sync: Replica]
 
 // Items created in the same millisecond are returned in insertion order. ids are random, so they cannot be used for ordering.
 function records<T>(db: DatabaseSync, ...store: RecordStore) {
-  const [table] = store
-  const allowed = store.length === 2 ? replicatedTables : localTables
-  if (!allowed.some((name) => name === table)) throw new Error('Unsupported record table')
+  const table = identifier(store[0], store.length === 2 ? replicatedTables : localTables, 'record table')
   const sync = store.length === 2 ? store[1].local.bind(store[1], store[0]) : undefined
   const list = db.prepare(`SELECT value FROM ${table} ORDER BY created_at, rowid`)
   const save = db.prepare(`INSERT INTO ${table}(id,value,created_at) VALUES (?,?,?)
@@ -127,6 +128,7 @@ export function repositories(db: DatabaseSync, sync: Replica) {
     transferPlans: records<SavedTransferPlan>(db, 'transfer_plans'),
     mailAccounts: records<SavedMailAccount>(db, 'mail_accounts'),
     mailSecrets: records<SavedMailSecret>(db, 'mail_secrets'),
+    paperTrades: records<PaperTrade>(db, 'paper_trades'),
     knowledgeAnswers: records<SavedAnswer>(db, 'knowledge_answers', sync),
   }
 }

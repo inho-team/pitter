@@ -10,6 +10,13 @@ import { lazyPanel } from '../../lazy-panel.js'
 
 const SettingsDialog = lazyPanel(() => import('../../settings/SettingsDialog.js').then((m) => m.SettingsDialog))
 
+/** Closes everything this group can open, so a render failure here does not block the next dialog. */
+export function closeSettingsDialogs(model: AppModel) {
+  model.changeSection()
+  model.setAdding(false)
+  model.setNewIn(undefined)
+}
+
 export function SettingsDialogs({ model }: { model: AppModel }) {
   const {
     store,

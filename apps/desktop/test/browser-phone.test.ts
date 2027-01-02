@@ -38,6 +38,15 @@ const phone = (method: string, path: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
 
+async function allowControl(name: string) {
+  const devices = await local<{ id: string; name: string; restricted: boolean }[]>('GET', '/api/v1/devices')
+  const device = devices.find((d) => d.name === name)!
+  expect(device.restricted).toBe(true)
+  expect(await local('PUT', `/api/v1/admin-lock/devices/${device.id}/restriction`, { restricted: false })).toEqual({
+    ok: true,
+  })
+}
+
 beforeAll(async () => {
   site = await startSite()
   userData = mkdtempSync(join(tmpdir(), 'krill-phone-test-'))
@@ -54,6 +63,8 @@ beforeAll(async () => {
   const { code } = await local<{ code: string }>('POST', '/api/v1/remote/code')
   const paired = await phone('POST', '/api/v1/pair', { code, name: 'Test phone' })
   cookie = paired.headers.get('set-cookie')!.split(';')[0]!
+  expect((await phone('POST', '/api/v1/browser/spaces/example/take')).status).toBe(403)
+  await allowControl('Test phone')
 })
 afterAll(async () => {
   await app?.close()
@@ -287,6 +298,7 @@ test('finishes a requested sign-in on the phone alone and returns it, and unpair
     await p.getByLabel('이 폰 이름').fill(deviceName)
     await p.getByRole('button', { name: '이 폰 등록' }).tap()
     await p.getByRole('button', { name: '스페이스' }).waitFor()
+    await allowControl(deviceName)
     const { id } = await handoff('/signin')
     const waiting = app.evaluate(
       (_e, i) => globalThis.pitterAgents.wait(i, 50_000, new AbortController().signal).then((r) => r.answer?.kind),

@@ -1,4 +1,4 @@
-import { usePitterUsage } from './settings/SettingsProvider.js'
+import { usePitterSettings, usePitterUsage } from './settings/SettingsProvider.js'
 import type { ReactNode } from 'react'
 import { WorkspaceMode } from './settings/WorkspaceMode.js'
 import { isDaemonTerminal } from './api/terminal-id.js'
@@ -9,6 +9,7 @@ import { MachineTools } from './chrome/MachineTools.js'
 import { TidyTool } from './worktree/TidyTool.js'
 import { UpdateBanner } from './chrome/UpdateBanner.js'
 import { StatusBar } from './chrome/StatusBar.js'
+import { LiveActivity } from './chrome/LiveActivity.js'
 import { primaryUsage } from './settings/appearance.js'
 import { UI_FONT } from './theme/fonts.js'
 import { type AppProps } from './chrome/app/shared.js'
@@ -17,10 +18,11 @@ import { type AppModel, useAppModel } from './chrome/app/model.js'
 import { LeftStage } from './chrome/app/LeftStage.js'
 import { CenterStage } from './chrome/app/CenterStage.js'
 import { RightStage } from './chrome/app/RightStage.js'
-import { AppDialogs } from './chrome/app/AppDialogs.js'
-import { SettingsDialogs } from './chrome/app/SettingsDialogs.js'
+import { AppDialogs, closeAppDialogs } from './chrome/app/AppDialogs.js'
+import { SettingsDialogs, closeSettingsDialogs } from './chrome/app/SettingsDialogs.js'
 import { MoveDialog } from './chrome/app/MoveDialog.js'
-import { FileDialogs } from './chrome/app/FileDialogs.js'
+import { FileDialogs, closeFileDialogs } from './chrome/app/FileDialogs.js'
+import { Recovery } from './errors/recovery.js'
 
 import './chrome/panels.css'
 export { worktreeTitle, type AppProps } from './chrome/app/shared.js'
@@ -49,7 +51,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     hosts,
     trees,
     leftTab,
-    setLeftTab,
     usage,
     setRemoteOpen,
     openSettings,
@@ -57,9 +58,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     inset,
     docked,
     drawer,
-    showPanel,
     openTerminals,
-    needsYou,
     floating,
     remoteConnected,
   } = model
@@ -84,72 +83,123 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
         fontSize: 'var(--app-size, 13px)',
       }}
     >
-      <ChannelTop model={model} />
+      <Recovery area="chrome">
+        <ChannelTop model={model} />
+      </Recovery>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        <AppRail
-          tools={model.enabledRailTools}
-          autoHide={usage.settings.appRailAutoHide}
-          panel={docked('left') || drawer === 'left' ? leftTab : undefined}
-          needsYou={needsYou}
-          onPanel={(panel) => {
-            setLeftTab(panel)
-            showPanel('left')
-          }}
-          onSettings={() => openSettings()}
-          onWork={() => model.openView('work')}
-          onMove={() => setMoving(true)}
-        />
+        <Recovery area="chrome">
+          <AppRail
+            tools={model.enabledRailTools}
+            autoHide={usage.settings.appRailAutoHide}
+            panel={docked('left') || drawer === 'left' ? leftTab : undefined}
+            onPanel={model.openLeft}
+            onSettings={() => openSettings()}
+            onView={model.openView}
+            onTool={model.toggleRailTool}
+            onMove={() => setMoving(true)}
+          />
+        </Recovery>
         {/* 서랍은 레일을 덮지 않는다. */}
         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
-          <LeftStage model={model} />
-          <CenterStage model={model} />
-          <RightStage model={model} />
+          <Recovery area="chrome">
+            <LeftStage model={model} />
+          </Recovery>
+          <Recovery area="chrome">
+            <CenterStage model={model} />
+          </Recovery>
+          <Recovery area="chrome">
+            <RightStage model={model} />
+          </Recovery>
         </div>
       </div>
       {who?.kind !== 'device' && floating.corner}
-      <UpdateBanner
-        terminals={openTerminals}
-        daemonOnly={
-          openTerminals > 0 &&
-          model.tabs.every(
-            (tab) => tab.kind !== 'terminal' || tab.panes.every((pane) => isDaemonTerminal(pane.terminalId)),
-          )
-        }
-        sessions={model.allSessions}
-        unsaved={model.unsavedTabs.length}
-        notify={store.notify}
-      />
-      {notice}
-      <AppStatusBar
-        hosts={hosts}
-        floating={who?.kind !== 'device' && floating.status}
-        tools={
-          <>
-            <MachineTools
-              client={store.client}
-              hosts={hosts}
-              checkUpdates={usage.loaded && usage.settings.checkAgentCliUpdates}
-              openTerminals={openTerminals}
-              notify={store.notify}
-              onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
-              nameOf={(hostId, worktreeId) => {
-                const owner = trees[hostId]?.find((r) => r.worktrees.some((w) => w.id === worktreeId))
-                const at = owner?.worktrees.find((w) => w.id === worktreeId)
-                return owner && at && `${owner.name} / ${at.displayName}`
-              }}
-            />
-            {tool}
-          </>
-        }
-        remoteConnected={remoteConnected}
-        onUsage={() => openSettings('ai')}
-        onDaemons={() => openSettings('daemons')}
-        onPhone={() => setRemoteOpen(true)}
-      />
-      <AppDialogs model={model} />
-      <SettingsDialogs model={model} />
-      <MoveDialog model={model} />
-      <FileDialogs model={model} />
+      <LiveActivity store={store} channels={model.rooms.data} />
+      <Recovery area="chrome">
+        <UpdateBanner
+          terminals={openTerminals}
+          daemonOnly={
+            openTerminals > 0 &&
+            model.tabs.every(
+              (tab) => tab.kind !== 'terminal' || tab.panes.every((pane) => isDaemonTerminal(pane.terminalId)),
+            )
+          }
+          sessions={model.allSessions}
+          unsaved={model.unsavedTabs.length}
+          notify={store.notify}
+        />
+      </Recovery>
+      <Recovery area="chrome">{notice}</Recovery>
+      <Recovery area="chrome">
+        <AppStatusBar
+          hosts={hosts}
+          floating={who?.kind !== 'device' && floating.status}
+          tools={
+            <>
+              <Recovery area="chrome">
+                <MachineTools
+                  client={store.client}
+                  hosts={hosts}
+                  checkUpdates={usage.loaded && usage.settings.checkAgentCliUpdates}
+                  notify={store.notify}
+                  onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
+                  tasks={(hostId, worktreeId) => {
+                    const at = { hostId, worktreeId }
+                    const sessions = (model.workAgents[hostId] ?? []).filter(
+                      (s) => s.hostId === hostId && s.worktreeId === worktreeId,
+                    )
+                    const terminals =
+                      trees[hostId]?.flatMap((r) => r.worktrees).find((w) => w.id === worktreeId)?.terminals ?? []
+                    return [
+                      ...sessions
+                        .filter((s) => !s.hidden && !s.done)
+                        .map((s) => ({
+                          kind: 'chat' as const,
+                          id: s.sessionId,
+                          title: s.title,
+                          open: () => model.roomProps.openSession({ ...at, sessionId: s.sessionId }),
+                        })),
+                      ...terminals
+                        .filter((t) => !t.ended && !sessions.some((s) => s.terminalId === t.id))
+                        .map((t) => ({
+                          kind: 'terminal' as const,
+                          id: t.id,
+                          title: t.paneTitle || t.title,
+                          open: model.opening(() => {
+                            model.setOverview(false)
+                            model.selectTarget(at)
+                            store.attachTerminal(hostId, t.id, t.title, worktreeId)
+                          }),
+                        })),
+                    ]
+                  }}
+                  nameOf={(hostId, worktreeId) => {
+                    const owner = trees[hostId]?.find((r) => r.worktrees.some((w) => w.id === worktreeId))
+                    const at = owner?.worktrees.find((w) => w.id === worktreeId)
+                    return owner && at && `${owner.name} / ${at.displayName}`
+                  }}
+                />
+              </Recovery>
+              <Recovery area="chrome">{tool}</Recovery>
+            </>
+          }
+          remoteConnected={remoteConnected}
+          onUsage={() => openSettings('ai')}
+          onDaemons={() => openSettings('daemons')}
+          onPhone={() => setRemoteOpen(true)}
+        />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={() => closeAppDialogs(model)}>
+        <AppDialogs model={model} />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={() => closeSettingsDialogs(model)}>
+        <SettingsDialogs model={model} />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={model.closeMove}>
+        <MoveDialog model={model} />
+      </Recovery>
+      <Recovery area="dialog" onDismiss={() => closeFileDialogs(model)}>
+        <FileDialogs model={model} />
+      </Recovery>
     </div>
   )
 }
@@ -159,13 +209,15 @@ function AppStatusBar({
   ...props
 }: { hosts: AppModel['hosts'] } & Omit<
   React.ComponentProps<typeof StatusBar>,
-  'usage' | 'updatedAt' | 'refreshing' | 'onRefresh'
+  'usage' | 'showUsage' | 'updatedAt' | 'refreshing' | 'onRefresh'
 >) {
   const { usage, usageUpdatedAt, refreshing, refreshUsage } = usePitterUsage()
+  const { settings } = usePitterSettings()
   return (
     <StatusBar
       {...props}
       usage={primaryUsage(hosts, usage)}
+      showUsage={settings.showUsageInStatusBar}
       updatedAt={usageUpdatedAt}
       refreshing={refreshing}
       onRefresh={refreshUsage}

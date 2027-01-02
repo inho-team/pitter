@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { win32 } from 'node:path'
 
 // Only use fully qualified paths. Never search the current working directory.

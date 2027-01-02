@@ -63,9 +63,8 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
   const periods = ['today', 'week', 'month'] as const
   const all = hosts.flatMap((h) => (rows[h.id]?.length ? rows[h.id] : [undefined]))
   return (
-    <div className="usage-card">
-      <strong>{t('usage.dashboard')}</strong>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+    <div className={all.some(Boolean) ? 'usage-card' : 'usage-summary'}>
+      <div className="usage-badges">
         {(['ready', 'near', 'spent', 'unknown'] as const).map(
           (k, i) =>
             groups.includes(k) && (
@@ -144,7 +143,7 @@ export function UsagePolicy() {
   const model = draft.model
   return (
     <form
-      className="usage-card"
+      className="usage-card usage-policy"
       onSubmit={(e) => {
         e.preventDefault()
         void patch({ usage: { routing: draft } })
@@ -153,8 +152,9 @@ export function UsagePolicy() {
       <b>{t('usage.policy')}</b>
       {(['session', 'weekly'] as const).map((k) => (
         <label key={k}>
-          {t(`usage.window.${k}`)}{' '}
+          <span>{t(`usage.window.${k}`)}</span>
           <input
+            className="ui-input small"
             type="number"
             min={1}
             max={100}
@@ -219,8 +219,9 @@ export function UsagePolicy() {
           </select>
           {(['from', 'to'] as const).map((k) => (
             <label key={k}>
-              {t(`usage.${k}`)}{' '}
+              <span>{t(`usage.${k}`)}</span>
               <input
+                className="ui-input small"
                 required
                 maxLength={120}
                 pattern={'[a-zA-Z0-9][a-zA-Z0-9._:\\/\\-]*'}

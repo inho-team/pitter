@@ -34,6 +34,12 @@
 .quick-editor .cleanup-actions {
   margin: 0 0 14px;
 }
+.quick-editor > .ui-hint + * {
+  margin-top: 10px;
+}
+.quick-editor > .ui-more {
+  margin-bottom: 14px;
+}
 .quick-editor small {
   font-size: 12px;
   color: var(--muted);
@@ -132,7 +138,7 @@
 .tool-row {
   flex-wrap: wrap;
 }
-.tool-row > .tool-agents,
+.tool-row > :is(.tool-agents, .mcp-agents),
 .tool-row > .cleanup-actions {
   flex: 1 1 100%;
   margin: 0;
@@ -146,6 +152,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+/* A check box with its name beside it, not a settings row with the two at opposite ends. */
+.prefs-list .tool-agents > label {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
 }
 .font-panel {
   display: grid;

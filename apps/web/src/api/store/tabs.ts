@@ -66,7 +66,10 @@ export function tabsActions(ctx: StoreContext) {
         })
       }
       const tabs = ctx.state.tabs.filter((t) => t.id !== tabId)
-      const activeTabId = ctx.state.activeTabId === tabId ? tabs.at(-1)?.id : ctx.state.activeTabId
+      const { of } = ctx.state.groups
+      const beside = tabs.filter((t) => of[t.id] === of[tabId]).map((t) => t.id)
+      const activeTabId =
+        ctx.state.activeTabId === tabId ? (ctx.tabTools.lastViewed(beside) ?? tabs.at(-1)?.id) : ctx.state.activeTabId
       const { [tabId]: _, ...drafts } = ctx.state.drafts
       ctx.set({ tabs, drafts, ...ctx.moved(activeTabId) })
     },

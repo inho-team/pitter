@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync, renameSync, rmSync, lstatSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, rmSync, lstatSync } from '../diagnostics/sync-fs.js'
 import { basename, dirname, join } from 'node:path'
 import { VideoProduction } from '@pitter/protocol'
 import * as z from 'zod'

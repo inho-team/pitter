@@ -33,6 +33,9 @@
   margin: 8px 0 0;
   color: var(--muted);
 }
+.fork-dialog > details {
+  margin-top: 14px;
+}
 .fork-dialog section {
   align-items: flex-start;
   gap: 12px;
@@ -209,4 +212,12 @@
 }
 .kr .handoff-search input {
   width: 0;
+}
+
+.kr .handoff-dialog .ui-more {
+  margin-top: 16px;
+}
+.handoff-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
 }

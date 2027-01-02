@@ -4,35 +4,23 @@ import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useConnection } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
+import { TABS } from '../../src/state/menu'
 import { needsOf } from '../../src/state/spaces'
+import { Blank } from '../../src/ui/blank'
 import { useColumns } from '../../src/ui/columns'
 import { Icon } from '../../src/ui/icons'
-import { TAB_ITEMS } from '../../src/ui/rail'
 import { Text, useColors } from '../../src/ui/theme'
-import { SIZES } from '../../src/ui/tokens'
-
-/** 세 칸 배치에서 아직 아무것도 고르지 않은 작업 화면. */
-function Blank() {
-  const colors = useColors()
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: SIZES['space.6'] }}>
-      <View style={{ alignItems: 'center', gap: SIZES['space.3'] }}>
-        <Icon name="dm" size={32} color={colors.muted} />
-        <Text color="muted" center>
-          {t('split.empty')}
-        </Text>
-      </View>
-    </View>
-  )
-}
+import { useAccessibility } from '../../src/ui/accessibility'
+import { MOTION, SIZES } from '../../src/ui/tokens'
 
 export default function TabsLayout() {
   const colors = useColors()
   const insets = useSafeAreaInsets()
   const { lists } = useConnection()
   const needs = needsOf(lists)
-  // 폭 640까지는 하단 탭이다. 그보다 넓으면 바깥의 레일이 탭을 바꾼다(설계 4.2절).
+  // On a wide screen the rail outside switches tabs.
   const columns = useColumns()
+  const { reduced } = useAccessibility()
   return (
     <Tabs
       {...(columns === 'one' ? {} : { tabBar: () => null })}
@@ -40,6 +28,11 @@ export default function TabsLayout() {
       screenLayout={({ children }) => (columns === 'split' ? <Blank /> : children)}
       screenOptions={{
         headerShown: false,
+        animation: columns === 'split' ? 'none' : 'fade',
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: reduced ? MOTION.reduced : MOTION.change },
+        },
         tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: colors.strong,
         tabBarInactiveTintColor: colors.muted,
@@ -50,7 +43,7 @@ export default function TabsLayout() {
         },
       }}
     >
-      {TAB_ITEMS.map(({ name, key, icon }) => (
+      {TABS.map(({ name, title, icon }) => (
         <Tabs.Screen
           key={name}
           name={name}
@@ -60,12 +53,12 @@ export default function TabsLayout() {
             },
           })}
           options={{
-            title: t(`tab.${key}`),
+            title: t(title),
             tabBarIcon: ({ focused, color }) => (
               <View>
                 <Icon name={icon} size={25} color={String(color)} solid={focused ? colors.canvas : undefined} />
                 {/* The tab label reads out the count. Details are on the Activity screen. */}
-                {key === 'activity' && needs > 0 && (
+                {name === 'activity' && needs > 0 && (
                   <View
                     style={{
                       position: 'absolute',
@@ -91,10 +84,10 @@ export default function TabsLayout() {
                 maxFontSizeMultiplier={1.3}
                 {...(focused ? { style: { fontWeight: '700' } } : {})}
               >
-                {t(`tab.${key}`)}
+                {t(title)}
               </Text>
             ),
-            ...(key === 'activity' && needs > 0
+            ...(name === 'activity' && needs > 0
               ? { tabBarAccessibilityLabel: `${t('tab.activity')}, ${t('host.need', { n: needs })}` }
               : {}),
           }}

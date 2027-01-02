@@ -1,13 +1,17 @@
 import type {
   AgentSummary,
   BrowserSpaceView,
+  ComputerAsk,
+  ComputerUse,
   HostSummary,
   ServerMessage,
+  TerminalForegroundEvent,
   TeamsSnapshot,
   Ticket,
   TreeRepo,
   WorkflowsSnapshot,
 } from '@pitter/protocol'
+import { applyTerminalForeground } from '@pitter/app-core/terminal-foreground'
 
 /** One computer's repositories and worktrees. With error, they could not be read. */
 export type HostTree = { repos: TreeRepo[]; error?: true }
@@ -29,6 +33,8 @@ export type Lists = {
   /** Browser spaces made by agents. If available is false, Pitter on this computer cannot run a browser. */
   videos?: import('@pitter/protocol').VideoJob[]
   browser?: { available: boolean; spaces: BrowserSpaceView[] }
+  /** App control requests to answer, and the apps each chat may or may not use. */
+  computer?: { asks: ComputerAsk[]; uses: ComputerUse[] }
 }
 
 export const EMPTY: Lists = { sessions: {}, available: {}, trees: {} }
@@ -104,6 +110,9 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     case 'browser.changed':
       need(Array.isArray(m.spaces))
       return { ...l, browser: { available: m.available, spaces: m.spaces } }
+    case 'computer.changed':
+      need(Array.isArray(m.asks) && Array.isArray(m.uses))
+      return { ...l, computer: { asks: m.asks, uses: m.uses } }
     default:
       return l
   }
@@ -113,4 +122,12 @@ export function applyTree(l: Lists, hostId: string, repos: TreeRepo[] | undefine
   // If it cannot be read, keep the last list and only mark the error.
   const tree: HostTree = repos ? { repos } : { repos: l.trees[hostId]?.repos ?? [], error: true }
   return { ...l, trees: { ...l.trees, [hostId]: tree } }
+}
+
+export function applyForeground(l: Lists, event: TerminalForegroundEvent): Lists {
+  const tree = l.trees[event.hostId]
+  if (!tree) return l
+  const repos = applyTerminalForeground(tree.repos, event)
+  if (repos === tree.repos) return l
+  return { ...l, trees: { ...l.trees, [event.hostId]: { ...tree, repos } } }
 }

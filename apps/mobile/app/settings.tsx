@@ -1,22 +1,21 @@
+import { Icon, type IconName } from '../src/ui/icons'
 import { Input } from '../src/ui/controls'
-import { useColors } from '../src/ui/theme'
+import { Text, useColors } from '../src/ui/theme'
 import { GitHubControls } from '../src/ui/github-context'
 import { HomeWorktreesCard } from '../src/ui/home-worktrees-card'
 import { haptics } from '../src/ui/haptics'
 import { HapticsCard } from '../src/ui/haptics-card'
-import { MaintenanceCards } from '../src/ui/maintenance'
 import { BugReport } from '../src/ui/bug-report'
 import { log } from '../src/ui/error-boundary'
-import { TemplateCard } from '../src/ui/templates'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useContext, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { appVersion, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
+import { SlotCard } from '../src/ui/slot-card'
 import { AppLockCard } from '../src/ui/app-lock'
-import { UsageCards } from '../src/ui/usage'
-import { AwakeCard } from '../src/ui/awake'
-import { Button, Card, Fact, Screen, Note } from '../src/ui/parts'
+import { useAskDanger } from '../src/ui/ask-danger'
+import { Button, Card, Fact, Screen, Row } from '../src/ui/parts'
 import { PushCard } from '../src/ui/push'
 import { SkinCard } from '../src/ui/skin'
 import { SIZES } from '../src/ui/tokens'
@@ -26,11 +25,91 @@ const ReportButton = ({ title, ...rest }: { title: string; disabled?: boolean; o
   <Button label={title} {...rest} />
 )
 
+const pages = {
+  notifications: 'settings.notifications',
+  display: 'settings.display',
+  connection: 'settings.connection',
+  about: 'settings.about',
+} as const
+
+function Link({ page, icon, first }: { page: keyof typeof pages; icon: IconName; first?: boolean }) {
+  const colors = useColors()
+  const label = t(pages[page])
+  return (
+    <Row first={!!first} label={label} onPress={() => router.push({ pathname: '/settings', params: { page } })}>
+      <Icon name={icon} color={colors.muted} />
+      <Text kind="row-title" color="strong" style={{ flex: 1 }}>
+        {label}
+      </Text>
+    </Row>
+  )
+}
+
 export default function Settings() {
+  const { page } = useLocalSearchParams<{ page?: string }>()
+  const { session } = useConnection()
+  if (session.kind !== 'paired') return null
+  const style = { gap: SIZES['space.4'], paddingVertical: SIZES['space.4'] }
+  if (page === 'connection') return <ConnectionSettings />
+  if (page === 'notifications')
+    return (
+      <Screen back linked title={t(pages.notifications)}>
+        <View style={style}>
+          <PushCard />
+        </View>
+      </Screen>
+    )
+  if (page === 'display')
+    return (
+      <Screen back title={t(pages.display)}>
+        <View style={style}>
+          <SkinCard />
+          <HomeWorktreesCard />
+        </View>
+      </Screen>
+    )
+  if (page === 'about') return <About />
+  return (
+    <Screen back title={t('common.settings')}>
+      <View style={style}>
+        <Card>
+          <Link first page="notifications" icon="bell" />
+          <Link page="display" icon="settings" />
+        </Card>
+        <HapticsCard />
+        <AppLockCard />
+        <Card>
+          <Link first page="connection" icon="computer" />
+          <Link page="about" icon="info" />
+        </Card>
+      </View>
+    </Screen>
+  )
+}
+
+function About() {
   const colors = useColors()
   const renderAccount = useContext(GitHubControls)
+  return (
+    <Screen back title={t(pages.about)}>
+      <View style={{ gap: SIZES['space.4'], paddingTop: SIZES['space.4'] }}>
+        <Card>
+          <Fact first name={t('settings.version')} value={appVersion} />
+          <UpdateFact />
+        </Card>
+        <UpdateCheck />
+        <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
+        {renderAccount?.()}
+        <BugReport area="settings" log={log} button={ReportButton} appearance={{ input: Input, colors }} />
+      </View>
+    </Screen>
+  )
+}
+
+function ConnectionSettings() {
   const { session, leave, alternates = [], removeComputer } = useConnection()
   const [busy, setBusy] = useState(false)
+  const danger = useAskDanger()
   if (session.kind !== 'paired') return null
   const { origin, deviceName } = session.credentials
   const disconnect = async () => {
@@ -50,21 +129,25 @@ export default function Settings() {
       .finally(() => setBusy(false))
   }
   const ask = () =>
-    Alert.alert(t('settings.unpairTitle'), t('settings.unpairHelp'), [
-      { text: t('settings.cancel'), style: 'cancel' },
-      { text: t('settings.unpair'), style: 'destructive', onPress: () => void disconnect() },
-    ])
+    danger.ask({
+      title: t('settings.unpairTitle'),
+      body: t('settings.unpairHelp'),
+      cancel: t('settings.cancel'),
+      confirm: t('settings.unpair'),
+      run: () => void disconnect(),
+    })
   return (
-    <Screen back title={t('common.settings')}>
+    <Screen back linked title={t(pages.connection)}>
       <View style={{ gap: SIZES['space.6'], paddingTop: SIZES['space.4'] }}>
         <Card>
           <Fact first name={t('settings.server')} value={origin.replace(/^https:\/\//, '')} />
           <Fact name={t('settings.device')} value={deviceName} />
-          <Fact name={t('settings.version')} value={appVersion} />
-          <UpdateFact />
         </Card>
-        <Card>
-          <Note>{t('settings.failover')}</Note>
+        <SlotCard />
+        <View style={{ gap: SIZES['space.3'] }}>
+          <Text kind="support" color="muted">
+            {t('settings.failover')}
+          </Text>
           {alternates.map((address) => (
             <View key={address}>
               <Fact name={t('settings.server')} value={address.replace(/^https:\/\//, '')} />
@@ -72,35 +155,22 @@ export default function Settings() {
                 label={t('settings.removeServer')}
                 disabled={busy}
                 onPress={() =>
-                  Alert.alert(t('settings.removeServer'), t('settings.confirmRemoveServer', { address }), [
-                    { text: t('settings.cancel'), style: 'cancel' },
-                    { text: t('settings.removeServer'), style: 'destructive', onPress: () => remove(address) },
-                  ])
+                  danger.ask({
+                    title: t('settings.removeServer'),
+                    body: t('settings.confirmRemoveServer', { address }),
+                    cancel: t('settings.cancel'),
+                    confirm: t('settings.removeServer'),
+                    run: () => remove(address),
+                  })
                 }
               />
             </View>
           ))}
           <Button label={t('settings.addServer')} onPress={() => router.push('/add-computer')} />
-        </Card>
-        <UsageCards />
-        <UpdateCheck />
-        <View style={{ gap: SIZES['space.2'] }}>
-          <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />
-          {renderAccount?.()}
-          <BugReport area="settings" log={log} button={ReportButton} appearance={{ input: Input, colors }} />
         </View>
-        <HomeWorktreesCard />
-        <SkinCard />
-        <HapticsCard />
-        <AwakeCard />
-        <MaintenanceCards settings />
-        <TemplateCard />
-        <PushCard />
-        <AppLockCard />
-        <Button label={t('bot.manage')} onPress={() => router.push('/bots')} />
         <Button label={t('admin.open')} onPress={() => router.push('/admin')} />
-        <Button label={t('logs.open')} onPress={() => router.push('/logs')} />
-        <Button label={t('settings.unpair')} busy={busy} onPress={ask} />
+        <Button kind="danger" label={t('settings.unpair')} busy={busy} onPress={ask} />
+        {danger.sheet}
       </View>
     </Screen>
   )
