@@ -50,7 +50,7 @@ export function TurnActivity({ summary, pr }: { summary: TurnSummary; pr: PullRe
   const opened = summary.opened.size > 0 && settings.nativeChatOpenedPullRequests
   if (!changes && !opened) return null
   return (
-    <div className="turn-activity">
+    <div className="turn-summary">
       {changes && (
         <section>
           <header>

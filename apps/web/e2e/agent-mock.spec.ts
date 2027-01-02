@@ -16,7 +16,7 @@ test('답변별 활동을 펼치고 변경 파일과 PR을 독립적으로 숨�
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?mock=1&lang=ko&chat=activity')
   await openMember(page, 1440)
-  const card = page.locator('.turn-activity')
+  const card = page.locator('.turn-summary')
   await card.getByRole('button', { name: /^1개 파일/ }).click()
   await expect(card.locator('summary')).toContainText('+1 −1')
   await card.locator('summary').click()
