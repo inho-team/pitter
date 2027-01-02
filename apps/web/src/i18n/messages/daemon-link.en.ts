@@ -19,6 +19,7 @@ export const daemonLink = {
   'daemonLink.confirmScreen': "Disconnect the Pitter background app? You won't be able to view this computer's screen.",
   'daemonLink.confirmYes': 'Yes, disconnect',
   'daemonLink.update': 'Update background app',
+  'daemonLink.updateReady': 'Update available',
   'daemonLink.updateHelp':
     'This switches the background app to the version included in this app. Open terminals keep running.',
   'daemonLink.updateHelpScreen':

@@ -72,6 +72,7 @@ export function HostComputer({
         />
         <span>{t('hostComputer.allow')}</span>
       </label>
+      {!compact && (canEnable || status?.on) && <span style={note}>{t('hostComputer.meaning')}</span>}
       {!canEnable && !status?.on && <span style={note}>{t('hostComputer.localOnly')}</span>}
       {supportsPolicies(host, api) && <AppPolicies key={host.id} host={host.id} api={api} />}
       {status?.on && <ControlWarnings status={status} />}

@@ -1,10 +1,11 @@
 import { ActionButton } from '../theme/ActionButton.js'
 import { errorMessage } from '../api/api-failure.js'
 import type { HostSummary } from '@pitter/protocol'
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { ApiFailure, type PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { DotsIcon } from '../theme/icons.js'
 import { DaemonInstall } from './DaemonInstall.js'
 
 const REASONS = {
@@ -32,13 +33,41 @@ function daemonStatus(daemon: HostSummary['daemon'], updating: boolean, t: Retur
           : t(daemon.reason === 'unauthorized' ? 'daemonLink.revoked' : 'daemonLink.offline')
 }
 
+function ConnectionButtons({
+  daemon,
+  updating,
+  go,
+}: {
+  daemon: HostSummary['daemon']
+  updating: boolean
+  go: (next: 'code' | 'confirm') => void
+}) {
+  const { t } = useI18n()
+  return (
+    <>
+      {(!daemon || daemon.reason === 'unauthorized') && (
+        <ActionButton size="small" onClick={() => go('code')}>
+          {t('daemonLink.start')}
+        </ActionButton>
+      )}
+      {daemon && !updating && (
+        <ActionButton size="small" onClick={() => go('confirm')}>
+          {t('daemonLink.unlink')}
+        </ActionButton>
+      )}
+    </>
+  )
+}
+
 function DaemonActions({
   daemon,
   step,
   busy,
   go,
   update,
+  row,
 }: {
+  row?: DeviceRow | undefined
   daemon: HostSummary['daemon']
   step: 'idle' | 'code' | 'confirm'
   busy: boolean
@@ -48,35 +77,83 @@ function DaemonActions({
   const { t } = useI18n()
   // Shown as in progress right after the press, even before the server sends the state.
   const updating = daemon?.update === 'updating' || (busy && step === 'idle')
-  const canLink = !daemon || daemon.reason === 'unauthorized'
   const state = daemonStatus(daemon, updating, t)
   const available = !updating && daemon?.update === 'available'
   const idle = step === 'idle'
+  const connected = daemon?.state === 'connected'
+  const status = state && <span style={{ ...note, color: connected ? 'var(--green)' : 'var(--muted)' }}>{state}</span>
+  const updateButton = idle && available && (
+    <ActionButton size="small" onClick={update}>
+      {t('daemonLink.update')}
+    </ActionButton>
+  )
+  const connection = idle && <ConnectionButtons {...{ daemon, updating, go }} />
+  const hint = idle && updateHint(daemon, available, t)
+  if (!row)
+    return (
+      <>
+        <div className="device-line">
+          {status}
+          {updateButton}
+          {connection}
+        </div>
+        {hint}
+      </>
+    )
+  return (
+    <DeviceLine
+      row={row}
+      plain={connected && !updating}
+      updateReady={!updating && ['available', 'manual', 'app_older'].includes(daemon?.update ?? '')}
+      {...{ status, connection, updateButton, hint }}
+    />
+  )
+}
+
+/** Puts the connection on the device's own heading row and folds everything else under its More button. */
+type DeviceRow = { name: string; heading: ReactNode; more: ReactNode }
+
+function DeviceLine(p: {
+  row: DeviceRow
+  /** The heading already says that the device is connected, so the line repeats only what needs attention. */
+  plain: boolean
+  updateReady: boolean
+  status: ReactNode
+  connection: ReactNode
+  updateButton: ReactNode
+  hint: ReactNode
+}) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const panel = useId()
+  const label = `${t('settings.deviceMore')} · ${p.row.name}`
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        {state && (
-          <span style={{ ...note, color: daemon?.state === 'connected' ? 'var(--green)' : 'var(--muted)' }}>
-            {state}
-          </span>
-        )}
-        {idle && canLink && (
-          <ActionButton size="small" onClick={() => go('code')}>
-            {t('daemonLink.start')}
-          </ActionButton>
-        )}
-        {idle && available && (
-          <ActionButton size="small" onClick={update}>
-            {t('daemonLink.update')}
-          </ActionButton>
-        )}
-        {idle && daemon && !updating && (
-          <ActionButton size="small" onClick={() => go('confirm')}>
-            {t('daemonLink.unlink')}
-          </ActionButton>
-        )}
+      <div className="device-line">
+        {p.row.heading}
+        {p.updateReady && <span style={{ ...note, color: 'var(--text)' }}>{t('daemonLink.updateReady')}</span>}
+        <span className="device-actions">
+          {p.connection}
+          <button
+            type="button"
+            className="ui-btn small device-more"
+            aria-expanded={open}
+            aria-controls={panel}
+            aria-label={label}
+            title={label}
+            onClick={() => setOpen(!open)}
+          >
+            <DotsIcon size={16} />
+          </button>
+        </span>
       </div>
-      {idle && updateHint(daemon, available, t)}
+      {!p.plain && p.status}
+      <div id={panel} hidden={!open} className="device-panel">
+        {p.plain && p.status}
+        {p.updateButton && <div className="device-line">{p.updateButton}</div>}
+        {p.hint}
+        {p.row.more}
+      </div>
     </>
   )
 }
@@ -85,7 +162,9 @@ function DaemonActions({
 export function DaemonLink({
   host,
   api,
+  row,
 }: {
+  row?: DeviceRow
   host: HostSummary
   api: Pick<PitterClient['daemon'], 'link' | 'unlink' | 'update'>
 }) {
@@ -119,7 +198,7 @@ export function DaemonLink({
   const { daemon } = host
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <DaemonActions {...{ daemon, step, busy, go }} update={() => void run(() => api.update(host.id))} />
+      <DaemonActions {...{ daemon, step, busy, go, row }} update={() => void run(() => api.update(host.id))} />
       {step === 'code' && (
         <form
           onSubmit={(e) => {

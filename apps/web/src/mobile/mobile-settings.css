@@ -179,7 +179,7 @@
 :is([data-admin] details, .mobile-prefs)[open] > summary::before {
   transform: rotate(45deg);
 }
-[data-admin] .phone-actions > div {
+[data-admin] .device-fold > div {
   margin-block: 12px;
 }
 /* Break Korean between words. Long codes and addresses still wrap anywhere. */

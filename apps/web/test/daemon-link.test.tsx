@@ -225,6 +225,38 @@ test('disconnecting a remote computer names it and requires confirmation', async
   expect(calls).toEqual(['unlink:studio'])
 })
 
+test('a device row keeps one button and folds the update and the other controls under More', async () => {
+  const update = vi.fn(async () => undefined)
+  const api = { link: vi.fn(), unlink: vi.fn(), update }
+  const show = (daemon: HostSummary['daemon']) => (
+    <I18nProvider lang="en">
+      <DaemonLink
+        host={connectedHost({ ...(daemon ? { daemon } : {}), name: 'Studio PC' })}
+        api={api}
+        row={{ name: 'Studio PC', heading: <b>Studio PC</b>, more: <p>Other controls</p> }}
+      />
+    </I18nProvider>
+  )
+  const ui = render(show({ state: 'connected', update: 'available' }))
+  const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+  const more = screen.getByRole('button', { name: /Studio PC$/ })
+  expect(names()).toEqual(['Disconnect', more.getAttribute('aria-label')])
+  // The update is folded, so the row says that there is one.
+  expect(screen.getByText('Update available')).toBeTruthy()
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(more)
+  expect(more.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByText('Other controls').closest('[hidden]')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Update background app' }))
+  await flush()
+  expect(update).toHaveBeenCalledOnce()
+  // A lost connection shows without opening More.
+  fireEvent.click(more)
+  ui.rerender(show({ state: 'disconnected', reason: 'unreachable' }))
+  expect(screen.getByText(/background app is not reachable/).closest('[hidden]')).toBeNull()
+  expect(screen.queryByText('Update available')).toBeNull()
+})
+
 test('a newly registered computer appears in the list until disconnected', async () => {
   const client = createMockClient()
   const before = await client.listHosts()

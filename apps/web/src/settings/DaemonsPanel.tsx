@@ -40,10 +40,9 @@ export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, 
           <ComputerPause store={store} />
         </div>
       )}
-      {open && <p className={compact ? 'mobile-shared-hint' : 'ui-hint'}>{t('hostComputer.meaning')}</p>}
+      {open && compact && <p className="mobile-shared-hint">{t('hostComputer.meaning')}</p>}
       {hosts.map((h) => {
         const heading = <HostHeading host={h} compact={!!compact} />
-        const link = open && <DaemonLink host={h} api={client.daemon} />
         const controls = (
           <>
             <ScreenSwitch host={h} {...(open ? { api: client.daemon } : {})} />
@@ -63,23 +62,17 @@ export function DaemonsPanel({ compact, store, hosts, local, client, onPairing, 
             }}
           >
             {open && compact ? (
-              <details className="phone-actions" name="device-actions">
+              <details className="device-fold" name="device-actions">
                 <summary>{heading}</summary>
-                {link}
+                <DaemonLink host={h} api={client.daemon} />
                 {controls}
               </details>
+            ) : open ? (
+              <DaemonLink host={h} api={client.daemon} row={{ name: h.name, heading, more: controls }} />
             ) : (
               <>
                 {heading}
-                {link}
-                {open ? (
-                  <details className="ui-more device-more">
-                    <summary>{t('settings.deviceMore')}</summary>
-                    {controls}
-                  </details>
-                ) : (
-                  controls
-                )}
+                {controls}
               </>
             )}
           </div>
@@ -121,13 +114,12 @@ function HostHeading({ host: h, compact }: { host: HostSummary; compact: boolean
       ? t('settings.hostConnecting')
       : t('settings.hostOffline')
   return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
-      <span style={{ fontSize: compact ? 15 : 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>
+    <span className={compact ? 'device-name compact' : 'device-name'}>
+      <span style={{ fontSize: 15, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>
         {h.isLocal && !compact ? `${t('settings.thisComputer')} · ${h.name}` : h.name}
       </span>
       <span
         style={{
-          marginLeft: 'auto',
           display: 'flex',
           alignItems: 'center',
           gap: 6,

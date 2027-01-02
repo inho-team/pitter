@@ -103,7 +103,7 @@ test('screen viewing: turn off at once, turn on after a warning, phone shows sta
   await page.goto('/?mock=1&lang=en')
   await page.getByLabel(/remote devices connected/).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
-  const more = dialog.locator('.device-more > summary')
+  const more = dialog.locator('.device-more')
   await more.first().waitFor()
   for (const each of await more.all()) await each.click()
   await expect(dialog.getByText('Screen viewing · on')).toBeVisible()

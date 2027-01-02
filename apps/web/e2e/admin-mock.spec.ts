@@ -24,7 +24,7 @@ const checkAppControl = async (page: Page) => {
   })
   await expect(controls).toHaveCount(0)
   await unlock(page)
-  const actions = page.locator('.phone-actions > summary')
+  const actions = page.locator('.device-fold > summary')
   if (page.viewportSize()?.width === 390) {
     await actions.nth(1).tap()
     await expect(controls.first()).not.toBeChecked()
@@ -33,7 +33,7 @@ const checkAppControl = async (page: Page) => {
     await expect(controls.first()).toBeChecked()
     return
   }
-  for (const more of await page.locator('.device-more > summary').all()) await more.tap()
+  for (const more of await page.locator('.device-more').all()) await more.tap()
   await expect(controls.first()).toBeChecked()
   await expect(controls.nth(1)).not.toBeChecked()
   await expect(controls.nth(1)).toBeDisabled()
@@ -57,7 +57,7 @@ test('390: unlock to update the background app without inviting a computer', asy
   await page.getByRole('button', { name: 'Manage devices' }).tap()
   await checkAppControl(page)
   await fits(page, '[data-admin]')
-  await page.locator('.phone-actions > summary').filter({ hasText: 'Windows PC' }).tap()
+  await page.locator('.device-fold > summary').filter({ hasText: 'Windows PC' }).tap()
   await fits(page, '[data-admin]')
   await page.getByRole('button', { name: 'Update background app' }).tap()
   await expect(page.getByRole('button', { name: '+ Connect remote computer' })).toHaveCount(0)
@@ -108,7 +108,7 @@ for (const [width, height] of [
     await expect(control).toHaveCount(0)
     await unlock(page)
     await page
-      .locator(width === 390 ? '.phone-actions > summary' : '.device-more > summary')
+      .locator(width === 390 ? '.device-fold > summary' : '.device-more')
       .first()
       .tap()
     await expect(control).toBeChecked()
@@ -146,7 +146,7 @@ for (const theme of ['다크', '라이트']) {
     await pin.fill('123456')
     await unlock.getByRole('button', { name: '잠금 풀기', exact: true }).tap()
     await expect(unlock).toBeHidden()
-    const devices = admin.locator('.phone-actions > summary')
+    const devices = admin.locator('.device-fold > summary')
     await expect(devices.first()).toBeVisible()
     // Notices line up with the device rows, and Korean wraps between words.
     const left = async (target: Locator) => Math.round((await target.boundingBox())!.x)
@@ -156,7 +156,7 @@ for (const theme of ['다크', '라이트']) {
     await expect(hint).toHaveCSS('word-break', 'keep-all')
     for (const device of await devices.all()) {
       await device.tap()
-      await expect(admin.locator('.phone-actions[open]')).toHaveCount(1)
+      await expect(admin.locator('.device-fold[open]')).toHaveCount(1)
       await fits(page, '[data-admin]')
     }
     await admin.getByRole('button', { name: '뒤로', exact: true }).tap()
