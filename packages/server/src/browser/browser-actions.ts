@@ -162,8 +162,7 @@ export class BrowserActions {
       this.record(s, action.do, pageId, r.point ? { point: r.point } : {})
       return r
     } catch (cause) {
-      const stuck =
-        cause instanceof ActionError && cause.code === 'timeout' ? await this.dialogElsewhere(s, pageId) : undefined
+      const stuck = cause instanceof ActionError && cause.timedOut ? await this.dialogElsewhere(s, pageId) : undefined
       const e = stuck ?? cause
       const error = e instanceof ActionError || e instanceof BrowserError ? e.code : 'internal'
       this.record(s, action.do, pageId, { error })
