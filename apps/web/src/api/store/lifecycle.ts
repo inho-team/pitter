@@ -1,5 +1,7 @@
 import type { WorktreeRef } from '../store-types.js'
 import { type ServerMessage } from '@pitter/protocol'
+import { uiText } from '../../i18n/server-text.js'
+import { withLists } from '../response.js'
 import type { StoreContext } from './context.js'
 
 export function lifecycleActions(ctx: StoreContext & { onMessage: (m: ServerMessage) => void }) {
@@ -27,6 +29,7 @@ export function lifecycleActions(ctx: StoreContext & { onMessage: (m: ServerMess
         .listHosts()
         .then((hosts) => {
           if (ctx.pushed.hosts) return
+          if (!Array.isArray(hosts)) throw new Error(uiText('errors.failed'))
           ctx.set({ hosts })
           for (const h of hosts)
             if (h.state === 'connected' || h.daemon?.state === 'connected') void ctx.refreshTree(h.id)
@@ -35,19 +38,21 @@ export function lifecycleActions(ctx: StoreContext & { onMessage: (m: ServerMess
       void ctx.client.teams
         .list()
         .then((snap) => {
-          if (!ctx.pushed.teams) ctx.setTeams(snap)
+          if (!ctx.pushed.teams) ctx.setTeams(withLists(snap, 'teams', 'members'))
         })
         .catch(ctx.notify)
       void ctx.client.tickets
         .list()
         .then((snap) => {
-          if (!ctx.pushed.tickets) ctx.set({ tickets: snap.tickets })
+          if (!ctx.pushed.tickets) ctx.set({ tickets: withLists(snap, 'tickets').tickets })
         })
         .catch(ctx.notify)
       void ctx.client.workflows
         .list()
         .then((snap) => {
-          if (!ctx.pushed.workflows) ctx.set({ workflows: snap.workflows, runs: snap.runs })
+          if (ctx.pushed.workflows) return
+          const { workflows, runs } = withLists(snap, 'workflows', 'runs')
+          ctx.set({ workflows, runs })
         })
         .catch(ctx.notify)
       void ctx.client.video

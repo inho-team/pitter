@@ -418,33 +418,22 @@
   }
 }
 
-.rail-form {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-  color: var(--text);
-  background: var(--hover);
-  border-radius: 8px;
-  margin: 8px;
-}
-.rail-form label {
-  display: grid;
-  gap: 4px;
+/* Beside a narrow name only the color of the state is left, so that the name itself stays readable. */
+.member-text {
+  container-type: inline-size;
+  flex: 1;
   min-width: 0;
-}
-.rail-form input,
-.rail-form select {
-  min-width: 0;
-  width: 100%;
-  padding: 6px;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--muted);
-  border-radius: 8px;
-}
-.rail-form > div {
   display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+}
+@container (max-width: 150px) {
+  .member-text .member-badge {
+    width: 8px;
+    height: 8px;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    background: currentColor !important;
+    font-size: 0 !important;
+  }
 }

@@ -32,7 +32,7 @@ export const common = {
   'maintenance.body': '봇이 새 모델에 맞게 일하도록 지침을 점검할 수 있어요. 확인하기 전에는 아무것도 바뀌지 않아요.',
   'maintenance.open': '지침 점검하기',
   'maintenance.later': '나중에',
-  'maintenance.mute': '이 모델은 다시 묻지 않기',
+  'maintenance.mute': '다시 묻지 않기',
   'maintenance.models': '모델',
   'maintenance.unmute': '알림 다시 보기',
   'maintenance.changed': '{name}의 모델이 바뀌었어요. MEMORY.md에서 중복되거나 오래된 항목을 검토할까요?',
@@ -123,8 +123,7 @@ export const common = {
   'more.schedule': '할 일, 예약 작업, Google 캘린더',
   'more.workflows': '단계별 자동 작업과 승인',
   'skin.title': '스킨',
-  'skin.help':
-    '탐색 메뉴, 상단 바, 버튼과 강조 표시의 색을 함께 바꿔요. 본문 배경은 기기의 밝은 모드와 다크 모드를 따라요.',
+  'skin.help': '강조색만 바뀌고 배경은 기기 테마를 따라요',
   'update.banner.title': '새 버전이 있어요',
   'update.restartNow': '지금 다시 열기',
   'update.later': '나중에',

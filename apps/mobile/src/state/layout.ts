@@ -9,7 +9,8 @@ export type Columns = 'one' | 'split'
 export const columnsOf = (width: number, height: number): Columns =>
   Math.min(width, height) < 600 || width < 700 ? 'one' : 'split'
 
-export const listWidth = (width: number): number => SIZES[width < 900 ? 'size.list.narrow' : 'size.list']
+/** A list of 320 from 800 wide still leaves the work area as wide as a phone. */
+export const listWidth = (width: number): number => SIZES[width < 800 ? 'size.list.narrow' : 'size.list']
 
 interface Route {
   key?: string | undefined

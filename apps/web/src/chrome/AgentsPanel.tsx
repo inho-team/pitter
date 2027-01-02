@@ -14,7 +14,7 @@ import {
 } from '@pitter/protocol'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { ChevronDown, GlobeIcon, PencilIcon, WorkflowIcon } from '../theme/icons.js'
+import { ChevronDown, GlobeIcon } from '../theme/icons.js'
 
 type Props = {
   /** 목록 맨 위의 기본 Bot. 팀에 넣지 않는다. */
@@ -56,6 +56,32 @@ export const MEMBER_BADGE: Record<MemberStatus, { bg: string; fg: string }> = {
   idle: neutralBadge,
 }
 
+/** The one state shown beside a bot's name. A bot with nothing going on needs no badge. */
+export function MemberBadge({ status, large }: { status: MemberStatus; large?: boolean }) {
+  const { t } = useI18n()
+  if (status === 'idle' || status === 'unknown') return null
+  const badge = MEMBER_BADGE[status]
+  return (
+    <span
+      className="member-badge"
+      title={t(`team.status.${status}`)}
+      style={{
+        flex: 'none',
+        padding: large ? '1px 7px' : '1px 6px',
+        borderRadius: 4,
+        fontSize: large ? 12 : 11,
+        fontWeight: 600,
+        lineHeight: '16px',
+        whiteSpace: 'nowrap',
+        background: badge.bg,
+        color: badge.fg,
+      }}
+    >
+      {t(`team.status.${status}`)}
+    </span>
+  )
+}
+
 /** 팀원 한 줄: 세션 마지막 말 → 세션 제목 → 역할. 세션이 없으면 시작 전. */
 export function memberLine(m: Member, agents: Record<string, AgentSummary[]>, notStarted: string): string {
   const s = memberSession(m, agents)
@@ -90,7 +116,8 @@ export function Avatar({
         width: size,
         height: size,
         flex: 'none',
-        borderRadius: '50%',
+        // The phone app and the bot icons use the same rounded square.
+        borderRadius: '26%',
         background: m.color,
         color: 'var(--avatar-on)',
         fontSize: font,
@@ -196,7 +223,7 @@ export function AgentsPanel({
                   onTeamWorkflow && (() => onTeamWorkflow(team.id)),
                   onDeleteTeam && (() => onDeleteTeam(team.id)),
                 )}
-                style={{ display: 'flex', alignItems: 'flex-start' }}
+                style={{ display: 'flex', alignItems: 'center' }}
               >
                 <FoldButton
                   folded={isFolded}
@@ -204,23 +231,6 @@ export function AgentsPanel({
                   label={team.name}
                   count={team.memberIds.length}
                 />
-                <button
-                  disabled={!onTeamWorkflow}
-                  aria-label={t('team.workflowOf', { team: team.name })}
-                  title={t('team.workflow')}
-                  onClick={() => onTeamWorkflow?.(team.id)}
-                  style={iconBtn({ marginTop: 9 })}
-                >
-                  <WorkflowIcon size={14} />
-                </button>
-                <button
-                  aria-label={`${team.name} · ${t('team.editTeam')}`}
-                  title={t('team.editTeam')}
-                  onClick={() => onEditTeam?.(team.id)}
-                  style={iconBtn({ margin: '9px 4px 0 0' })}
-                >
-                  <PencilIcon size={13} />
-                </button>
               </RowMenu>
               {!isFolded && <div style={memberList}>{list.map((m) => memberRow(m, team.leadId === m.id))}</div>}
             </div>
@@ -284,7 +294,8 @@ function FoldButton(p: { folded: boolean; onClick(): void; label: string; count:
         display: 'flex',
         alignItems: 'center',
         gap: 6,
-        padding: '14px 6px 8px 18px',
+        minHeight: 40,
+        padding: '8px 6px 4px 18px',
         textAlign: 'left',
       }}
     >
@@ -327,14 +338,13 @@ function MemberRow(p: {
   const label = memberLabel(m)
   const session = memberSession(m, p.agents)
   const status = memberStatus(m, p.agents)
-  const badge = MEMBER_BADGE[status]
   return (
     <RowMenu
       name={m.name}
       items={botItems(t, { edit: p.onEdit, chat: p.onChat, remove: p.onDelete, workflow: p.onWorkflow })}
       className="row"
       data-member={m.id}
-      style={{ alignItems: 'flex-start', borderRadius: 8 }}
+      style={{ alignItems: 'center', borderRadius: 8 }}
     >
       <button
         onClick={p.onOpen}
@@ -342,23 +352,26 @@ function MemberRow(p: {
           flex: 1,
           minWidth: 0,
           display: 'flex',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           gap: 10,
-          padding: '11px 4px 11px 8px',
+          minHeight: 44,
+          padding: '4px 4px 4px 8px',
           textAlign: 'left',
         }}
       >
         <Avatar m={m} size={30} font={13} />
-        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '3px 6px' }}>
+        <span className="member-text">
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span
               title={label}
               style={{
-                flex: '1 1 auto',
+                flex: '0 1 auto',
                 fontSize: 'var(--app-size, 13px)',
                 fontWeight: 600,
                 color: 'var(--text)',
-                overflowWrap: 'anywhere',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
                 minWidth: 0,
               }}
             >
@@ -372,22 +385,7 @@ function MemberRow(p: {
             )}
             <Unread s={session} />
             {session && <PromptCacheTimer sessions={[session]} />}
-            <span
-              style={{
-                marginLeft: 'auto',
-                flex: 'none',
-                maxWidth: '100%',
-                padding: '1px 6px',
-                borderRadius: 4,
-                fontSize: 10.5,
-                fontWeight: 600,
-                lineHeight: '15px',
-                background: badge.bg,
-                color: badge.fg,
-              }}
-            >
-              {t(`team.status.${status}`)}
-            </span>
+            <MemberBadge status={status} />
           </span>
           <span
             style={{
@@ -403,23 +401,6 @@ function MemberRow(p: {
         </span>
       </button>
       {p.onSpace && <SpaceButton onClick={p.onSpace} />}
-      <button
-        disabled={!p.onWorkflow}
-        aria-label={t('team.memberWorkflow')}
-        title={t('team.memberWorkflow')}
-        onClick={p.onWorkflow}
-        style={iconBtn({ marginTop: 12 })}
-      >
-        <WorkflowIcon size={14} />
-      </button>
-      <button
-        aria-label={t('team.memberSettings')}
-        title={t('team.memberSettings')}
-        onClick={p.onEdit}
-        style={iconBtn({ margin: '12px 4px 0 0' })}
-      >
-        <PencilIcon size={13} />
-      </button>
     </RowMenu>
   )
 }
@@ -431,7 +412,7 @@ export function SpaceButton({ onClick, style }: { onClick(): void; style?: CSSPr
       aria-label={t('space.openOf')}
       title={t('space.openOf')}
       onClick={onClick}
-      style={iconBtn({ marginTop: 12, color: 'var(--blue)', ...style })}
+      style={iconBtn({ color: 'var(--blue)', ...style })}
     >
       <GlobeIcon size={14} />
     </button>

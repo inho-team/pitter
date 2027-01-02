@@ -13,11 +13,12 @@ test('agents tab member rows match mockup and open sessions', async ({ page }) =
   expect(Math.round((await box(row)).height)).toBeGreaterThanOrEqual(44)
   const avatar = row.locator('span[aria-hidden="true"]').first()
   expect(Math.round((await box(avatar)).width)).toBe(30)
-  // The badge and engine mark do not cover the member workflow button (at width 260).
+  // One line for the name, and the badge does not cover the menu button (at width 260).
   const badge = row.getByText('In progress')
-  const wf = row.getByRole('button', { name: 'Bot workflow' })
+  const menu = row.getByRole('button', { name: 'More: 서하' })
+  await expect(row.getByRole('button')).toHaveCount(2)
   const b = await box(badge)
-  expect(b.x + b.width).toBeLessThanOrEqual((await box(wf)).x)
+  expect(b.x + b.width).toBeLessThanOrEqual((await box(menu)).x)
   await expect(badge).toBeVisible()
   await row.getByRole('button').first().click()
   await expect(page.getByRole('tab', { name: /서하/ })).toBeVisible()
@@ -43,7 +44,7 @@ test('create a member and a team from the desktop dialogs', async ({ page }) => 
 
   await page.getByRole('button', { name: 'New team' }).click()
   const team = page.getByRole('dialog', { name: 'New team' })
-  await team.getByLabel('Team name').fill('QA')
+  await team.getByRole('textbox', { name: 'Team name' }).fill('QA')
   await team.getByRole('button', { name: /보라/ }).first().click()
   await team.getByRole('button', { name: 'Create team' }).click()
   await expect(team).toBeHidden()
@@ -56,8 +57,8 @@ test.describe('phone', () => {
   test('teams screen, member sheet and new team sheet', async ({ page }) => {
     await page.goto('/?mock=1&device=1&lang=en')
     await expect(page.getByRole('heading', { name: 'Bots' })).toBeVisible()
-    const usage = page.getByRole('button', { name: 'Usage limits' })
-    expect(Math.round((await box(usage)).height)).toBe(44)
+    // Usage stays in Settings until a limit is close.
+    await expect(page.getByText(/limit \d+%/)).toHaveCount(0)
     const row = page.getByRole('group', { name: 'Release' }).locator('[data-member="m1"]')
     const avatar = row.locator('span[aria-hidden="true"]').first()
     expect(Math.round((await box(avatar)).width)).toBe(40)
@@ -75,7 +76,9 @@ test.describe('phone', () => {
     await expect(nt).toBeHidden()
     await page.getByRole('button', { name: '+ New team' }).click()
     await nt.getByLabel('Team name').fill('QA')
-    await nt.getByRole('button', { name: /하린/ }).click()
+    await nt.getByRole('button', { name: 'Choose bots' }).click()
+    await nt.getByRole('button', { name: /^하린/ }).click()
+    await expect(nt.getByRole('button', { name: '1 · 하린' })).toBeVisible()
     await nt.getByRole('button', { name: 'Create team' }).click()
     await expect(nt).toBeHidden()
     await expect(page.getByRole('group', { name: 'QA' })).toBeVisible()

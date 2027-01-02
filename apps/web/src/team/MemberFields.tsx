@@ -1,4 +1,4 @@
-import { ENGINES, type Member, type Personality, type Team } from '@pitter/protocol'
+import { DEFAULT_PERSONALITY, ENGINES, type Member, type Personality, type Team } from '@pitter/protocol'
 import { useState } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
 import type { MessageKey } from '../i18n/en.js'
@@ -19,6 +19,33 @@ const TRAITS: Record<string, MessageKey> = {
   'Keeps docs updated': 'member.trait.docs',
   'Small commits': 'member.trait.commits',
 }
+/** One choice for most people. The separate switches stay under "Fine-tune". */
+const PRESETS: Record<'default' | 'careful' | 'quick', Personality> = {
+  default: DEFAULT_PERSONALITY,
+  careful: {
+    tone: 'polite',
+    reporting: 'detailed',
+    whenStuck: 'ask',
+    workStyle: 15,
+    traits: ['Thorough', 'Test first', 'Keeps docs updated'],
+  },
+  quick: { tone: 'casual', reporting: 'brief', whenStuck: 'autonomous', workStyle: 80, traits: ['Small commits'] },
+}
+type Preset = keyof typeof PRESETS
+/** A new assistant starts without traits, which still counts as the default. */
+const plain: Personality = { ...DEFAULT_PERSONALITY, workStyle: 50, traits: [] }
+const presetOf = (p: Personality) =>
+  (Object.keys(PRESETS) as Preset[]).find((key) => {
+    const x = key === 'default' && !p.traits.length ? plain : PRESETS[key]
+    return (
+      x.tone === p.tone &&
+      x.reporting === p.reporting &&
+      x.whenStuck === p.whenStuck &&
+      x.workStyle === p.workStyle &&
+      [...x.traits].sort().join() === [...p.traits].sort().join()
+    )
+  })
+
 export const ENGINE_SUB: Record<Member['engine'], string> = {
   claude: 'Anthropic',
   codex: 'OpenAI',
@@ -72,11 +99,37 @@ export function TeamField({ d, setD, teams }: Edit & { teams: Team[] }) {
 
 export function PersonalityField({ d, setD }: Edit) {
   const { t } = useI18n()
+  const preset = presetOf(d.personality)
+  return (
+    <>
+      <Select<Preset | 'custom'>
+        label={t('member.personality')}
+        value={preset ?? 'custom'}
+        onChange={(key) => key !== 'custom' && setD({ ...d, personality: PRESETS[key] })}
+        options={[
+          ...(Object.keys(PRESETS) as Preset[]).map((key) => ({
+            value: key,
+            label: t(`member.preset.${key}`),
+            sub: t(`member.preset.${key}.sub`),
+          })),
+          ...(preset ? [] : [{ value: 'custom' as const, label: t('member.preset.custom') }]),
+        ]}
+      />
+      <details className="ui-more">
+        <summary>{t('member.fineTune')}</summary>
+        <PersonalityDetails d={d} setD={setD} />
+      </details>
+    </>
+  )
+}
+
+function PersonalityDetails({ d, setD }: Edit) {
+  const { t } = useI18n()
   const [custom, setCustom] = useState<string>()
   const p = d.personality
   const setP = (x: Partial<Personality>) => setD({ ...d, personality: { ...p, ...x } })
   return (
-    <FieldGroup label={t('member.personality')}>
+    <FieldGroup label={t('member.fineTune')}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         <Seg
           label={t('member.tone')}
@@ -200,25 +253,32 @@ export function InstructionsField({ d, setD, teams, assistant }: Edit & { teams:
   )
 }
 
-export function EngineFields({ d, setD, assistant, onConnect }: Edit & { assistant: boolean; onConnect(): void }) {
+export function EngineFields({ d, setD, onConnect }: Edit & { onConnect(): void }) {
+  const { t } = useI18n()
+  return (
+    <Select
+      large
+      label={t('member.engine')}
+      value={d.engine}
+      options={ENGINES.map((e) => ({
+        value: e,
+        label: t(`engine.${e}`),
+        sub: ENGINE_SUB[e],
+        icon: <EngineMark agent={e} size={24} />,
+      }))}
+      foot={{ label: t('member.connectEngine'), run: onConnect }}
+      onChange={(engine) => {
+        if (engine !== d.engine)
+          setD({ ...d, engine, model: null, ...(d.effort === undefined ? {} : { effort: null }) })
+      }}
+    />
+  )
+}
+
+export function ModelFields({ d, setD, assistant }: Edit & { assistant: boolean }) {
   const { t } = useI18n()
   return (
     <>
-      <Select
-        large
-        label={t('member.engine')}
-        value={d.engine}
-        options={ENGINES.map((e) => ({
-          value: e,
-          label: t(`engine.${e}`),
-          sub: ENGINE_SUB[e],
-          icon: <EngineMark agent={e} size={24} />,
-        }))}
-        foot={{ label: t('member.connectEngine'), run: onConnect }}
-        onChange={(engine) => {
-          if (engine !== d.engine) setD({ ...d, engine, model: null, ...(assistant ? { effort: null } : {}) })
-        }}
-      />
       <TextInput
         label={t('member.model')}
         value={d.model ?? ''}

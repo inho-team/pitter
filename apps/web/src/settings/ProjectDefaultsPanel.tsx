@@ -1,3 +1,4 @@
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
 import { editProjectDefault, projectChoices, projectTextFields } from '@pitter/app-core/project-form'
 import { ProjectDefaults, type ProjectCatalog } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -228,14 +229,14 @@ function Editor({
         </button>
       )}
       {confirm ? (
-        <div>
-          <p>{t('projectHub.confirm')}</p>
-          <button disabled={busy} onClick={() => ask(false)}>
-            {t('projectHub.cancel')}
-          </button>
-          <button className="ui-btn danger" disabled={busy} onClick={remove}>
-            {t('projectHub.remove')}
-          </button>
+        <div className="project-confirm">
+          <DeleteConfirm
+            question={t('projectHub.confirm')}
+            action={t('projectHub.remove')}
+            busy={busy}
+            onCancel={() => ask(false)}
+            onDelete={remove}
+          />
         </div>
       ) : (
         <button className="project-remove" disabled={busy} onClick={() => ask(true)}>

@@ -48,9 +48,12 @@ export const FormatFileRequest = WriteFileRequest.pick({ worktree: true, path: t
 export type FormatFileRequest = z.infer<typeof FormatFileRequest>
 export type FormatFileResult = { kind: 'skipped' } | { kind: 'formatted'; text: string }
 export type WriteFileRequest = z.infer<typeof WriteFileRequest>
-/** With conflict, it was not saved. */
-export type WriteFileResult =
-  { state: 'saved'; version: string } | { state: 'conflict'; reason: 'changed' | 'missing' | 'not-utf8' }
+/** With conflict, it was not saved. Clients check this before they discard the text being edited. */
+export const WriteFileResult = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('saved'), version: z.string().min(1) }),
+  z.object({ state: z.literal('conflict'), reason: z.enum(['changed', 'missing', 'not-utf8']) }),
+])
+export type WriteFileResult = z.infer<typeof WriteFileResult>
 
 const worktree = z.string().min(1)
 /** Creates an empty file. Missing folders are created too, and it is refused if the file already exists. */

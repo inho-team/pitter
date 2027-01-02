@@ -93,21 +93,36 @@ test('over 4 MiB, keeps the latest output and reports that some is missing', asy
   expect((await c.list())[0]).toMatchObject({ alive: true, gap: true })
 })
 
-test('a shell that ended while the daemon was gone gives its last output and exit code', async ({ onTestFinished }) => {
-  const { dir, start, a, s } = await setup(onTestFinished)
-  await a.write(s.id, `${whileAway(printLine('last', '-42').trimEnd()).trimEnd()}; exit 9${ENTER}`)
-  await a.kill()
-  await letItRun(dir)
-  const b = await start()
-  await waitFor(async () =>
-    expect((await b.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false }),
-  )
-  expect(count(await b.text(s.id), 'last-42')).toBe(1)
-  await b.kill()
-  const c = await start()
-  expect((await c.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false })
-  expect(count(await c.text(s.id), 'last-42')).toBe(1)
-})
+for (const when of ['before', 'after']) {
+  test(`a shell that exits ${when} reattachment gives its last output and exit code`, async ({ onTestFinished }) => {
+    const { dir, start, a, s } = await setup(onTestFinished)
+    const hold = win
+      ? 'while(!(Test-Path finish)){Start-Sleep -Milliseconds 20}'
+      : 'while [ ! -e finish ]; do sleep 0.02; done'
+    const print = whileAway(printLine('last', '-42').trimEnd()).trimEnd()
+    await a.write(s.id, `${print}; ${when === 'after' ? hold + '; ' : ''}exit 9${ENTER}`)
+    await a.kill()
+    writeFileSync(join(dir, 'go'), '')
+    // The done file precedes exit 9. It proves the output was produced, not that the shell exited.
+    await waitFor(() => {
+      expect(existsSync(join(dir, 'done'))).toBe(true)
+      expect(isAlive(s.pid)).toBe(when === 'after')
+    })
+    const b = await start()
+    if (when === 'after') {
+      expect((await b.list())[0]).toMatchObject({ id: s.id, alive: true, gap: false })
+      writeFileSync(join(dir, 'finish'), '')
+    }
+    await waitFor(async () =>
+      expect((await b.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false }),
+    )
+    expect(count(await b.text(s.id), 'last-42')).toBe(1)
+    await b.kill()
+    const c = await start()
+    expect((await c.list())[0]).toMatchObject({ id: s.id, alive: false, exitCode: 9, gap: false })
+    expect(count(await c.text(s.id), 'last-42')).toBe(1)
+  })
+}
 
 test('output produced while reattaching is neither lost nor duplicated', async ({ onTestFinished }) => {
   const { start, a, s } = await setup(onTestFinished)

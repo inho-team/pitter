@@ -206,6 +206,7 @@ export const pages = {
     icon: Laptop,
     items: [
       'showTitlebarAppName',
+      'showUsageInStatusBar',
       'reduceVisualEffects',
       'showMenuBarIcon',
       'minimizeToTrayOnClose',

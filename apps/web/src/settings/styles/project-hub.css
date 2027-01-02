@@ -37,7 +37,16 @@
   color: var(--text4);
 }
 .kr .project-defaults .project-remove {
+  min-height: 44px;
+  margin-top: 16px;
   color: var(--redtext);
+}
+.project-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
 }
 .kr .project-defaults :is(.project-reset, .project-remove):hover {
   background: var(--hover);

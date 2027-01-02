@@ -61,7 +61,11 @@ vi.mock('react-native', () => ({
 vi.mock('../src/connection/provider', () => ({
   useConnection: () => ({ session: { kind: paired ? 'paired' : 'unpaired' }, pair }),
 }))
-vi.mock('../src/ui/theme', () => ({ Text: ({ children }) => <span>{children}</span>, useColors: () => ({}) }))
+vi.mock('../src/ui/theme', () => ({
+  Text: ({ children, onPress }) => (onPress ? <button onClick={onPress}>{children}</button> : <span>{children}</span>),
+  useColors: () => ({}),
+}))
+vi.mock('../src/ui/icons', () => ({ Icon: () => null }))
 vi.mock('../src/ui/field', () => ({
   Field: ({ label, value, onChangeText }) => (
     <input aria-label={label} value={value} onInput={(e) => onChangeText(e.target.value)} />

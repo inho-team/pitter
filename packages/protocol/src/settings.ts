@@ -115,6 +115,7 @@ const Fields = {
   ctrlTabOrderMode: z.enum(['mru', 'sequential']),
   showTitlebarAppName: z.boolean(),
   reduceVisualEffects: z.boolean(),
+  showUsageInStatusBar: z.boolean(),
   checkAgentCliUpdates: z.boolean(),
   updateLinkedComputers: z.boolean(),
   terminalShortcutPolicy: z.enum(['pitter-first', 'terminal-first']),
@@ -162,6 +163,7 @@ export const PitterSettings = z.object({
   startAgentLayout: Fields.startAgentLayout.default(() => ({ order: [], hidden: [] })),
   fileIconTheme: Fields.fileIconTheme.default('material'),
   updateLinkedComputers: Fields.updateLinkedComputers.default(false),
+  showUsageInStatusBar: Fields.showUsageInStatusBar.default(false),
   notify: SnapshotNotify,
   usage: Usage,
 })
@@ -179,6 +181,7 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   ctrlTabOrderMode: 'mru',
   showTitlebarAppName: true,
   reduceVisualEffects: false,
+  showUsageInStatusBar: false,
   checkAgentCliUpdates: true,
   updateLinkedComputers: false,
   terminalShortcutPolicy: 'pitter-first',
