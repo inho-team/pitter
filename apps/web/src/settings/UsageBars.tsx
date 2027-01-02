@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/index.js'
 import { barColor, clampPercent } from './appearance.js'
 import { planText, resetText } from './usage-text.js'
 import { useNow } from './useNow.js'
+import { InfoTip } from '../theme/InfoTip.js'
 import './usage.css'
 
 /** One usage bar (section 4.9: label and % row, h6 bar, reset text). compact is mobile (section 5.13: reset beside the label). */
@@ -99,11 +100,9 @@ export function UsageCard({ e, compact = false, said }: { e: EngineUsage; compac
   return (
     <div className="usage-card">
       <EngineHead e={e} size={36} steady={!compact} />
-      {(!compact || !!e.updatedAt) && (
+      {!compact && ((stale && !said?.stale) || e.status === 'error') && (
         <small>
-          {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : null}{' '}
-          {!compact && stale && !said?.stale && t('usage.stale')}{' '}
-          {!compact && e.status === 'error' && t('usage.readError')}
+          {stale && !said?.stale && t('usage.stale')} {e.status === 'error' && t('usage.readError')}
         </small>
       )}
       <div className="usage-slots">
@@ -151,7 +150,8 @@ function saidOnce(engines: EngineUsage[], now: number): Said {
 
 export function DeviceCards({ engines, compact = false }: { engines: EngineUsage[]; compact?: boolean }) {
   const now = useNow(30000)
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const updated = engines.flatMap((e) => (e.updatedAt ? [e.updatedAt] : []))
   const said = compact ? undefined : saidOnce(engines, now)
   if (compact && !engines.length) return <p className="mobile-shared-hint">{t('usage.none')}</p>
   return (
@@ -159,8 +159,19 @@ export function DeviceCards({ engines, compact = false }: { engines: EngineUsage
       {compact && engines.some((e) => e.status === 'ok' && staleUsage(e, now)) && (
         <p className="mobile-shared-hint">{t('usage.stale')}</p>
       )}
+      {updated.length > 0 && (
+        <p className={compact ? 'mobile-shared-hint' : 'ui-hint'}>
+          {/* The oldest reading, so that the line never claims more than every card has. */}
+          {t('usage.updatedAt', { time: formatDateTime(Math.min(...updated), lang) })}
+        </p>
+      )}
       {said?.stale && <p className="ui-hint">{t('usage.stale')}</p>}
-      {said?.samples && <p className="ui-hint">{t('usage.samples')}</p>}
+      {said?.samples && (
+        <p className="ui-hint">
+          {t('usage.samples')}
+          <InfoTip text={t('usage.samplesHint')} />
+        </p>
+      )}
       {usageEngines.map((engine) => {
         const row = engines.find((e) => e.engine === engine)
         if (!row && compact) return null

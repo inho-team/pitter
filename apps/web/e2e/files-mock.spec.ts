@@ -1,4 +1,4 @@
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 import { openFiles, row, MOD } from './file-editor.js'
 
@@ -158,7 +158,7 @@ test('changing editor settings keeps written text, and autosave does not overwri
   await page.keyboard.type('draft')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '설정' })
-  await dialog.getByRole('button', { name: '편집기', exact: true }).click()
+  await openPage(dialog, '편집기')
   await pickValue(select(dialog, '글자 크기'), '18')
   await dialog.getByLabel('긴 줄 자동 줄바꿈').check()
   await expect(editor).toHaveClass(/cm-lineWrapping/)
@@ -228,7 +228,7 @@ test('the final newline added on save also shows in the open editor', async ({ p
   await openFiles(page, 1440)
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '설정' })
-  await dialog.getByRole('button', { name: '편집기', exact: true }).click()
+  await openPage(dialog, '편집기')
   await pickValue(select(dialog, '줄바꿈 방식'), 'crlf')
   await dialog.getByLabel('저장할 때 파일 끝에 줄바꿈 추가').check()
   await page.keyboard.press('Escape')
@@ -260,7 +260,7 @@ test('reuses the preview tab, and pinning or turning the setting off keeps the o
   const dialog = page.getByRole('dialog', { name: '설정' })
   async function toggle() {
     await page.getByRole('button', { name: '설정', exact: true }).click()
-    await dialog.getByRole('button', { name: '편집기', exact: true }).click()
+    await openPage(dialog, '편집기')
     await dialog.getByLabel('미리보기 탭 사용').click()
     await page.keyboard.press('Escape')
   }
@@ -289,7 +289,7 @@ test('the minimap follows the document being edited and moves by mouse and keybo
   const dialog = page.getByRole('dialog', { name: '설정' })
   async function toggle() {
     await page.getByRole('button', { name: '설정', exact: true }).click()
-    await dialog.getByRole('button', { name: '편집기', exact: true }).click()
+    await openPage(dialog, '편집기')
     await dialog.getByLabel('코드 미니맵 표시').click()
     await page.keyboard.press('Escape')
   }

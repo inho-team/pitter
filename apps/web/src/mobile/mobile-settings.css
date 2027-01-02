@@ -60,13 +60,25 @@
   line-height: 22px;
   cursor: pointer;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   color: var(--text);
 }
 .phone-links button + button {
   border-top: 1px solid var(--line);
 }
-.phone-links button span {
+.phone-links button strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.phone-links button small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.phone-links button :is(small, svg) {
+  flex: none;
   color: var(--muted);
 }
 .phone-page :is(button, select, .ui-pick) {
@@ -164,7 +176,8 @@
   padding: 14px 16px 0 !important;
 }
 [data-admin] .mobile-shared-hint {
-  margin: 6px 16px 12px;
+  /* The padding and border of the cards around it. */
+  margin: 0 17px;
 }
 /* Fading a disabled control makes its label unreadable, so only the text color changes. */
 .kr [data-admin] button:disabled,

@@ -108,7 +108,7 @@ export const common = {
   'link.offline': '연결이 끊겼어요.',
   'link.asOf': '{time} 기준',
   'link.retry': '다시 연결',
-  'offline.title': '연결이 끊겼어요',
+  'offline.title': '연결할 수 없어요',
   'offline.reach': '컴퓨터에 연결하지 못했어요',
   'offline.last': '마지막 연결: {time}',
   'offline.check': '차례로 확인하세요',

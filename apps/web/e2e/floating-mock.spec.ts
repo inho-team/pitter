@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select } from './pick.js'
 import { test, expect } from '@playwright/test'
 test('saves where the floating workspace starts and where its button is, and reuses tabs', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
@@ -7,7 +7,7 @@ test('saves where the floating workspace starts and where its button is, and reu
   await expect(trigger).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
-  await dialog.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await openPage(dialog, 'Floating workspace')
   await dialog.getByLabel('Enable floating workspace').check()
   const start = select(dialog, 'Starting workspace')
   await pickValue(start, { index: 1 })
@@ -46,7 +46,7 @@ test('reviews and resets a proxy change on the local desktop', async ({ page }) 
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '설정' })
-  await dialog.getByRole('button', { name: '고급 설정', exact: true }).click()
+  await openPage(dialog, '고급 설정')
   await dialog.screenshot({ path: 'test-results/settings-ko-advanced.png' })
   await dialog.getByLabel('HTTP/1.1 호환 모드').check()
   await dialog.getByLabel('프록시 주소').fill('http://proxy.example:8080')
@@ -83,7 +83,7 @@ test('the diagnostics file contains only the reviewed totals, and the notificati
   expect(await readFile(await file.path(), 'utf8')).toEqual(preview)
   await dialog.getByRole('button', { name: 'Discard preview' }).click()
   await expect(dialog.locator('pre')).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Dev tools', exact: true }).click()
+  await openPage(dialog, 'Dev tools')
   await dialog.getByRole('button', { name: 'Action buttons' }).click()
   await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(dialog.getByRole('status')).toHaveText('Apply')
@@ -207,7 +207,7 @@ test('the floating new tab menu is saved separately, and logs and terminals can 
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.getByRole('button', { name: '플로팅 작업 공간', exact: true }).click()
+  await openPage(d, '플로팅 작업 공간')
   await d.getByLabel('플로팅 작업 공간 사용').check()
   await pickValue(select(d, '새 터미널 시작 위치'), { index: 1 })
   const editor = d.locator('[data-setting=floatingTerminalNewTabMenuLayout]')
@@ -241,7 +241,7 @@ test('opens a browser in the desktop floating panel and turns it into a normal t
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await openPage(d, 'Floating workspace')
   await d.getByLabel('Enable floating workspace').check()
   await pickValue(select(d, 'Starting workspace'), { index: 1 })
   await page.keyboard.press('Escape')

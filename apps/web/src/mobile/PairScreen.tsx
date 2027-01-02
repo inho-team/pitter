@@ -2,8 +2,8 @@ import { errorMessage } from '../api/api-failure.js'
 import type { WhoAmI } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { BrandMark } from '../theme/BrandMark.js'
-import { UI_FONT } from '../theme/fonts.js'
+import { ActionButton } from '../theme/ActionButton.js'
+import { EntryPage } from './EntryPage.js'
 
 type Props = {
   /** The code to prefill when opened through a link (/pair?code=). */
@@ -29,43 +29,10 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
   // The size stays inline so a narrow desktop window also gets a field large enough to tap. The rest comes from ui-input.
   const input = { height: 48, padding: '0 14px', borderRadius: 10, fontSize: 16 } as const
   return (
-    <div
-      className="kr"
-      style={{
-        minHeight: '100dvh',
-        boxSizing: 'border-box',
-        padding: 'calc(48px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 18,
-        background: 'var(--bg)',
-        color: 'var(--text)',
-        fontFamily: UI_FONT,
-        fontSize: 14,
-      }}
+    <EntryPage
+      title={t(computer ? 'pair.pc.title' : 'pair.title')}
+      text={initial ? t('pair.body') : t('pair.needCode')}
     >
-      <BrandMark height={40} />
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{t(computer ? 'pair.pc.title' : 'pair.title')}</h1>
-      <p style={{ margin: 0, color: 'var(--text4)', lineHeight: 1.5 }}>
-        {initial ? t('pair.body') : t('pair.needCode')}
-      </p>
-      {installHint && (
-        <p
-          data-install-hint
-          style={{
-            margin: 0,
-            padding: '10px 12px',
-            borderRadius: 10,
-            border: '1px solid var(--line2)',
-            background: 'var(--surface)',
-            color: 'var(--text3)',
-            fontSize: 13,
-            lineHeight: 1.5,
-          }}
-        >
-          {t('pair.installHint')}
-        </p>
-      )}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -105,23 +72,16 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
           />
         </label>
         {error && <div style={{ color: 'var(--redtext)', fontSize: 13 }}>{error}</div>}
-        <button
-          type="submit"
-          disabled={!ready || busy}
-          style={{
-            height: 48,
-            borderRadius: 10,
-            opacity: 1,
-            background: ready && !busy ? 'var(--accent-fill)' : 'var(--surface)',
-            color: ready && !busy ? 'var(--accent-on)' : 'var(--muted)',
-            border: '1px solid var(--line2)',
-            fontSize: 15,
-            fontWeight: 600,
-          }}
-        >
+        <ActionButton type="submit" variant="primary" disabled={!ready || busy}>
           {t(computer ? 'pair.pc.submit' : 'pair.submit')}
-        </button>
+        </ActionButton>
       </form>
-    </div>
+      {installHint && (
+        <details className="ui-more" data-install-hint>
+          <summary>{t('pair.install')}</summary>
+          <p>{t('pair.installHint')}</p>
+        </details>
+      )}
+    </EntryPage>
   )
 }
