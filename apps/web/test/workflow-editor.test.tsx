@@ -4,11 +4,13 @@ import { fakeClient } from './fake-client.js'
 import {
   DEFAULT_PERSONALITY,
   workflowTemplate,
+  WorkflowInput,
   type Member,
   type Team,
   type Workflow,
   type WorkflowRun,
 } from '@pitter/protocol'
+import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { I18nProvider } from '../src/i18n/index.js'
@@ -69,6 +71,7 @@ function setup(
     lang?: 'ko' | 'en'
     workflow?: Workflow
     runs?: WorkflowRun[]
+    propose?: ComponentProps<typeof WorkflowEditor>['propose']
   } = {},
 ) {
   const p = {
@@ -88,6 +91,7 @@ function setup(
         tickets={over.tickets ?? []}
         teams={over.groups ?? teams}
         members={over.bots ?? members}
+        propose={over.propose}
         {...p}
       />
     </I18nProvider>,
@@ -338,4 +342,40 @@ test('the displayed ticket and a team lead can identify the same Bot without an 
   fireEvent.click(screen.getByRole('button', { name: '리뷰 요청' }))
   expect(screen.getByText(/독립성이 낮아질 수 있어요/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: /다른 패밀리 Bot/ })).toBeNull()
+})
+
+test('a proposal opens the step it changed or added, not the first one', async () => {
+  const names = () =>
+    within(screen.getByRole('complementary', { name: 'Properties' }))
+      .getAllByRole('textbox')
+      .map((el) => (el as HTMLInputElement).value)
+  const ask = async () => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit in chat' }), { target: { value: 'change it' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Propose changes' }))
+    await flush()
+  }
+  const propose = vi
+    .fn()
+    // The server parses the workflow, which puts the properties of every step in another order.
+    .mockImplementationOnce(async (_id: string, input: WorkflowInput) =>
+      WorkflowInput.parse({
+        ...input,
+        nodes: input.nodes.map((n) => (n.title === 'Notify phone' ? { ...n, title: 'Tell me' } : n)),
+      }),
+    )
+    // Steps after an inserted one move down, and the new step comes last.
+    .mockImplementationOnce(async (_id: string, input: WorkflowInput) =>
+      WorkflowInput.parse({
+        ...input,
+        nodes: [
+          ...input.nodes.map((n) => ({ ...n, y: n.y + 110 })),
+          { ...input.nodes.find((n) => n.title === 'Tell me')!, id: 'added', title: 'Tell the team' },
+        ],
+      }),
+    )
+  setup({ propose })
+  await ask()
+  expect(names()).toContain('Tell me')
+  await ask()
+  expect(names()).toContain('Tell the team')
 })

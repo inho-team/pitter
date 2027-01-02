@@ -63,10 +63,17 @@ test('tells that there is an update when the version differs from the one in the
 test('does not upload to a legacy daemon or without a usable signature', async () => {
   for (const options of [{ legacy: true }, { sidecar: '' }, { sidecar: 'invalid' }]) {
     const d = await setup('000000000000', {}, options)
-    expect((await d.summary())?.update).toBe('legacy' in options ? 'manual' : undefined)
+    expect(await d.summary()).toMatchObject({ update: 'manual', installer: 'windows' })
     expect((await d.update()).status).toBe(400)
     expect(d.daemon.updates).toEqual([])
   }
+})
+
+test('a newer daemon asks for an app update even when it accepts no signed updates', async () => {
+  const d = await setup('000000000000', {}, { legacy: true, ours: 100, theirs: 200 })
+  const summary = await d.summary()
+  expect(summary?.update).toBe('app_older')
+  expect(summary).not.toHaveProperty('installer')
 })
 
 test('never retries an update without a signature after rejection', async () => {

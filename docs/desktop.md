@@ -26,6 +26,8 @@ Register a trusted phone with the server's one-time QR code. A paired phone can 
 
 On macOS, enabling screen sharing and granting Screen Recording permission lets registered devices view the screen without a new prompt on each connection. Accessibility permission also allows keyboard and mouse control. Turn off screen viewing in settings to stop remote viewing.
 
+If a linked computer runs another version of the background app, its row in settings shows the command that updates it.
+
 On Windows, update the daemon and enable screen sharing in settings. For each request, choose **View only** to show the primary screen or **Allow control** to permit mouse and keyboard input. Stop sharing in the sharing window.
 
 To stop a local agent controlling apps on Windows, press **Ctrl+Alt+Shift+F10**. Pitter blocks control if it cannot register the shortcut.

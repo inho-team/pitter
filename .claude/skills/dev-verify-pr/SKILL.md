@@ -38,11 +38,11 @@ Without `core.hooksPath` the guard and affected tests never run on commit or pus
 | Coverage | `node scripts/coverage.mjs` (floors: protocol 89, server 93, daemon 91, cli 93, browser 89, scene 80, mobile 55, desktop 80, web 60) |
 | New guard script | list it in `scripts/guards.json` |
 
-Electron desktop tests open windows and are reliable on macOS. CI runs Linux jobs on PRs and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
+Electron desktop tests open windows and are reliable on macOS. The pre-commit hook skips them, and the `desktop` CI job runs the whole desktop suite on PRs that affect the app. CI runs the other PR jobs on Linux and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
 
 ## What test-affected picks
 
-Changed packages plus every workspace consumer (a web source change also runs the desktop build). `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
+Changed packages plus every workspace consumer (a web source change also runs the desktop tests). With `--staged`, as in the hook, the desktop part is `test:quick`, without the tests that open windows. `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
 
 ## Lint ratchets (never grow a baseline silently)
 
@@ -77,14 +77,18 @@ The task owner cleans up dedicated worktrees when work finishes, including inves
 3. If every change is already integrated, do not create another backup or defer cleanup just because Git reports changes. Recheck the exact paths and contents immediately before clearing only verified duplicates and disposable task outputs. Never use a blanket reset, clean or forced removal. Preserve unique work and identify the specific remaining difference or dependency.
 4. Remove the released worktree with `orca worktree rm` for Orca or `git worktree remove` for ordinary linked worktrees. Verify the path and applicable Git and Orca lists. Report removals and concrete blockers, then revisit deferred worktrees when released.
 
+## Before merging a pull request
+
+Read the `desktop` job for the latest head SHA. It is not a required check, so GitHub does not block the merge. Do not merge while it is failed, cancelled or running. A skipped job means that no desktop input changed.
+
 ## After merging a pull request
 
 The agent that merges the PR owns cleanup. Finish these steps before reporting completion. Limit cleanup to the merged task. A repository-wide sweep needs a separate request.
 
 1. Fetch the latest `origin/main`. Confirm that the PR was merged into `main`, its merge commit is reachable from that ref, and its head belongs to this repository. For a squash or rebase, also compare the merged changes with the PR diff. Stop on missing or conflicting evidence.
 2. Inspect the linked worktree, its branch and HEAD, uncommitted and untracked files, ignored local assets, and active sessions or processes. Keep the primary worktree and anything in use, ahead of the merged work, or holding local material. Recheck immediately before removal. Use Orca for an Orca-managed worktree and `git worktree remove` otherwise. Never force removal. Verify the worktree list. Then delete the task's local branch. Leftover local branches and worktrees seriously slow the computer down, so keep only what is needed. Delete a local branch only when no worktree or session uses it and either `origin/main` contains all its commits or its tip matches the head SHA of the merged PR. Keep the default branch and any branch with unmerged commits, and report why each one stays.
-3. Remove the completed task's remote branch once it is unused. Skip default, protected, shared and long-lived branches, branches used as the head or base of any open PR, and branches still in use by another checkout or session. Check the live remote tip against the exact head SHA recorded on the merged PR. If the branch is already gone, cleanup is complete. If the SHA changed or the checks cannot be completed, keep the branch.
-4. Print the remote, branch and verified SHA before deletion. Use an explicit lease so a concurrent push prevents deletion. With `branch` set to the short branch name and `head` to the verified full PR head SHA, run `git push --force-with-lease="refs/heads/$branch:$head" origin ":refs/heads/$branch"`. On rejection, recheck and report the reason. Never retry with an unconditional delete.
+3. Remove the completed task's remote branch once it is unused. Skip default, protected, shared and long-lived branches, branches used as the head or base of any open PR, and branches still in use by another checkout or session. Fetch the live remote tip. If the branch is already gone, cleanup is complete. Delete the branch only when `origin/main` contains all its commits or the tip matches the head SHA of the merged PR. A tip that differs from the PR head is not by itself a reason to keep the branch. If the tip has commits outside `origin/main` and does not match the PR head, or the checks cannot be completed, keep the branch.
+4. Print the remote, branch and verified SHA before deletion. Use an explicit lease so a concurrent push prevents deletion. With `branch` set to the short branch name and `head` to the full SHA of the live remote tip verified in step 3, run `git push --force-with-lease="refs/heads/$branch:$head" origin ":refs/heads/$branch"`. On rejection, recheck and report the reason. Never retry with an unconditional delete.
 5. Verify absence with `git ls-remote --exit-code --heads origin "refs/heads/$branch"` (exit 2 means no match). Report what was removed and what remains, including the reason for each exception. Revisit deferred cleanup when the worktree or session is released.
 
 ## Verify

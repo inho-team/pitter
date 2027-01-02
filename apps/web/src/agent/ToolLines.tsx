@@ -3,7 +3,7 @@ import type { AgentItem } from '@pitter/protocol'
 import { createContext, useContext, memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown, FileIcon, GlobeIcon, PencilIcon, SearchIcon, TerminalIcon, ThoughtIcon } from '../theme/icons.js'
-import { useDisclosure } from './disclosures.js'
+import { useDisclosure, useGroupDisclosure } from './disclosures.js'
 import { Markdown } from './LazyMarkdown.js'
 
 // Shows tools and thinking as single lines without boxes. The layout and grouping come from orca chat (NOTICE.md).
@@ -118,8 +118,8 @@ function ToolOutput({ tool, item }: { tool: Tool; item: AgentItem }) {
   )
 }
 
-export function ToolLine({ tool, item }: { tool: Tool; item: AgentItem }) {
-  const [open, toggle] = useDisclosure(item.id, 'tool')
+export function ToolLine({ tool, item, grouped = false }: { tool: Tool; item: AgentItem; grouped?: boolean }) {
+  const [open, toggle] = useDisclosure(item.id, 'tool', grouped)
   // Commands that do not fit on one line can also be expanded.
   const long = tool.input.length > 80 || tool.input.includes('\n')
   const hasOutput = !!tool.output || tool.outputBytes !== undefined
@@ -192,9 +192,10 @@ function ReasoningBody({ text, live }: { text: string; live: boolean }) {
   )
 }
 
-export function Reasoning({ id, text, live }: { id: string; text?: string | undefined; live: boolean }) {
+type ReasoningProps = { id: string; text?: string | undefined; live: boolean; grouped?: boolean }
+export function Reasoning({ id, text, live, grouped = false }: ReasoningProps) {
   const { t } = useI18n()
-  const [open, toggle] = useDisclosure(id, 'thought')
+  const [open, toggle] = useDisclosure(id, 'thought', grouped)
   return (
     <div data-item="reasoning">
       <Line icon={<ThoughtIcon size={14} />} open={open} live={live} onToggle={text ? toggle : undefined}>
@@ -209,7 +210,7 @@ export function Reasoning({ id, text, live }: { id: string; text?: string | unde
 export const ToolRun = memo(
   function ToolRun({ items, live }: { items: AgentItem[]; live: boolean }) {
     const { t } = useI18n()
-    const [open, toggle] = useDisclosure(items[0]!.id, 'run')
+    const [open, toggle] = useGroupDisclosure(items)
     const tools = items.flatMap((i) => i.tool ?? [])
     const interrupted = tools.filter((x) => x.state === 'interrupted').length
     const failed = tools.filter((x) => x.state === 'failed').length
@@ -251,9 +252,9 @@ export const ToolRun = memo(
           <div className="tool-run-rows">
             {items.map((i) =>
               i.tool ? (
-                <ToolLine key={i.id} tool={i.tool} item={i} />
+                <ToolLine key={i.id} tool={i.tool} item={i} grouped />
               ) : i.kind === 'reasoning' ? (
-                <Reasoning key={i.id} id={i.id} text={i.text} live={false} />
+                <Reasoning key={i.id} id={i.id} text={i.text} live={false} grouped />
               ) : null,
             )}
           </div>

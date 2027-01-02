@@ -7108,6 +7108,20 @@
       "additionalProperties": false
     }
   },
+  "DbColumn": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "type": { "type": "string" },
+      "nullable": { "type": "boolean" },
+      "defaultValue": { "type": ["string", "null"] },
+      "comment": { "type": ["string", "null"] },
+      "primary": { "type": "boolean" }
+    },
+    "required": ["name", "type", "nullable", "defaultValue", "comment", "primary"],
+    "additionalProperties": false
+  },
   "DbConnection": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -7241,6 +7255,148 @@
     "required": ["name", "production", "user", "kind", "engine", "host", "port", "database", "ssl", "readOnly"],
     "additionalProperties": false
   },
+  "DbForeignKey": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "columns": { "minItems": 1, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
+      "schema": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "table": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "references": { "minItems": 1, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 256 } }
+    },
+    "required": ["name", "columns", "schema", "table", "references"],
+    "additionalProperties": false
+  },
+  "DbIndex": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "definition": { "type": "string" }
+    },
+    "required": ["name", "definition"],
+    "additionalProperties": false
+  },
+  "DbObject": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "schema": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "kind": { "type": "string", "enum": ["table", "view", "materialized", "function"] },
+      "oid": { "type": "string", "pattern": "^[1-9]\\d{0,9}$" },
+      "comment": { "type": ["string", "null"] },
+      "arguments": { "type": ["string", "null"] }
+    },
+    "required": ["schema", "name", "kind", "oid", "comment", "arguments"],
+    "additionalProperties": false
+  },
+  "DbObjectDetail": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "object": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "kind": { "type": "string", "enum": ["table", "view", "materialized", "function"] },
+          "oid": { "type": "string", "pattern": "^[1-9]\\d{0,9}$" },
+          "comment": { "type": ["string", "null"] },
+          "arguments": { "type": ["string", "null"] }
+        },
+        "required": ["schema", "name", "kind", "oid", "comment", "arguments"],
+        "additionalProperties": false
+      },
+      "columns": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "type": { "type": "string" },
+            "nullable": { "type": "boolean" },
+            "defaultValue": { "type": ["string", "null"] },
+            "comment": { "type": ["string", "null"] },
+            "primary": { "type": "boolean" }
+          },
+          "required": ["name", "type", "nullable", "defaultValue", "comment", "primary"],
+          "additionalProperties": false
+        }
+      },
+      "foreignKeys": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "columns": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
+            "schema": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "table": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "references": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+            }
+          },
+          "required": ["name", "columns", "schema", "table", "references"],
+          "additionalProperties": false
+        }
+      },
+      "indexes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "definition": { "type": "string" }
+          },
+          "required": ["name", "definition"],
+          "additionalProperties": false
+        }
+      },
+      "estimatedRows": { "type": ["number", "null"] },
+      "ddl": { "type": "string" }
+    },
+    "required": ["object", "columns", "foreignKeys", "indexes", "estimatedRows", "ddl"],
+    "additionalProperties": false
+  },
+  "DbObjectKind": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["table", "view", "materialized", "function"]
+  },
+  "DbObjectPage": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "objects": {
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "kind": { "type": "string", "enum": ["table", "view", "materialized", "function"] },
+            "oid": { "type": "string", "pattern": "^[1-9]\\d{0,9}$" },
+            "comment": { "type": ["string", "null"] },
+            "arguments": { "type": ["string", "null"] }
+          },
+          "required": ["schema", "name", "kind", "oid", "comment", "arguments"],
+          "additionalProperties": false
+        }
+      },
+      "more": { "type": "boolean" }
+    },
+    "required": ["objects", "more"],
+    "additionalProperties": false
+  },
   "DbQuery": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -7294,6 +7450,16 @@
       "affected": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
     },
     "required": ["columns", "rows", "truncated", "elapsedMs", "affected"],
+    "additionalProperties": false
+  },
+  "DbSchemaPage": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "schemas": { "maxItems": 100, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
+      "more": { "type": "boolean" }
+    },
+    "required": ["schemas", "more"],
     "additionalProperties": false
   },
   "DebugAction": {
@@ -10301,6 +10467,7 @@
           "state": { "type": "string", "enum": ["connecting", "connected", "disconnected"] },
           "reason": { "type": "string", "enum": ["unreachable", "unauthorized"] },
           "update": { "type": "string", "enum": ["available", "updating", "manual", "app_older"] },
+          "installer": { "type": "string", "enum": ["windows", "mac"] },
           "terminals": { "type": "boolean", "const": false },
           "windows": { "type": "boolean", "const": true },
           "screen": {
@@ -11069,6 +11236,7 @@
           "pitter-terminals",
           "pitter-tickets",
           "pitter-tools",
+          "pitter-trading",
           "pitter-trends",
           "pitter-ux-review",
           "pitter-video-production",
@@ -11579,6 +11747,84 @@
       }
     },
     "required": ["url", "title", "description", "siteName", "imageDataUrl", "faviconDataUrl"]
+  },
+  "PaperHolding": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "symbol": { "type": "string" },
+      "quantity": { "type": "number" },
+      "average": { "type": "string" },
+      "cost": { "type": "string" }
+    },
+    "required": ["symbol", "quantity", "average", "cost"]
+  },
+  "PaperOrder": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "side": { "type": "string", "enum": ["buy", "sell"] },
+      "symbol": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9.-]{0,11}$" },
+      "quantity": { "type": "integer", "minimum": 1, "maximum": 999999 },
+      "price": { "type": "string" }
+    },
+    "required": ["id", "side", "symbol", "quantity", "price"],
+    "additionalProperties": false
+  },
+  "PaperTrade": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string" },
+      "side": { "type": "string", "enum": ["buy", "sell"] },
+      "symbol": { "type": "string" },
+      "quantity": { "type": "number" },
+      "price": { "type": "string" },
+      "total": { "type": "string" },
+      "at": { "type": "number" }
+    },
+    "required": ["id", "side", "symbol", "quantity", "price", "total", "at"]
+  },
+  "PaperTradeList": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "trades": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "side": { "type": "string", "enum": ["buy", "sell"] },
+            "symbol": { "type": "string" },
+            "quantity": { "type": "number" },
+            "price": { "type": "string" },
+            "total": { "type": "string" },
+            "at": { "type": "number" }
+          },
+          "required": ["id", "side", "symbol", "quantity", "price", "total", "at"]
+        }
+      },
+      "holdings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "symbol": { "type": "string" },
+            "quantity": { "type": "number" },
+            "average": { "type": "string" },
+            "cost": { "type": "string" }
+          },
+          "required": ["symbol", "quantity", "average", "cost"]
+        }
+      }
+    },
+    "required": ["trades", "holdings"]
   },
   "PasskeyAssertion": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

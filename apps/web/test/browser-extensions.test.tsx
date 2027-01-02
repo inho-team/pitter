@@ -169,3 +169,19 @@ test('confirmation dialogs ask one at a time in order, Esc means no, and they di
     { do: 'answer', requestId: '2', ok: true },
   ])
 })
+
+test('says that extensions could not be opened when the list fails, and keeps a list already shown', async () => {
+  let fail = true
+  const t = rig(() => {
+    if (fail) throw new Error('failed')
+    return { on: true, extensions: [info] }
+  })
+  show(<ExtensionsDialog api={t.api} profiles={[]} onClose={() => {}} />)
+  await screen.findByText(/확장 프로그램을 열지 못했/)
+  fail = false
+  await t.tell({ kind: 'list' })
+  expect(screen.getByText(/My extension/)).toBeTruthy()
+  fail = true
+  await t.tell({ kind: 'list' })
+  expect(screen.getByText(/My extension/)).toBeTruthy()
+})

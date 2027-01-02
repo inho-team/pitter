@@ -4,6 +4,7 @@ import { calendar } from './calendar.en.js'
 import { collaboration } from './collaboration.en.js'
 import { common } from './common.en.js'
 import { connections } from './connections.en.js'
+import { daemonLink } from './daemon-link.en.js'
 import { files } from './files.en.js'
 import { git } from './git.en.js'
 import { knowledge } from './knowledge.en.js'
@@ -17,6 +18,7 @@ import { settingsProjects } from './settings-projects.en.js'
 import { settingsServices } from './settings-services.en.js'
 import { studio } from './studio.en.js'
 import { terminal } from './terminal.en.js'
+import { trading } from './trading.en.js'
 import { workflow } from './workflow.en.js'
 import { workspace } from './workspace.en.js'
 
@@ -27,6 +29,7 @@ export const parts = [
   collaboration,
   common,
   connections,
+  daemonLink,
   files,
   git,
   knowledge,
@@ -39,6 +42,7 @@ export const parts = [
   settingsProjects,
   settingsServices,
   terminal,
+  trading,
   workflow,
   workspace,
 ] as const
@@ -49,6 +53,7 @@ export const en = {
   ...collaboration,
   ...common,
   ...connections,
+  ...daemonLink,
   ...files,
   ...git,
   ...knowledge,
@@ -62,6 +67,7 @@ export const en = {
   ...settingsServices,
   ...studio,
   ...terminal,
+  ...trading,
   ...workflow,
   ...workspace,
 } as const
