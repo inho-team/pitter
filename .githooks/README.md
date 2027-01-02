@@ -30,4 +30,4 @@ After the guard passes, the pre-commit hook runs `node scripts/test-affected.mjs
 - Example env templates, and test placeholders that carry no real key material, are allowed.
 - Emergency bypass only: `AGENT_GUARD_SKIP=1 git commit ...` (or `git push`). Say why in the commit message or pull request; never use it for secrets or for pushing main.
 
-See also the secrets and personal-data rules in `CLAUDE.md` and the allowlist in `.gitleaks.toml`.
+See also the secrets and personal-data rules in `AGENTS.md`, the [dev-security](.agents/skills/dev-security/SKILL.md) skill, and the allowlist in `.gitleaks.toml`.
