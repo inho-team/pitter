@@ -2,6 +2,38 @@ import { expect, test } from 'vitest'
 import { basename, dirname, join } from 'node:path'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { setup, outputs } from './fake-video.js'
+import { transcriptIssues } from '../src/video/video-transcript.js'
+
+test('worker speakers filter unlabelled takes without overriding the script or comparing mixed takes', () => {
+  const { episode } = setup()
+  const audio = dirname(episode)
+  const lines = ['single', 'mixed', 'explicit', 'legacy'].map((id) => ({
+    id,
+    narration: 'original',
+    speaker: id === 'explicit' ? 'host' : undefined,
+  }))
+  writeFileSync(episode, JSON.stringify({ lines }))
+  writeFileSync(join(audio, 'split.json'), JSON.stringify(lines))
+  for (const { id } of lines) {
+    const words =
+      id === 'legacy'
+        ? [{ text: 'changed' }]
+        : [
+            { word: 'changed', start: 0, end: 1 },
+            { word: 'line', start: 1, end: 2 },
+          ]
+    const speakerSegments = [
+      { start: 0, end: 1, speaker: 'guest' },
+      { start: 1, end: 2, speaker: id === 'mixed' ? 'host' : 'guest' },
+    ]
+    writeFileSync(join(audio, id + '.words.json'), JSON.stringify({ id, words, speakerSegments }))
+  }
+  const ids = (speaker?: string) => transcriptIssues(episode, audio, speaker).map((i) => i.line)
+  expect(ids('host')).toEqual(['explicit'])
+  expect(ids('guest')).toEqual(['single'])
+  expect(ids()).toEqual(['single', 'mixed', 'explicit', 'legacy'])
+})
+
 const inputs = 'a'.repeat(64)
 const movie = 'b'.repeat(64)
 const proof = (page_numbers: boolean) =>

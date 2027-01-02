@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync } from '../diagnostics/sync-fs.js'
 import { dirname, join, resolve } from 'node:path'
 import * as z from 'zod'
+import { readAlignedWords } from './word-speakers.js'
 import type { VideoIssue } from '@pitter/protocol'
 
 const episodeSchema = z.object({
@@ -59,6 +60,17 @@ function compare(script: string, heard: string) {
   return 'Check the recording. Script “' + near(a, i) + '”, transcript “' + near(b, i) + '”.'
 }
 
+function heardLine(dir: string, line: { id: string; speaker?: string }, speaker?: string) {
+  const raw = readWords(join(dir, line.id + '.words.json'))
+  const legacy = transcription.safeParse(raw)
+  const aligned = legacy.success ? undefined : readAlignedWords(raw, line.speaker)
+  const entry = legacy.data ?? aligned
+  if (!entry || entry.id !== line.id) return
+  // Compare a whole line only when it belongs to the selected speaker.
+  if (speaker && !line.speaker && (!aligned?.words.length || !aligned.words.every((w) => w.speaker === speaker))) return
+  return entry.words.map((w) => w.text).join(' ')
+}
+
 // Compare only aligned takes. A mismatch is a listening cue, never an automatic retake.
 export function transcriptIssues(episode: string, audio?: string, speaker?: string): VideoIssue[] {
   const issues: VideoIssue[] = []
@@ -78,12 +90,11 @@ export function transcriptIssues(episode: string, audio?: string, speaker?: stri
       .record(z.string(), z.object({ spoken: z.string().optional() }))
       .parse(read(join(base, 'voices.json')) ?? {})
     const lines = ep.lines
-      .filter((line) => (!speaker || speaker === line.speaker) && priority.has(line.id))
+      .filter((line) => (!speaker || !line.speaker || speaker === line.speaker) && priority.has(line.id))
       .sort((a, b) => (priority.get(a.id) ?? 1) - (priority.get(b.id) ?? 1))
     for (const line of lines) {
-      const entry = transcription.safeParse(readWords(join(dir, line.id + '.words.json')))
-      if (!entry.success || entry.data.id !== line.id) continue
-      const heard = entry.data.words.map((w) => w.text).join(' ')
+      const heard = heardLine(dir, line, speaker)
+      if (heard === undefined) continue
       const message = compare(edits[line.id]?.spoken ?? line.narration, heard)
       if (message) issues.push({ code: 'check_transcript', line: line.id, message })
       if (issues.length >= 20) break
