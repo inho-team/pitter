@@ -25,18 +25,25 @@ test.afterAll(async () => {
       .catch(() => undefined)
   }
   if (await memberRow().count()) {
-    await memberRow().getByRole('button', { name: 'Bot settings' }).click()
+    await memberRow()
+      .getByRole('button', { name: /^More: / })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Bot settings' }).click()
     const dlg = page.getByRole('dialog')
-    await dlg.getByRole('button', { name: 'Delete bot' }).click()
-    await dlg.getByRole('button', { name: `Delete ${NAME}?` }).click()
+    await dlg.getByRole('button', { name: 'More', exact: true }).click()
+    await dlg.getByRole('menuitem', { name: 'Delete bot' }).click()
+    await dlg.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(memberRow()).toHaveCount(0)
   }
   const team = page.getByRole('group', { name: 'E2E team' })
   if (await team.count()) {
-    await team.getByRole('button', { name: 'E2E team · Team settings' }).click()
+    await team.getByRole('button', { name: 'More: E2E team' }).first().click()
+    await page.getByRole('menuitem', { name: 'Team settings' }).click()
     const dlg = page.getByRole('dialog')
-    await dlg.getByRole('button', { name: 'Delete team' }).click()
-    await dlg.getByRole('button', { name: 'Delete E2E team?' }).click()
+    await dlg.getByRole('button', { name: 'More', exact: true }).click()
+    await dlg.getByRole('menuitem', { name: 'Delete team' }).click()
+    await dlg.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(team).toHaveCount(0)
   }
   await page.close()

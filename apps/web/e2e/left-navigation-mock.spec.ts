@@ -169,10 +169,11 @@ test('workspace names and selection survive reload and removal preserves the fol
   const manage = () => rail.getByRole('button', { name: 'Workspaces' }).click()
   await manage()
   await left.getByRole('button', { name: 'Register workspace' }).click()
-  const folder = left.getByRole('combobox', { name: 'Folder' })
-  const original = await folder.inputValue()
-  await left.getByRole('textbox', { name: 'Name' }).fill('Release notes')
-  await left.getByRole('button', { name: 'Save', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Register workspace' })
+  const folder = form.locator('.ui-pick')
+  const original = (await folder.getAttribute('data-value'))!
+  await form.getByRole('textbox', { name: 'Name' }).fill('Release notes')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
   await left.getByRole('button', { name: /^Release notes/ }).click()
   await page.reload()
   await expect(left.getByRole('button', { name: 'Release notes', exact: true })).toBeVisible()
@@ -180,10 +181,13 @@ test('workspace names and selection survive reload and removal preserves the fol
   await left.getByRole('button', { name: /^Release notes/ }).hover()
   await left.getByRole('button', { name: 'More: Release notes' }).click()
   await page.getByRole('menuitem', { name: 'Unregister workspace' }).click()
-  await left.getByRole('button', { name: 'Unregister workspace' }).click()
+  await page
+    .getByRole('dialog', { name: 'Unregister workspace' })
+    .getByRole('button', { name: 'Unregister workspace' })
+    .click()
   await expect(left.getByText('Release notes')).toHaveCount(0)
   await left.getByRole('button', { name: 'Register workspace' }).click()
-  await expect(folder).toHaveValue(original)
+  await expect(folder).toHaveAttribute('data-value', original)
 })
 
 for (const [width, height, theme] of [

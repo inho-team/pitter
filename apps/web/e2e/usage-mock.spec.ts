@@ -1,10 +1,11 @@
-import { pickValue, select } from './pick.js'
+import { pickValue, select, showUsage } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 for (const width of [820, 1440])
   test(`linked AI cards have matching heights and bar positions (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('/?mock=1&lang=ko')
+    await showUsage(page, 'ko')
     await page.getByRole('button', { name: /^Claude Code · / }).click()
     await page.setViewportSize({ width, height: 1000 })
     const cards = page.locator('.usage-card:has(> .usage-slots)')
