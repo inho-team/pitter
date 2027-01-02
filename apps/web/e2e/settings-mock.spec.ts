@@ -306,7 +306,7 @@ test('직접 지정한 단축키가 새로고침해도 남고, 중복을 막고 
   await expect(key).toHaveText('Ctrl + Shift + U')
   await page.reload()
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
-  // Rooms only show tickets. Verify the remapped shortcut from another tool in a workspace.
+  // Rooms have no right panel. Verify the remapped shortcut from another tool in a workspace.
   await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
   await page.locator('.ch-feed button').first().click()
   await page.locator('.ch-top button[title="Git"]').click()
