@@ -24,7 +24,7 @@ export function WorktreePicker({ store, children }: { store: PitterStore; childr
         <button
           className="mono"
           onClick={() => setPicking(true)}
-          style={{ alignSelf: 'flex-start', fontSize: 12, color: 'var(--muted)' }}
+          style={{ alignSelf: 'flex-start', minHeight: 44, fontSize: 12, color: 'var(--muted)' }}
         >
           {current.label} ⌄
         </button>

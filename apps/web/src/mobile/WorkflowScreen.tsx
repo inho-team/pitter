@@ -79,15 +79,6 @@ export function WorkflowScreen(p: Props) {
       })
       .catch(() => {})
   }
-  const seg = (on: boolean) =>
-    ({
-      height: 34,
-      padding: '0 16px',
-      borderRadius: 8,
-      fontSize: 13,
-      background: on ? 'var(--active)' : 'transparent',
-      color: on ? 'var(--text)' : 'var(--text4)',
-    }) as const
 
   return (
     <div
@@ -130,33 +121,23 @@ export function WorkflowScreen(p: Props) {
         <InfoTip text={t('wf.mobileHint')} />
         <button
           onClick={() => void p.onTest().catch(() => {})}
-          style={{ height: 36, padding: '0 12px', borderRadius: 12, border: '1px solid var(--line2)', fontSize: 13 }}
+          style={{ height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid var(--line2)', fontSize: 13 }}
         >
           {t('wf.test')}
         </button>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 16px 10px' }}>
-        <div
-          style={{
-            display: 'flex',
-            padding: 3,
-            borderRadius: 12,
-            background: 'var(--panel)',
-            border: '1px solid var(--line2)',
-          }}
-        >
-          <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')} style={seg(wf.scope === 'team')}>
+        <div className="ui-seg large">
+          <button aria-pressed={wf.scope === 'team'} onClick={() => toScope('team')}>
             {t('wf.teams')}
           </button>
-          <button
-            aria-pressed={wf.scope === 'member'}
-            onClick={() => toScope('member')}
-            style={seg(wf.scope === 'member')}
-          >
+          <button aria-pressed={wf.scope === 'member'} onClick={() => toScope('member')}>
             {t('wf.agent')}
           </button>
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginLeft: 'auto' }}>
+        <label
+          style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, fontSize: 13, marginLeft: 'auto' }}
+        >
           <input
             type="checkbox"
             aria-label={t('wf.on')}
@@ -233,7 +214,7 @@ function RunDecision({ p, run, wf }: RunProps) {
               onClick={() => void p.onDecide(run.id, o).catch(() => {})}
               style={{
                 flex: 1,
-                height: 40,
+                height: 44,
                 borderRadius: 12,
                 border: '1px solid var(--line2)',
                 background: 'var(--bg)',
