@@ -8,6 +8,8 @@ import '@xterm/xterm/css/xterm.css'
 import './terminal-xterm.css'
 import { TerminalSearch } from './TerminalSearch.js'
 import type { MouseEventHandler } from 'react'
+import { StartupOffer } from '../connections/StartupOffer.js'
+import { isSshTerminal } from '../api/terminal-id.js'
 import { useI18n } from '../i18n/index.js'
 import { ShortcutKeys } from '../mobile/ShortcutKeys.js'
 import { ExitCard } from './ExitCard.js'
@@ -151,6 +153,7 @@ export function TerminalPane(props: TerminalPaneProps) {
           flexDirection: 'column',
         }}
       >
+        {active && !offline && !ended && isSshTerminal(pane.terminalId) && <StartupOffer store={store} pane={pane} />}
         <PaneActions
           store={store}
           pane={pane}

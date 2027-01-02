@@ -23,7 +23,16 @@ export function appPush(doFetch: Fetch, c: Credentials) {
       return { level, failed }
     },
     status: () => send({}),
-    enable: (body: AppPushInput) => send({ method: 'POST', body }),
+    async enable(body: AppPushInput) {
+      try {
+        return await send({ method: 'POST', body })
+      } catch (e) {
+        if (!(e instanceof RequestFailed) || e.status !== 400 || !('environment' in body)) throw e
+        // Servers up to v0.6.9 refuse a registration that names the Apple server.
+        const { environment: _, ...known } = body
+        return send({ method: 'POST', body: known })
+      }
+    },
     disable: () => send({ method: 'DELETE' }),
     /** Fails with push_failed if Apple or Google does not accept it. */
     test: () => call(doFetch, c, '/api/v1/push/app/test', { method: 'POST', body: {}, timeoutMs: 25_000 }),

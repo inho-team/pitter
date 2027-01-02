@@ -29,7 +29,6 @@ Shared repo skills live once under `.agents/skills/<name>/SKILL.md`. `.claude/sk
 - Before starting new work, check `git log` on the latest `origin/main` and review recently merged PRs. If a change already resolves the issue, skip duplicate work.
 - For each issue a PR resolves, include `Fixes #<issue-number>` in the PR body so GitHub closes it on merge. Use `Refs #<issue-number>` for partial work that leaves the issue open.
 - If a PR has been continuously in GitHub's `DIRTY` state (merge conflicts) for more than 48 hours, rebase it, split it into smaller PRs, or close it before adding any new features.
-- Until the 2027-03-01 launch, avoid new features unless they address P0, P1, or security issues. At least one of every three consecutive PRs merged into `main` must fix a bug, address security, refactor code, or improve tests. Check the two most recent merges before choosing the next PR.
 - Pull requests use `.github/PULL_REQUEST_TEMPLATE.md`: `Closes #<n>` or `Refs #<n>`, the change type, every self-check item (write `N/A` only where it does not apply), and the checks you actually ran with results. Report an unverified platform and a remaining failure separately.
 - External contributors propose the change in an issue first and open a PR only after a maintainer agrees in that issue ([contributing guide](docs/contributing.md)).
 
@@ -104,6 +103,8 @@ A synchronous `fs` call blocks the event loop for every other request in flight.
 `pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.
 
 The same step checks Rust file length and `clippy::too_many_lines` exceptions in `packages/video-engine` against `scripts/video-engine-limits.json`. Run `node scripts/lint-video-engine.mjs --ratchet` after reducing them. Raise a number by hand only with the reason in the PR description.
+
+It also counts, per file under `src`, reads of `process.env` and values written into SQL text against `scripts/source-counts.json`. Read a new variable in the package's `src/env.ts`, which is not counted ([the daemon's](packages/daemon/src/env.ts) is the example), or take the environment as a parameter. Bind SQL values with `?`, and pass a table or column name through [`identifier()`](packages/server/src/storage/identifier.ts). Run `node scripts/lint-source-counts.mjs --ratchet` after removing some.
 
 If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and enforces the production and combined test and script caps in [the lint rules](scripts/lint-limit-rules.mjs). Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.
 

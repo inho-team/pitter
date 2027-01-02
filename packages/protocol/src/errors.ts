@@ -66,6 +66,8 @@ export type ApiErrorCode =
   | 'request_gone'
   /** Three tries of the same work failed in a row, so Pitter stopped handing it out again. */
   | 'circuit_broken'
+  /** App control: the window changed after it was read, or the coordinates are not from a recent read. Nothing was sent. */
+  | 'frame_stale'
   /** the device does not accept this kind of answer (several choices, typed text). */
   | 'answer_unsupported'
   /** The chat to send the picked element to was closed */

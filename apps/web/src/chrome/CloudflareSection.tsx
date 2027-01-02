@@ -92,7 +92,6 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
       })
       .catch((e: unknown) => onError(errorText(e)))
 
-  const label = { fontSize: 12, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' } as const
   const row = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 36 } as const
   const input = {
     flex: 1,
@@ -110,7 +109,6 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
 
   return (
     <div data-cloudflare style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={label}>{t('remote.cf.title')}</span>
       <label style={row}>
         <input
           type="checkbox"

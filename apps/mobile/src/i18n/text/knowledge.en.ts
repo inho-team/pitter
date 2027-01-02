@@ -107,7 +107,7 @@ export const knowledge = {
   'knowledge.answer.error.ai': 'No answer from Claude. Check that Claude Code is signed in on your computer.',
   'knowledge.answer.error.timeout': 'This took too long and was stopped.',
   'knowledge.answer.error.restarted': 'Pitter closed while answering.',
-  'knowledge.answer.error.internal': 'Something went wrong while answering.',
+  'knowledge.answer.error.internal': 'Could not answer. Ask again.',
   'knowledge.answer.notFound': 'No answer found in your sources',
   'knowledge.answer.notFoundHint': 'Try different words or add a related source.',
   'knowledge.answer.missing': 'Not in the sources:',

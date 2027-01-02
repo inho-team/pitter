@@ -185,6 +185,18 @@ test('status says so if it is not installed, and creates no folder', async () =>
   expect(existsSync(base)).toBe(false)
 })
 
+test('an empty LOCALAPPDATA uses the home folder, not the folder the command runs in', async ({ onTestFinished }) => {
+  const cwd = testDir()
+  const home = testDir()
+  onTestFinished(() => (cleanup(cwd), cleanup(home)))
+  mkdirSync(home, { recursive: true })
+  mkdirSync(join(cwd, 'krill/daemon'), { recursive: true })
+  writeFileSync(join(cwd, 'krill/daemon/current.json'), '{"runtime":')
+  const env = { ...process.env, LOCALAPPDATA: '', HOME: home, USERPROFILE: home }
+  const { stdout } = await run(process.execPath, [script, 'status'], { windowsHide: true, cwd, env })
+  expect(stdout).toBe('Not running\nNot installed\nOpen terminals: 0\n')
+})
+
 test('a launcher with an obsolete driver gets an installer instruction before any terminals start', async ({
   onTestFinished,
 }) => {

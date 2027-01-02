@@ -34,6 +34,8 @@ export const AppPushInput = z.discriminatedUnion('platform', [
         .max(400)
         .regex(/^[0-9a-fA-F]{64,}$/),
       lang: z.enum(['en', 'ko']),
+      /** The Apple server this install's token belongs to. Left out when the app cannot tell. */
+      environment: z.enum(['production', 'sandbox']).optional(),
     })
     .strict(),
   z

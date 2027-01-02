@@ -186,7 +186,8 @@
         "properties": {
           "platform": { "type": "string", "const": "ios" },
           "token": { "type": "string", "maxLength": 400, "pattern": "^[0-9a-fA-F]{64,}$" },
-          "lang": { "type": "string", "enum": ["en", "ko"] }
+          "lang": { "type": "string", "enum": ["en", "ko"] },
+          "environment": { "type": "string", "enum": ["production", "sandbox"] }
         },
         "required": ["platform", "token", "lang"],
         "additionalProperties": false
@@ -3210,7 +3211,8 @@
         },
         "required": ["reason", "timeoutMs"],
         "additionalProperties": false
-      }
+      },
+      "frame": { "type": "string", "minLength": 1, "maxLength": 100 }
     },
     "required": ["me", "app", "action"],
     "additionalProperties": false
@@ -3279,7 +3281,17 @@
                   { "type": "null" }
                 ]
               },
-              "shotFailed": { "type": "string" }
+              "shotFailed": { "type": "string" },
+              "layout": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "at": { "type": "number" },
+                  "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  "ttlMs": { "type": "number" }
+                },
+                "required": ["id", "at", "digest", "ttlMs"]
+              }
             },
             "required": ["hostId", "host", "app", "window", "tree", "total", "shown", "cut", "partial", "shot"]
           }
@@ -3474,7 +3486,17 @@
           { "type": "null" }
         ]
       },
-      "shotFailed": { "type": "string" }
+      "shotFailed": { "type": "string" },
+      "layout": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "at": { "type": "number" },
+          "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "ttlMs": { "type": "number" }
+        },
+        "required": ["id", "at", "digest", "ttlMs"]
+      }
     },
     "required": ["hostId", "host", "app", "window", "tree", "total", "shown", "cut", "partial", "shot"]
   },
@@ -3545,7 +3567,17 @@
               { "type": "null" }
             ]
           },
-          "shotFailed": { "type": "string" }
+          "shotFailed": { "type": "string" },
+          "layout": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "at": { "type": "number" },
+              "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "ttlMs": { "type": "number" }
+            },
+            "required": ["id", "at", "digest", "ttlMs"]
+          }
         },
         "required": ["hostId", "host", "app", "window", "tree", "total", "shown", "cut", "partial", "shot"]
       },
@@ -6581,6 +6613,17 @@
     "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
     "required": ["id", "name"]
   },
+  "ComputerLayout": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string" },
+      "at": { "type": "number" },
+      "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+      "ttlMs": { "type": "number" }
+    },
+    "required": ["id", "at", "digest", "ttlMs"]
+  },
   "ComputerPolicyChange": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -6692,6 +6735,13 @@
       "group": { "type": "string", "minLength": 1, "maxLength": 80 },
       "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
       "production": { "type": "boolean" },
+      "openSftpOnConnected": { "type": "boolean" },
+      "startupCommand": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+$"
+      },
       "via": { "type": "string", "minLength": 1, "maxLength": 64 },
       "keyPath": { "type": "string", "minLength": 1, "maxLength": 1024 },
       "saved": {
@@ -6742,6 +6792,13 @@
       "group": { "type": "string", "minLength": 1, "maxLength": 80 },
       "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
       "production": { "default": false, "type": "boolean" },
+      "openSftpOnConnected": { "type": "boolean" },
+      "startupCommand": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+$"
+      },
       "via": { "type": "string", "minLength": 1, "maxLength": 64 },
       "keyPath": { "type": "string", "minLength": 1, "maxLength": 1024 },
       "secrets": {
@@ -6970,6 +7027,13 @@
       "group": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 80 }, { "type": "null" }] },
       "color": { "anyOf": [{ "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, { "type": "null" }] },
       "production": { "type": "boolean" },
+      "openSftpOnConnected": { "type": "boolean" },
+      "startupCommand": {
+        "anyOf": [
+          { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+$" },
+          { "type": "null" }
+        ]
+      },
       "via": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 64 }, { "type": "null" }] },
       "keyPath": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 1024 }, { "type": "null" }] },
       "secrets": {
@@ -7003,6 +7067,13 @@
             "group": { "type": "string", "minLength": 1, "maxLength": 80 },
             "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "production": { "type": "boolean" },
+            "openSftpOnConnected": { "type": "boolean" },
+            "startupCommand": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+$"
+            },
             "via": { "type": "string", "minLength": 1, "maxLength": 64 },
             "keyPath": { "type": "string", "minLength": 1, "maxLength": 1024 },
             "saved": {
@@ -15343,6 +15414,13 @@
     },
     "required": ["language", "style", "body"],
     "additionalProperties": false
+  },
+  "StartupCommand": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 512,
+    "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+$"
   },
   "StopPortRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
