@@ -123,6 +123,16 @@ test('Google results from an old month cannot replace the new month after a dela
     params: { id: 'external', from: 'google', month: '2027-01' },
   })
 })
+test('an event without a time says why its alert cannot be turned on', async () => {
+  const { default: Event } = await import('../app/event/[id]')
+  route.params = { id: event.id, day: event.date }
+  await render(<Event />)
+  expect(content()).not.toContain('cal.alertTime')
+  await type('cal.start', '')
+  expect(content()).toContain('cal.alertTime')
+  await type('cal.start', '09:00')
+  expect(content()).not.toContain('cal.alertTime')
+})
 test('event deletion identifies the saved series and waits for confirmation', async () => {
   const { default: Event } = await import('../app/event/[id]')
   route.params = { id: event.id, day: event.date }
