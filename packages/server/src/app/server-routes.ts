@@ -1,6 +1,7 @@
 import { mountSlots } from '../agents/slot-routes.js'
 import { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
+import { mountPaperTrades, type PaperTrades } from '../trading/paper-trades.js'
 import { trendRoutes } from '../trends/trends-routes.js'
 import { executionRoutes } from './execution-routes.js'
 import { assistants } from '../external-assistants/runtime.js'
@@ -16,7 +17,7 @@ import { mountConnectionRoutes } from '../connections/connection-routes.js'
 import { mountRemoteFileRoutes } from '../connections/remote-file-routes.js'
 import { configureReports } from '../github/reports.js'
 import { mountMailRoutes } from '../mail/mail-routes.js'
-import { ExternalAccess } from './external.js'
+import { ExternalAccess, type ExternalOptions } from './external.js'
 import { createApi, sessionTokenApiAuth } from './http.js'
 import { mountReviewRoutes } from '../git/review-routes.js'
 import { type WhoAmI } from '@pitter/protocol'
@@ -42,7 +43,9 @@ function mountIntegrations(
   opts: PitterServerOptions,
   { store, log }: Pick<ServerServices, 'store' | 'log'>,
   flows: ServerWorkflows,
+  paperTrades: PaperTrades,
 ) {
+  mountPaperTrades(app, paperTrades)
   const drive = opts.drive ? new DriveService(opts.drive, store) : undefined
   mountDrive(app, drive)
   app.route('/api/v1/trends', trendRoutes(flows.trends))
@@ -50,6 +53,17 @@ function mountIntegrations(
   reports.mount(app)
   return { drive, reports }
 }
+
+/** Routes that paired devices get on top of the shared API. */
+const deviceTools = (
+  execution: ReturnType<typeof executionRoutes>['client'],
+  assistantRuntime: () => ReturnType<typeof assistants>,
+  paperTrades: PaperTrades,
+): NonNullable<ExternalOptions['mountDeviceTools']> => [
+  execution,
+  (app) => assistantRuntime()?.mount(app),
+  (app) => mountPaperTrades(app, paperTrades),
+]
 
 export function createServerRoutes(
   opts: PitterServerOptions,
@@ -120,7 +134,7 @@ export function createServerRoutes(
     scenes,
     ...(knowledge ? { knowledge } : {}),
   })
-  const { drive, reports } = mountIntegrations(app, opts, services, flows)
+  const { drive, reports } = mountIntegrations(app, opts, services, flows, tools.paperTrades)
   const localTickets = new WsTickets()
   localTickets.mount(app, () => ({ kind: 'local' }))
   const remote = new RemoteAccess(store)
@@ -187,7 +201,7 @@ export function createServerRoutes(
     approvals,
     mountReports: (app, deviceOf) => reports.mount(app, { deviceOf, lock }),
     connections: { store: connections, terminals: ssh, files: services.fileServices },
-    mountDeviceTools: [execution.client, (app) => assistantRuntime()?.mount(app)],
+    mountDeviceTools: deviceTools(execution.client, assistantRuntime, tools.paperTrades),
     botTools,
     channels,
     review,

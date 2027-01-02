@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { createMockPaperTrades } from '../src/api/mock-paper-trades.js'
+import { TradingPane } from '../src/trading/TradingPane.js'
+
+afterEach(cleanup)
+const type = (name: string, value: string) =>
+  fireEvent.input(screen.getByRole('textbox', { name }), { target: { value } })
+const fill = () => {
+  type('Symbol', 'demo')
+  type('Quantity', '1000')
+  type('Price', '12.30')
+}
+
+test('a simulated order shows its exact total and then appears in the history', async () => {
+  render(<TradingPane client={createMockPaperTrades()} active />)
+  expect(await screen.findByText(/No simulated orders yet/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate purchase' }))
+  expect(screen.getByRole('alert').textContent).toContain('whole quantity')
+  fill()
+  expect(screen.getByRole('status', { name: 'Total' }).textContent).toContain('12,300')
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate purchase' }))
+  const history = within(await screen.findByRole('table', { name: 'Order history' }))
+  const row = history.getByRole('cell', { name: 'DEMO' }).closest('tr')!
+  expect(row.textContent).toContain('Buy')
+  expect(row.textContent).toContain('12,300')
+})
+
+test('retrying after a lost reply sends the same order id', async () => {
+  const client = createMockPaperTrades()
+  const add = vi.spyOn(client, 'add').mockRejectedValueOnce(new Error('offline'))
+  render(<TradingPane client={client} active />)
+  fill()
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate purchase' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not save the order')
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate purchase' }))
+  await screen.findByRole('table', { name: 'Order history' })
+  expect(add.mock.calls[1]![0].id).toBe(add.mock.calls[0]![0].id)
+})
+
+test('selling is limited to the quantity held and keeps the average price', async () => {
+  const client = createMockPaperTrades()
+  await client.add({ id: crypto.randomUUID(), side: 'buy', symbol: 'DEMO', quantity: 1, price: '10' })
+  await client.add({ id: crypto.randomUUID(), side: 'buy', symbol: 'DEMO', quantity: 2, price: '20' })
+  const add = vi.spyOn(client, 'add')
+  render(<TradingPane client={client} active />)
+  const holdings = () => screen.getByRole('table', { name: 'Holdings' }).textContent
+  await screen.findByRole('table', { name: 'Holdings' })
+  expect(holdings()).toContain('DEMO316.6750')
+  fireEvent.click(screen.getByRole('button', { name: 'Sell' }))
+  type('Symbol', 'demo')
+  expect(screen.getByText('You hold 3')).toBeTruthy()
+  type('Quantity', '4')
+  type('Price', '30')
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate sale' }))
+  expect(screen.getByRole('alert').textContent).toContain('only what you hold')
+  expect(add).not.toHaveBeenCalled()
+  type('Quantity', '1')
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate sale' }))
+  await vi.waitFor(() => expect(holdings()).toContain('DEMO216.67'))
+})

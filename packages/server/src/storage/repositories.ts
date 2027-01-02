@@ -13,6 +13,7 @@ import type {
   AssistantBinding,
   Scene,
   VideoJob,
+  PaperTrade,
 } from '@pitter/protocol'
 import type {
   SavedAnswer,
@@ -57,6 +58,7 @@ const localTables = [
   'transfer_plans',
   'mail_accounts',
   'mail_secrets',
+  'paper_trades',
 ] as const
 
 type RecordStore = [table: (typeof localTables)[number]] | [table: (typeof replicatedTables)[number], sync: Replica]
@@ -127,6 +129,7 @@ export function repositories(db: DatabaseSync, sync: Replica) {
     transferPlans: records<SavedTransferPlan>(db, 'transfer_plans'),
     mailAccounts: records<SavedMailAccount>(db, 'mail_accounts'),
     mailSecrets: records<SavedMailSecret>(db, 'mail_secrets'),
+    paperTrades: records<PaperTrade>(db, 'paper_trades'),
     knowledgeAnswers: records<SavedAnswer>(db, 'knowledge_answers', sync),
   }
 }

@@ -5,6 +5,7 @@
   },
   "rules": {
     "typescript/no-explicit-any": "error",
+    "no-empty": "error",
     "import/default": "off"
   },
   "overrides": [

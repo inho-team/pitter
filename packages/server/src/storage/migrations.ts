@@ -171,6 +171,12 @@ function version13(db: DatabaseSync) {
  id TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),created_at INTEGER NOT NULL)`)
 }
 
+// Simulated orders stay on this computer.
+function version15(db: DatabaseSync) {
+  db.exec(`CREATE TABLE IF NOT EXISTS paper_trades(
+ id TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),created_at INTEGER NOT NULL)`)
+}
+
 const migrations = [
   version1,
   version2,
@@ -186,6 +192,7 @@ const migrations = [
   version12,
   version13,
   migrateTicketEvents,
+  version15,
 ]
 export function migrationVersion(db: DatabaseSync) {
   const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)
