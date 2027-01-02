@@ -37,6 +37,12 @@ fn main() -> ExitCode {
             out,
             audio,
         } => cmd::shorts::run(&episode, &from, &to, &out, audio),
+        Cmd::Subtitles {
+            episode,
+            audio,
+            language,
+            out,
+        } => cmd::timeline::subtitles(&episode, audio, &language, &out),
         Cmd::Timeline {
             episode,
             audio,

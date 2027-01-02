@@ -92,6 +92,36 @@ fn envelope(path: &Path) -> Result<Vec<u8>, Error> {
     Ok(peaks)
 }
 
+pub(crate) fn subtitles(
+    episode: &Path,
+    audio: Option<PathBuf>,
+    language: &str,
+    out: &Path,
+) -> Result<(), Failure> {
+    use std::io::Write;
+    use vengine_core::srt::{Format, cues, encode};
+    let format = match out.extension().and_then(|s| s.to_str()) {
+        Some("srt") => Format::Srt,
+        Some("vtt") => Format::Vtt,
+        _ => {
+            return Err(Failure::Validation(vec![
+                "Choose a .srt or .vtt file.".into(),
+            ]));
+        }
+    };
+    let ep = load(episode)?;
+    let dir = audio.unwrap_or_else(|| ep.paths(episode).audio_dir);
+    let tl = Timeline::build(&ep, &dir)?;
+    let subtitles = cues(&ep, &tl, &dir, language)?;
+    let text = encode(&subtitles, format)?;
+    let report = serde_json::to_string(&subtitles).map_err(Error::from)?;
+    std::fs::File::create_new(out)
+        .and_then(|mut f| f.write_all(text.as_bytes()))
+        .map_err(Error::from)?;
+    println!("{report}");
+    Ok(())
+}
+
 pub(crate) fn run(episode: &Path, audio: Option<PathBuf>, json: bool) -> Result<(), Failure> {
     let ep = load(episode)?;
     let estimate = audio.is_none();

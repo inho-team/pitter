@@ -51,6 +51,7 @@ On Windows x64, install Rust and the Visual Studio C++ build tools. Run `node pa
 | `vengine schema [kind] [--json]`        | Fields of `episode.json`, scene kinds and overlays (`overlay`) |
 | `vengine check <episode> [--deep] [--json]` | Checks before a render. Exit code 2 when there is a problem |
 | `vengine frame <episode> --at <time> --out <png>` | The frame at one time                                |
+| `vengine subtitles <episode> --language ko --out captions.vtt [--audio DIR]` | Writes a new .srt or .vtt file and prints cue times in milliseconds as JSON. An `estimated` flag marks cues with missing word times. |
 | `vengine render <episode> [--progress]` | MP4, SRT, WAV and render log. `--no-page-numbers` turns off scene numbers |
 | `vengine narration draft <episode>`     | Silent WAVs for checking before the narration exists (`draft/audio`) |
 | `vengine narration split <wav> <episode>` | Splits one long recording into sentence WAVs. Exit code 3 when the match is low |

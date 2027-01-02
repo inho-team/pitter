@@ -4,6 +4,39 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+#[test]
+fn subtitles_export_reports_estimates_and_preserves_existing_files() {
+    let (dir, episode, audio) = example("hello");
+    for ext in ["srt", "vtt"] {
+        let out = dir.path().join(format!("subtitles.{ext}"));
+        let args = [
+            "subtitles",
+            episode.to_str().unwrap(),
+            "--audio",
+            audio.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+            "--language",
+            "ko",
+        ];
+        let result = vengine(&args);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let entries: Vec<serde_json::Value> = serde_json::from_slice(&result.stdout).unwrap();
+        assert!(!entries.is_empty());
+        assert!(entries.iter().all(|entry| entry["estimated"] == true));
+        let text = std::fs::read_to_string(&out).unwrap();
+        assert_eq!(text.starts_with("WEBVTT\n\n"), ext == "vtt");
+        assert_eq!(text.matches(" --> ").count(), entries.len());
+        std::fs::write(&out, "edited").unwrap();
+        assert!(!vengine(&args).status.success());
+        assert_eq!(std::fs::read_to_string(out).unwrap(), "edited");
+    }
+}
+
 fn vengine(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_vengine"))
         .args(args)
