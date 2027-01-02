@@ -238,12 +238,12 @@ export const connections: Row[] = [
     'This app is not running, and its executable was not permitted. Ask the user to start it.',
     '이 앱은 꺼져 있고, 켤 실행 파일은 허용받지 않았다. 사용자에게 켜 달라고 한다.',
   ],
-  ['This request has already ended.', '이미 끝난 부탁이다.'],
+  ['This request has already ended.', '이미 끝난 요청이에요.'],
   ['bringing the window to the front for', '창을 앞으로 가져오는 동작'],
   ['control of', '조작'],
   ['allowed', '허용'],
   ['refused', '거절'],
-  ['This refusal has already ended.', '이미 끝난 거절이다.'],
+  ['This refusal has already ended.', '이미 끝난 거절이에요.'],
   ['notice', '알림'],
   ['{0} cannot be controlled. {1*}.', '{0}은(는) 조작할 수 없는 앱이다. {1}.'],
   [
@@ -270,7 +270,7 @@ export const connections: Row[] = [
   ],
   [
     'Another chat is using {0} on {1}, or asked for it first.',
-    '{1}의 {0}은(는) 다른 채팅이 쓰고 있거나 먼저 부탁했다.',
+    '{1}의 {0}은(는) 다른 채팅이 쓰고 있거나 먼저 요청했어요.',
   ],
   ['verified', '확인됨'],
   ['not verified', '확인 못 함'],
