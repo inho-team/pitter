@@ -45,6 +45,7 @@ export type { ReaderSpawn } from './knowledge/reader-process.js'
 export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
 
+export { restrictFolder } from '@pitter/daemon'
 export { terminalsHeld } from './app/server-busy.js'
 export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'

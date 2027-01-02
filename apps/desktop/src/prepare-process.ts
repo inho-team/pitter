@@ -1,6 +1,5 @@
 import { join } from 'node:path'
-import { installProcessErrorLogging } from '@pitter/server'
-import { restrictFolder } from './private-data.js'
+import { installProcessErrorLogging, restrictFolder } from '@pitter/server'
 
 export function prepareDesktopProcess() {
   installProcessErrorLogging()

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import { restrictFolder } from '../src/private-data.js'
+import { restrictFolder } from '../src/private-file.js'
 
 const everyone = '*S-1-1-0'
 const icacls = (...args: string[]) => execFileSync('icacls', args, { encoding: 'utf8', windowsHide: true })
