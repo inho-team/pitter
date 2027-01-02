@@ -26,6 +26,7 @@ import {
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { studioAccess } from './studio-access.js'
 import { createApi } from './http.js'
+import { listedOnly } from './phone-surface.js'
 import { claimBodyLimit, cookieValue } from '../shared/http.js'
 import type { VideoService } from '../video/video.js'
 import type { KnowledgeService } from '../knowledge/knowledge.js'
@@ -368,6 +369,7 @@ export class ExternalAccess {
               403,
             )
           })
+        a.use('*', listedOnly)
         studio.mount(a, proof)
         if (!gate) this.opts.mountPeers?.(a)
         a.post('/api/v1/pair', claimBodyLimit, async (c) => {

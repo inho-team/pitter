@@ -304,6 +304,8 @@ export const devices: Row[] = [
     'This setting can be changed only in Pitter on the server computer.',
     '이 설정은 서버 컴퓨터의 Pitter에서만 바꿀 수 있어요.',
   ],
+  // app/phone-surface.ts
+  ['Use this in Pitter on the server computer.', '서버 컴퓨터의 Pitter에서 사용하세요.'],
   ['Check the usage query.', '사용량 조회 조건을 확인해 주세요.'],
   ['Could not read usage from the device.', '기기에서 사용량을 읽지 못했습니다.'],
   ['The dictation settings are not valid.', '잘못된 받아쓰기 설정입니다.'],
