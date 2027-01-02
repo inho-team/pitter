@@ -4,19 +4,18 @@ import { inRailPicker, RailPicker } from './RailPicker.js'
 import { useState, useRef, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { HashIcon, TeamIcon, BellIcon, GearIcon, LayersIcon, PlusIcon, SearchIcon } from '../theme/icons.js'
+import { HashIcon, TeamIcon, GearIcon, LayersIcon, PlusIcon, SearchIcon } from '../theme/icons.js'
 
 /** 레일이 차지하는 폭(테두리 포함). tokens.css의 .rail과 같은 값이다. */
 export const RAIL_WIDTH = 48
 
-export type LeftPanel = 'workspaces' | RailPanel | 'spaces' | 'agents' | 'connections' | 'notifications'
+export type LeftPanel = 'workspaces' | RailPanel | 'spaces' | 'agents' | 'connections'
 
 type Props = {
   /** 지금 왼쪽에 보이는 패널. 서랍이 닫혀 있으면 없다. */
   panel: LeftPanel | undefined
   tools?: RailTool[]
   autoHide?: boolean
-  needsYou: number
   onPanel(panel: LeftPanel): void
   /** Opens a tool that has its own tab. */
   onView(view: RailView): void
@@ -45,15 +44,6 @@ export function AppRail(p: Props) {
   const rail = (
     <nav className="rail" aria-label={t('rail.label')}>
       <div className="rail-items">
-        <RailButton
-          label={p.needsYou > 0 ? t('header.needsYou', { count: p.needsYou }) : t('rail.notifications')}
-          accessibleName={p.needsYou > 0 ? undefined : t('rail.openNotifications')}
-          on={p.panel === 'notifications'}
-          onClick={() => p.onPanel('notifications')}
-        >
-          <BellIcon size={20} stroke={1.75} />
-          {p.needsYou > 0 && <span className="rail-badge">{p.needsYou > 99 ? '99+' : p.needsYou}</span>}
-        </RailButton>
         <RailButton label={t('rail.workspaces')} on={p.panel === 'workspaces'} onClick={() => p.onPanel('workspaces')}>
           <LayersIcon size={20} stroke={1.75} />
         </RailButton>
@@ -142,7 +132,6 @@ function RailButton(p: {
   screen?: string
   label: string
   on?: boolean
-  accessibleName?: string | undefined
   /** Set on a button that opens a menu. */
   expanded?: boolean
   onClick(button: HTMLButtonElement): void
@@ -164,7 +153,7 @@ function RailButton(p: {
         if (e.key === 'Escape') setAnchor(undefined)
       }}
       data-screen={p.screen}
-      aria-label={p.accessibleName ?? p.label}
+      aria-label={p.label}
       onClick={(e) => {
         setAnchor(undefined)
         p.onClick(e.currentTarget)

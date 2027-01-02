@@ -57,6 +57,8 @@ const pull = z.object({
   head: ref,
   base: ref,
 })
+const lineCount = z.number().int().nonnegative().safe()
+const pullDetail = pull.extend({ additions: lineCount, deletions: lineCount })
 const run = z.object({
   id,
   name: z.string(),
@@ -129,11 +131,23 @@ export function repositoryApi(repo: GitHubRepo, request: GitHubRequest) {
   async function byNumber(number: number) {
     return pull.parse(await api('/pulls/' + id.parse(number)))
   }
+  async function lineCounts(row: z.infer<typeof pull>) {
+    const detail = pullDetail.parse(await api('/pulls/' + row.number))
+    // Either branch can move between the list and detail requests.
+    if (
+      detail.number !== row.number ||
+      detail.html_url !== row.html_url ||
+      detail.head.sha !== row.head.sha ||
+      detail.base.sha !== row.base.sha
+    )
+      return
+    return { additions: detail.additions, deletions: detail.deletions }
+  }
   return {
     async base() {
       return z.object({ default_branch: z.string() }).parse(await api('')).default_branch
     },
-    async find(branch: string, head: string | null, includeChecks = false): Promise<PullRequest | null> {
+    async find(branch: string, head: string | null, includeDetails = false): Promise<PullRequest | null> {
       const rows = z
         .array(pull)
         .parse(
@@ -147,6 +161,10 @@ export function repositoryApi(repo: GitHubRepo, request: GitHubRequest) {
       const row = matches.find((r) => r.state === 'open') ?? matches.find((r) => r.head.sha === head)
       if (!row) return null
       const state = row.merged_at ? 'merged' : row.state === 'closed' ? 'closed' : row.draft ? 'draft' : 'open'
+      const [checks, counts] = await Promise.all([
+        includeDetails && row.state === 'open' ? checksFor(row.head.sha).catch(() => []) : [],
+        includeDetails ? lineCounts(row).catch(() => undefined) : undefined,
+      ])
       return {
         repo,
         state,
@@ -155,8 +173,8 @@ export function repositoryApi(repo: GitHubRepo, request: GitHubRequest) {
         url: row.html_url,
         head: row.head.sha,
         base: row.base.ref,
-        checks:
-          includeChecks && row.state === 'open' ? summary(await checksFor(row.head.sha).catch(() => [])) : 'neutral',
+        checks: summary(checks),
+        ...counts,
       }
     },
     async create(input: { title: string; body: string; head: string; base: string; draft: boolean }) {

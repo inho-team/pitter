@@ -8,6 +8,7 @@ import { CodeBlock } from './CodeBlock.js'
 import { growingMarkdown } from './growing-markdown.js'
 import { remarkBreaks } from './remark-breaks.js'
 import { remarkUrlTail } from './remark-url-tail.js'
+import { ScrollTable } from './ScrollTable.js'
 
 // A single tilde is common in ranges (3~5 min), so it is not treated as strikethrough.
 const plugins: Options['remarkPlugins'] = [
@@ -85,11 +86,7 @@ const components: Components = {
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
   // Images are shown as links instead of loaded, so that merely viewing an answer sends no request outside.
   img: ({ src, alt }) => <Link href={typeof src === 'string' ? src : undefined}>{alt || src}</Link>,
-  table: ({ children }) => (
-    <div data-scroll-x className="md-table">
-      <table>{children}</table>
-    </div>
-  ),
+  table: ({ children }) => <ScrollTable>{children}</ScrollTable>,
   pre: ({ node, children }) => <Fence line={node?.position?.start.line}>{children}</Fence>,
 }
 

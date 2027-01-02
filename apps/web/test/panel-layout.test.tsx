@@ -253,18 +253,19 @@ test('the empty notification panel reopens and links to notification settings', 
   expect(screen.getByText('Nothing needs you')).toBeTruthy()
   expect(screen.getByText(/When an agent finishes work/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Team' }))
-  expect(bell.getAttribute('aria-pressed')).toBe('false')
+  expect(bell.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(bell)
   const settings = screen.getByRole('button', { name: 'Notification settings' })
   expect(document.activeElement).toBe(settings)
   fireEvent.keyDown(settings, { key: 'Escape' })
-  expect(bell.getAttribute('aria-pressed')).toBe('false')
+  expect(document.activeElement).toBe(bell)
+  expect(bell.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(bell)
   fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }))
   expect(await screen.findByText('Notify when work finishes', {}, { timeout: 3000 })).toBeTruthy()
 })
 
-test('arrow keys move between pending and recent sessions in the drawer', async () => {
+test('arrow keys move between pending and recent sessions in the notification panel', async () => {
   const { fake, store } = await rig()
   act(() => {
     fake.emit({
@@ -339,9 +340,9 @@ test('optional tools appear immediately and survive reopening the app', async ()
   expect(
     rail()
       .getAllByRole('button')
-      .slice(0, 4)
+      .slice(0, 3)
       .map((el) => el.getAttribute('aria-label')),
-  ).toEqual(['Open notifications', 'Workspaces', 'Channels', 'Team'])
+  ).toEqual(['Workspaces', 'Channels', 'Team'])
   expect(rail().queryByRole('separator')).toBeNull()
   fireEvent.click(rail().getByRole('button', { name: 'Settings' }))
   fireEvent.click(await screen.findByRole('checkbox', { name: 'SFTP' }))
@@ -386,7 +387,7 @@ test('a workflow decision appears in the inbox without changing the session and 
     })
     fake.emit({ v: 1, type: 'workflows.changed', ...mockWorkflows(mockTeams().members) })
   })
-  expect(document.querySelector('.rail-badge')?.textContent).toBe('1')
+  expect(document.querySelector('.ch-top .rail-badge')?.textContent).toBe('1')
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Needs you 2' }))
   expect(screen.getByText('Approve the release?')).toBeTruthy()

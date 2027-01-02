@@ -92,3 +92,14 @@ test('a hidden tab asks for no prices', async () => {
   document.dispatchEvent(new Event('visibilitychange'))
   expect(quotes).toHaveBeenCalledTimes(1)
 })
+
+test('a fraction of a coin can be bought', async () => {
+  render(<TradingPane client={createMockPaperTrades()} active />)
+  type('Symbol', 'krw-btc')
+  type('Quantity', '0.0123')
+  type('Price', '60000000')
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate purchase' }))
+  const history = await screen.findByRole('table', { name: 'Order history' })
+  await vi.waitFor(() => expect(history.textContent).toContain('0.012360,000,000738,000'))
+  expect(screen.getByRole('table', { name: 'Holdings' }).textContent).toContain('0.0123')
+})

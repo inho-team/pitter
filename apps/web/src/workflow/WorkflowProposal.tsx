@@ -1,3 +1,4 @@
+import type { WorkflowNode } from '@pitter/protocol'
 import { errorMessage } from '../api/api-failure.js'
 import type { WorkflowEditorModel } from './use-workflow-editor.js'
 
@@ -50,6 +51,14 @@ export function workflowRules(model: WorkflowEditorModel) {
   )
 }
 
+/** The step to open after a proposal: the one it added, otherwise the one it reworded or reassigned. */
+function proposedStep(before: WorkflowNode[], after: WorkflowNode[]) {
+  const old = new Map(before.map((n) => [n.id, n]))
+  // The reply orders properties differently and moves steps down to make room, so compare only the content.
+  const content = ({ kind, title, sub, config }: WorkflowNode) => JSON.stringify([kind, title, sub, config])
+  return after.find((n) => !old.has(n.id)) ?? after.find((n) => content(n) !== content(old.get(n.id)!))
+}
+
 export function proposalForm(model: WorkflowEditorModel) {
   const {
     p,
@@ -89,9 +98,7 @@ export function proposalForm(model: WorkflowEditorModel) {
               const version = revision.current
               const next = await p.propose(wf.id, cur, query)
               if (version !== revision.current) throw new Error(t('wf.changedCanvas'))
-              const changed = next.nodes.find(
-                (n) => !cur.nodes.some((old) => old.id === n.id && JSON.stringify(old) === JSON.stringify(n)),
-              )
+              const changed = proposedStep(cur.nodes, next.nodes)
               edit(() => next)
               setSelection(changed ? { node: changed.id } : null)
               setQuery('')
