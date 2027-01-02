@@ -1,0 +1,43 @@
+# The set of pictures for a design review. qa-phone.mjs runs it folded and unfolded, always with the first skin in light.
+# A development build covers the bottom of the screen with this message after any warning, so a new warning fails here.
+appId: dev.pitter.mobile
+name: Review
+---
+- runScript: ../shared/admin-pin.js
+- runFlow: ../shared/pair.yaml
+- waitForAnimationToEnd
+- assertNotVisible: Open debugger to view warnings\.
+- takeScreenshot: home
+- tapOn: My settings
+- assertVisible: About Pitter
+- takeScreenshot: settings
+- tapOn: About Pitter
+- assertVisible: Privacy policy
+- waitForAnimationToEnd
+- assertNotVisible: Open debugger to view warnings\.
+- takeScreenshot: about
+- scrollUntilVisible:
+    element: Report a bug
+- tapOn: Report a bug
+- assertVisible: Description
+- waitForAnimationToEnd
+- assertNotVisible: Open debugger to view warnings\.
+- takeScreenshot: report
+- scrollUntilVisible:
+    element: Privacy policy
+    direction: UP
+- tapOn: Privacy policy
+- assertVisible: Connecting to a computer
+- waitForAnimationToEnd
+- assertNotVisible: Open debugger to view warnings\.
+- takeScreenshot: privacy
+- tapOn: Back
+- tapOn: Back
+- tapOn: Computer connection
+- scrollUntilVisible:
+    element: Devices and access
+- tapOn: Devices and access
+- assertVisible: PIN
+- waitForAnimationToEnd
+- assertNotVisible: Open debugger to view warnings\.
+- takeScreenshot: devices

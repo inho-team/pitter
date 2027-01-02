@@ -90,10 +90,12 @@ test('단계 목록은 트리거부터 순서대로, 실행 배지와 되돌림 
     'Open PR and tag',
     'Notify phone',
   ])
-  expect(within(steps[1]!).getByText('Done')).toBeTruthy()
+  // Only the step the run is at stands out. Finished steps belong to the run, not to the definition.
+  expect(within(dlg).queryByText('Done')).toBeNull()
   expect(within(steps[5]!).getByText('Needs you')).toBeTruthy()
   expect(within(steps[5]!).getByText('Reject → Assign to 서하')).toBeTruthy()
-  expect(within(dlg).getByText('Free-form node editing is on desktop')).toBeTruthy()
+  expect(within(dlg).getByText('Latest run #10 · Needs you')).toBeTruthy()
+  expect(within(dlg).getByRole('note', { name: /Open this on a computer/ })).toBeTruthy()
 })
 
 test('Test·결정·범위 바꾸기', () => {
@@ -131,7 +133,8 @@ test('Teams 화면의 Workflow 버튼이 팀 워크플로우를 연다', async (
       <TeamsScreen store={store} onOpen={() => {}} onSettings={() => {}} onTab={() => {}} />
     </I18nProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Workflow' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More: Release' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Team workflow' }))
   await flush()
   expect(fake.workflowCalls).toEqual(['ensure:team:t1'])
   expect(await screen.findByRole('dialog', { name: 'Release pipeline' })).toBeTruthy()

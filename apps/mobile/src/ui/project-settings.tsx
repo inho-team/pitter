@@ -1,7 +1,8 @@
 import { editProjectDefault, projectChoices, projectTextFields } from '@pitter/app-core/project-form'
 import { ProjectDefaults, UNLOCK_HEADER, type ProjectCatalog, type ProjectSettings } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
-import { Alert, View } from 'react-native'
+import { useAskDanger } from './ask-danger'
+import { View } from 'react-native'
 import { call, RequestFailed, type Credentials } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
@@ -39,6 +40,7 @@ function Hub({ host, credentials, close }: { host: string; credentials: Credenti
   const [adding, add] = useState(false)
   const [message, note] = useState('')
   const [attempt, reload] = useState(0)
+  const danger = useAskDanger()
   const path = '/api/v1/hosts/' + encodeURIComponent(host) + '/project-hub'
   const project = catalog?.projects.find((p) => p.id === selected)
   const endpoint = path + '/' + encodeURIComponent(selected)
@@ -141,12 +143,16 @@ function Hub({ host, credentials, close }: { host: string; credentials: Credenti
             disabled={busy}
             label={t('projectHub.remove')}
             onPress={() =>
-              Alert.alert(project.name, t('projectHub.confirm'), [
-                { text: t('projectHub.cancel'), style: 'cancel' },
-                { text: t('projectHub.remove'), style: 'destructive', onPress: () => void update('DELETE') },
-              ])
+              danger.ask({
+                title: project.name,
+                body: t('projectHub.confirm'),
+                cancel: t('projectHub.cancel'),
+                confirm: t('projectHub.remove'),
+                run: () => void update('DELETE'),
+              })
             }
           />
+          {danger.sheet}
         </>
       )}
     </View>

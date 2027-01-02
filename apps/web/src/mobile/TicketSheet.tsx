@@ -2,6 +2,7 @@ import { Select } from '../theme/pick.js'
 import { CloseIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
 import { ActionButton } from '../theme/ActionButton.js'
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
 import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
@@ -18,6 +19,7 @@ import { useI18n, type Translate } from '../i18n/index.js'
 import { useTicketDraft, type TicketDraft } from '../ticket/TicketDialog.js'
 import { TicketSpaces } from '../ticket/TicketSpaces.js'
 import { Sheet } from './NewTabSheet.js'
+import './phone-sheets.css'
 
 /** The mobile ticket sheet (not in the mockup, so designed here). Same fields as the desktop dialog; status is a four-part segment. */
 import type { PitterStore } from '../api/store.js'
@@ -160,45 +162,51 @@ export function TicketSheet(p: {
         <Dispatch ticket={p.ticket} />
         <TicketComments store={p.store} ticket={p.ticket} />
         {p.ticket && <TicketSpaces ticket={p.ticket} spaces={p.spaces ?? []} onOpen={openSpace} />}
-        {action && (
-          <ActionButton
-            disabled={busy || !clean.title || p.gone}
-            onClick={() =>
-              run(
-                () => p.onSave(clean),
-                () => {
-                  p.onStart()
-                  p.onClose()
-                },
-              )
-            }
-            size="touch"
-            style={{ flex: 'none' }}
-          >
-            {action}
-          </ActionButton>
-        )}
-        <div style={{ display: 'flex', gap: 8 }}>
-          <ActionButton onClick={p.onClose} size="touch">
-            {t('member.cancel')}
-          </ActionButton>
-          <ActionButton
-            disabled={busy || !clean.title || p.gone}
-            onClick={() => run(() => p.onSave(clean), p.onClose)}
-            variant="primary"
-            size="touch"
-          >
-            {p.ticket || p.gone ? t('member.save') : t('ticket.create')}
-          </ActionButton>
-        </div>
-        {p.ticket && (
-          <button
-            onClick={() => (confirm ? run(p.onDelete, p.onClose) : setConfirm(true))}
-            style={{ minHeight: 44, fontSize: 14, color: 'var(--redtext)' }}
-          >
-            {confirm ? t('ticket.deleteConfirm', { key: ticketKey(p.ticket) }) : t('ticket.delete')}
+        {p.ticket && !confirm && (
+          <button className="phone-delete" onClick={() => setConfirm(true)}>
+            {t('ticket.delete')}
           </button>
         )}
+        <div className="phone-actions">
+          {confirm && p.ticket ? (
+            <DeleteConfirm
+              size="touch"
+              question={t('ticket.deleteConfirm', { key: ticketKey(p.ticket) })}
+              busy={busy}
+              onCancel={() => setConfirm(false)}
+              onDelete={() => run(p.onDelete, p.onClose)}
+            />
+          ) : (
+            <>
+              {action && (
+                <ActionButton
+                  disabled={busy || !clean.title || p.gone}
+                  onClick={() =>
+                    run(
+                      () => p.onSave(clean),
+                      () => {
+                        p.onStart()
+                        p.onClose()
+                      },
+                    )
+                  }
+                  size="touch"
+                >
+                  {action}
+                </ActionButton>
+              )}
+              <ActionButton
+                disabled={busy || !clean.title || p.gone}
+                onClick={() => run(() => p.onSave(clean), p.onClose)}
+                variant="primary"
+                size="touch"
+                style={{ flexGrow: 2 }}
+              >
+                {p.ticket || p.gone ? t('member.save') : t('ticket.create')}
+              </ActionButton>
+            </>
+          )}
+        </div>
       </div>
     </Sheet>
   )

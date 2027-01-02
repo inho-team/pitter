@@ -6,15 +6,18 @@ import { Pressable, View } from 'react-native'
 import { useAsks, useConnection, useRooms } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
 import { dmChoices, dmRoom, dmSections, dmState } from '../../src/state/dms'
+import type { Lists } from '../../src/state/lists'
 import { plainText } from '../../src/state/markdown'
 import { gate } from '../../src/state/press'
 import { roomRows } from '../../src/state/rooms'
+import { controlAsks } from '../../src/state/control'
 import { spaceAsks } from '../../src/state/spaces'
 import { answersInline, askKey, askTitle } from '../../src/state/talk'
 import { botsView, type BotRow } from '../../src/state/views'
 import { runAsks } from '../../src/state/workflows'
 import { AskCard } from '../../src/ui/ask'
 import { useGo } from '../../src/ui/columns'
+import { ControlSection } from '../../src/ui/control'
 import { FilterButton, FilterNote } from '../../src/ui/filter'
 import { FloatButton, FloatSpace, HeadSearch, MeButton } from '../../src/ui/head'
 import { Icon, type IconName } from '../../src/ui/icons'
@@ -32,6 +35,8 @@ type Show = (typeof SHOWS)[number]
 function visibleApprovals(show: Show, requests: import('@pitter/protocol').ApprovalRequest[] = []) {
   return show === 'all' || show === 'approval' ? requests.filter((a) => !a.session && a.state === 'pending') : []
 }
+
+const visibleControls = (show: Show, lists: Lists) => (show === 'all' || show === 'approval' ? controlAsks(lists) : [])
 
 /** 답을 기다리는 질문과 승인을 모은다. 그 자리에서 답하거나 차례로 답한다. */
 export default function Activity() {
@@ -67,6 +72,7 @@ export default function Activity() {
     )
   const rest = show === 'all' || show === 'other'
   const spaces = rest ? spaceAsks(lists) : []
+  const controls = visibleControls(show, lists)
   const runs = rest ? runAsks(lists) : []
   const flowName = (id: string) => lists.workflows?.workflows.find((w) => w.id === id)?.name ?? t('flow.scheduled')
   const channels = !rest
@@ -97,7 +103,7 @@ export default function Activity() {
     ...asks.map((a) => `${askKey(a)}/${a.item.revision}`),
   ].join(' ')
   useLayoutEffect(() => gate.changed(), [layout])
-  const none = ![approvals, items, channels, spaces, runs].some((rows) => rows.length)
+  const none = ![approvals, items, channels, controls, spaces, runs].some((rows) => rows.length)
   const names = Object.fromEntries(SHOWS.map((id) => [id, t(`filter.${id}`)])) as Record<Show, string>
   return (
     <Screen
@@ -180,6 +186,7 @@ export default function Activity() {
       listFooter={
         lists.teams && (
           <>
+            <ControlSection asks={controls} />
             {spaces.length > 0 && (
               <>
                 <SectionTitle>{t('activity.browser')}</SectionTitle>

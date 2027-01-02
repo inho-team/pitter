@@ -16,7 +16,7 @@ import { useConnection } from '../connection/provider'
 import { lang, t, type TextKey } from '../i18n'
 import { pushOn, savePushOn } from '../state/device-prefs'
 import { placeOfPush, showPush } from '../state/push'
-import { Check, Choice } from './field'
+import { Choice, Toggle } from './field'
 import { Button, Card } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
@@ -122,7 +122,8 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
     void (async () => {
       if (!(await Notifications.getPermissionsAsync()).granted) return
       await api.enable(await pushToken())
-    })().catch((e: unknown) => console.warn('Could not renew the notification registration', e))
+      // It is sent again on the next connection, so this does not need attention now.
+    })().catch((e: unknown) => console.info('Could not renew the notification registration', e))
   }, [api, connected])
   useEffect(() => {
     if (!tapped) return
@@ -243,7 +244,7 @@ export function PushCard() {
   const ready = status.ready[platform]
   return (
     <Card>
-      <Check
+      <Toggle
         first
         label={t('push.title')}
         help={t('push.help')}
@@ -268,7 +269,7 @@ export function PushCard() {
               onPress={() => void run(async () => setPreferences(await api.preferences({ level })), 'push.failed')}
             />
           ))}
-          <Check
+          <Toggle
             label={t('push.workflowFailed')}
             on={preferences.failed}
             disabled={busy || !connected}

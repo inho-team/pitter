@@ -74,6 +74,7 @@ export const settingsProjects = {
   'settings.desktop': '데스크톱과 업데이트',
   'settings.showTitlebarAppName': '제목 표시줄에 앱 이름 표시',
   'settings.reduceVisualEffects': '시각 효과 줄이기',
+  'settings.showUsageInStatusBar': '하단에 AI 사용량 항상 표시',
   'settings.showMenuBarIcon': '메뉴 막대에 아이콘 표시',
   'settings.dockHint': '아이콘을 숨겨도 Dock에서 창을 다시 열 수 있어요.',
   'settings.minimizeToTrayOnClose': '창을 닫으면 트레이에 유지',

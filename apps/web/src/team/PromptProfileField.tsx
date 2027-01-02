@@ -50,7 +50,7 @@ export function PromptProfileField({
   const name = id === ASSISTANT_ID && d.name === t('assistant.name') ? DEFAULT_ASSISTANT.name : d.name.trim()
   return (
     <details>
-      <summary style={{ cursor: 'pointer' }}>
+      <summary>
         {t('profiles.title')} · {selected.id} v{selected.version}
       </summary>
       <div className="ui-form">

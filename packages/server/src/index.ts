@@ -193,7 +193,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
   }
   const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
   app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store, logs))
-  const cliDevices = new CliDevices(store, hosts)
+  const cliDevices = new CliDevices(store, hosts, (id) => daemons.awaitingLogin(id))
   const cliRemote = new CliRemote({
     devices: cliDevices,
     services: cli,
@@ -205,6 +205,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
     log,
   })
   const cloudflare = new CloudflareAccess({
+    box: opts.secrets,
     store,
     ext: external,
     cloudflared:
@@ -250,7 +251,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
   if (!opts.firstPaint) await published
   await external.resume()
   peers.start()
-  await cloudflare.resume()
+  void cloudflare.resume()
   await cliRemote.sync()
   await access.start()
   log(`server started: http://127.0.0.1:${port}`)
@@ -262,9 +263,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
     openLocalProject: (path: string) => hosts.openLocalProject(path),
     localPreviewPath: (request) => localPreviewPath(hosts, request),
     resealSecrets: async (reseal) => {
-      await connections.reseal(reseal)
-      await peers.reseal(reseal)
-      await flows.push.reseal(reseal)
+      for (const service of [connections, peers, flows.push, cloudflare, daemons]) await service.reseal(reseal)
     },
     wake: () => mail?.wake(),
     busy: () => serverBusy({ ...services, video }),

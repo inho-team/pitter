@@ -139,7 +139,6 @@ Everything is under `/api/v1/mail` with `Cache-Control: no-store`.
 
 | Request | Does |
 | --- | --- |
-| `GET /accounts` | Accounts and their state |
 | `POST /accounts`, `PATCH` and `DELETE /accounts/:id` | Change Pitter's account settings |
 | `GET /messages?account=&before=` | The joined list, 50 at a time |
 | `GET /messages/:id?images=1` | Cleaned text and attachment list. `images` admits remote images |

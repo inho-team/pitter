@@ -107,7 +107,7 @@ export function DesktopPanel() {
         <h3 className="settings-caption">{t('settings.display')}</h3>
       </div>
       <div className="prefs-list">
-        {(['showTitlebarAppName', 'reduceVisualEffects'] as const).map((key) => (
+        {(['showTitlebarAppName', 'showUsageInStatusBar', 'reduceVisualEffects'] as const).map((key) => (
           <label data-setting={key} key={key}>
             <span>{t(`settings.${key}`)}</span>
             <input type="checkbox" checked={settings[key]} onChange={(e) => void patch({ [key]: e.target.checked })} />
