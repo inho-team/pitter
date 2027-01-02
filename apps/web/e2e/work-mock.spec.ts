@@ -1,6 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { openView } from './open-view.js'
 
+for (const viewport of ['desktop', 'mobile']) {
+  test(`guided approval keeps unrelated sample requests out of the ${viewport} frame`, async ({ page }) => {
+    await page.goto(`/?demo=1&scenario=approval&viewport=${viewport}&lang=en`)
+    const app = page.getByTestId('demo-frame').contentFrame()
+    const approve = app.getByRole('button', { name: 'Approve edits', exact: true })
+    await expect(approve).toBeVisible()
+    await expect(app.getByRole('region', { name: 'Agent activity' })).toHaveCount(0)
+    await approve.click()
+    await expect(app.getByRole('log')).toContainText('I added the steps for starting a chat to both guides.')
+  })
+}
+
 for (const name of ['Approve once', 'Deny']) {
   test(`live activity answers a simple mock request with ${name}`, async ({ page }) => {
     await page.goto('/?mock=1&lang=en')

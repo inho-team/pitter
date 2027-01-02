@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ChannelSnapshot, PendingAsk } from '@pitter/protocol'
 import { usePitter, type PitterStore, type PitterState } from '../api/store.js'
+import { demoFrame } from '../demo/session.js'
 import { resolveNotification } from '../pwa/open-space.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { useAsks } from '../work/useWork.js'
@@ -27,7 +28,12 @@ function decisions(asks: PendingAsk[], requests: PitterState['approvals']) {
   return result
 }
 type Props = { store: PitterStore; channels: ChannelSnapshot; onOpen?: () => void }
-export function LiveActivity({ store, channels, onOpen }: Props) {
+export function LiveActivity(props: Props) {
+  // Guided scenes share sample data with unrelated sessions and approval requests.
+  return demoFrame ? null : <WorkspaceActivity {...props} />
+}
+
+function WorkspaceActivity({ store, channels, onOpen }: Props) {
   const agents = usePitter(store, (s) => s.agents)
   const events = usePitter(store, (s) => s.activity)
   const runs = usePitter(store, (s) => s.runs)
