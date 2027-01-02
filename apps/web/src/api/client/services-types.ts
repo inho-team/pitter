@@ -4,6 +4,7 @@ import type { BotToolsClient } from '../../chrome/BotTools.js'
 import type {
   PaperOrder,
   PaperTradeList,
+  QuoteList,
   TrendsChange,
   TrendsState,
   TrendResults,
@@ -91,7 +92,12 @@ export interface ServicesClient {
     renewAssistant(summary?: ApprovedSummary): Promise<TeamsSnapshot>
   }
   /** Simulated orders. Adding one returns the whole history. */
-  paperTrades: { list(): Promise<PaperTradeList>; add(order: PaperOrder): Promise<PaperTradeList> }
+  paperTrades: {
+    list(): Promise<PaperTradeList>
+    add(order: PaperOrder): Promise<PaperTradeList>
+    /** Current prices from public exchange data. */
+    quotes(symbols: string[]): Promise<QuoteList>
+  }
   trends?: {
     state(change?: TrendsChange): Promise<TrendsState>
     items(purpose: TrendQuery['purpose']): Promise<TrendResults>

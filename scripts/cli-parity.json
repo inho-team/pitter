@@ -15,6 +15,7 @@
       "user": "Only the user connects assistants and opens the address they use"
     },
     "GET /api/v1/paper-trades": { "command": "trade list" },
+    "GET /api/v1/paper-trades/quotes": { "command": "trade quote" },
     "POST /api/v1/paper-trades": { "user": "Only the user places simulated orders" },
     "GET /api/v1/trends": { "command": "trends list" },
     "GET /api/v1/trends/items": { "command": "trends show" },

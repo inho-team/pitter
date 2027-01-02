@@ -2,19 +2,28 @@ import {
   PaperOrder,
   paperAmounts,
   paperHoldings,
+  QuoteQuery,
   type ApiError,
   type PaperTrade,
   type PaperTradeList,
+  type QuoteList,
 } from '@pitter/protocol'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import type { Store } from '../storage/store.js'
+import { Quotes } from './quotes.js'
 
 /** Simulated orders on this computer. Nothing here can reach a broker or an exchange. */
 export class PaperTrades {
-  constructor(private store: Pick<Store, 'paperTrades'>) {}
+  constructor(
+    private store: Pick<Store, 'paperTrades'>,
+    private quotes = new Quotes(),
+  ) {}
   list(): PaperTradeList {
     const trades = this.store.paperTrades.list()
     return { holdings: paperHoldings(trades), trades: trades.reverse() }
+  }
+  prices(symbols: string[]) {
+    return this.quotes.get(symbols)
   }
   /** Why the order cannot be recorded, or undefined when it can. */
   refusal(order: Pick<PaperOrder, 'side' | 'symbol' | 'quantity'>) {
@@ -37,9 +46,18 @@ export class PaperTrades {
   }
 }
 
+/** Current prices for the screen and the command. */
+export async function answerQuotes(c: Context, trades: PaperTrades) {
+  const query = QuoteQuery.safeParse(c.req.query())
+  if (!query.success)
+    return c.json({ code: 'bad_request', message: 'Check the symbols, then try again.' } satisfies ApiError, 400)
+  return c.json({ quotes: await trades.prices(query.data.symbols) } satisfies QuoteList)
+}
+
 export function mountPaperTrades(app: Hono, trades: PaperTrades) {
   const path = '/api/v1/paper-trades'
   app.get(path, (c) => c.json(trades.list()))
+  app.get(path + '/quotes', (c) => answerQuotes(c, trades))
   app.post(path, async (c) => {
     const order = PaperOrder.safeParse(await c.req.json().catch(() => null))
     if (!order.success)

@@ -1,6 +1,7 @@
 export const trading = {
   'trade.title': 'Trading',
-  'trade.note': 'These orders are simulated. Nothing is sent to a broker or an exchange.',
+  'trade.note':
+    'These orders are simulated. Nothing is sent to a broker or an exchange. Current prices come from Upbit and Binance, and profit leaves out fees and taxes.',
   'trade.side': 'Order type',
   'trade.buy': 'Buy',
   'trade.sell': 'Sell',
@@ -23,6 +24,14 @@ export const trading = {
   'trade.cost': 'Cost',
   'trade.held': 'You hold {n}',
   'trade.oversell': 'You can sell only what you hold. Enter a smaller quantity.',
+  'trade.current': 'Current price',
+  'trade.value': 'Value',
+  'trade.profit': 'Profit or loss',
+  'trade.usePrice': 'Use current price',
+  'trade.now': '{exchange} price now: {price}',
+  'trade.upbit': 'Upbit',
+  'trade.binance': 'Binance',
+  'trade.quotesFailed': 'Could not get some current prices. Pitter will keep trying.',
   'trade.history': 'Order history',
   'trade.time': 'Time',
   'trade.empty': 'No simulated orders yet. Enter your first order above.',

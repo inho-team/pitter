@@ -23,7 +23,7 @@ function decimal(n: bigint): string {
   return String(n / SCALE) + '.' + part
 }
 const divide = (a: bigint, b: bigint): bigint => (a < 0n ? -divide(-a, b) : (a * 2n + b) / (b * 2n))
-/** Results of a division: two decimal places from one unit up, all eight below. */
+/** Results of a division or a market price: two decimal places from one unit up, all eight below. */
 function short(n: bigint) {
   const cent = SCALE / 100n
   return decimal(n >= SCALE || n <= -SCALE ? divide(n, cent) * cent : n)
@@ -113,3 +113,51 @@ export function paperHoldings(trades: Pick<PaperTrade, 'side' | 'symbol' | 'quan
 /** Trades are newest first. */
 export const PaperTradeList = z.object({ trades: z.array(PaperTrade), holdings: z.array(PaperHolding) })
 export type PaperTradeList = z.infer<typeof PaperTradeList>
+
+/** The exchange that quotes a symbol, judged by how each one writes its pairs: KRW-BTC on Upbit, BTCUSDT on Binance. */
+export function quoteSource(symbol: string) {
+  const upbit = /^(KRW|BTC|USDT)-[A-Z0-9]+$/.exec(symbol)
+  if (upbit) return { exchange: 'upbit' as const, currency: upbit[1]! }
+  const binance = /^[A-Z0-9]+(USDT|USDC|BTC)$/.exec(symbol)
+  return binance ? { exchange: 'binance' as const, currency: binance[1]! } : undefined
+}
+
+export const MAX_QUOTES = 100
+export const QuoteQuery = z.object({
+  symbols: z
+    .string()
+    .transform((text) => [...new Set(text.toUpperCase().split(','))])
+    .pipe(
+      z
+        .array(z.string().regex(/^[A-Z0-9][A-Z0-9.-]{0,11}$/))
+        .min(1)
+        .max(MAX_QUOTES),
+    ),
+})
+export const Quote = z.discriminatedUnion('status', [
+  z.object({
+    symbol: z.string(),
+    status: z.literal('ok'),
+    price: z.string(),
+    currency: z.string(),
+    exchange: z.enum(['upbit', 'binance']),
+    /** When Pitter received the price. */
+    at: z.number(),
+  }),
+  /** unknown: no connected exchange lists the symbol. failed: the exchange did not answer. */
+  z.object({ symbol: z.string(), status: z.enum(['unknown', 'failed']) }),
+])
+export type Quote = z.infer<typeof Quote>
+export const QuoteList = z.object({ quotes: z.array(Quote) })
+export type QuoteList = z.infer<typeof QuoteList>
+
+/** What a holding is worth at a price, before fees and taxes. */
+export function paperValue({ quantity, cost }: Pick<PaperHolding, 'quantity' | 'cost'>, price: string) {
+  const paid = parse(cost)
+  const value = divide(parse(price) * counted(quantity), SCALE)
+  return {
+    value: short(value),
+    profit: short(value - paid),
+    rate: paid ? decimal(divide((value - paid) * 10_000n, paid) * (SCALE / 100n)) : '0.00',
+  }
+}

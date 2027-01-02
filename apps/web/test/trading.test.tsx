@@ -61,6 +61,38 @@ test('selling is limited to the quantity held and keeps the average price', asyn
   await vi.waitFor(() => expect(holdings()).toContain('DEMO216.67'))
 })
 
+test('the current price fills the form and values the holding', async () => {
+  const client = createMockPaperTrades()
+  await client.add({ id: crypto.randomUUID(), side: 'buy', symbol: 'KRW-BTC', quantity: 1, price: '50000000' })
+  const quotes = vi.spyOn(client, 'quotes')
+  render(<TradingPane client={client} active />)
+  await vi.waitFor(() =>
+    expect(screen.getByRole('table', { name: 'Holdings' }).textContent).toContain('+10,000,000 (+20%)'),
+  )
+  type('Symbol', 'krw-btc')
+  fireEvent.click(await screen.findByRole('button', { name: 'Use current price' }))
+  expect((screen.getByLabelText('Price') as HTMLInputElement).value).toBe('60000000')
+  type('Quantity', '0.0123')
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate purchase' }))
+  const history = await screen.findByRole('table', { name: 'Order history' })
+  await vi.waitFor(() => expect(history.textContent).toContain('0.012360,000,000738,000'))
+  expect(screen.getByRole('table', { name: 'Holdings' }).textContent).toContain('1.0123')
+  type('Symbol', 'DEMO')
+  expect(screen.queryByRole('button', { name: 'Use current price' })).toBeNull()
+  expect(quotes.mock.calls.flat(2)).not.toContain('DEMO')
+})
+
+test('a hidden tab asks for no prices', async () => {
+  const client = createMockPaperTrades()
+  await client.add({ id: crypto.randomUUID(), side: 'buy', symbol: 'KRW-BTC', quantity: 1, price: '1' })
+  const quotes = vi.spyOn(client, 'quotes')
+  const view = render(<TradingPane client={client} active />)
+  await vi.waitFor(() => expect(quotes).toHaveBeenCalledTimes(1))
+  view.rerender(<TradingPane client={client} active={false} />)
+  document.dispatchEvent(new Event('visibilitychange'))
+  expect(quotes).toHaveBeenCalledTimes(1)
+})
+
 test('a fraction of a coin can be bought', async () => {
   render(<TradingPane client={createMockPaperTrades()} active />)
   type('Symbol', 'krw-btc')

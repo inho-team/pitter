@@ -19,6 +19,7 @@ import * as z from 'zod'
 import { sameToken, toApiError } from '../shared/http.js'
 import { createCliRoutes, type CliServices } from '../cli/cli-access.js'
 import { ReviewService } from '../git/reviews.js'
+import { answerQuotes } from '../trading/paper-trades.js'
 import type { ReviewDeps } from '../git/review-routes.js'
 import type { WorktreeService } from '../git/worktree-service.js'
 import { sweep, Sweep } from './cli-sweep.js'
@@ -60,6 +61,7 @@ export function localCli(
     '/trends',
     '/trends/*',
     '/paper-trades',
+    '/paper-trades/*',
   ])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
@@ -82,6 +84,7 @@ export function localCli(
   mountProjectCli(app, hosts, approveLocalProject)
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
   app.get('/paper-trades', (c) => c.json(cli.paperTrades.list()))
+  app.get('/paper-trades/quotes', (c) => answerQuotes(c, cli.paperTrades))
   if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)

@@ -7,6 +7,8 @@ import {
   readQuantity,
   type PaperHolding,
   type PaperTradeList,
+  paperValue,
+  type Quote,
 } from '@pitter/protocol'
 import { ApiFailure } from '../api/api-failure.js'
 import type { PitterClient } from '../api/client.js'
@@ -15,6 +17,7 @@ import { useI18n } from '../i18n/index.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
+import { useQuotes } from './use-quotes.js'
 import './trading.css'
 
 type Client = PitterClient['paperTrades']
@@ -25,11 +28,18 @@ function amount(value: string) {
   return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (part && part !== '00' ? '.' + part : '')
 }
 
+const money = (quote: { price: string; currency: string }) => amount(quote.price) + ' ' + quote.currency
+const signed = (value: string) =>
+  value.startsWith('-') ? '−' + amount(value.slice(1)) : (value === '0.00' ? '' : '+') + amount(value)
+
 /** The trading tab: a simulated order form and the history of simulated orders. */
 export function TradingPane({ client, active }: { client: Client; active: boolean }) {
   const { t } = useI18n()
   const [data, setData] = useState<PaperTradeList>()
   const [failed, setFailed] = useState(false)
+  /** The symbol in the form, once typing pauses. */
+  const [typed, setTyped] = useState('')
+  const quotes = useQuotes(client, [typed, ...(data?.holdings ?? []).map((x) => x.symbol)], active)
   const load = useCallback(() => {
     client.list().then(
       (next) => {
@@ -53,6 +63,8 @@ export function TradingPane({ client, active }: { client: Client; active: boolea
         <OrderForm
           client={client}
           holdings={data?.holdings}
+          quote={quotes.get(typed)}
+          onSymbol={setTyped}
           onStale={load}
           onAdded={(next) => {
             setData(next)
@@ -70,7 +82,7 @@ export function TradingPane({ client, active }: { client: Client; active: boolea
         {data ? (
           <>
             <h3>{t('trade.holdings')}</h3>
-            <Holdings holdings={data.holdings} />
+            <Holdings holdings={data.holdings} quotes={quotes} />
             <h3>{t('trade.history')}</h3>
             <History trades={data.trades} />
           </>
@@ -86,12 +98,15 @@ type FormProps = {
   client: Client
   /** Missing until the first load ends. The server checks a sale again. */
   holdings: PaperHolding[] | undefined
+  /** The current price of the last symbol given to onSymbol. */
+  quote: Quote | undefined
+  onSymbol(symbol: string): void
   /** The holdings on screen are out of date. */
   onStale(): void
   onAdded(data: PaperTradeList): void
 }
 
-function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
+function OrderForm({ client, holdings, quote, onSymbol, onStale, onAdded }: FormProps) {
   const { t } = useI18n()
   const [side, setSide] = useState<PaperOrder['side']>('buy')
   const [symbol, setSymbol] = useState('')
@@ -109,7 +124,13 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
       set(value)
     }
   const heldOf = (name: string) => holdings?.find((x) => x.symbol === name)?.quantity ?? 0
-  const held = heldOf(symbol.trim().toUpperCase())
+  const name = symbol.trim().toUpperCase()
+  const held = heldOf(name)
+  useEffect(() => {
+    const timer = setTimeout(() => onSymbol(name), 400)
+    return () => clearTimeout(timer)
+  }, [name, onSymbol])
+  const current = quote?.symbol === name && quote.status === 'ok' ? quote : undefined
   const count = readQuantity(quantity.trim())
   const draft = (orderId: string) =>
     PaperOrder.safeParse({ id: orderId, side, symbol: symbol.trim(), quantity: count, price: price.trim() })
@@ -178,6 +199,14 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
         raw
         inputMode="decimal"
         label={t('trade.price')}
+        aside={
+          current && (
+            <ActionButton type="button" size="small" disabled={busy} onClick={() => change(setPrice)(current.price)}>
+              {t('trade.usePrice')}
+            </ActionButton>
+          )
+        }
+        hint={current && t('trade.now', { exchange: t(`trade.${current.exchange}`), price: money(current) })}
         placeholder={t('trade.pricePlaceholder')}
         value={price}
         maxLength={21}
@@ -201,11 +230,18 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
   )
 }
 
-function Holdings({ holdings }: Pick<PaperTradeList, 'holdings'>) {
+type HoldingsProps = Pick<PaperTradeList, 'holdings'> & { quotes: ReadonlyMap<string, Quote> }
+
+function Holdings({ holdings, quotes }: HoldingsProps) {
   const { t } = useI18n()
   if (!holdings.length) return <EmptyState>{t('trade.noHoldings')}</EmptyState>
   return (
     <div className="trade-table">
+      {holdings.some((x) => quotes.get(x.symbol)?.status === 'failed') && (
+        <p role="status" className="trade-error">
+          {t('trade.quotesFailed')}
+        </p>
+      )}
       <table aria-label={t('trade.holdings')}>
         <thead>
           <tr>
@@ -219,6 +255,15 @@ function Holdings({ holdings }: Pick<PaperTradeList, 'holdings'>) {
             <th scope="col" data-number>
               {t('trade.cost')}
             </th>
+            <th scope="col" data-number>
+              {t('trade.current')}
+            </th>
+            <th scope="col" data-number>
+              {t('trade.value')}
+            </th>
+            <th scope="col" data-number>
+              {t('trade.profit')}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -228,11 +273,23 @@ function Holdings({ holdings }: Pick<PaperTradeList, 'holdings'>) {
               <td data-number>{amount(paperQuantity(row.quantity))}</td>
               <td data-number>{amount(row.average)}</td>
               <td data-number>{amount(row.cost)}</td>
+              <Valuation holding={row} quote={quotes.get(row.symbol)} />
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  )
+}
+
+function Valuation({ holding, quote }: { holding: PaperHolding; quote: Quote | undefined }) {
+  const worth = quote?.status === 'ok' ? paperValue(holding, quote.price) : undefined
+  return (
+    <>
+      <td data-number>{quote?.status === 'ok' ? money(quote) : '–'}</td>
+      <td data-number>{worth ? amount(worth.value) : '–'}</td>
+      <td data-number>{worth ? `${signed(worth.profit)} (${signed(worth.rate)}%)` : '–'}</td>
+    </>
   )
 }
 

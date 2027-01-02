@@ -30,6 +30,7 @@ export const tasks: Row[] = [
     'You can sell only what you hold. Check your holdings in Trading and try a smaller quantity.',
     '보유한 수량까지만 매도할 수 있어요. 트레이딩에서 보유 수량을 확인하고 수량을 줄여 주세요.',
   ],
+  ['Check the symbols, then try again.', '종목 기호를 확인하고 다시 시도해 주세요.'],
   ['Simulate a purchase', '모의 매수를 진행할까요?'],
   ['Simulate a sale', '모의 매도를 진행할까요?'],
   [

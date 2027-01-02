@@ -20,6 +20,23 @@ test('Trading is added from the rail and records a simulated order', async ({ pa
   await page.screenshot({ path: info.outputPath('trading.png') })
 })
 
+test('the current price fills the order and values the holding', async ({ page }, info) => {
+  await page.goto('/?mock=1&lang=ko')
+  const rail = page.getByRole('navigation', { name: '앱 레일' })
+  await rail.getByRole('button', { name: '도구 추가' }).click()
+  await page.getByRole('menuitemcheckbox', { name: '트레이딩' }).click()
+  await page.keyboard.press('Escape')
+  await rail.getByRole('button', { name: '트레이딩' }).click()
+  await page.getByLabel('종목 기호').fill('KRW-BTC')
+  await page.getByRole('textbox', { name: '수량' }).fill('0.05')
+  await page.getByRole('button', { name: '현재가 넣기' }).click()
+  await page.getByRole('button', { name: '모의 매수' }).click()
+  const holdings = page.getByRole('table', { name: '보유 종목' })
+  await expect(holdings.getByRole('cell', { name: '60,000,000 KRW' })).toBeVisible()
+  await expect(holdings.getByRole('cell', { name: '3,000,000' }).first()).toBeVisible()
+  await page.screenshot({ path: info.outputPath('quotes.png') })
+})
+
 test('the menu stays usable while the rail hides itself', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()

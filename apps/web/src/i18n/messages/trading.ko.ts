@@ -1,6 +1,7 @@
 export const trading = {
   'trade.title': '트레이딩',
-  'trade.note': '모의 주문이에요. 증권사나 거래소로 보내지 않아요.',
+  'trade.note':
+    '모의 주문이에요. 증권사나 거래소로 보내지 않아요. 현재가는 업비트와 바이낸스에서 가져오고, 손익에 수수료와 세금은 넣지 않아요.',
   'trade.side': '주문 종류',
   'trade.buy': '매수',
   'trade.sell': '매도',
@@ -23,6 +24,14 @@ export const trading = {
   'trade.cost': '매입 금액',
   'trade.held': '보유 수량 {n}',
   'trade.oversell': '보유한 수량까지만 매도할 수 있어요. 수량을 줄여 주세요.',
+  'trade.current': '현재가',
+  'trade.value': '평가 금액',
+  'trade.profit': '평가 손익',
+  'trade.usePrice': '현재가 넣기',
+  'trade.now': '{exchange} 현재가 {price}',
+  'trade.upbit': '업비트',
+  'trade.binance': '바이낸스',
+  'trade.quotesFailed': '일부 현재가를 가져오지 못했어요. 계속 다시 시도할게요.',
   'trade.history': '주문 내역',
   'trade.time': '시간',
   'trade.empty': '아직 모의 주문이 없어요. 위에서 첫 주문을 입력해 보세요.',
