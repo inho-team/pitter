@@ -1955,6 +1955,32 @@
       }
     ]
   },
+  "CheckpointEntry": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string" },
+      "at": { "type": "number" },
+      "label": { "default": "manual", "type": "string", "enum": ["manual", "turn", "undo"] },
+      "baseOid": { "type": "string" },
+      "sessionId": { "type": "string" },
+      "turnId": { "type": "string" }
+    },
+    "required": ["id", "at", "label", "baseOid"]
+  },
+  "CheckpointFile": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "path": { "type": "string" },
+      "oldPath": { "type": "string" },
+      "kind": { "type": "string", "enum": ["added", "deleted", "modified", "renamed"] },
+      "added": { "type": ["number", "null"] },
+      "removed": { "type": ["number", "null"] },
+      "committed": { "type": "boolean" }
+    },
+    "required": ["path", "kind", "added", "removed", "committed"]
+  },
   "CheckpointRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -1968,6 +1994,38 @@
       "token": { "type": "string", "maxLength": 128 }
     },
     "required": ["worktree", "action"]
+  },
+  "CheckpointResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "checkpointDrift": { "type": "number" },
+      "selected": { "type": "string" },
+      "entries": { "type": "array", "items": {} },
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": { "type": "string" },
+            "oldPath": { "type": "string" },
+            "kind": { "type": "string", "enum": ["added", "deleted", "modified", "renamed"] },
+            "added": { "type": ["number", "null"] },
+            "removed": { "type": ["number", "null"] },
+            "committed": { "type": "boolean" }
+          },
+          "required": ["path", "kind", "added", "removed", "committed"]
+        }
+      },
+      "token": { "type": "string" },
+      "commits": { "type": "number" },
+      "error": {
+        "default": "failed",
+        "type": "string",
+        "enum": ["busy", "conflict", "missing", "changed", "limit", "unsupported", "failed"]
+      }
+    },
+    "required": ["entries", "files", "token", "commits"]
   },
   "ClaimRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9859,6 +9917,12 @@
       }
     },
     "required": ["worktree", "action"]
+  },
+  "GitActionResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "ok": { "type": "boolean", "const": true }, "note": { "type": "string" } },
+    "required": ["ok"]
   },
   "GitBlame": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19856,6 +19920,27 @@
     },
     "required": ["worktree", "path", "content", "version"],
     "additionalProperties": false
+  },
+  "WriteFileResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "const": "saved" },
+          "version": { "type": "string", "minLength": 1 }
+        },
+        "required": ["state", "version"]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "const": "conflict" },
+          "reason": { "type": "string", "enum": ["changed", "missing", "not-utf8"] }
+        },
+        "required": ["state", "reason"]
+      }
+    ]
   },
   "WslDistro": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
