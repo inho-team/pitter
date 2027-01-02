@@ -39,7 +39,9 @@ export function trackPasskeys(wc: WebContents, tell: (state: Waiting | null) => 
     for (const [frame, item] of active) {
       try {
         if (!frame.isDestroyed() && !frame.detached && frame.origin === item.from) continue
-      } catch {}
+      } catch {
+        // The frame went away during the check, so its request is dropped below.
+      }
       active.delete(frame)
     }
     const current = active.values().next().value
@@ -88,7 +90,9 @@ export function trackPasskeys(wc: WebContents, tell: (state: Waiting | null) => 
       for (const frame of active.keys()) {
         try {
           if (!frame.isDestroyed()) frame.send(PASSKEY_CANCEL)
-        } catch {}
+        } catch {
+          // A frame that is already gone has nothing to cancel.
+        }
       }
       forget()
     },

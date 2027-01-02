@@ -5,7 +5,7 @@
   },
   {
     "key": "apps/desktop/src/passwords/index.ts max-lines-per-function The function `createPasswords`",
-    "ceiling": 218
+    "ceiling": 214
   },
   { "key": "packages/browser/src/tree.ts complexity function", "ceiling": 40 },
   { "key": "packages/cli/src/browser.ts complexity async function `browser`", "ceiling": 29 },

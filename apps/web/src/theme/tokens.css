@@ -334,6 +334,41 @@ a,
   font-size: 13px;
   white-space: nowrap;
 }
+.kr.rail-picker {
+  position: fixed;
+  z-index: var(--z-popover);
+  width: 220px;
+  max-height: calc(100vh - 12px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line3);
+  color: var(--text);
+  background: var(--menu);
+  box-shadow: var(--status-pop-shadow);
+  font-size: 13px;
+}
+.rail-picker > .lbl {
+  padding: 4px 10px 6px;
+}
+.kr.rail-picker button {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 7px;
+  color: var(--text);
+}
+.kr.rail-picker button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.rail-picker button > span {
+  flex: 1;
+  text-align: left;
+}
 .rail-badge {
   position: absolute;
   top: 1px;
