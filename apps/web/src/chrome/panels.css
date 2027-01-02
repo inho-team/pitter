@@ -108,7 +108,9 @@
   color: var(--text);
   text-decoration: underline;
 }
+.tool-actions h2,
 .tool-actions strong {
+  margin: 0;
   font-size: calc(var(--app-size, 13px) - 1px);
   font-weight: 550;
   color: var(--text3);
