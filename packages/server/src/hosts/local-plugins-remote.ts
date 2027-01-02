@@ -99,7 +99,26 @@ type Install = Extract<PluginEdit, { kind: 'pluginInstall' }>['source']
 type Remote = Exclude<Install, { kind: 'local-path' }>
 type CatalogChange = Extract<PluginEdit, { kind: 'pluginCatalogAdd' | 'pluginCatalogRemove' }>
 const catalogKey = 'localPlugins.catalogs'
-const catalogs = (store: Store) => store.getSetting<Catalog[]>(catalogKey, [])
+const official = 'inho-team/pitter-releases'
+/** The official catalog was here before. This repository may become private, so a catalog added from it moves along. */
+const formerOfficial = 'inho-team/pitter'
+const catalogId = (repo: string, ref: string) => sha256(JSON.stringify([repo, ref]))
+const repositoryUrl = (repo: string) => 'https://github.com/' + repo
+function catalogs(store: Store): Catalog[] {
+  const saved = store.getSetting<Catalog[]>(catalogKey, [])
+  const main = (repo: string) => saved.find((c) => c.page.url === repositoryUrl(repo) && c.page.ref === 'main')
+  const current = main(official)
+  const former = main(formerOfficial)
+  // Earlier versions could save both addresses, and did not mark the current one as official.
+  const kept = current ?? former
+  return saved
+    .filter((c) => c === kept || c !== former)
+    .map((c) =>
+      c === kept
+        ? { ...c, page: { ...c.page, id: catalogId(official, 'main'), url: repositoryUrl(official), official: true } }
+        : c,
+    )
+}
 export function catalogPage(store: Store) {
   return catalogs(store).map((c) => c.page)
 }
@@ -161,9 +180,10 @@ export async function changeCatalog(store: Store, transport: PluginTransport, ed
     store.setSetting(catalogKey, after)
     return
   }
-  const repo = repository(edit.input)
   const ref = edit.ref ?? 'main'
-  const id = sha256(JSON.stringify([repo, ref]))
+  const named = repository(edit.input)
+  const repo = named === formerOfficial && ref === 'main' ? official : named
+  const id = catalogId(repo, ref)
   const data = await fetchCatalog(transport, repo, ref)
   const next = catalogs(store).filter((c) => c.page.id !== id)
   if (next.length >= 32) invalid()
@@ -174,9 +194,9 @@ export async function changeCatalog(store: Store, transport: PluginTransport, ed
       name: data.name,
       owner: data.owner,
       id,
-      url: 'https://github.com/' + repo,
+      url: repositoryUrl(repo),
       ref,
-      official: repo === 'inho-team/pitter' && ref === 'main',
+      official: repo === official && ref === 'main',
       stale: false,
       fetchedAt: Date.now(),
     },

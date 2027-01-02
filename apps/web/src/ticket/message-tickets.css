@@ -1,0 +1,118 @@
+/* The bubble and its menu button share a line. The button sits on the side with free space. */
+.room-line[data-own='true'] .archive-link {
+  justify-content: flex-end;
+}
+.message-body {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.room-line[data-own='true'] .message-body {
+  flex-direction: row-reverse;
+}
+.message-body > .room-text {
+  min-width: 0;
+}
+.room-line[data-own='true'] .message-body > .room-text {
+  margin-left: 0;
+}
+.kr .message-more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.kr .message-more:is(:hover, [aria-expanded='true']) {
+  background: var(--active);
+  color: var(--text);
+}
+@media (hover: hover) {
+  .room-line:not(:hover, :focus-within) .message-more:not([aria-expanded='true']) {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  .kr .message-more {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.message-ticket {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.room-line[data-own='true'] .message-ticket {
+  justify-items: end;
+}
+.kr .message-ticket .room-link {
+  margin-top: 0;
+}
+.message-ticket section b,
+.message-ticket .ui-more summary {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.kr .message-ticket-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.kr .message-ticket-link:hover {
+  background: var(--hover);
+}
+.message-ticket-link > :is(svg, .mono) {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.message-ticket-link b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-ticket-link small {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.message-ticket-link i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+@media (pointer: coarse) {
+  .kr .message-ticket .room-link {
+    margin-top: 0;
+  }
+  .message-ticket section b,
+  .message-ticket .ui-more summary {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .kr .message-ticket-link {
+    min-height: 44px;
+  }
+}

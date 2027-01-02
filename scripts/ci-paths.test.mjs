@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatArgs, scope } from './ci-paths.mjs'
+import { formatArgs, scope as allScopes } from './ci-paths.mjs'
+
+// test-affected.test.mjs covers the desktop scope.
+const scope = (files) => {
+  const { docs, rust } = allScopes(files)
+  return { docs, rust }
+}
 
 test('only unguarded documentation can skip all four Linux jobs', () => {
   assert.deepEqual(scope(['docs/setup.md', 'CHANGELOG.md']), { docs: true, rust: false })

@@ -164,8 +164,8 @@ export function PlaceChanges({
   refs.forEach(add)
   if (!places.size) return null
   return (
-    <details onToggle={(e) => setExpanded(e.currentTarget.open)} style={{ minWidth: 0, fontSize: 13 }}>
-      <summary style={{ cursor: 'pointer', color: 'var(--accent)', paddingBlock: 6 }}>{t('ticket.changes')}</summary>
+    <details className="ui-more" onToggle={(e) => setExpanded(e.currentTarget.open)} style={{ minWidth: 0 }}>
+      <summary>{t('ticket.changes')}</summary>
       {expanded && (
         <>
           <p>{t('ticket.liveChanges')}</p>
