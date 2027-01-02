@@ -147,15 +147,15 @@
   padding-block: 12px;
   cursor: pointer;
 }
-[data-admin] details > summary {
+:is([data-admin] details, .mobile-prefs) > summary {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-[data-admin] details > summary::-webkit-details-marker {
+:is([data-admin] details, .mobile-prefs) > summary::-webkit-details-marker {
   display: none;
 }
-[data-admin] details > summary::before {
+:is([data-admin] details, .mobile-prefs) > summary::before {
   content: '';
   width: 7px;
   height: 7px;
@@ -163,17 +163,31 @@
   border-bottom: 2px solid var(--muted);
   transform: rotate(-45deg);
 }
-[data-admin] details[open] > summary::before {
+:is([data-admin] details, .mobile-prefs)[open] > summary::before {
   transform: rotate(45deg);
 }
 [data-admin] .phone-actions > div {
   margin-block: 12px;
 }
-[data-admin] div:has(> .computer-pause) {
-  flex-wrap: wrap;
+/* Break Korean between words. Long codes and addresses still wrap anywhere. */
+:is(.phone-page, [data-admin]) {
   word-break: keep-all;
 }
+[data-admin] div:has(> .computer-pause) {
+  flex-wrap: wrap;
+  padding: 14px 16px 0 !important;
+}
+[data-admin] .mobile-shared-hint {
+  margin: 6px 16px 12px;
+}
+/* Fading a disabled control makes its label unreadable, so only the text color changes. */
+.kr [data-admin] button:disabled,
+[data-admin] label:has(> input[type='number']:disabled) {
+  opacity: 1 !important;
+  color: var(--muted) !important;
+}
 [data-admin] .computer-pause {
+  margin-left: -8px;
   white-space: nowrap;
 }
 

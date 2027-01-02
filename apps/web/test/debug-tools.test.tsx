@@ -5,6 +5,7 @@ import type { DebugRequest, DebugReply, DebugRun, DebugProfile } from '@pitter/p
 import { Network } from '../src/logs/DebugTools.js'
 import { ProjectRuns } from '../src/logs/ProjectRuns.js'
 import { createPitterStore } from '../src/api/store.js'
+import { I18nProvider } from '../src/i18n/index.js'
 import { LogPane } from '../src/logs/LogPane.js'
 import { connectedHost, sampleTree, fakeClient } from './fake-client.js'
 
@@ -139,4 +140,28 @@ test('only local desktop logs offer a run; wait for the person to open that view
   expect(project.options.length).toBe(2)
   fireEvent.change(project, { target: { value: 'wt-tabs' } })
   await waitFor(() => expect(debug).toHaveBeenCalledWith({ op: 'list', project: 'wt-tabs' }))
+})
+
+test('writes run and output times in the app language', async () => {
+  const run: DebugRun = {
+    id: 'run',
+    project: 'project',
+    profile,
+    phase: 'ended',
+    code: 0,
+    generation: 1,
+    frames: [],
+    startedAt: new Date(2026, 0, 2, 15, 4, 5).toISOString(),
+  }
+  const debug = async (req: DebugRequest): Promise<DebugReply> =>
+    req.op === 'list'
+      ? { profiles: [profile], runs: [run] }
+      : { run, lines: [{ seq: 1, at: run.startedAt, channel: 'stdout', text: 'ready' }] }
+  render(
+    <I18nProvider lang="ko">
+      <ProjectRuns active project="project" debug={debug} store={createPitterStore(fakeClient().client)} />
+    </I18nProvider>,
+  )
+  expect(await screen.findByText('오후 3:04:05')).toBeTruthy()
+  expect(screen.getByRole('option', { name: new RegExp(new Date(run.startedAt).toLocaleString('ko')) })).toBeTruthy()
 })
