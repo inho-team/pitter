@@ -28,17 +28,17 @@ test('a focused window can receive an alert for a different session', () => {
   expect(shown).toEqual(['Other session'])
 })
 
-test('clicking a CI notification passes the opaque target to the window', () => {
-  let opened: string | undefined
-  const target = 'a'.repeat(64)
-  desktopAlerts({
+test('clicking a CI notification passes only a valid opaque target to the window', () => {
+  const opened: (string | undefined)[] = []
+  const notify = desktopAlerts({
     focused: () => false,
     show: (_, click) => click(),
-    open: (t) => {
-      opened = t
-    },
-  })({ title: 'CI', body: 'Failed', tag: 'ci-' + target + '-abc' })
-  expect(opened).toBe(target)
+    open: (t) => opened.push(t),
+  })
+  const target = 'a'.repeat(64)
+  for (const checksTarget of [target, '../settings', undefined])
+    notify({ title: 'CI', body: 'Failed', tag: 'ci-' + target + '-abc', target: { checksTarget } })
+  expect(opened).toEqual([target, undefined, undefined])
 })
 
 test('replaces by tag and ignores delayed callbacks from the old notification', () => {
@@ -66,15 +66,15 @@ test('replaces by tag and ignores delayed callbacks from the old notification', 
   expect(closed).toEqual([0])
   expect(opened).toEqual(['sessionHost=h&session=s%2F1', 'terminalHost=h&terminal=t'])
 })
-test('opens approval, run and space by opaque id', () => {
+test('opens approval, run, space and usage by opaque id', () => {
   const opened: (string | undefined)[] = []
   const notify = desktopAlerts({
     focused: () => false,
     show: (_, click) => click(),
     open: (_, query) => opened.push(query),
   })
-  for (const target of [{ approvalId: 'a' }, { run: 'r' }, { space: 'sp' }])
+  for (const target of [{ approvalId: 'a' }, { run: 'r' }, { space: 'sp' }, { usage: true as const }])
     notify({ title: 'x', body: '', tag: 'one', target })
   notify({ title: 'x', body: '', tag: 'digest', target: { assistant: 'digest' } })
-  expect(opened).toEqual(['approval=a', 'run=r', 'space=sp', 'assistant=1'])
+  expect(opened).toEqual(['approval=a', 'run=r', 'space=sp', 'usage=1', 'assistant=1'])
 })
