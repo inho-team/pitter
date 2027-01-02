@@ -1,6 +1,6 @@
 # Pitter design system
 
-[Documentation](docs/README.md) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md) · [UI copy](AGENTS.md)
+[Documentation](docs/README.md) · [Mobile design](docs/superpowers/specs/2026-12-23-pitter-mobile-app-design.md) · [UI copy](.agents/skills/ui-copy/SKILL.md)
 
 <!-- design-md:section experience -->
 ## 1. Experience
