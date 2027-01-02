@@ -11,7 +11,7 @@
     "api:schema": "tsx packages/protocol/scripts/api-schema.ts",
     "smoke:e2e": "pnpm --filter @pitter/web smoke:e2e",
     "typecheck": "pnpm -r typecheck",
-    "lint": "node scripts/lint-korean.mjs && node scripts/lint-agent-skills.mjs && oxlint && node scripts/lint-cycles.mjs && node scripts/lint-limits.mjs && node scripts/lint-server-folders.mjs && node scripts/lint-sync-fs.mjs && node scripts/lint-type-escapes.mjs",
+    "lint": "node scripts/lint-korean.mjs && node scripts/lint-locale-drift.mjs && node scripts/lint-agent-skills.mjs && oxlint && node scripts/lint-cycles.mjs && node scripts/lint-limits.mjs && node scripts/lint-server-folders.mjs && node scripts/lint-sync-fs.mjs && node scripts/lint-type-escapes.mjs",
     "format": "prettier --write .",
     "test": "node scripts/test-affected.mjs",
     "test:affected": "node scripts/test-affected.mjs",
