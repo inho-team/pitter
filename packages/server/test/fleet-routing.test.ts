@@ -203,3 +203,40 @@ test('cannot pass a remote destination off as local for fixed work', () => {
   router.report('b', host, 0, load)
   expect(router.submit({ ...job('worker'), host: 'b' }, 1).state).toBe('waiting')
 })
+
+test.each(['ai', 'build', 'device'] as const)('does not free an expired running %s job by observing it', (kind) => {
+  const router = setup()
+  router.report('a', host, 0, load)
+  const lease = router.submit({ ...job('lead-one'), kind }, 0)
+  if (lease.state !== 'leased') throw Error('missing lease')
+  expect(router.start(lease, 1)).toBe(true)
+  expect(router.observations(29999)[0]?.[kind]).toEqual({ used: 1, limit: 1 })
+  if (kind === 'ai') expect(router.aiCapacity('a', 30000)).toBeUndefined()
+  const row = router.observations(30000)[0]!
+  expect(row[kind]).toBeNull()
+  expect(row.queuedHere).toBe(0)
+  if (kind === 'ai') {
+    expect(row.coordinatorActive).toBeNull()
+    expect(router.aiCapacity('a', 30000)).toBeUndefined()
+  } else expect(row.ai).toEqual(idle)
+  expect(router.observations(30000)[0]).toEqual(row)
+  expect(router.submit({ ...job('lead-one'), kind }, 30000).state).toBe('uncertain')
+})
+
+test('projects an expired unstarted lease into the queue without replacing its owner', () => {
+  const router = setup()
+  router.report('a', host, 0, load)
+  const lease = router.submit(job('lead-one'), 1)
+  if (lease.state !== 'leased') throw Error('missing lease')
+  expect(router.observations(30000)[0]).toMatchObject({ coordinatorActive: true, queuedHere: 0 })
+  expect(router.observations(30001)[0]).toMatchObject({
+    coordinatorActive: false,
+    queuedHere: 1,
+    oldestHereMs: 30000,
+    ai: idle,
+  })
+  expect(router.observations(44999)[0]?.state).toBe('online')
+  expect(router.observations(45000)[0]).toMatchObject({ state: 'offline', ai: null, at: 0 })
+  // A later dashboard clock cannot invalidate the scheduler's current lease.
+  expect(router.start(lease, 30000)).toBe(true)
+})

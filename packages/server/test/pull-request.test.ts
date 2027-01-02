@@ -62,7 +62,8 @@ test('discovers the GitHub repository from the approved project and handles miss
   expect(await status()).toMatchObject({ block: 'unsupported_provider' })
   run('checkout', '-q', '--detach')
   expect(await status()).toMatchObject({ block: 'detached_head' })
-  expect(request).toHaveBeenCalledTimes(7)
+  expect(request).toHaveBeenCalledTimes(8)
+  expect(request).toHaveBeenCalledWith('repos/example/project/pulls/1', undefined)
 })
 test('refuses changed targets and a different push remote before writing', async () => {
   const { input, hostId, service, request, run, ports } = await rig()
@@ -75,6 +76,34 @@ test('refuses changed targets and a different push remote before writing', async
   expect(act).not.toHaveBeenCalled()
   expect(request).not.toHaveBeenCalled()
 })
+test('reports line counts only for the matching PR revision and keeps zero counts', async () => {
+  const { status, request, pull } = await rig()
+  const full = { ...pull, additions: 42, deletions: 0 }
+  let detail: unknown = full
+  request.mockImplementation(async (path) => {
+    if (path === 'repos/example/project') return { default_branch: 'main' }
+    if (path.startsWith('repos/example/project/pulls?')) return [pull]
+    if (path.endsWith('/check-runs?per_page=100&page=1')) return { check_runs: [] }
+    if (path === 'repos/example/project/pulls/1' && detail) return detail
+    throw new Error('Unavailable')
+  })
+  expect((await status()).pr).toMatchObject({ additions: 42, deletions: 0 })
+  for (detail of [
+    { ...pull, additions: 1 },
+    { ...full, deletions: -1 },
+    { ...full, number: 2 },
+    { ...full, html_url: 'https://github.com/example/other/pull/1' },
+    { ...full, head: { ...pull.head, sha: 'a'.repeat(40) } },
+    { ...full, base: { ...pull.base, sha: 'b'.repeat(40) } },
+    null,
+  ]) {
+    const result = await status()
+    expect(result).toMatchObject({ lookup: 'found', pr: { number: 1, title: pull.title } })
+    expect(result.pr).not.toHaveProperty('additions')
+    expect(result.pr).not.toHaveProperty('deletions')
+  }
+})
+
 test('checks the branch once after an uncertain create, never repeats the write', async () => {
   const { service, hostId, input, request, pull, url } = await rig()
   request.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('lost reply')).mockResolvedValueOnce([pull])

@@ -26,7 +26,9 @@ export function mountArchive(app: Hono, store: Store, hosts: HostsService) {
     if (body && c.req.header('content-type') === 'application/x-ndjson') {
       try {
         return c.json(await importChats(store, body))
-      } catch {}
+      } catch {
+        // The response below covers every failed import.
+      }
     }
     return c.json(
       { code: 'bad_request', message: 'Check the original file and try again. Existing chats are unchanged.' },
@@ -73,7 +75,9 @@ export function mountArchive(app: Hono, store: Store, hosts: HostsService) {
           })
           store.setSetting(key, [...new Set([...store.getSetting<string[]>(key, []), chatId])])
           return c.json({ hostId: local.id, sessionId: chatId })
-        } catch {}
+        } catch {
+          // The response below covers every failed start.
+        }
       }
     }
     return c.json(
