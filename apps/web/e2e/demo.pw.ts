@@ -391,6 +391,7 @@ test('the Korean tour opens in navy, offers developer controls and advances afte
   await expect(page.locator('.demo-tour').getByRole('status')).toContainText('초안을 저장했어요')
   await page.locator('.tour-next').click()
   await expect(page.getByTestId('demo-shell')).toHaveAttribute('data-scenario', 'questions')
+  await expect(page.getByTestId('demo-frame')).toHaveAttribute('data-viewport', 'desktop')
 })
 
 test('the developer approval still edits both guides', async ({ page }) => {
