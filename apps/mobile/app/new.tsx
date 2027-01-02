@@ -21,7 +21,7 @@ import { gate } from '../src/state/press'
 import { modelNow } from '../src/state/talk'
 import { homeOf, type SessionRef } from '../src/state/views'
 import { agentName, assistantName } from '../src/ui/names'
-import { useMessageFiles } from '../src/ui/text-paste'
+import { AttachmentButtons, useMessageFiles } from '../src/ui/text-paste'
 import { UploadFailed } from '../src/ui/attach'
 import { talkDraft, whyFailed } from '../src/ui/composer'
 import { Choice, Field } from '../src/ui/field'
@@ -223,25 +223,16 @@ export default function New() {
         {!restore && <PromptStarter {...starter} />}
         {restore}
         {suggest.list}
-        <View style={{ gap: SIZES['space.2'] }}>
-          {files.list}
-          <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
-            <Button
-              label={t('attach.photos')}
-              accessibilityLabel={t('new.addPhotos')}
-              disabled={files.busy || busy}
-              onPress={files.addPhotos}
-            />
-            <Button
-              label={t('attach.files')}
-              accessibilityLabel={t('new.addFiles')}
-              disabled={files.busy || busy}
-              onPress={files.addFiles}
-            />
-          </View>
-        </View>
-        {destinationPickers(destination)}
-        {startPickers(choices)}
+        {files.list}
+        {!destination.review && (
+          <>
+            <View style={{ gap: SIZES['space.2'] }}>
+              <AttachmentButtons files={files} busy={busy} />
+            </View>
+            {destinationPickers(destination)}
+            {startPickers(choices)}
+          </>
+        )}
         {problem && (
           <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {problem}

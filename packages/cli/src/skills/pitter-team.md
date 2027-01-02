@@ -306,6 +306,8 @@ whether to save it in the selected scope. Assigned agents send proposals to
 the coordinator. Never save without explicit user approval. The user can
 review and save in project settings or run
 `pitter template edit handoff --scope personal --body-file handoff.md` locally.
+Pitter shows the proposed edit for human approval. Wait for the command result
+and read the saved draft again. Never approve on behalf of the user.
 A reset removes one override. An empty draft hides the inherited body.
 
 Use `pitter template list` and `pitter template show handoff` to inspect drafts.
