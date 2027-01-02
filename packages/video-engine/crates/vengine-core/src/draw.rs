@@ -54,7 +54,7 @@ pub fn draw_pixmap_subpixel(
         ),
         blend_mode: paint.blend_mode,
         anti_alias: true,
-        force_hq_pipeline: false,
+        ..Paint::default()
     };
     pm.fill_path(
         &PathBuilder::from_rect(rect),
@@ -322,6 +322,18 @@ mod black_tests {
         }
         apply_black_mask(&mut image, &mask);
         assert!(image.data() == expected.data());
+    }
+
+    /// Checks that a band with a fractional top reaches the last screen row.
+    #[test]
+    fn band_reaches_the_last_row() {
+        let mut pm = Pixmap::new(4, 49).unwrap();
+        pm.fill(Color::WHITE);
+        black_band(&mut pm, 11.3, 49., &[(0., 0.5), (1., 0.5)]);
+        for y in 0..49 {
+            let shaded = pm.pixel(0, y).unwrap().red() < 255;
+            assert_eq!(shaded, y >= 11, "row {y}");
+        }
     }
 
     /// Checks that compositing one column and the full width give the same result at fractional positions and screen edges.
