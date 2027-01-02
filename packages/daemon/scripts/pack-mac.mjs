@@ -1,5 +1,5 @@
-// Makes the Mac install bundle (out/krill-mac.zip). Run on macOS (arm64).
-//   node scripts/pack-mac.mjs
+// Makes the Mac install bundle (out/pitter-background-mac-arm64.zip). Run on macOS (arm64).
+//   pnpm --filter @pitter/daemon pack:mac
 // Install from the unpacked folder with `./runtime/node daemon.mjs install`.
 import { execFileSync } from 'node:child_process'
 import { renameSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ import { download, hash, NODE, zipPack } from './win-files.mjs'
 const NODE_SHA256 = 'a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const at = join(root, 'out/mac')
-const pack = join(at, 'krill-mac')
+const pack = join(at, 'pitter-background')
 const runtime = join(pack, 'runtime')
 
 async function node() {
@@ -51,4 +51,4 @@ for (const name of ['pty.node', 'spawn-helper'])
   execFileSync('codesign', ['--verify', '--strict', join(runtime, 'bin/prebuilds/darwin-arm64', name)])
 renameSync(join(runtime, 'daemon.mjs'), join(pack, 'daemon.mjs'))
 for (const f of ['NOTICE.md', 'THIRD-PARTY.txt']) copyFileSync(join(root, f), join(runtime, f))
-await zipPack(pack, { node: NODE }, join(root, 'out/krill-mac.zip'), at, 'krill-mac')
+await zipPack(pack, { node: NODE }, join(root, 'out/pitter-background-mac-arm64.zip'), at, 'pitter-background')

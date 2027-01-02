@@ -12,6 +12,7 @@ import { useI18n } from '../i18n/index.js'
 import { workspaceKey } from './panel-routing.js'
 import type { Rooms } from './rooms.js'
 
+export type RoomTab = 'chat' | 'team' | 'workers'
 export type Space = ChannelRef & { label: string }
 export type Props = {
   ticketActions?: import('../ticket/room-tickets.js').MessageActions
@@ -53,7 +54,6 @@ function useRoomMessages(p: RoomViewProps) {
   const lead = dm ?? participants.find((m) => m.id === room?.leadId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [settingsTab, setSettingsTab] = useState<'team' | 'workers'>()
   const input = useRef<HTMLTextAreaElement>(null)
   const { skills } = p
   const commands = useMemo(
@@ -87,6 +87,11 @@ function useRoomMessages(p: RoomViewProps) {
   const [reading, setReading] = useState<{ key: string; id: string }>()
   const key = JSON.stringify([roomId, thread])
   const seen = reading?.key === key ? reading.id : undefined
+  const settingsTeams = dm ? p.teams.filter((team) => team.memberIds.includes(dm.id)) : invited
+  const [picked, setPicked] = useState<{ key: string; tab: RoomTab }>()
+  // Moving to another thread returns to the chat, as does losing the last team.
+  const tab = picked?.key !== key || (picked.tab === 'team' && !settingsTeams.length) ? 'chat' : picked.tab
+  const setTab = (next: RoomTab) => setPicked({ key, tab: next })
   const setAway = (away: boolean) => {
     const id = messages.at(-1)?.id
     setReading((old) => (!away || !id ? undefined : old?.key === key ? old : { key, id }))
@@ -157,7 +162,7 @@ function useRoomMessages(p: RoomViewProps) {
     const el = log.current
     // Hiding loses the scroll position, so return to where the reader was when shown again.
     if (el) el.scrollTop = stickRef.current ? el.scrollHeight : scrolled.current
-  }, [last?.id, p.visible])
+  }, [last?.id, p.visible, tab])
   // 그림은 글보다 늦게 자리를 잡는다. 끝을 보고 있었으면 계속 끝을 보인다.
   useEffect(() => {
     if (!lines.current || typeof ResizeObserver !== 'function') return
@@ -187,9 +192,9 @@ function useRoomMessages(p: RoomViewProps) {
     setBusy,
     error,
     setError,
-    settingsTeams: dm ? p.teams.filter((team) => team.memberIds.includes(dm.id)) : invited,
-    settingsTab,
-    setSettingsTab,
+    settingsTeams,
+    tab,
+    setTab,
     input,
     invited,
     menu,

@@ -126,6 +126,42 @@ test('a group and the tool inside it are remembered separately', () => {
   expect(ui.queryByText('output of t2')).toBeNull()
 })
 
+test('an open tool stays in view when a second tool joins it in a group', () => {
+  const ui = show('join', [tool('t1')])
+  press(ui, /t1/)
+  ui.rerender(chat('join', [tool('t1'), tool('t2')]))
+  expect(ui.getByText('output of t1')).toBeTruthy()
+  // Closing the tool leaves the group open, and the group still closes as a whole.
+  press(ui, /t1/)
+  expect(ui.getByRole('button', { name: /t2/ })).toBeTruthy()
+  press(ui, /2 tool calls/)
+  expect(ui.queryByRole('button', { name: /t2/ })).toBeNull()
+})
+
+test('an open thought stays in view when tools around it become a group', () => {
+  const ui = show('around', [tool('t1'), thought('r1')])
+  press(ui, /Thought/)
+  ui.rerender(chat('around', [tool('t1'), thought('r1'), tool('t2')]))
+  expect(ui.getByRole('button', { name: /Thought/ }).getAttribute('aria-expanded')).toBe('true')
+})
+
+test('an open group stays open when older history adds tools to its start', () => {
+  const ui = show('older', [tool('t2'), tool('t3')])
+  press(ui, /2 tool calls/)
+  ui.rerender(chat('older', [tool('t1'), tool('t2'), tool('t3')]))
+  expect(ui.getByRole('button', { name: /t3/ })).toBeTruthy()
+  press(ui, /3 tool calls/)
+  expect(ui.queryByRole('button', { name: /t3/ })).toBeNull()
+})
+
+test('a closed tool does not open the group it joins', () => {
+  const ui = show('joined closed', [tool('t1')])
+  press(ui, /t1/)
+  press(ui, /t1/)
+  ui.rerender(chat('joined closed', [tool('t1'), tool('t2')]))
+  expect(ui.queryByRole('button', { name: /t1/ })).toBeNull()
+})
+
 test('the same item in another chat or pane keeps its own state', () => {
   const one = show('pane-1', [tool('t1')])
   const two = show('pane-2', [tool('t1')])
@@ -139,7 +175,7 @@ test('the same item in another chat or pane keeps its own state', () => {
 
 test('forgets the line opened longest ago past the limit', () => {
   const Line = ({ id }: { id: string }) => {
-    const [open, toggle] = useDisclosure(id, 'tool')
+    const [open, toggle] = useDisclosure(id, 'tool', true)
     return <button aria-expanded={open} data-testid={id} onClick={toggle} />
   }
   const ids = Array.from({ length: MAX_OPEN + 1 }, (_, i) => `n${i}`)

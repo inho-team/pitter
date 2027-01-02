@@ -11,6 +11,7 @@ const permission = z.object({
   request: z.object({
     subtype: z.string(),
     tool_name: z.string().optional(),
+    tool_use_id: z.string().optional(),
     input: z.record(z.string(), z.unknown()).optional(),
   }),
 })
@@ -136,20 +137,23 @@ export class ClaudeStream {
     )
       allow = true
     else if (request.subtype === 'can_use_tool' && name && input && this.tools.includes(name)) {
-      const decision = await this.turn.approve({
-        id: 'approval:' + request_id,
-        revision: 1,
-        kind: 'approval',
-        approval: {
-          title: name,
-          detail: JSON.stringify(input, null, 2),
-          state: 'pending',
-          options: [
-            { id: 'accept', label: 'Allow once', intent: 'allow_once' },
-            { id: 'decline', label: 'Deny', intent: 'reject_once' },
-          ],
+      const decision = await this.turn.approve(
+        {
+          id: 'approval:' + request_id,
+          revision: 1,
+          kind: 'approval',
+          approval: {
+            title: name,
+            detail: JSON.stringify(input, null, 2),
+            state: 'pending',
+            options: [
+              { id: 'accept', label: 'Allow once', intent: 'allow_once' },
+              { id: 'decline', label: 'Deny', intent: 'reject_once' },
+            ],
+          },
         },
-      })
+        request.tool_use_id,
+      )
       allow = decision === 'accept'
     }
     const response = allow
