@@ -1,12 +1,15 @@
+import { Avatar } from './AgentsPanel.js'
+import { activityProfiles, messageProfiles } from './notification-profiles.js'
 import { PanelTabs } from './PanelTabs.js'
 import { openThread } from './pending-requests.js'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type RefObject, type KeyboardEvent } from 'react'
 import {
   ACTIVITY_LIMIT,
   ACTIVITY_TTL,
   type ActivityEvent,
   type AgentSummary,
   type ChannelMessage,
+  type Member,
 } from '@pitter/protocol'
 import { isSshHost, sshHostOf } from '../api/terminal-id.js'
 import { usePitter } from '../api/store.js'
@@ -98,7 +101,9 @@ function Row({
   now,
   open,
   Icon,
+  profiles = [],
 }: {
+  profiles?: Member[]
   title: string
   detail?: string | undefined
   at?: number | undefined
@@ -109,11 +114,17 @@ function Row({
   const { t, lang } = useI18n()
   const content = (
     <>
-      <Icon size={16} />
-      <span>
-        <strong>{title}</strong>
-        {detail && <small>{detail}</small>}
+      <span className="activity-avatar" aria-hidden="true" title={profiles.map((m) => m.name).join(', ') || undefined}>
+        {profiles.length ? (
+          profiles.map((m) => (
+            <Avatar key={m.id} m={m} size={profiles.length > 1 ? 23 : 32} font={profiles.length > 1 ? 11 : 14} />
+          ))
+        ) : (
+          <Icon size={18} />
+        )}
       </span>
+      <strong>{title}</strong>
+      {detail && <small>{detail}</small>}
       {at !== undefined && at <= now && new Date(at).getFullYear() > 1970 && (
         <time title={new Date(at).toLocaleString(lang)}>
           {at >= now - ACTIVITY_TTL ? relativeTime(t, at, now) : new Date(at).toLocaleDateString(lang)}
@@ -150,6 +161,7 @@ function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; 
       at={event.at}
       now={now}
       Icon={icon(event.kind)}
+      profiles={activityProfiles(model, event)}
       open={
         open &&
         opening(() => {
@@ -164,7 +176,8 @@ function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; 
 function navigate(e: KeyboardEvent<HTMLDivElement>, model: AppModel) {
   if (e.key === 'Escape') {
     e.stopPropagation()
-    model.hidePanel('left')
+    model.setNotificationsOpen(false)
+    model.notificationBell.current?.focus()
     return
   }
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -173,6 +186,35 @@ function navigate(e: KeyboardEvent<HTMLDivElement>, model: AppModel) {
   const rows = Array.from(e.currentTarget.querySelectorAll('button'))
   const index = rows.findIndex((b) => b === e.target)
   rows[(index + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus()
+}
+
+export function NotificationBell({
+  buttonRef,
+  count,
+  open,
+  onClick,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>
+  count: number
+  open: boolean
+  onClick: () => void
+}) {
+  const { t } = useI18n()
+  return (
+    <button
+      ref={buttonRef}
+      className="notification-bell"
+      aria-label={count ? t('header.needsYou', { count }) : t('rail.openNotifications')}
+      title={t('rail.notifications')}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? 'notification-panel' : undefined}
+      onClick={onClick}
+    >
+      <BellIcon size={19} stroke={1.75} />
+      {count > 0 && <span className="rail-badge">{count > 99 ? '99+' : count}</span>}
+    </button>
+  )
 }
 
 export function NotificationsPanel({ model }: { model: AppModel }) {
@@ -192,6 +234,19 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
   })
   const [limit, setLimit] = useState(50)
   const root = useRef<HTMLDivElement>(null)
+  const { notificationBell, setNotificationsOpen } = model
+  useEffect(() => {
+    function outside(e: Event) {
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !notificationBell.current?.contains(target)) setNotificationsOpen(false)
+    }
+    document.addEventListener('click', outside, true)
+    document.addEventListener('focusin', outside, true)
+    return () => {
+      document.removeEventListener('click', outside, true)
+      document.removeEventListener('focusin', outside, true)
+    }
+  }, [notificationBell, setNotificationsOpen])
   useEffect(() => {
     root.current?.querySelector<HTMLButtonElement>('button.activity-row,button.activity-action')?.focus()
     const timer = setInterval(() => setNow(Date.now()), 60000)
@@ -218,7 +273,17 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
     return day.toLocaleDateString(lang, { month: 'short', day: 'numeric' })
   }
   return (
-    <div ref={root} className="activity-panel" onKeyDown={(e) => navigate(e, model)}>
+    <div
+      ref={root}
+      id="notification-panel"
+      role="dialog"
+      aria-label={t('rail.notifications')}
+      className="activity-panel"
+      onKeyDown={(e) => navigate(e, model)}
+      onClick={(e) => {
+        if ((e.target as Element).closest('button.activity-row')) setNotificationsOpen(false)
+      }}
+    >
       <PanelTabs<'all' | 'unread' | 'pending'>
         tabs={[
           { id: 'all', label: t('rail.all') },
@@ -245,6 +310,11 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                 detail={request.summary}
                 now={now}
                 Icon={BellIcon}
+                profiles={activityProfiles(model, {
+                  ...request.session,
+                  channelRunId: request.channelRunId,
+                  runId: request.run,
+                })}
                 open={opening(() => {
                   setOverview(false)
                   resolveNotification(store, { approvalId: request.id }, model.rooms.data)?.()
@@ -258,6 +328,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                 at={run.startedAt}
                 now={now}
                 Icon={ClockIcon}
+                profiles={activityProfiles(model, { runId: run.id })}
                 open={opening(() => {
                   setOverview(false)
                   resolveNotification(store, { run: run.id }, model.rooms.data)?.()
@@ -272,6 +343,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                 at={msg.at}
                 now={now}
                 Icon={AgentIcon}
+                profiles={messageProfiles(model, msg)}
                 open={opening(() => {
                   setOverview(false)
                   openThread(store, msg)
@@ -286,6 +358,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                 at={s.updatedAt}
                 now={now}
                 Icon={AgentIcon}
+                profiles={activityProfiles(model, s)}
                 open={opening(() => {
                   setOverview(false)
                   resolveNotification(store, s, model.rooms.data)?.()
@@ -329,6 +402,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                     at={event.at}
                     now={now}
                     Icon={AgentIcon}
+                    profiles={messageProfiles(model, event)}
                     open={() => {
                       model.openRoom(event.roomId)
                       const tab = store.get().activeTabId
@@ -348,7 +422,13 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
           </>
         )}
       </div>
-      <button className="activity-action" onClick={opening(() => openSettings('notifications'))}>
+      <button
+        className="activity-action"
+        onClick={opening(() => {
+          setNotificationsOpen(false)
+          openSettings('notifications')
+        })}
+      >
         <GearIcon size={16} />
         {t('activity.settings')}
       </button>
