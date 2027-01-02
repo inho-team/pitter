@@ -354,6 +354,27 @@ test('optional tools appear immediately and survive reopening the app', async ()
   expect(rail().queryByRole('button', { name: 'SSH' })).toBeNull()
 })
 
+test('the add button puts a tool on the rail, opens it and takes it off again', async () => {
+  await rig(1440)
+  const rail = () => within(screen.getByRole('navigation', { name: 'App rail' }))
+  const add = rail().getByRole('button', { name: 'Add tools' })
+  fireEvent.click(add)
+  const menu = within(screen.getByRole('menu', { name: 'Add tools' }))
+  const videos = menu.getByRole('menuitemcheckbox', { name: 'Videos' })
+  expect(videos.getAttribute('aria-checked')).toBe('false')
+  fireEvent.click(videos)
+  expect(videos.getAttribute('aria-checked')).toBe('true')
+  expect(rail().getByRole('button', { name: 'Videos' })).toBeTruthy()
+  fireEvent.click(videos)
+  expect(rail().queryByRole('button', { name: 'Videos' })).toBeNull()
+  fireEvent.click(videos)
+  fireEvent.keyDown(videos, { key: 'Escape' })
+  expect(screen.queryByRole('menu', { name: 'Add tools' })).toBeNull()
+  expect(document.activeElement).toBe(add)
+  fireEvent.click(rail().getByRole('button', { name: 'Videos' }))
+  expect(await screen.findByRole('tab', { name: /Videos/ })).toBeTruthy()
+})
+
 test('a workflow decision appears in the inbox without changing the session and browser badge', async () => {
   const { fake } = await rig(1440)
   act(() => {

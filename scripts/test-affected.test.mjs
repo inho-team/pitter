@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { linuxPlan, plan } from './test-affected.mjs'
+import { commitPlan, linuxPlan, needsDesktop, plan } from './test-affected.mjs'
 
 const full = [['pnpm', '-r', '--filter', '!@pitter/desktop', '--filter', '!pitter', 'test']]
 
@@ -57,6 +57,35 @@ test('includes transitive consumers and the desktop web build', () => {
   for (const name of ['web', 'desktop', 'mobile']) assert.ok(args.includes('@pitter/' + name))
   assert.ok(!args.includes('@pitter/cli'))
   assert.deepEqual(plan(['apps/web/test/foo.test.ts']), [['pnpm', '--filter', '@pitter/web', 'test']])
+})
+
+test('commits leave the desktop window tests to the pull request', () => {
+  const quick = ['pnpm', '--filter', '@pitter/desktop', 'test:quick']
+  for (const file of ['apps/web/src/main.tsx', 'packages/server/src/index.ts', 'apps/desktop/src/main.ts']) {
+    const commands = commitPlan([file])
+    assert.deepEqual(
+      commands.filter((command) => command.includes('@pitter/desktop')),
+      [quick],
+      file,
+    )
+    // Every other package still runs, and the pull request runs the whole desktop suite.
+    const others = plan([file])
+      .flat()
+      .filter((word) => word.startsWith('@pitter/') && word !== '@pitter/desktop')
+    for (const name of others) assert.ok(commands.flat().includes(name), file + ' ' + name)
+    assert.ok(needsDesktop([file]), file)
+  }
+  assert.deepEqual(commitPlan(['pnpm-lock.yaml']), [...full, quick])
+  assert.deepEqual(commitPlan(['apps/mobile/src/ui/view.tsx']), plan(['apps/mobile/src/ui/view.tsx']))
+  assert.deepEqual(commitPlan(['docs/setup.md']), [])
+})
+
+test('a pull request skips the desktop job only when no desktop input changed', () => {
+  for (const file of ['apps/mobile/src/ui/view.tsx', 'docs/setup.md', 'engine/src/lib.rs', 'apps/web/test/foo.test.ts'])
+    assert.equal(needsDesktop([file]), false, file)
+  for (const file of ['packages/protocol/src/index.ts', 'apps/desktop/test/quit.test.ts', '.github/workflows/ci.yml'])
+    assert.equal(needsDesktop([file]), true, file)
+  assert.equal(needsDesktop([]), true)
 })
 
 test('covers tests that import another app directly', () => {
