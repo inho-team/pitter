@@ -244,7 +244,7 @@ export const terminal = {
   'ssh.alsoFiles': '새 터미널과 함께 파일 열기',
   'ssh.startup': '시작 명령 (선택)',
   'ssh.startupHint': '연결 후 한 줄 명령을 확인하고 실행하세요. 비밀번호와 키는 입력하지 마세요.',
-  'ssh.runStartup': '프롬프트가 준비되면 실행',
+  'ssh.runStartup': '명령 실행',
   'ssh.dismissStartup': '닫기',
   'ssh.productionHint': '탭에 붉은 표시가 붙고, 폰에서는 관리 잠금을 풀어야 열 수 있어요.',
   'ssh.key.first': '처음 연결하는 서버예요',

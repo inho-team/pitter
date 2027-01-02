@@ -244,7 +244,7 @@ export const terminal = {
   'ssh.alsoFiles': 'Open files with a new terminal',
   'ssh.startup': 'Start command (optional)',
   'ssh.startupHint': 'Review and run this line after connecting. Leave out passwords and keys.',
-  'ssh.runStartup': 'Run when the prompt is ready',
+  'ssh.runStartup': 'Run command',
   'ssh.dismissStartup': 'Dismiss',
   'ssh.productionHint': 'Its tabs are marked in red, and phones must unlock remote management to open it.',
   'ssh.key.first': 'First time connecting to this server',

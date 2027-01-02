@@ -252,7 +252,7 @@ test.each([true, false])(
       </I18nProvider>,
     )
     expect(screen.getByText('pwd')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Run when the prompt is ready' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Run command' }))
     expect(screen.queryByText('pwd')).toBeNull()
     store.finishSshStartup(pane, 'pwd')
     expect(sent()).toMatchObject([{ hostId, terminalId, data: 'pwd\r' }])
