@@ -10,12 +10,6 @@ export class SendOutcomeUnknown extends Error {
   }
 }
 
-/** Sorts errors during sending. If it certainly ended before sending, the original error is used as is. */
-export function transportError(method: string, e: unknown): unknown {
-  const data = (e as { data?: unknown } | undefined)?.data as { requestSent?: unknown } | undefined
-  return data?.requestSent === false ? e : new SendOutcomeUnknown(method, e)
-}
-
 /** The conversation cannot be cleared because the agent is working or waiting for an answer. Nothing changed. */
 export class ClearBlocked extends Error {
   constructor() {
