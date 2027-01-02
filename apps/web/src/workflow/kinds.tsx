@@ -13,7 +13,7 @@ export const GROUP_COLOR: Record<NodeGroup, string> = {
   trigger: 'var(--green)',
   agent: 'var(--accent)',
   flow: 'var(--purple)',
-  human: '#F2685E',
+  human: 'var(--need)',
   action: 'var(--blue)',
 }
 /** Mobile step glyphs (mockup section 5.15). */

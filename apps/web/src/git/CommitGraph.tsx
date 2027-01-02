@@ -3,9 +3,8 @@ import { useMemo } from 'react'
 import { useI18n, type Translate } from '../i18n/index.js'
 import { layoutGraph, MAX_LANES } from './graph.js'
 
-/** Mockup section 4.4 ④: SVG lines use hard-coded hex, chips use token colors. Lane x is 8, 21, 34, 47. */
-const LANE_HEX = ['#8FB4FF', '#7FD1A0', '#C9A2F2', '#E8B86B']
-const LANE_VAR = ['var(--blue)', 'var(--green)', 'var(--purple)', '#E8B86B']
+/** Mockup section 4.4 ④: lines and chips share the lane colors. Lane x is 8, 21, 34, 47. */
+const LANE_COLOR = ['var(--blue)', 'var(--green)', 'var(--purple)', 'var(--hash)']
 const laneX = (lane: number) => 8 + Math.min(lane, MAX_LANES - 1) * 13
 
 export function relativeTime(t: Translate, time: number, now = Date.now()): string {
@@ -54,7 +53,7 @@ export function CommitGraph({ commits, unpushed, selected, onSelect, rowHeight =
                 key={`${i}-${e.from}-${e.to}`}
                 d={d}
                 fill="none"
-                stroke={LANE_HEX[Math.max(e.from, e.to)]}
+                stroke={LANE_COLOR[Math.max(e.from, e.to)]}
                 strokeWidth={2}
               />
             )
@@ -62,7 +61,7 @@ export function CommitGraph({ commits, unpushed, selected, onSelect, rowHeight =
         )}
         {rows.map((r, i) => {
           const c = commits[i]!
-          const color = LANE_HEX[r.lane]!
+          const color = LANE_COLOR[r.lane]!
           const cx = laneX(r.lane)
           const isHead = c.refs.some((x) => x.kind === 'head')
           if (c.parents.length > 1)
@@ -141,7 +140,7 @@ export function CommitGraph({ commits, unpushed, selected, onSelect, rowHeight =
 
 /** Ref chips (table in section 4.4): lane color for head and local, ☁ for remote, ⌂ for tag, red border for unpushed. */
 function RefChip({ r, lane, unpushed }: { r: GitRef; lane: number; unpushed?: boolean }) {
-  const laneColor = r.kind === 'head' ? 'var(--green)' : LANE_VAR[lane]!
+  const laneColor = r.kind === 'head' ? 'var(--green)' : LANE_COLOR[lane]!
   const style = unpushed
     ? { background: 'transparent', color: 'var(--redtext)', borderColor: 'var(--redline)' }
     : r.kind === 'head'

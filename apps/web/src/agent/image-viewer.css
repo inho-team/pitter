@@ -1,3 +1,4 @@
+/* Images are judged on a fixed dark canvas, so the viewer keeps its own colors in every theme and skin. */
 dialog.media-viewer {
   --paper: #171717;
   --ink: #fafafa;
@@ -118,8 +119,8 @@ dialog.media-viewer {
   touch-action: none;
 }
 .media-image button[data-mark][data-kind='box'] {
-  border: 2px solid #2f5bd3;
-  background: #2f5bd329;
+  border: 2px solid var(--note-mark);
+  background: color-mix(in srgb, var(--note-mark) 16%, transparent);
 }
 .media-image button[data-mark] span,
 .media-viewer aside b {
@@ -128,7 +129,7 @@ dialog.media-viewer {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #2f5bd3;
+  background: var(--note-mark);
   color: white;
   font:
     600 12px/1 'Geist Variable',
@@ -185,7 +186,7 @@ dialog.media-viewer {
   min-width: 64px;
 }
 .media-tools button[aria-pressed='true'] {
-  background: #2f5bd3;
+  background: var(--note-mark);
   color: white;
 }
 .media-tools kbd {
@@ -274,7 +275,7 @@ dialog.media-viewer {
 .media-edit {
   padding: 8px;
   border-radius: 12px;
-  border: 1px solid #2f5bd3;
+  border: 1px solid var(--note-mark);
   margin: 6px 0;
 }
 .media-edit label {
@@ -303,7 +304,7 @@ dialog.media-viewer {
   gap: 8px;
 }
 .media-edit button:last-child {
-  background: #2f5bd3;
+  background: var(--note-mark);
   color: white;
 }
 .media-viewer footer span {

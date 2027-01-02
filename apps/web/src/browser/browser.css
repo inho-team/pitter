@@ -582,9 +582,9 @@
 .kr .browser-note-box {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid #2563eb;
+  border: 2px solid var(--note-mark);
   border-radius: 4px;
-  background: rgba(37, 99, 235, 0.12);
+  background: color-mix(in srgb, var(--note-mark) 12%, transparent);
   pointer-events: none;
 }
 .kr .browser-note-box > b,
@@ -596,8 +596,8 @@
   min-width: 16px;
   height: 16px;
   border-radius: 8px;
-  background: #2563eb;
-  color: #fff;
+  background: var(--note-mark);
+  color: var(--note-on);
   font-size: 12px;
 }
 .kr .browser-note-box > b {

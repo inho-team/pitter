@@ -59,11 +59,11 @@
   transition:
     left 0.32s ease-out,
     top 0.25s ease-out;
-  filter: drop-shadow(0 1px 2px #0006);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 40%));
 }
 .st-live-pin bdi {
   background: var(--agent);
-  color: #101625;
+  color: var(--agent-ink);
   font-size: 12px;
   line-height: 16px;
   font-weight: 650;

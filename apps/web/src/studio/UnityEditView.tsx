@@ -111,7 +111,7 @@ function CameraFrame({ frame, edit, color }: { frame: UnityFrame; edit: UnityEdi
           className="unity-pointer"
           style={{ left: frame.point[0] * 100 + '%', top: frame.point[1] * 100 + '%', color }}
         >
-          <MousePointer2 size={26} fill="currentColor" stroke="#101820" strokeWidth={1.2} />
+          <MousePointer2 size={26} fill="currentColor" stroke="var(--agent-ink)" strokeWidth={1.2} />
           <span
             style={{
               background: color,

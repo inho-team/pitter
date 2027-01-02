@@ -17,7 +17,7 @@
   background: var(--deep);
   border: 1px solid var(--menu-line);
   border-radius: 12px;
-  box-shadow: 0 8px 24px #0002;
+  box-shadow: var(--card-shadow);
 }
 .command-picker.command-picker [role='option'] {
   display: flex;

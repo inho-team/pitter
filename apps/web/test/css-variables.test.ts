@@ -37,3 +37,19 @@ test('CSS custom properties have a declaration or a runtime provider', () => {
   )
   expect(missing).toEqual([])
 })
+
+test('only surfaces with fixed colors write hex values outside the theme', () => {
+  const fixed = [
+    'agent/image-viewer.css', // a dark canvas in every theme
+    'agent/markdown.css', // syntax colors
+    'chrome/rooms.css', // your own messages
+    'knowledge/knowledge.css', // the highlighter
+    'mail/mail.css', // white paper
+  ]
+  const src = join(process.cwd(), 'src')
+  const stray = readdirSync(src, { recursive: true, encoding: 'utf8' })
+    .map((path) => path.replaceAll('\\', '/'))
+    .filter((path) => path.endsWith('.css') && !path.startsWith('theme/') && !fixed.includes(path))
+    .filter((path) => /:[^;{}]*#[\da-f]{3,8}\b[^;{}]*;/i.test(readFileSync(join(src, path), 'utf8')))
+  expect(stray).toEqual([])
+})

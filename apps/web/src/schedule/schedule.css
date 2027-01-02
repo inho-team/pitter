@@ -106,14 +106,14 @@
   display: inline-block;
   width: 6px;
   height: 6px;
-  background: #419de6;
+  background: var(--blue);
   border-radius: 50%;
 }
 :is(.sc, .sc-head) i.tickets {
-  background: #36b993;
+  background: var(--green);
 }
 :is(.sc, .sc-head) i.agent {
-  background: #a58be6;
+  background: var(--purple);
 }
 .sc-row {
   padding: 8px 0;
@@ -280,7 +280,7 @@
   }
 }
 :is(.sc, .sc-head) i.google {
-  background: #578ef7;
+  background: var(--hash);
 }
 .sc-connection {
   display: flex;

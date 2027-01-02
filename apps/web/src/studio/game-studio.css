@@ -61,7 +61,7 @@
   width: 100%;
   max-height: 55vh;
   object-fit: contain;
-  background: #000;
+  background: var(--screen-bg);
 }
 .kr .game-tree {
   max-height: 44vh;
@@ -125,7 +125,7 @@
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  color: #121722;
+  color: var(--agent-ink);
   padding: 3px 8px;
   border-radius: 8px;
   font-weight: 600;

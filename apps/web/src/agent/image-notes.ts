@@ -59,6 +59,7 @@ export function imageSize(width: number, height: number): Size {
 function paintMarks(ctx: CanvasRenderingContext2D, { width, height }: Size, notes: readonly Note[]) {
   const unit = Math.max(width, height) / 1000
   const radius = Math.max(9, unit * 14)
+  // Same as --note-mark. A canvas cannot read it.
   const blue = '#2f5bd3'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'

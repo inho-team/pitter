@@ -28,6 +28,8 @@
   --floating-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   --device-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   --card-shadow: 0 6px 24px #0002;
+  --button-shadow: 0 1px 3px #0002;
+  --menu-shadow: 0 12px 32px rgb(0 0 0 / 45%);
   --drawer-scrim: rgba(0, 0, 0, 0.45);
   --dialog-scrim: rgb(0 0 0 / 48%);
   --sheet-scrim: rgba(0, 0, 0, 0.55);
@@ -37,6 +39,11 @@
   --device-bezel: #0b0b0c;
   --device-button: #4b4b4b;
   --avatar-on: #fff;
+  /* Numbered marks on images and pages. The drawn copy in agent/image-notes.ts uses the same blue. */
+  --note-mark: #2f5bd3;
+  --note-on: #fff;
+  /* Text and outlines on the color of an agent. */
+  --agent-ink: #101625;
   --qr-bg: #fff;
 
   --status-pop-radius: 10px;
@@ -53,6 +60,9 @@
   --z-modal: 80;
   --z-popover: 90;
   --z-drag: 100;
+}
+.light {
+  --menu-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px rgb(0 0 0 / 8%);
 }
 
 :root,

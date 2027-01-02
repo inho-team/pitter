@@ -52,7 +52,8 @@
   border: 0;
 }
 .preview-image {
-  background: repeating-conic-gradient(#9993 0 25%, transparent 0 50%) 0 0/20px 20px;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--muted) 20%, transparent) 0 25%, transparent 0 50%) 0
+    0/20px 20px;
   display: flex;
   touch-action: none;
   cursor: grab;

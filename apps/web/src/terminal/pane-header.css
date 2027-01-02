@@ -37,7 +37,7 @@
   background: currentColor;
 }
 .pane-lead i[data-state='working'] {
-  background: #37ae71;
+  background: var(--status-work);
 }
 .pane-labels {
   display: flex;

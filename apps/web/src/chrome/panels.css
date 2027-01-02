@@ -174,7 +174,7 @@
   padding: 4px;
   border-radius: 8px;
   z-index: var(--z-control);
-  box-shadow: 0 8px 20px #0003;
+  box-shadow: var(--toolbar-shadow);
 }
 .sort-workspaces [role='menu'] button {
   width: 100%;
@@ -293,7 +293,7 @@
   border: 1px solid var(--line2);
   background: var(--panel);
   border-radius: 14px;
-  box-shadow: 0 16px 56px #0004;
+  box-shadow: var(--dialog-shadow);
 }
 .recent-tabs-shade [role='listbox'] {
   display: grid;

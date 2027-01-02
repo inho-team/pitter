@@ -24,7 +24,7 @@
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--line2);
-  box-shadow: 0 3px 14px #0002;
+  box-shadow: var(--card-shadow);
 }
 .float-panel {
   position: fixed;
@@ -41,7 +41,7 @@
   min-width: min(350px, 90vw);
   border-radius: 14px;
   border: 1px solid var(--line2);
-  box-shadow: 0 12px 44px #0004;
+  box-shadow: var(--floating-shadow);
   background: var(--bg);
 }
 .float-header {
@@ -74,7 +74,7 @@
   border-radius: 8px;
   border: 1px solid var(--line2);
   background: var(--menu);
-  box-shadow: 0 6px 20px #0003;
+  box-shadow: var(--toolbar-shadow);
 }
 .float-header .float-choices-list button {
   display: block;

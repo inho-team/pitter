@@ -74,7 +74,7 @@ export function terminalFontOf(
 
 /** 막대 색(4.9절): 80% 이상 빨강, 60% 이상 노랑, 그 밑 초록. */
 export function barColor(pct: number): string {
-  return pct >= 80 ? '#F2685E' : pct >= 60 ? 'var(--hash)' : 'var(--green)'
+  return pct >= 80 ? 'var(--need)' : pct >= 60 ? 'var(--hash)' : 'var(--green)'
 }
 
 export const clampPercent = (pct: number): number => Math.min(100, Math.max(0, Math.round(pct)))

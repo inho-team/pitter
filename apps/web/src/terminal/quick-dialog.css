@@ -93,7 +93,7 @@
 .kr .quick-options button[aria-pressed='true'] {
   background: var(--base);
   color: var(--text);
-  box-shadow: 0 1px 3px #0002;
+  box-shadow: var(--button-shadow);
 }
 .quick-dialog section {
   overflow: hidden;

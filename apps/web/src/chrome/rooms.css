@@ -364,6 +364,7 @@
 }
 
 .room-tab {
+  /* Fixed colors for your own messages, one pair for each theme. */
   --room-own: #484395;
   --room-ink: #fff;
   --room-shadow: 0 3px 14px rgb(0 0 0 / 10%);

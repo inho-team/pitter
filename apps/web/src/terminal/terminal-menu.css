@@ -1,6 +1,5 @@
 .terminal-menu {
   --menu: var(--deep);
-  --redtext: #ff6568;
   --menu-border: rgb(255 255 255 / 9%);
   --menu-separator: rgb(255 255 255 / 10%);
   position: fixed;
@@ -17,7 +16,7 @@
   border: 1px solid var(--menu-border);
   color: var(--text);
   background: var(--menu);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--menu-shadow);
   outline: none;
   font:
     400 13px/16px 'Geist Variable',
@@ -26,12 +25,8 @@
   user-select: none;
 }
 .light .terminal-menu {
-  --redtext: color-mix(in srgb, #e40014 78%, black);
   --menu-border: rgb(0 0 0 / 7%);
   --menu-separator: var(--menu-border);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 8px 24px rgba(0, 0, 0, 0.08);
 }
 .kr .terminal-menu button {
   display: flex;
@@ -133,10 +128,10 @@
   background: var(--muted);
 }
 .quote-target i[data-status='working'] {
-  background: #37ae71;
+  background: var(--status-work);
 }
 .quote-target i[data-status='attention'] {
-  background: #e8a737;
+  background: var(--pane-warning-dot);
 }
 .kr .terminal-menu [aria-expanded='true'] {
   background: rgb(255 255 255 / 14%);

@@ -200,7 +200,7 @@ function ContextRing({ percent, size }: { percent: number; size: number }) {
           cy="10"
           r={r}
           fill="none"
-          stroke={p >= 80 ? '#F2685E' : 'var(--accent)'}
+          stroke={p >= 80 ? 'var(--need)' : 'var(--accent)'}
           strokeWidth="2.5"
           strokeDasharray={`${(c * p) / 100} ${c}`}
           transform="rotate(-90 10 10)"

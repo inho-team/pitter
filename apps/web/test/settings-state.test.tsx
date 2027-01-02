@@ -41,7 +41,7 @@ test('bar colours switch at 60 and 80 and percent is clamped', () => {
   expect(barColor(59)).toBe('var(--green)')
   expect(barColor(60)).toBe('var(--hash)')
   expect(barColor(79.6)).toBe('var(--hash)')
-  expect(barColor(80)).toBe('#F2685E')
+  expect(barColor(80)).toBe('var(--need)')
   expect(clampPercent(112.4)).toBe(100)
   expect(clampPercent(28.4)).toBe(28)
   expect(clampPercent(-3)).toBe(0)

@@ -12,7 +12,7 @@
   border-radius: 12px;
   color: var(--text);
   background: var(--deep-raised);
-  box-shadow: 0 8px 24px #0002;
+  box-shadow: var(--card-shadow);
   overflow-wrap: anywhere;
 }
 .approval-inbox pre {

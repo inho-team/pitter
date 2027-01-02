@@ -19,6 +19,7 @@
   --chat-table-head: var(--hover);
 }
 .light .kn {
+  /* Highlighter yellow. The light theme has no other fill this strong. */
   --kn-mark: #ffe08f;
 }
 .kn-tab {
@@ -77,8 +78,8 @@
   height: 36px;
   padding: 0 18px;
   border-radius: 8px;
-  background: #c9382c;
-  color: #fff;
+  background: var(--badge-fill);
+  color: var(--badge-on);
   font-size: 13px;
   font-weight: 600;
 }

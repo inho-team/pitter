@@ -138,10 +138,10 @@
   white-space: pre;
 }
 .bot-tool-diff .add {
-  background: color-mix(in srgb, #2ea043 22%, transparent);
+  background: color-mix(in srgb, var(--green) 22%, transparent);
 }
 .bot-tool-diff .del {
-  background: color-mix(in srgb, #f85149 22%, transparent);
+  background: color-mix(in srgb, var(--redtext) 22%, transparent);
 }
 .bot-tool-diff .fold {
   color: var(--muted);

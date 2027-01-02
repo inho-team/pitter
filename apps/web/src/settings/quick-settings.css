@@ -61,7 +61,7 @@
   padding: 6px;
   border-radius: 8px;
   border: 1px solid var(--line2);
-  box-shadow: 0 4px 14px #0002;
+  box-shadow: var(--card-shadow);
   width: 196px;
   max-height: 240px;
   overflow: auto;
@@ -163,7 +163,7 @@
   overflow-wrap: anywhere;
 }
 .quick-remove::backdrop {
-  background: #0007;
+  background: var(--dialog-scrim);
 }
 .kr .quick-remove button {
   display: inline-flex;

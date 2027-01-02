@@ -12,7 +12,13 @@ function color(actor: string) {
 function Pointer() {
   return (
     <svg className="st-pointer" viewBox="0 0 18 21" aria-hidden="true">
-      <path d="M1 1 16 12 9 13 5 20Z" fill="var(--agent)" stroke="#101625" strokeWidth="1.4" strokeLinejoin="round" />
+      <path
+        d="M1 1 16 12 9 13 5 20Z"
+        fill="var(--agent)"
+        stroke="var(--agent-ink)"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }

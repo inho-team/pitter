@@ -315,6 +315,7 @@
   min-height: 0;
   width: 100%;
   border: 0;
+  /* Mail is written for white paper in every theme. */
   background: #fff;
 }
 .kr .mail-blank {

@@ -98,10 +98,10 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 15px 55px #0004;
+  box-shadow: var(--dialog-shadow);
 }
 .quick-picker::backdrop {
-  background: #0007;
+  background: var(--dialog-scrim);
 }
 .quick-picker p {
   margin: 6px 0 14px;

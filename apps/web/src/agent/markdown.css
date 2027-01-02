@@ -259,6 +259,7 @@
 .md .md-code pre code {
   font: inherit;
 }
+/* Fixed syntax colors, one for each theme. */
 .md-code [data-token='keyword'] {
   color: light-dark(#0000ff, #569cd6);
 }
@@ -478,7 +479,7 @@
   border: 1px solid var(--line4);
   background: color-mix(in srgb, var(--surface) 95%, transparent);
   color: var(--text);
-  box-shadow: 0 1px 3px #0002;
+  box-shadow: var(--button-shadow);
   backdrop-filter: blur(12px);
   cursor: pointer;
 }

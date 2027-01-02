@@ -138,12 +138,7 @@
   background: var(--deep);
   color: var(--text);
   box-sizing: border-box;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
-}
-.light .rail-preview {
-  box-shadow:
-    0 1px 2px #0000000a,
-    0 8px 24px #00000014;
+  box-shadow: var(--menu-shadow);
 }
 @container transcript (height < 320px) {
   .rail-preview {

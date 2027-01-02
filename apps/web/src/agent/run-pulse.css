@@ -1,9 +1,9 @@
 .run-pulse {
-  --pulse-tool: #9ecbff;
-  --pulse-search: #ffcc76;
-  --pulse-write: #89deb7;
-  --pulse-think: #d8b9ff;
-  --pulse-error: #ffaaa6;
+  --pulse-tool: var(--blue);
+  --pulse-search: var(--hash);
+  --pulse-write: var(--green);
+  --pulse-think: var(--purple);
+  --pulse-error: var(--redtext);
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -14,19 +14,11 @@
   border-radius: 12px;
   padding: 12px;
   color: var(--text);
-  background: #1a202a;
+  background: var(--deep-raised);
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-}
-.light .run-pulse {
-  --pulse-tool: #154e91;
-  --pulse-search: #754400;
-  --pulse-write: #075f40;
-  --pulse-think: #632794;
-  --pulse-error: #9a171d;
-  background: #f8fafc;
 }
 .run-pulse strong,
 .pulse-summary,
