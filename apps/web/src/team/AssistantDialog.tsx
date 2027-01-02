@@ -57,16 +57,12 @@ export function AssistantDialog(p: {
         onConnectEngine={p.onConnectEngine}
         {...(p.profile ? { profile: p.profile } : {})}
         assistant={{
-          footer: (
-            <ActionButton disabled={!main || busy} onClick={preview} title={t('assistant.renewHint')}>
-              {t('assistant.renew')}
-            </ActionButton>
-          ),
+          actions: [{ label: t('assistant.renew'), disabled: !main || busy, run: preview }],
           fields: (
             <>
               <AssistantPersonal store={store} onClose={onClose} />
-              <details style={{ fontSize: 13, color: 'var(--text4)' }}>
-                <summary className="fold-title">{t('assistant.rules')}</summary>
+              <details className="ui-more">
+                <summary>{t('assistant.rules')}</summary>
                 <p style={{ margin: '8px 0 0', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'keep-all' }}>
                   {ASSISTANT_RULES}
                 </p>

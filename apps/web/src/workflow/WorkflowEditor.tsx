@@ -7,6 +7,7 @@ import { displayWorkflow } from '../workflow/template-labels.js'
 import { branchLabel } from '../workflow/labels.js'
 import { CloseIcon } from '../theme/icons.js'
 import { Canvas } from './Canvas.js'
+import { currentSteps } from './kinds.js'
 import { Palette } from './Palette.js'
 import { Properties } from './Properties.js'
 import { ProcessDialog } from './ProcessDialog.js'
@@ -54,6 +55,7 @@ export function WorkflowEditor(props: Props) {
           onCreate={p.onCreateProcess}
         />
       )}
+      {model.ask}
       {workflowCanvas(model)}
       {model.shownRun &&
         p.runLinks?.(model.shownRun, (go) =>
@@ -310,7 +312,7 @@ function workflowCanvas(model: WorkflowEditorModel) {
             nodes={cur.nodes}
             edges={cur.edges}
             members={p.members}
-            steps={shownRun?.steps ?? {}}
+            steps={currentSteps(shownRun)}
             queued={!!shownRun?.queued}
             selection={selection}
             onSelect={setSelection}

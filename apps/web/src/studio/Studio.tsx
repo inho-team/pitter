@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { Film } from 'lucide-react'
 import type { VideoJob, StudioProject, StudioRequest } from '@pitter/protocol'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n, type Translate } from '../i18n/index.js'
@@ -186,6 +187,9 @@ export function Studio({ store, active, pick }: Props) {
               form={form}
               paths={paths}
               busy={busy}
+              ask={() => {
+                if (!store.openAssistant()) store.notify(new Error(t('assistant.noLocal')))
+              }}
               open={(x) => {
                 setPath(x)
                 void run({ action: 'open', episode: x })
@@ -276,47 +280,38 @@ function Launch({
   paths,
   busy,
   open,
+  ask,
 }: {
   form: React.ReactNode
   paths: string[]
   busy: boolean
   open: (path: string) => void
+  ask(): void
 }) {
   const { t } = useI18n()
   return (
     <div className="st-launch">
-      <div className="st-reel" aria-hidden="true">
-        {[2, 4, 3, 5, 4, 2].map((n, i) => (
-          <i key={i} style={{ flex: n }} />
-        ))}
-      </div>
-      <h2>{t('studio.editor.openAVideoProject')}</h2>
+      <h2>{t('studio.start.title')}</h2>
+      <p>{t(paths.length ? 'studio.start.hint' : 'studio.start.empty')}</p>
       {!demo && (
-        <>
-          <p>{t('studio.editor.enterTheFullPathToEpisode')}</p>
-          {form}
-        </>
+        <button className="ui-btn primary" onClick={ask}>
+          {t('studio.start.ask')}
+        </button>
       )}
       {!!paths.length && <h3>{t('studio.editor.recentProjects')}</h3>}
-      {paths.map((x) => (
-        <button
-          className="st-recent"
-          key={x}
-          disabled={busy}
-          onClick={() => {
-            open(x)
-          }}
-        >
-          <b>{folder(x)}</b>
-          <small>{x}</small>
-        </button>
-      ))}
-      {demo && (
-        <details>
-          <summary>{t('studio.editor.enterPath')}</summary>
-          {form}
-        </details>
-      )}
+      <div className="st-projects">
+        {paths.map((x) => (
+          <button className="st-recent" key={x} title={x} disabled={busy} onClick={() => open(x)}>
+            <Film size={18} aria-hidden="true" />
+            <b>{folder(x)}</b>
+          </button>
+        ))}
+      </div>
+      <details className="ui-more">
+        <summary>{t('studio.start.byPath')}</summary>
+        {!demo && <p>{t('studio.editor.enterTheFullPathToEpisode')}</p>}
+        {form}
+      </details>
     </div>
   )
 }

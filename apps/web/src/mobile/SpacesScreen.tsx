@@ -3,6 +3,7 @@ import { pendingRequests, alertThread, type Thread } from '../chrome/pending-req
 import { QuietHost } from '../chrome/QuietHost.js'
 import { layers } from '../theme/layers.js'
 import { ProjectMark } from '../chrome/ProjectMark.js'
+import { CircleHelp } from 'lucide-react'
 import { useMemo } from 'react'
 import { usePitter, type PitterStore, type WorktreeRef } from '../api/store.js'
 import { SpaceList } from '../browser/SpaceList.js'
@@ -318,17 +319,32 @@ function SessionGroups({
               {g.extra?.map((item) => (
                 <button
                   key={item.key}
-                  className="ui-btn"
-                  style={{ width: '100%', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
                   onClick={item.open}
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    textAlign: 'left',
+                    borderTop: '1px solid var(--line)',
+                  }}
                 >
-                  {item.title}
+                  <CircleHelp size={17} aria-hidden="true" style={{ flex: 'none', color: 'var(--redtext)' }} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                    {item.title}
+                  </span>
+                  <span style={{ flex: 'none', fontSize: 12, color: 'var(--redtext)' }}>
+                    {t('agent.status.attention')}
+                  </span>
                 </button>
               ))}
               {g.list.map((s) => (
                 <SessionRow
                   key={JSON.stringify([s.hostId, s.sessionId])}
                   s={s}
+                  strong={s.status === 'attention'}
                   onClick={() => {
                     const thread = inbox && s.status === 'attention' && alertThread(inbox.data, s)
                     if (thread && inbox) inbox.visit(thread)
@@ -461,7 +477,13 @@ function SpaceHeader({
         </IconButton>
       )}
       {onGit && (
-        <IconButton caption label={t('git.badge', { n: gitChanges })} onClick={onGit} style={{ position: 'relative' }}>
+        <IconButton
+          caption="Git"
+          badge={gitChanges}
+          label={t('git.badge', { n: gitChanges })}
+          onClick={onGit}
+          style={{ position: 'relative' }}
+        >
           <BranchIcon size={20} />
         </IconButton>
       )}

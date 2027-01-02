@@ -204,7 +204,6 @@ export const common = {
   'more.computers': 'Connection and activity',
   'floor.title': 'Work floor',
   'floor.help': 'See what agents are doing and answer requests',
-  'floor.open': 'View cards',
   'floor.empty': 'No agents are working now. Assign work to see it here.',
   'floor.none': 'No work matches this filter.',
   'floor.chat': 'Open chat',
