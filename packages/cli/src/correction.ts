@@ -131,6 +131,7 @@ const NEXT: Record<string, string> = {
   not_found: 'Check the ID with the matching list command.',
   circuit_broken:
     'Tell the user what failed three times and wait for their answer. Do not start this work again on your own.',
+  frame_stale: 'Run pitter computer read --shot again and choose the coordinates from the new capture.',
   forbidden: 'Ask the user to run this from a chat or computer that has access.',
 }
 

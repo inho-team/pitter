@@ -64,7 +64,8 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [apps/desktop](../apps/desktop) | Electron window, server startup, remote mode, tray, and updates |
 | [apps/web](../apps/web) | React and Vite UI for desktop and browser clients |
 | [apps/mobile](../apps/mobile) | Native iOS and Android app built with Expo |
-| [packages/app-core](../packages/app-core), [packages/recovery](../packages/recovery) | Shared client logic and UI error recovery |
+| [packages/app-core](../packages/app-core) | Shared client logic |
+| [packages/recovery](../packages/recovery) | Redaction and report formatting for clients, the server and QA, plus UI error boundaries. Keep React type-only and add no runtime dependencies. |
 | [packages/server](../packages/server), [packages/protocol](../packages/protocol) | HTTP and WebSocket services, SQLite storage, and shared API types |
 | [packages/core-runtime](../packages/core-runtime) | Shared runtime utilities and historical attribution |
 | [packages/cli](../packages/cli) | Pitter commands and agent skills |
@@ -79,6 +80,18 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [docs](README.md), [spikes](../spikes) | Guides, design records, and experiments |
 
 Reference source checkouts in `docs/references/` stay outside version control.
+
+### Packages and server folders with the same name
+
+| Name | Shared package | Server folder |
+| --- | --- | --- |
+| connections | `packages/connections` implements SSH, SFTP, Drive and remote path operations. | `packages/server/src/connections` stores connections, manages sessions and transfers, and serves database and file routes. |
+| browser | `packages/browser` inspects and operates pages through CDP. | `packages/server/src/browser` owns browser sessions, profiles, imports, history and routes. |
+| cli | `packages/cli` parses commands and ships agent skills. | `packages/server/src/cli` validates requests, enforces access and serves CLI routes. |
+| design | `packages/design` evaluates layout, text and contrast. | `packages/server/src/design` collects page data and serves design checks. |
+| mail | `packages/mail` parses messages and cleans HTML. | `packages/server/src/mail` manages accounts, sync, local storage and routes. |
+
+Register new pairs in [the module guard](../scripts/lint-module-names.mjs) and describe both roles here. Server folders must use their package's declared exports. Packages must not import the server. The CLI installer and its test still share the server's connection file writer. Remove each exception when its import goes away.
 
 ## Update documentation
 

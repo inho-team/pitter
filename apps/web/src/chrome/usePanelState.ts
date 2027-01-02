@@ -18,24 +18,21 @@ function read(): Partial<Record<Side, boolean>> {
 export function usePanelState(
   owner: object,
   selected: WorktreeRef | undefined,
-  ticketsOnly = !selected,
-  /** Without advanced mode the right panel only holds tickets, so it stays closed until the person opens it. */
-  advanced = true,
+  /** With nothing to show, the right panel takes no space. The saved choice stays for when there is. */
+  hasRight = !!selected,
 ) {
   const { settings } = usePitterSettings()
   const [saved, setCollapsed] = useState(read)
   const collapsed = {
     left: saved.left ?? false,
-    right: saved.right ?? !(advanced && settings.rightSidebarOpenByDefault),
+    right: !hasRight || (saved.right ?? !settings.rightSidebarOpenByDefault),
   }
-  const [global, setGlobal] = useState<'tickets' | 'history'>()
-  const [preferred, remember] = useKept<Tool>(owner, selected, 'tool', selected ? 'files' : 'tickets')
-  const rightTab = ticketsOnly ? 'tickets' : (global ?? preferred)
+  const [history, setHistory] = useState(false)
+  const [preferred, remember] = useKept<Tool>(owner, selected, 'tool', 'files')
+  const rightTab = history ? 'history' : preferred
   function pick(tool: Tool) {
-    if (ticketsOnly) return
-    if (tool === 'tickets' || tool === 'history') return setGlobal(tool)
-    setGlobal(undefined)
-    remember(tool)
+    setHistory(tool === 'history')
+    if (tool !== 'history') remember(tool)
   }
   function fold(side: Side, value: boolean) {
     const next = { ...saved, [side]: value }

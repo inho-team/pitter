@@ -366,7 +366,7 @@ function Video({ job }: { job: VideoJob }) {
             aria-valuemax={100}
             aria-valuenow={percent}
           >
-            <span style={{ width: `${percent}%` }} />
+            <span style={{ transform: `scaleX(${percent / 100})` }} />
           </span>
           <small>{t('work.frames', { frame: p.frame, total: p.total })}</small>
         </>

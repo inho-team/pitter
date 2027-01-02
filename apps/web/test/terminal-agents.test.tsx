@@ -67,7 +67,7 @@ test('a phone worktree shows a single terminal row, with a dot', async () => {
   expect(within(tree).queryByText('Job krill:s1')).toBeNull()
   const row = tree.querySelector('[data-terminal-id="krill:s1"]')!
   expect(row.querySelector('[data-dot="attention"]')).toBeTruthy()
-  fireEvent.click(screen.getByText('Job krill:s1'))
+  fireEvent.click(within(document.querySelector<HTMLElement>('.phone-screen')!).getByText('Job krill:s1'))
   expect(store.get().tabs[0]).toMatchObject({ kind: 'terminal' })
   // With a single tab the header carries the dot, and no strip repeats the title.
   expect(document.querySelector('[data-mobile-tab]')).toBeNull()

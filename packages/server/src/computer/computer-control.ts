@@ -26,6 +26,7 @@ import {
   matches,
   sendAction,
   describe,
+  expectedLabels,
   refOf,
   launchOf,
   sleep,
@@ -35,6 +36,7 @@ import {
 import { blockedApp } from './computer-apps.js'
 
 import { computerFailure, READS } from './computer-errors.js'
+import { Frames } from './computer-frames.js'
 import { ComputerPermissions, type Work, refuse, DENIED } from './computer-permissions.js'
 export type { Chat, ComputerGuard, ComputerControlOptions } from './computer-permissions.js'
 const POLL_MS = 500
@@ -61,6 +63,7 @@ export class ComputerControl extends ComputerPermissions {
     super.close()
   }
   private foreground = false
+  private readonly frames = new Frames(() => this.now())
   private async checkDevice(g: Grant) {
     const info = await this.o.links.inspect(g.at.hostId)
     if (!g.live) throw this.missing(g.key)
@@ -109,6 +112,7 @@ export class ComputerControl extends ComputerPermissions {
   private async openApp(w: Work): Promise<CliComputerOpened> {
     const g = this.granted(w.key)
     this.execute(g)
+    this.frames.clear(g)
     if (w.found.pids.length) return { ...w.at, app: g.app, opened: false, front: false }
     // Launch only what the card showed. The path received now is not used.
     const { launch } = launchOf(g, w.platform)
@@ -150,7 +154,10 @@ export class ComputerControl extends ComputerPermissions {
     )
     const reason = before ?? (q.shot ? await check() : undefined)
     if (!g.live) throw this.missing(g.key)
-    return view(w, g, reason ? { ...s, shot: null, shotFailed: reason } : s, q.find, q.shot)
+    return {
+      ...view(w, g, reason ? { ...s, shot: null, shotFailed: reason } : s, q.find, q.shot),
+      ...(s.layout ? { layout: this.frames.issue(g, s.window.id, s.layout) } : {}),
+    }
   }
 
   /** Reads again until the condition holds. Waits even if the app or window does not exist yet. */
@@ -192,6 +199,13 @@ export class ComputerControl extends ComputerPermissions {
       (segment) => this.perform(w, q, caller, signal, segment),
     )
   }
+  /** What the action points at now. Refuses what cannot be sent before the user is asked. */
+  private planned(g: Grant, q: CliComputerAct, window: number) {
+    if (!q.front && g.mustFront.has(q.action.kind)) throw refuse(SELF_FRONT)
+    const made = describe(g, q.action, window)
+    if (q.front && g.noFronts.has(made.print)) throw refuse(DENIED)
+    return { ...made, frame: this.frames.hold(g, window, q, made.print) }
+  }
   private async perform(
     w: Work,
     q: CliComputerAct,
@@ -203,11 +217,10 @@ export class ComputerControl extends ComputerPermissions {
     this.execute(g)
     const { kind } = q.action
     const window = readWindow(g, q.window)
+    const { frame, ...made } = this.planned(g, q, window)
+    const { print } = made
 
     if (q.front) {
-      const made = describe(g, q.action, window)
-      const print = made.print
-      if (g.noFronts.has(print)) throw refuse(DENIED)
       if (!this.frontOk(g, print)) {
         if (caller.external) throw refuse('Interactive approval required.')
         const p = this.askFront(w, g, q, q.front.reason, made)
@@ -220,8 +233,7 @@ export class ComputerControl extends ComputerPermissions {
       g.fronts.delete(print)
       // A fresh read while the card was open may have renumbered the elements.
       if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
-    } else if (g.mustFront.has(kind)) throw refuse(SELF_FRONT)
-    const reviewed = describe(g, q.action, window)
+    }
     if (!this.autoExec(g)) await reviewAction(this.o.approvals, g, q, window, signal)
     await this.checkDevice(g)
     const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
@@ -234,14 +246,15 @@ export class ComputerControl extends ComputerPermissions {
     if (q.front) this.foreground = true
     try {
       const r = await this.run(w, g, kind, () => {
-        if (describe(g, q.action, window).print !== reviewed.print) throw new LookupError(400, READ_AGAIN)
-        const number = 'element' in q.action ? q.action.element : q.action.kind === 'drag' ? q.action.from : undefined
-        const end = q.action.kind === 'drag' ? q.action.to : undefined
-        const expectedEnd = end === undefined ? undefined : g.seen.get(window)?.get(end)
-        const expected = number === undefined ? undefined : g.seen.get(window)?.get(number)
+        if (describe(g, q.action, window).print !== print) throw new LookupError(400, READ_AGAIN)
+        const seen = {
+          bundle: g.app.id,
+          ...expectedLabels(g, q.action, window),
+          expectedLayout: this.frames.spend(g, window, frame),
+        }
         return sendAction(q, g.app.id, ready, (action) => {
           segment()
-          return this.o.computer.act({ bundle: g.app.id, expected, expectedEnd }, t, action, ready)
+          return this.o.computer.act(seen, t, action, ready)
         })
       })
       if (r.front && !q.front) g.mustFront.add(kind)

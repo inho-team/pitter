@@ -25,7 +25,7 @@ export function TicketRuns({ store, ticketId, afterSave }: Props) {
   return (
     <section
       aria-label={t('wf.recentRuns')}
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxHeight: 120, overflowY: 'auto' }}
+      style={{ display: 'grid', justifyItems: 'start', gap: 4, maxHeight: 140, overflowY: 'auto', fontSize: 13 }}
     >
       <b>{t('wf.recentRuns')}</b>
       {linked.map(({ flow, run }) => (

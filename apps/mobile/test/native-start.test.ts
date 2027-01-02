@@ -64,7 +64,6 @@ test('시작 화면은 Pitter 로고와 기본 스킨의 주야간 배경을 사
 
 test('release notifications use production APNs and the Android default channel and icon', () => {
   expect(ios.entitlements['aps-environment']).toBe('production')
-  expect(ios.infoPlist.UIBackgroundModes ?? []).not.toContain('remote-notification')
   const metadata = android.manifest.manifest.application[0]['meta-data'].map((entry: { $: object }) => entry.$)
   expect(metadata).toContainEqual({
     'android:name': 'com.google.firebase.messaging.default_notification_channel_id',
@@ -131,4 +130,8 @@ test.each([
   expect(png.readUInt32BE(20)).toBe(size)
   expect(png[24]).toBe(8)
   expect(png[25]).toBe(color)
+})
+
+test('iOS can wake the app to remove a notification that was read elsewhere', () => {
+  expect(ios.infoPlist.UIBackgroundModes).toContain('remote-notification')
 })

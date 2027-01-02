@@ -63,6 +63,7 @@ pitter computer drag --app com.apple.Numbers --from 12 --to 15
 
 - Prefer, in this order: `set` for fields, popups and sliders, `click --element` for controls, `action` with a name that the element lists, `type --element` to insert at the cursor of a field. `--at`, `key`, `paste` and `type` without `--element` depend on focus or position.
 - `set`, `type` and `paste` read the text from stdin, so it does not stay in the command history. One newline at the end is removed.
+- Coordinates (`--at`, `--from-at`, `--to-at`) must come from a `read --shot` of the last 60 seconds. They work for one action, and any action in the window ends them, so read again before the next one. If the window changed in the meantime, nothing is sent. `--frame` with the value printed by `read` ties the action to that capture.
 - Coordinates are in window points. If the output gives a scale for the screenshot, divide the screenshot's coordinates by it.
 - Keys are named Return, Tab, Escape, Space, Backspace, Delete, Home, End, PageUp, PageDown, Left, Right, Up and Down. Write other keys as the character. Shortcuts that quit an app or log out are refused.
 - To start an app that is closed, ask for it by bundle ID (macOS) or by the full path of the program (Windows), then use `open`. Do not use `open -a` or `Start-Process`.
@@ -102,6 +103,7 @@ Exit code 1 means that it did not work, 2 that the command was used incorrectly,
 - `Another chat is using` the app, `or asked for it first`: one chat uses an app at a time. Wait, or tell the user.
 - `Several apps have the same name` or `Several copies of the same app are running`: use one of the values in the message for `--app`.
 - `The element number is old or was never read`: `read` again and use the new number.
+- `Nothing was sent. The window changed` (code `frame_stale`): this is not a permission problem. Run `read --shot` again and choose the coordinates from the new capture. Do not send the old ones again.
 - `The screen is locked` or `Pitter lacks a required permission`: only the user can fix this on that device. Tell them.
 - `The control connection was revoked`: the user has to turn app control off and on again in the Pitter settings.
 - `only on the device itself`: from this device you may control apps only on this device itself. Do not work around it with SSH or another agent. Tell the user what you wanted to do, and that they can allow it in the Pitter settings.

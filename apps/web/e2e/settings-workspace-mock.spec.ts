@@ -261,6 +261,7 @@ test('프로젝트 아이콘과 배지 색상을 저장하고 목록에서 변�
 test('사이드바 스킨을 바꾸고 레일을 가장자리에서 다시 연다', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 950 })
   await page.goto('/?mock=1&lang=ko')
+  await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
   const open = () => page.getByRole('button', { name: '설정', exact: true }).click()
   await open()
   const d = page.getByRole('dialog', { name: '설정' })

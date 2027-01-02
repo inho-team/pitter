@@ -127,7 +127,10 @@ export abstract class PageElements extends PageSession {
       } catch (e) {
         if (!(e instanceof Gone)) throw e
       }
-      if (hits.length === 1) return hits[0]!.ref
+      if (hits.length === 1) {
+        if (run.why?.code === 'not_found') run.why = undefined
+        return hits[0]!.ref
+      }
       if (hits.length > 1)
         throw new ActionError(
           'ambiguous',
@@ -136,11 +139,11 @@ export abstract class PageElements extends PageSession {
             .map((h) => h.label)
             .join(', ')}. Use a ref (@3) or a narrower target.`,
         )
-      if (Date.now() > run.deadline - 250)
-        throw new ActionError(
-          'not_found',
-          `Element not found: ${targetText(t)}. Look at the current screen with snapshot.`,
-        )
+      run.why = new ActionError(
+        'not_found',
+        `Element not found: ${targetText(t)}. Look at the current screen with snapshot.`,
+      )
+      if (Date.now() > run.deadline - 250) throw run.why
       await this.pause(run, 200)
     }
   }
@@ -220,7 +223,10 @@ export abstract class PageElements extends PageSession {
         if (!(e instanceof Gone)) throw e
         value = { error: 'detached' }
       }
-      if (!value.error) return { ref, value: value as Record<string, unknown> }
+      if (!value.error) {
+        run.why = undefined
+        return { ref, value: value as Record<string, unknown> }
+      }
       await this.retry(run, t, value)
     }
   }
@@ -237,17 +243,16 @@ export abstract class PageElements extends PageSession {
     if (p.error === 'single') throw fail('Only one can be selected.')
     if (p.error === 'option')
       throw new ActionError('not_found', `${targetText(t)}: There is no such option. Options: ${p.options!.join(', ')}`)
-    if (Date.now() > run.deadline - 150) {
-      const why: Record<string, string> = {
-        disabled: 'It is disabled.',
-        hidden: 'It is not visible on the screen.',
-        outside: 'It cannot be scrolled into view.',
-        covered: `Another element covers it (${p.by ?? ''}).`,
-        moving: 'It keeps moving.',
-        detached: 'It keeps disappearing.',
-      }
-      throw fail(why[p.error!] ?? p.error!)
+    const why: Record<string, string> = {
+      disabled: 'It is disabled.',
+      hidden: 'It is not visible on the screen.',
+      outside: 'It cannot be scrolled into view.',
+      covered: `Another element covers it (${p.by ?? ''}).`,
+      moving: 'It keeps moving.',
+      detached: 'It keeps disappearing.',
     }
+    run.why = fail(why[p.error!] ?? p.error!)
+    if (Date.now() > run.deadline - 150) throw run.why
     await this.pause(run, 100)
   }
 
@@ -276,6 +281,7 @@ export abstract class PageElements extends PageSession {
         if (!(e instanceof Gone)) throw e
       }
       if (at) {
+        run.why = undefined
         if (last && Math.abs(last.x - at.x) < 1 && Math.abs(last.y - at.y) < 1) return (run.point = at)
         last = at
         if (Date.now() > run.deadline - 150) await this.retry(run, t, { error: 'moving' })
