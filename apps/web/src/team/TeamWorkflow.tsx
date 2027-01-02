@@ -100,7 +100,10 @@ function WorkflowFields({
   const [busy, setBusy] = useState(false)
   const runs = usePitter(store, (s) => s.runs)
   const dirty = name !== flow.name || rule !== (flow.chatRule ?? '')
-  const { bar } = useRunPanel({ workflow: flow, runs, onDecide: store.decideRun, onCancelRun: store.cancelRun }, dirty)
+  const { ask, bar } = useRunPanel(
+    { workflow: flow, runs, onDecide: store.decideRun, onCancelRun: store.cancelRun },
+    dirty,
+  )
   const act = async (run: () => Promise<void>) => {
     setBusy(true)
     try {
@@ -134,6 +137,7 @@ function WorkflowFields({
     flow.nodes.some((n) => n.kind.startsWith('agent.'))
   return (
     <>
+      {ask}
       <TextInput label={t('wf.name')} value={name} onChange={setName} maxLength={64} required />
       <label className="ui-check">
         <input

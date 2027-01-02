@@ -1,3 +1,4 @@
+import { localize } from './demo-chat.js'
 import { demoSender } from './demo-send.js'
 import type { AgentItem, ClientMessage } from '@pitter/protocol'
 import { mockTerminalId } from './terminal-ids.js'
@@ -6,6 +7,7 @@ import { type MockContext } from './context.js'
 import { terminalChat } from './terminal-chat.js'
 
 function skills(ctx: MockContext, m: ClientMessage) {
+  const say = localize(document.documentElement.lang === 'ko' ? 'ko' : 'en')
   if (m.type === 'agent.forkTerminal' || m.type === 'agent.startTerminal')
     ctx.emit({
       v: 1,
@@ -36,10 +38,20 @@ function skills(ctx: MockContext, m: ClientMessage) {
       catalog: {
         pending: false,
         commands: [
-          { kind: 'command', name: 'compact', argumentHint: '[focus]', description: 'Summarize the conversation' },
-          { kind: 'command', name: 'review', description: 'Review changes' },
-          { kind: 'skill', name: 'review-ui', displayName: 'UI 검토', description: 'Check accessibility' },
-          { kind: 'skill', name: 'issue', mcp: true, unavailableReason: 'Sign in first' },
+          {
+            kind: 'command',
+            name: 'compact',
+            argumentHint: say('[주제]', '[focus]'),
+            description: say('대화를 요약해 짧게 줄이기', 'Summarize the conversation'),
+          },
+          { kind: 'command', name: 'review', description: say('변경 검토', 'Review changes') },
+          {
+            kind: 'skill',
+            name: 'review-ui',
+            displayName: say('UI 검토', 'UI review'),
+            description: say('접근성 확인', 'Check accessibility'),
+          },
+          { kind: 'skill', name: 'issue', mcp: true, unavailableReason: say('로그인 필요', 'Sign in first') },
         ],
       },
     })

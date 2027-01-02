@@ -159,6 +159,9 @@ export const settingsServices = {
   'settings.mcpCreate': '이 기기에 추가',
   'settings.mcpAdd': 'MCP 서버 추가',
   'settings.mcpFiles': '에이전트 설정 파일 관리',
+  'settings.mcpImport': '가져오기와 관리',
+  'settings.mcpAgents': '연결된 에이전트 {count}개',
+  'settings.toolCount': '{count}개',
   'settings.mcpFilesInfo':
     '허용하면 Pitter가 해당 에이전트의 MCP 설정 파일에 서버 목록을 반영해요. 허용을 취소하면 Pitter가 추가한 항목이 제거돼요.',
   'settings.mcpKeyMissing': '인증 키를 다시 입력하세요.',
@@ -264,12 +267,13 @@ export const settingsServices = {
   'settings.toolFiles': '권한을 허용한 에이전트만 변경할 수 있어요.',
   'settings.privacy': '개인정보와 진단',
   'settings.telemetry': '익명 사용 통계',
-  'settings.telemetryScope':
-    '진단 정보는 자동으로 보내지 않아요. 동의 후 GitHub에서 열면 미리보기 내용이 전달되며, GitHub에서 직접 등록하거나 계정을 연결해 여기서 공개할 수 있어요. 바로 등록하면 민감한 정보를 가린 제목과 미리보기 본문, GitHub 사용자 이름이 공개돼요. 연결한 Pitter의 사용 통계 공유 여부는 해당 기기의 Pitter에서 관리하세요.',
+  'settings.telemetryScope': '보낼 내용을 먼저 보여 드려요.',
+  'settings.telemetryMore': '자세히',
+  'settings.telemetryDetails':
+    '진단 정보는 자동으로 보내지 않아요. GitHub에 등록하면 민감한 정보를 가린 제목과 본문, GitHub 사용자 이름이 공개돼요. 다른 컴퓨터의 공유 여부는 그 컴퓨터의 Pitter에서 바꿀 수 있어요.',
   'settings.diagnostics': '연결 진단',
   'settings.createReport': '진단 파일 만들기',
-  'settings.diagnosticsHint':
-    'Pitter 버전, 기기와 백그라운드 앱의 연결 상태별 개수, 검증되지 않은 기기 수를 포함해요. 내용을 확인한 뒤 파일을 저장하거나 미리보기를 폐기하세요.',
+  'settings.diagnosticsHint': '버전과 기기 연결 상태가 들어가요.',
   'settings.discardReport': '미리보기 폐기',
   'settings.downloadReport': 'JSON 파일 저장',
   'settings.dev': '개발자 도구',

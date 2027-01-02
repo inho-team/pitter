@@ -3,6 +3,7 @@ import { filesUrl, FIND_MS, type FilePlace } from './file-source'
 import { prepareProofKey, proof } from './proof'
 import {
   API_VERSION,
+  CheckpointResult,
   phoneMutation,
   type BrowserAct,
   daemonFailureIn,
@@ -38,7 +39,7 @@ import {
   type FoundFiles,
   type FoundText,
   type GitAction,
-  type GitActionResult,
+  GitActionResult,
   type GitBranch,
   type GitDiff,
   type GitHistory,
@@ -50,7 +51,7 @@ import {
   type TextPage,
   type TreeRepo,
   type WhoAmI,
-  type WriteFileResult,
+  WriteFileResult,
   type MemberInput,
   type MemberPatch,
   type TeamInput,
@@ -97,6 +98,13 @@ export function failureIn(body: unknown): FileFailure | undefined {
 }
 
 const TIMEOUT_MS = 10_000
+
+/** Checks the result of a change before the phone discards what the user wrote. Without a result it knows, the outcome is unknown. */
+function outcome<T>(schema: { safeParse(v: unknown): { data?: T | undefined } }, v: unknown): T {
+  const { data } = schema.safeParse(v)
+  if (data === undefined) throw new RequestFailed('refused', undefined, 'outcome_unknown')
+  return data
+}
 
 export type Fetch = typeof fetch
 
@@ -235,8 +243,7 @@ export function files(doFetch: Fetch, c: Credentials, at: FilePlace) {
       const url = `/api/v1/hosts/${encodeURIComponent(at.hostId)}/files/write`
       const body = { worktree: at.worktreeId, ...a }
       const v = await call(doFetch, c, url, { method: 'POST', body, timeoutMs: FIND_MS })
-      if (!has('state')(v)) throw new RequestFailed('refused')
-      return v as WriteFileResult
+      return outcome(WriteFileResult, v)
     },
     /** The address to give to components that draw images and PDFs. The token goes in a header, not the address. */
     raw,
@@ -492,11 +499,14 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
       return v as ResolveConflictResult
     },
     checkpoints: async (request: Omit<import('@pitter/protocol').CheckpointRequest, 'worktree'>) =>
-      (await call(doFetch, c, `${base}/checkpoints`, {
-        method: 'POST',
-        body: { ...request, worktree: at.worktreeId },
-        timeoutMs: GIT_MS,
-      })) as import('@pitter/protocol').CheckpointResult,
+      outcome(
+        CheckpointResult,
+        await call(doFetch, c, `${base}/checkpoints`, {
+          method: 'POST',
+          body: { ...request, worktree: at.worktreeId },
+          timeoutMs: GIT_MS,
+        }),
+      ),
     /** The change that can be discarded, and its current state. Return token when discarding, and a file changed in the meantime is not discarded. */
     discardable: async (signal?: AbortSignal) =>
       (await get<{ files: DiscardableChange[] }>(`${base}/discard?${query({})}`, 'files', signal)).files,
@@ -517,7 +527,7 @@ export function git(doFetch: Fetch, c: Credentials, at: FilePlace) {
         body,
         timeoutMs: GIT_MS,
       })
-      return v as GitActionResult
+      return outcome(GitActionResult, v)
     },
   }
 }

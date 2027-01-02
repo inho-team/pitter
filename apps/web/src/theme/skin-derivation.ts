@@ -26,14 +26,15 @@ export function navigation(c: SkinColors, p: SkinPalette) {
     '--brand-hover': hover,
     '--brand-active': active,
     '--brand-need': readableColor(p.warning, sideGrounds, 3),
-    '--brand-work': readableColor(p.ansi.yellow[1], sideGrounds, 3),
+    '--brand-work': readableColor(p.ansi.blue[1], sideGrounds, 3),
     '--brand-done': readableColor(p.ansi.green[1], sideGrounds, 3),
     '--brand-bar': bar,
     '--brand-side': side,
+    '--brand-line': mixColor(bar, on, 0.12),
     '--brand-selected': c.brandSelected,
     '--brand-on': readableColor(on, [bar, c.brandSelected, field, mixColor(bar, on, 0.1)]),
     '--brand-placeholder': readableColor(mixColor(bar, on, 0.85), [field]),
-    '--brand-ink': readableColor(ink, sideGrounds),
-    '--brand-muted': readableColor(c.brandMuted, sideGrounds),
+    '--brand-ink': readableColor(ink, [...sideGrounds, bar]),
+    '--brand-muted': readableColor(c.brandMuted, [...sideGrounds, bar]),
   }
 }

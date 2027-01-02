@@ -149,7 +149,7 @@ test('a comment survives closing and reopening a ticket sheet', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
   await flush()
   expect((field as HTMLTextAreaElement).value).toBe('')
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   open()
   expect(screen.getByText('Checked on phone')).toBeTruthy()
 })

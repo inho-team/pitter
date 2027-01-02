@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectValue, inList, pickValue, select } from './pick.js'
+import { expectValue, inList, openPage, pickValue, select } from './pick.js'
 
 const open = async (page: Page, lang: 'en' | 'ko', section: string) => {
   await page.goto(`/?mock=1&lang=${lang}`)
   await page.getByRole('button', { name: lang === 'ko' ? '설정' : 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: lang === 'ko' ? '설정' : 'Settings' })
-  await d.locator('nav').getByRole('button', { name: section, exact: true }).click()
+  await openPage(d, section)
   return d
 }
 

@@ -1,3 +1,4 @@
+import { ChevronRight, X } from 'lucide-react'
 import { useState } from 'react'
 import { cleanPatch, type PullRequest, type TurnSummary } from '@pitter/protocol'
 import { PatchBody } from './DiffCard.js'
@@ -32,41 +33,56 @@ function Counts({ added, removed }: { added: number; removed: number }) {
     </span>
   )
 }
+function HideButton({ label, hide }: { label: string; hide(): void }) {
+  return (
+    <button type="button" className="icon-btn" aria-label={label} title={label} onClick={hide}>
+      <X size={14} />
+    </button>
+  )
+}
 export function TurnActivity({ summary, pr }: { summary: TurnSummary; pr: PullRequest | undefined }) {
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
   const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(false)
   const files = [...summary.files.values()]
   const changes = files.length > 0 && settings.nativeChatTurnDiffSummary
   const opened = summary.opened.size > 0 && settings.nativeChatOpenedPullRequests
   if (!changes && !opened) return null
   return (
-    <div className="turn-activity">
+    <div className="turn-summary">
       {changes && (
         <section>
           <header>
-            <strong>{t('agent.changes', { count: files.length })}</strong>
-            <Counts added={files.reduce((n, f) => n + f.added, 0)} removed={files.reduce((n, f) => n + f.removed, 0)} />
-            <button onClick={() => void patch({ nativeChatTurnDiffSummary: false })}>{t('agent.hideChanges')}</button>
+            <button type="button" className="turn-files" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <ChevronRight size={14} aria-hidden="true" />
+              {t('agent.changes', { count: files.length })}
+              <Counts
+                added={files.reduce((n, f) => n + f.added, 0)}
+                removed={files.reduce((n, f) => n + f.removed, 0)}
+              />
+            </button>
+            <HideButton label={t('agent.hideChanges')} hide={() => void patch({ nativeChatTurnDiffSummary: false })} />
           </header>
           {files.some((f) => f.partial) && <small>{t('agent.partial')}</small>}
-          {files.slice(0, all ? files.length : 5).map((file) => {
-            const line = (
-              <>
-                <span>{file.path}</span>
-                {file.deleted && <small>{t('agent.deleted')}</small>}
-                <Counts {...file} />
-              </>
-            )
-            return file.patches.length ? (
-              <FilePatch key={file.path} patches={file.patches}>
-                {line}
-              </FilePatch>
-            ) : (
-              <div key={file.path}>{line}</div>
-            )
-          })}
-          {!all && files.length > 5 && (
+          {open &&
+            files.slice(0, all ? files.length : 5).map((file) => {
+              const line = (
+                <>
+                  <span>{file.path}</span>
+                  {file.deleted && <small>{t('agent.deleted')}</small>}
+                  <Counts {...file} />
+                </>
+              )
+              return file.patches.length ? (
+                <FilePatch key={file.path} patches={file.patches}>
+                  {line}
+                </FilePatch>
+              ) : (
+                <div key={file.path}>{line}</div>
+              )
+            })}
+          {open && !all && files.length > 5 && (
             <button onClick={() => setAll(true)}>{t('agent.moreChanges', { count: files.length - 5 })}</button>
           )}
         </section>
@@ -75,7 +91,10 @@ export function TurnActivity({ summary, pr }: { summary: TurnSummary; pr: PullRe
         <section>
           <header>
             <strong>{t('agent.opened')}</strong>
-            <button onClick={() => void patch({ nativeChatOpenedPullRequests: false })}>{t('agent.hideOpened')}</button>
+            <HideButton
+              label={t('agent.hideOpened')}
+              hide={() => void patch({ nativeChatOpenedPullRequests: false })}
+            />
           </header>
           {[...summary.opened.values()].map((p) => (
             <div key={p.url}>

@@ -1,4 +1,4 @@
-import { PaperTradeList } from '@pitter/protocol'
+import { paperQuantity, PaperTradeList } from '@pitter/protocol'
 import { args, json, UsageError } from './args.js'
 import { call } from './client.js'
 import type { Io } from './io.js'
@@ -15,13 +15,17 @@ export async function trade(command: string | undefined, argv: string[], io: Io)
     io.out(JSON.stringify(command === 'list' ? { trades: data.trades } : { holdings: data.holdings }) + '\n')
   else if (command === 'holdings')
     io.out(
-      data.holdings.map((h) => [h.symbol, h.quantity, h.average, h.cost].join('  ') + '\n').join('') ||
+      data.holdings.map((h) => [h.symbol, paperQuantity(h.quantity), h.average, h.cost].join('  ') + '\n').join('') ||
         'No simulated holdings.\n',
     )
   else
     io.out(
       data.trades
-        .map((t) => [new Date(t.at).toISOString(), t.side, t.symbol, t.quantity, t.price, t.total].join('  ') + '\n')
+        .map(
+          (t) =>
+            [new Date(t.at).toISOString(), t.side, t.symbol, paperQuantity(t.quantity), t.price, t.total].join('  ') +
+            '\n',
+        )
         .join('') || 'No simulated orders.\n',
     )
   return 0

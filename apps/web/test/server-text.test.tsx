@@ -99,8 +99,7 @@ describe.each([
       startedAt: 1,
       endedAt: 2,
     } as WorkflowRun
-    const props = { nodes: [], runs: [run], selected: 'r' } as unknown as ComponentProps<typeof RunsBar>
-    show(want.lang, <RunsBar {...props} onSelect={() => {}} onDecide={() => {}} onCancel={() => {}} />)
+    show(want.lang, <RunsBar runs={[run]} selected="r" onSelect={() => {}} onCancel={() => {}} />)
     expect(screen.getByText(want.trigger)).toBeTruthy()
     expect(document.body.textContent).toContain(`${want.label}\nThe connection changed.`)
   })

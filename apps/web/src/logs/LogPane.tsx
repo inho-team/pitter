@@ -35,19 +35,25 @@ function Logs({ store, tab, active }: Props) {
   return (
     <div className="log-pane">
       <div className="log-bar">
-        <SourcePicker store={store} tab={tab} active={active} />
-        <select
-          className="ui-input small inline"
-          aria-label={t('logs.level')}
-          value={level}
-          onChange={(e) => setLevel(e.target.value as LogLevel)}
-        >
-          {LOG_LEVELS.map((l) => (
-            <option key={l} value={l}>
-              {t(`logs.level.${l}`)}
-            </option>
-          ))}
-        </select>
+        <label>
+          {t('logs.source')}
+          <SourcePicker store={store} tab={tab} active={active} />
+        </label>
+        <label>
+          {t('logs.level')}
+          <select
+            className="ui-input small inline"
+            aria-label={t('logs.level')}
+            value={level}
+            onChange={(e) => setLevel(e.target.value as LogLevel)}
+          >
+            {LOG_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {t(`logs.level.${l}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         <input
           type="search"
           className="ui-input small inline"

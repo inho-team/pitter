@@ -37,8 +37,6 @@ const LATER = new Set([
   'terminal/NewTabMenu.tsx',
   'theme/tokens.css',
   'voice/VoiceSetup.tsx',
-  'workflow/Canvas.tsx',
-  'workflow/kinds.tsx',
   'worktree/NewWorktreeDialog.tsx',
   'worktree/RemoveWorktreeDialog.tsx',
   'worktree/TidyTool.tsx',

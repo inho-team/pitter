@@ -96,8 +96,7 @@ export const settingsInput = {
   'settings.forkSyncMode': 'Fork sync',
   'settings.externalWorktreeVisibility': 'External worktrees',
   'settings.agentWorktreeVisibility': 'Agent worktrees',
-  'settings.voiceScope':
-    'Recording mode, models and API keys are managed by Pitter on the selected device. Microphone and silence preferences are saved in this browser only.',
+  'settings.voiceScope': 'Microphone and silence settings stay in this browser. The rest is saved for each device.',
   'settings.voiceVocabulary': 'Dictation vocabulary',
   'settings.voicePersonal': 'Pitter personal dictionary',
   'settings.voicePersonalHint':

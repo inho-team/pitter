@@ -72,7 +72,9 @@ function preview(text: string) {
       /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net(?::[0-9]{1,5})?$/i.test(address)
     )
       return new URL(address).host
-  } catch {}
+  } catch {
+    // Text that is not a valid invitation has no preview.
+  }
   return undefined
 }
 
