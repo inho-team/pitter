@@ -177,8 +177,8 @@
 }
 .voice-options output {
   padding: 10px 12px;
-  border-inline-start: 2px solid var(--accent);
-  background: var(--bg);
+  border-radius: 8px;
+  background: var(--active);
 }
 .voice-options label + label {
   padding-top: 12px;

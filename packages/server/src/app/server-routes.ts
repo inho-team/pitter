@@ -1,3 +1,4 @@
+import { mountSlots } from '../agents/slot-routes.js'
 import { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
 import { trendRoutes } from '../trends/trends-routes.js'
@@ -228,6 +229,7 @@ export function createServerRoutes(
   mountPeerAdmin(app, peers, externalUrl, () => remote.sharePhoneCode())
   mountAdminLockRoutes(app, lock)
   mountWorktreeRoutes(app, worktrees)
+  mountSlots(app, hosts)
   mountMachineRoutes(app, hosts)
   if (opts.fleetInbox) mountFleetInbox(app, fleetReader(opts.fleetInbox, hosts, services.sessions))
   mountLogRoutes(app, logs)

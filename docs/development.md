@@ -29,7 +29,7 @@ To test the local desktop build, run `pnpm --filter @pitter/desktop exec electro
 
 ## Run checks
 
-Install the Chromium headless shell before the desktop tests.
+Install the Chromium headless shell before the desktop tests. Before a desktop test file opens a window, it waits until no other checkout on the same computer runs such a file.
 
 ```sh
 pnpm --filter @pitter/desktop exec playwright install chromium-headless-shell
