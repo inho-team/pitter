@@ -1,6 +1,7 @@
 import { DriveFiles, DriveFailure } from '@pitter/connections/drive'
 import { DriveQuery, driveFolder, type DrivePage, type DriveItem } from '@pitter/protocol'
 import type { Context } from 'hono'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import { driveTarget } from './drive-access.js'
 
@@ -33,7 +34,13 @@ export class DriveService {
     this.files = new DriveFiles({ token: () => login.token?.() ?? deny() }, request)
   }
   private grants() {
-    return new Map(this.store.getSetting<[string, Mode][]>(grantKey, []))
+    // A folder whose permission is not known is not shared.
+    const saved = savedOr<unknown>(this.store, grantKey, [], [])
+    return new Map(
+      (Array.isArray(saved) ? saved : []).filter(
+        (row): row is [string, Mode] => Array.isArray(row) && (row[1] === 'read' || row[1] === 'upload'),
+      ),
+    )
   }
   async disconnect() {
     this.active.abort()

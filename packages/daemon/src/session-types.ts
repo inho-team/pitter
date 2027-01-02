@@ -28,6 +28,11 @@ export type SessionInfo = {
   agentInputGuard?: boolean
   /** The status reported by the agent running in this terminal. */
   agent?: AgentState
+  /**
+   * How many times the agent here was seen going from working to idle or done. It never goes down and is not raised by
+   * a restart, a restored screen, a conversation switch or someone looking. Older daemons do not send it.
+   */
+  completionSeq?: number
 }
 /** session.json. It is the same session only if the host PID, ptyId and shell PID all match. */
 export type SavedSession = Omit<SessionInfo, 'title' | 'agent'> & {

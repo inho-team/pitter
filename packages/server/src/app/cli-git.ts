@@ -1,3 +1,6 @@
+import { mountCliSettings } from '../cli/cli-settings.js'
+import { ProjectDefaultsStore } from '../projects/project-defaults.js'
+import type { LogService } from '../devices/logs.js'
 import { mountArchive } from './cli-archive.js'
 import { mountProjectCli } from '../cli/cli-projects.js'
 import { mountAgentUsage } from './cli-usage.js'
@@ -33,9 +36,11 @@ export function localCli(
   log: (line: string) => void = () => {},
   {
     game,
+    awake,
     approveLocalProject,
-  }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject'> = {},
+  }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject' | 'awake'> = {},
   store?: import('../storage/store.js').Store,
+  logs?: LogService,
 ) {
   const app = new Hono()
   if (game) app.route('/', localGameCli(game, token))
@@ -47,6 +52,7 @@ export function localCli(
     '/agent-usage',
     '/git/*',
     '/templates',
+    '/settings',
     '/forwards',
     '/kibitzer',
     '/trends',
@@ -74,7 +80,15 @@ export function localCli(
   if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
-  app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))
+  app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts, true))
+  mountCliSettings(app, {
+    teams: cli.teams,
+    ...(cli.approvals ? { approvals: cli.approvals } : {}),
+    hosts,
+    logs,
+    awake,
+    projects: store ? new ProjectDefaultsStore(store, hosts, () => cli.teams.snapshot()) : undefined,
+  })
   app.onError((e, c) => {
     if (e instanceof z.ZodError) return c.json({ code: 'bad_request', message: 'Invalid Git request.' }, 400)
     const { status, body } = toApiError(e)

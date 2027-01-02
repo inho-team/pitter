@@ -16,6 +16,7 @@ export type HostSession = {
 }
 export type HostHello = {
   holder?: boolean
+  scopeCleanup?: true
   draining?: boolean
   pid: number
   nextPtyId: number

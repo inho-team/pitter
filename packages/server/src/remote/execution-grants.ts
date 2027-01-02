@@ -143,6 +143,8 @@ export class ExecutionGrants {
     const entry = this.entries().find((e) => e.grant.id === id)
     if (version !== 1 || !entry || !('hash' in entry) || !sameToken(hash(token), entry.hash))
       throw Error('Unknown connection')
+    const { hostId, worktreeId, project, capabilities, ports } = entry.grant
+    if (!scope.safeParse({ hostId, worktreeId, project, capabilities, ports }).success) throw Error('Permission denied')
     if (capability && !entry.grant.capabilities.includes(capability)) throw Error('Permission denied')
     return entry.grant
   }

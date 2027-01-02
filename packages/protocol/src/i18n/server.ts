@@ -9,6 +9,26 @@ export const serverKorean: [en: string, ko: string][] = [
   ...connections,
   ...devices,
   ...tasks,
+  [
+    'A saved setting could not be read. Choose it again in Settings.',
+    '저장된 설정을 읽을 수 없습니다. 설정에서 다시 선택하세요.',
+  ],
+  [
+    'Usage limits could not be read. Choose them again in Settings.',
+    '사용량 한도 설정을 읽을 수 없습니다. 설정에서 다시 선택하세요.',
+  ],
+  [
+    'The app rules could not be read. Choose them again in Settings.',
+    '앱 규칙을 읽을 수 없습니다. 설정에서 다시 선택하세요.',
+  ],
+  [
+    'The task limits of this chat could not be read. Ask the user to set them again.',
+    '이 대화의 작업 위임 한도를 읽을 수 없습니다. 한도를 다시 설정하세요.',
+  ],
+  [
+    'The PIN could not be read. Remove it in Pitter on the server computer.',
+    'PIN을 읽을 수 없습니다. 서버 컴퓨터의 Pitter에서 PIN을 삭제하세요.',
+  ],
   ['Share source lines with the local command', '이 컴퓨터의 도구에 코드 일부 공유'],
   ['Share up to 21 lines near line {0}.', '{0}행 앞뒤로 최대 21행을 공유합니다.'],
   ['Apply the proposed change', '제안한 변경 적용'],

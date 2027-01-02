@@ -116,6 +116,10 @@ export abstract class ComputerPermissions extends EventEmitter {
   masks(host: string) {
     return this.o.links.policies.masks(host)
   }
+  /** With unreadable rules it is not known which apps to hide, so the screen is not shown. */
+  hidesScreen(host: string) {
+    return this.o.links.policies.unreadable(host)
+  }
   protected guard(hostId: string) {
     return this.o.links.isLocal(hostId) ? (this.o.guard?.state() ?? 'unarmed') : 'remote'
   }
@@ -483,6 +487,8 @@ export abstract class ComputerPermissions extends EventEmitter {
   // Checking permission
 
   private checkPolicy(host: string, app: string, access?: string) {
+    if (this.o.links.policies.unreadable(host))
+      throw refuse('The app rules could not be read. Choose them again in Settings.')
     const mode = this.o.links.policies.resolve(host, app, this.now())?.mode
     if (mode === 'deny' || (mode === 'read' && access === 'computer:exec'))
       throw refuse('This app permission is blocked.')

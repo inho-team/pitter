@@ -119,7 +119,7 @@ export const collaboration = {
   'ticket.dispatch.starting': 'Starting the bot…',
   'ticket.dispatch.missingSpace': 'Choose a project for the team or ticket on your computer.',
   'ticket.dispatch.missingMember': 'Choose a team member or lead.',
-  'ticket.dispatch.blocked': 'Check the permissions for this bot.',
+  'ticket.dispatch.blocked': 'Check the bot usage settings.',
   'ticket.dispatch.failed': 'Check the conversation before trying again.',
   'room.recorded': 'Not delivered to {names}: no work location.',
   'room.sendUnknown': 'We can’t tell if it was sent. Check above for your message first.',

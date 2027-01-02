@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HostHello, HostSession } from './host/client.js'
+import { sweepLostHolders } from './host/sweep.js'
 import type { SavedSession } from './session-types.js'
 import { keepBroken } from './session-backups.js'
 import { readIfExists, type WriteFile } from './session-log.js'
 import { sanitizeArgv } from './foreground-reader.js'
+import { loadScope } from './session-scope.js'
 
 /** Information kept with the shell. Used to recover when the saved file is corrupt. */
 export type Meta = { sessionId?: string } & Partial<Pick<SavedSession, 'cwd' | 'worktreeId' | 'shell' | 'createdAt'>>
@@ -25,7 +27,14 @@ export type RestorePlan = {
 export function metaOf(shell: HostSession): Meta {
   if (!shell.meta) return {}
   try {
-    return (JSON.parse(shell.meta) as Meta | null) ?? {}
+    const { sessionId, cwd, worktreeId, shell: name, createdAt } = (JSON.parse(shell.meta) as Meta | null) ?? {}
+    return {
+      ...(typeof sessionId === 'string' ? { sessionId } : {}),
+      ...(typeof cwd === 'string' ? { cwd } : {}),
+      ...(typeof worktreeId === 'string' ? { worktreeId } : {}),
+      ...(typeof name === 'string' ? { shell: name } : {}),
+      ...(typeof createdAt === 'string' ? { createdAt } : {}),
+    }
   } catch {
     return {}
   }
@@ -57,14 +66,27 @@ export function planRestore(saved: SavedSession[], input: HostHello | HostHello[
 
 function isSame(saved: SavedSession, shell: HostSession, hostPid: number): boolean {
   const { sessionId } = metaOf(shell)
-  // If it was saved while the shell was starting, or the file is corrupt, the PID is unknown. Match by session id only.
-  if (saved.pid === 0) return sessionId === saved.id
+  // A corrupt record has only its session id. During launch, the holder and ptyId are also known.
+  if (saved.pid === 0 && saved.hostPid === 0) return sessionId === saved.id
   return (
     saved.hostPid === hostPid &&
     saved.ptyId === shell.ptyId &&
-    saved.pid === shell.pid &&
+    (saved.pid === shell.pid || (saved.pid === 0 && sessionId === saved.id)) &&
     (sessionId === undefined || sessionId === saved.id)
   )
+}
+
+export async function sweepLostSessions(
+  dir: string,
+  lost: SavedSession[],
+  hosts: ReadonlyMap<number, unknown>,
+): Promise<void> {
+  const scoped = lost.flatMap((saved) => {
+    if (hosts.has(saved.hostPid)) return []
+    const scope = loadScope(join(dir, saved.id), saved)
+    return scope ? [{ hostPid: saved.hostPid, scope }] : []
+  })
+  if (scoped.length) await sweepLostHolders(scoped)
 }
 
 /** Reads all session folders. If the information is corrupt, keeps the file and returns a session marked as unknown. */
@@ -137,6 +159,7 @@ function parse(raw: Buffer): SavedSession | undefined {
     if (typeof s.lastCwd !== 'string') delete s.lastCwd
     if (typeof s.reportedCwd !== 'string') delete s.reportedCwd
     if (s.agentInputGuard !== true) delete s.agentInputGuard
+    if (!Number.isSafeInteger(s.completionSeq) || s.completionSeq! < 0) delete s.completionSeq
     if (!Number.isSafeInteger(s.agentResetAt) || s.agentResetAt! < 0) delete s.agentResetAt
     return s
   } catch {
