@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { useEffect, type ComponentProps, type ReactNode } from 'react'
-import { expect, test, vi } from 'vitest'
+import { beforeAll, expect, test, vi } from 'vitest'
 import { ChatFileScope } from '../src/agent/ChatFiles.js'
 import { DraftPreview } from '../src/agent/DraftPreview.js'
 import { Markdown } from '../src/agent/Markdown.js'
@@ -38,11 +38,51 @@ function html(container: HTMLElement) {
   )
 }
 
+const wholes = new Map<string, string>()
+/** A fresh full render. Typing, deleting and editing meet the same texts, so each text is rendered once. */
 function whole(text: string) {
+  const known = wholes.get(text)
+  if (known !== undefined) return known
   const r = render(view(text))
   const out = html(r.container)
   r.unmount()
+  wholes.set(text, out)
   return out
+}
+
+/** Shows each text in turn in one place. From `start` on, compares it with a fresh full render. */
+function expectSame(texts: string[], start = 0) {
+  const shown = render(view(''))
+  for (const [i, text] of texts.entries()) {
+    shown.rerender(view(text))
+    if (i >= start) expect(html(shown.container), JSON.stringify(text)).toBe(whole(text))
+  }
+  shown.unmount()
+}
+
+// Full renders are slow on a busy machine, so one test compares at most this much.
+const most = { texts: 40, characters: 8000 }
+
+/**
+ * Divides the texts of each case among tests that each compare the next few. A test first shows the earlier texts
+ * that its own can still reuse: back to the last one that did not continue the text before it, where parsing started
+ * over. A growing answer therefore passes through every earlier prefix. With `reuses` false only the text before is
+ * shown.
+ */
+function divide(cases: (readonly [name: string, texts: string[], reuses?: boolean])[]) {
+  return cases.flatMap(([name, texts, reuses = true]) => {
+    const tests: [name: string, part: number, texts: string[], start: number][] = []
+    for (let start = 0, end = 0; start < texts.length; start = end) {
+      for (let size = 0; end < texts.length && end - start < most.texts; end++) {
+        size += texts[end]!.length
+        if (end > start && size > most.characters) break
+      }
+      let from = Math.max(start - 1, 0)
+      while (reuses && from > 0 && texts[from]!.startsWith(texts[from - 1]!)) from--
+      tests.push([name, tests.length + 1, texts.slice(from, end), start - from])
+    }
+    return tests
+  })
 }
 
 const answers: Record<string, string> = {
@@ -75,51 +115,36 @@ const answers: Record<string, string> = {
   'a byte order mark': '\uFEFF# a\n\n\uFEFF# b\n\ntext\n\nend\n',
 }
 
-test.each(Object.entries(answers))('%s: every prefix renders like a full parse', (_name, text) => {
-  const grown = render(view(''))
-  for (let end = 1; end <= text.length; end++) {
-    const prefix = text.slice(0, end)
-    grown.rerender(view(prefix))
-    expect(html(grown.container), JSON.stringify(prefix)).toBe(whole(prefix))
-  }
+// The first render also pays for loading and compiling the parser. No single test should.
+beforeAll(() => void whole(Object.values(answers).join('\n\n')))
+
+const prefixes = Object.entries(answers).map(
+  ([name, text]) => [name, Array.from({ length: text.length }, (_, i) => text.slice(0, i + 1))] as const,
+)
+test.each(divide(prefixes))('%s: every prefix renders like a full parse, part %i', (_name, _part, texts, start) => {
+  expectSame(texts, start)
 })
 
 const kinds = Object.entries(answers)
 const plain = kinds.filter(([name]) => !/definition|links|footnotes|mark$/.test(name))
 const join = (list: typeof kinds) => list.map(([, text]) => text).join('\n\n')
-// Full renders of these long texts are slow on a busy machine, so each piece is compared in one of four parts.
-// Every part grows through all the pieces. With definitions nothing is reused between updates, so a part renders
-// only its own pieces.
-const parts = 4
 const together = (
   [
     ['in order', join(plain), true],
     ['in reverse', join(plain.toReversed()), true],
+    // The first answer already holds a definition, and from there on nothing is reused between updates.
     ['with definitions', join(kinds), false],
   ] as const
-).flatMap(([name, text, reuses]) => Array.from({ length: parts }, (_, i) => [name, i + 1, text, reuses] as const))
-
-test.each(together)('all kinds of blocks together, in uneven pieces: %s, part %i', (_name, part, text, reuses) => {
-  const ends: number[] = []
-  for (let end = 1; end < text.length; end += 1 + ((end * 7) % 41)) ends.push(end)
-  const grown = render(view(''))
-  for (const [i, end] of [...ends, text.length].entries()) {
-    const mine = i % parts === part - 1
-    const prefix = text.slice(0, end)
-    if (mine || reuses) grown.rerender(view(prefix))
-    if (mine) expect(html(grown.container), JSON.stringify(prefix)).toBe(whole(prefix))
-  }
+).map(([name, text, reuses]) => {
+  const pieces: string[] = []
+  for (let end = 1; end < text.length; end += 1 + ((end * 7) % 41)) pieces.push(text.slice(0, end))
+  pieces.push(text)
+  return [name, pieces, reuses] as const
 })
-
-/** Shows each text in turn in one place and compares it with a fresh full render. */
-function expectSame(texts: Iterable<string>) {
-  const shown = render(view(''))
-  for (const text of texts) {
-    shown.rerender(view(text))
-    expect(html(shown.container), JSON.stringify(text)).toBe(whole(text))
-  }
-  shown.unmount()
-}
+test.each(divide(together))(
+  'all kinds of blocks together, in uneven pieces: %s, part %i',
+  (_name, _part, texts, start) => expectSame(texts, start),
+)
 
 test.each([
   ['the next block becomes part of the paragraph', ['hello\n# heading\n', 'hello\nmore\n']],
@@ -135,9 +160,13 @@ test.each([
   expectSame([...texts, ...texts.toReversed()])
 })
 
-test.each(Object.entries(answers))('%s: every step of deleting it renders like a full parse', (_name, text) => {
-  expectSame(Array.from({ length: text.length + 1 }, (_, i) => text.slice(0, text.length - i)))
-})
+const deletions = Object.entries(answers).map(
+  ([name, text]) => [name, Array.from({ length: text.length + 1 }, (_, i) => text.slice(0, text.length - i))] as const,
+)
+test.each(divide(deletions))(
+  '%s: every step of deleting it renders like a full parse, part %i',
+  (_name, _part, texts, start) => expectSame(texts, start),
+)
 
 /** Small seeded generator (mulberry32), so a failure can be repeated. */
 function random(seed: number) {
@@ -149,7 +178,7 @@ function random(seed: number) {
   }
 }
 
-test.each(Object.entries(answers))('%s: random edits render like a full parse', (_name, text) => {
+function edited(text: string) {
   const pick = random(761)
   const pieces = [
     '\n',
@@ -167,23 +196,28 @@ test.each(Object.entries(answers))('%s: random edits render like a full parse', 
     '[a]: https://a.test\n',
     '<b>',
   ]
-  function* edits() {
-    let now = text
-    yield now
-    for (let i = 0; i < 150; i++) {
-      // Every third edit types at the end, so settled blocks are also reused between the other edits.
-      const at = i % 3 ? pick(now.length + 1) : now.length
-      const removed = i % 3 ? pick(3) * pick(12) : 0
-      now = now.slice(0, at) + (pick(4) ? pieces[pick(pieces.length)] : '') + now.slice(at + removed)
-      yield now
-    }
+  let now = text
+  const texts = [now]
+  for (let i = 0; i < 150; i++) {
+    // Every third edit types at the end, so settled blocks are also reused between the other edits.
+    const at = i % 3 ? pick(now.length + 1) : now.length
+    const removed = i % 3 ? pick(3) * pick(12) : 0
+    now = now.slice(0, at) + (pick(4) ? pieces[pick(pieces.length)] : '') + now.slice(at + removed)
+    texts.push(now)
   }
-  expectSame(edits())
-})
+  return texts
+}
+
+const edits = Object.entries(answers).map(([name, text]) => [name, edited(text)] as const)
+test.each(divide(edits))('%s: random edits render like a full parse, part %i', (_name, _part, texts, start) =>
+  expectSame(texts, start),
+)
 
 test('editing a draft updates its preview like a full parse', async () => {
   const preview = (text: string) => <DraftPreview text={text} />
   const shown = render(preview('hello\n# heading\n'))
+  // React holds back late content for 300 ms after a fallback. Inside act it shows as soon as it is loaded.
+  await act(async () => vi.dynamicImportSettled())
   const region = await screen.findByRole('region')
   await waitFor(() => expect(region.querySelector('h1')).not.toBeNull())
   for (const text of ['hello\n**more**\n', 'hello\n# heading\n\n- a\n', 'hello\n- a\n', '- a\n\nb\n', '- a\n\n  b\n']) {

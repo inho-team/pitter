@@ -1,6 +1,6 @@
 import { createPitterStore } from '../src/api/store.js'
 import { fakeClient } from './fake-client.js'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pitter/protocol'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import type { ProfileSource } from '../src/team/BotProfile.js'
@@ -9,6 +9,8 @@ import { I18nProvider } from '../src/i18n/index.js'
 import { autoWrite } from '../src/team/autowrite.js'
 import { MemberDialog } from '../src/team/MemberDialog.js'
 import { TeamDialog } from '../src/team/TeamDialog.js'
+// The dialog loads this on demand. Loading it here keeps that time out of the test.
+import '../src/team/TeamWorkflow.js'
 import { pick } from './fields.js'
 
 const team = (id: string, name: string, over: Partial<Team> = {}): Team => ({
@@ -337,7 +339,11 @@ test('channel team views keep team edits separate from workflow saves, test runs
   )
   const tab = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
   fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Editorial' } })
-  tab(/^Workflow$/)
+  // React holds back late content for 300 ms after a fallback. Inside act it shows as soon as it is loaded.
+  await act(async () => {
+    tab(/^Workflow$/)
+    await vi.dynamicImportSettled()
+  })
   fireEvent.change(await screen.findByLabelText('Workflow name'), { target: { value: 'Review copy' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(store.get().workflows[0]?.name).toBe('Review copy'))
