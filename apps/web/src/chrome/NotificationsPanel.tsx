@@ -217,8 +217,101 @@ export function NotificationBell({
   )
 }
 
+function PendingNotifications({
+  model,
+  now,
+  events,
+}: {
+  model: AppModel
+  now: number
+  events: readonly ActivityEvent[]
+}) {
+  const { store, t, pendingSessions, waiting, opening, setOverview } = model
+  return (
+    <>
+      {!model.inboxCount && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
+      {model.pending.requests.map((request) => (
+        <Row
+          key={'approval-' + request.id}
+          title={t('approval.review')}
+          detail={request.summary}
+          now={now}
+          Icon={BellIcon}
+          profiles={activityProfiles(model, {
+            ...request.session,
+            channelRunId: request.channelRunId,
+            runId: request.run,
+          })}
+          open={opening(() => {
+            setOverview(false)
+            resolveNotification(store, { approvalId: request.id }, model.rooms.data)?.()
+          })}
+        />
+      ))}
+      {model.pending.decisions.map((run) => (
+        <Row
+          key={'run-' + run.id}
+          title={run.need?.prompt || t('room.waiting')}
+          at={run.startedAt}
+          now={now}
+          Icon={ClockIcon}
+          profiles={activityProfiles(model, { runId: run.id })}
+          open={opening(() => {
+            setOverview(false)
+            resolveNotification(store, { run: run.id }, model.rooms.data)?.()
+          })}
+        />
+      ))}
+      {model.pending.threads.map((msg) => (
+        <Row
+          key={'thread-' + msg.id}
+          title={msg.name || t('room.waiting')}
+          detail={model.usage.settings.notify.level === 'minimal' ? undefined : msg.text}
+          at={msg.at}
+          now={now}
+          Icon={AgentIcon}
+          profiles={messageProfiles(model, msg)}
+          open={opening(() => {
+            setOverview(false)
+            openThread(store, msg)
+          })}
+        />
+      ))}
+      {pendingSessions.map((s) => (
+        <Row
+          key={JSON.stringify([s.hostId, s.sessionId])}
+          title={sessionTitle(model, s)}
+          detail={[workspace(model, s.hostId, s.worktreeId), s.agent].filter(Boolean).join(' · ')}
+          at={s.updatedAt}
+          now={now}
+          Icon={AgentIcon}
+          profiles={activityProfiles(model, s)}
+          open={opening(() => {
+            setOverview(false)
+            resolveNotification(store, s, model.rooms.data)?.()
+          })}
+        />
+      ))}
+      {waiting.map((s) => (
+        <Row
+          key={s.id}
+          title={s.name}
+          detail={s.who}
+          at={events.find((e) => e.space === s.id && e.kind === 'needsYou')?.at ?? s.last?.at}
+          now={now}
+          Icon={GlobeIcon}
+          open={opening(() => {
+            setOverview(false)
+            store.openSpace(s.id)
+          })}
+        />
+      ))}
+    </>
+  )
+}
+
 export function NotificationsPanel({ model }: { model: AppModel }) {
-  const { store, t, pendingSessions, waiting, allSessions, runs, opening, openSettings, setOverview } = model
+  const { store, t, allSessions, runs, opening, openSettings } = model
   const { lang } = useI18n()
   const events = usePitter(store, (s) => s.activity)
   const [now, setNow] = useState(Date.now)
@@ -300,87 +393,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
         }}
       />
       <div className="activity-scroll">
-        {filter !== 'unread' && (
-          <>
-            {!model.inboxCount && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
-            {model.pending.requests.map((request) => (
-              <Row
-                key={'approval-' + request.id}
-                title={t('approval.review')}
-                detail={request.summary}
-                now={now}
-                Icon={BellIcon}
-                profiles={activityProfiles(model, {
-                  ...request.session,
-                  channelRunId: request.channelRunId,
-                  runId: request.run,
-                })}
-                open={opening(() => {
-                  setOverview(false)
-                  resolveNotification(store, { approvalId: request.id }, model.rooms.data)?.()
-                })}
-              />
-            ))}
-            {model.pending.decisions.map((run) => (
-              <Row
-                key={'run-' + run.id}
-                title={run.need?.prompt || t('room.waiting')}
-                at={run.startedAt}
-                now={now}
-                Icon={ClockIcon}
-                profiles={activityProfiles(model, { runId: run.id })}
-                open={opening(() => {
-                  setOverview(false)
-                  resolveNotification(store, { run: run.id }, model.rooms.data)?.()
-                })}
-              />
-            ))}
-            {model.pending.threads.map((msg) => (
-              <Row
-                key={'thread-' + msg.id}
-                title={msg.name || t('room.waiting')}
-                detail={model.usage.settings.notify.level === 'minimal' ? undefined : msg.text}
-                at={msg.at}
-                now={now}
-                Icon={AgentIcon}
-                profiles={messageProfiles(model, msg)}
-                open={opening(() => {
-                  setOverview(false)
-                  openThread(store, msg)
-                })}
-              />
-            ))}
-            {pendingSessions.map((s) => (
-              <Row
-                key={JSON.stringify([s.hostId, s.sessionId])}
-                title={sessionTitle(model, s)}
-                detail={[workspace(model, s.hostId, s.worktreeId), s.agent].filter(Boolean).join(' · ')}
-                at={s.updatedAt}
-                now={now}
-                Icon={AgentIcon}
-                profiles={activityProfiles(model, s)}
-                open={opening(() => {
-                  setOverview(false)
-                  resolveNotification(store, s, model.rooms.data)?.()
-                })}
-              />
-            ))}
-            {waiting.map((s) => (
-              <Row
-                key={s.id}
-                title={s.name}
-                detail={s.who}
-                at={events.find((e) => e.space === s.id && e.kind === 'needsYou')?.at ?? s.last?.at}
-                now={now}
-                Icon={GlobeIcon}
-                open={opening(() => {
-                  setOverview(false)
-                  store.openSpace(s.id)
-                })}
-              />
-            ))}
-          </>
-        )}
+        {filter !== 'unread' && <PendingNotifications model={model} now={now} events={events} />}
         {filter !== 'pending' && (
           <>
             {filter === 'unread' && rows.length > 0 && (
