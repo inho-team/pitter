@@ -102,6 +102,7 @@ test('changes sleep prevention and the update policy in desktop settings and che
       automaticUpdateMode: 'notify',
       updateTrack: 'stable',
       updateDelayDays: 0,
+      updateCheckInterval: 'daily',
       minimizeToTrayOnClose: true,
     }
     let power = { mode: 'on', screen: false, active: true }

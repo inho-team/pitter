@@ -292,6 +292,7 @@ export function searchSettings(
           'minimizeToTrayOnClose',
           'updateTrack',
           'automaticUpdateMode',
+          'updateCheckInterval',
           'updateDelayDays',
           'updateLinkedComputers',
           'updateNow',

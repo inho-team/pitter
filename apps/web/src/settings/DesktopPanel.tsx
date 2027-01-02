@@ -1,6 +1,6 @@
 import { Select } from '../theme/pick.js'
 import { useEffect, useState } from 'react'
-import { delayChoices, type DesktopOptions } from '@pitter/protocol'
+import { checkChoices, delayChoices, type DesktopOptions } from '@pitter/protocol'
 import type { DesktopState, AwakeSetting } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings } from './SettingsProvider.js'
@@ -226,6 +226,19 @@ function UpdateSettings({
                 }))}
               />
             </label>
+            {options.updateCheckInterval && (
+              <label data-setting="updateCheckInterval">
+                <span>{t('settings.updateCheckInterval')}</span>
+                <Select
+                  compact
+                  aria-label={t('settings.updateCheckInterval')}
+                  disabled={busy || options.automaticUpdateMode === 'off'}
+                  value={options.updateCheckInterval}
+                  onChange={(updateCheckInterval) => void change({ updateCheckInterval })}
+                  options={checkChoices.map((v) => ({ value: v, label: t(`settings.checkEvery.${v}`) }))}
+                />
+              </label>
+            )}
             <label data-setting="updateDelayDays">
               <span>
                 {t('settings.updateDelayDays')}

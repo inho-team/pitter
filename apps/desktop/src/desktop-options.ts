@@ -9,7 +9,7 @@ export function desktopOptions(file: string) {
       const out = { ...defaultDesktopOptions }
       for (const [key, schema] of Object.entries(DesktopOptions.shape)) {
         const field = schema.safeParse(data[key])
-        if (field.success) Object.assign(out, { [key]: field.data })
+        if (field.success && field.data !== undefined) Object.assign(out, { [key]: field.data })
       }
       return out
     } catch {

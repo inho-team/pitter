@@ -1,5 +1,7 @@
 import { isStoreBuild } from './store-build.js'
 import { updateSnooze } from './update-snooze.js'
+import { offerNews } from './update-news.js'
+import { lookForUpdates, updateSchedule, type Checked } from './update-schedule.js'
 import type { DesktopUpdateAction, DesktopOptions, DesktopUpdate, ReleaseNote } from '@pitter/protocol'
 import { releaseAction, verifiedRelease } from './desktop-options.js'
 import { app, dialog, Notification, shell, type BrowserWindow } from 'electron'
@@ -41,6 +43,8 @@ export type UpdateDeps = {
   installer?: MacInstaller | undefined
   /** A new version was found or downloaded. undefined if up to date. Shown in the app's status bar even with OS notifications off. */
   changed: (news: UpdateNews | undefined) => void
+  /** A check ended, together with the download it started. */
+  checked?: ((result: Checked) => void) | undefined
 }
 
 type UpdateDialogs = Pick<UpdateDeps, 'window' | 'tell' | 'installer'> & {
@@ -268,6 +272,7 @@ export function createUpdates({
   current,
   tell,
   changed,
+  checked,
   installer,
   platform = process.platform,
   arch = process.arch,
@@ -287,17 +292,8 @@ export function createUpdates({
   const active = (u: Update) => candidate === u && u.track === options().updateTrack
   function report(u: Update, phase: UpdateNews['phase'], progress?: number) {
     if (!active(u)) return
-    publish({
-      version: u.next,
-      ...snooze.status(u.next, u.mandatory),
-      ...(u.mandatory ? { mandatory: true } : {}),
-      muted: !manualOffer && options().automaticUpdateMode === 'off',
-      rosetta: translated,
-      notes: u.notes,
-      ready: phase === 'verified' || phase === 'installing',
-      phase,
-      ...(progress === undefined ? {} : { progress }),
-    })
+    const muted = !manualOffer && options().automaticUpdateMode === 'off'
+    publish({ ...offerNews(u, phase, progress), ...snooze.status(u.next, u.mandatory), muted, rosetta: translated })
   }
   const { ask, install, offerReleases, offerRollback, confirm } = updateDialogs({
     t,
@@ -312,6 +308,7 @@ export function createUpdates({
     report,
   })
   let busy = false
+  let outcome: Checked | undefined
   /** The version already announced in this run. */
   let told = ''
   async function find(manual: boolean) {
@@ -321,6 +318,7 @@ export function createUpdates({
     if (!result || track !== options().updateTrack) return { action: 'off' as const }
     const { release, notes } = result
     const action = releaseAction(options(), release?.published_at, manual)
+    outcome = { ok: true }
     if (action === 'off') return { action }
     if (release && !authenticUpdate(release, signingPublicKey)) {
       candidate = undefined
@@ -328,6 +326,7 @@ export function createUpdates({
       throw Error('Invalid update signature')
     }
     const target = release && updateFor(release, current, platform, arch, track, translated)
+    outcome = { ok: true, pending: target?.next }
     if (!target) {
       candidate = undefined
       publish()
@@ -364,23 +363,25 @@ export function createUpdates({
       told = update.next
       window()
     } catch {
+      outcome = { ok: false }
       await offerReleases()
     }
   }
   async function byTimer() {
-    const { action, update } = await find(false).catch(() => ({ action: 'off' as const, update: null }))
-    if (action === 'off' || !update) return
-    if (action === 'notify') {
-      told = update.next
-      const change = 'Pitter ' + app.getVersion() + ' → ' + update.next
-      announce(t('새 버전이 있습니다.', 'Update available'), change)
-      return
-    }
     try {
+      const { action, update } = await find(false)
+      if (action === 'off' || !update) return
+      if (action === 'notify') {
+        told = update.next
+        const change = 'Pitter ' + app.getVersion() + ' → ' + update.next
+        announce(t('새 버전이 있습니다.', 'Update available'), change)
+        return
+      }
       await receive(update)
       if (active(update)) announce(...received)
     } catch {
       // A later automatic check can retry without interrupting the user.
+      outcome = { ok: false }
     }
   }
   async function check(manual: boolean): Promise<void> {
@@ -393,12 +394,14 @@ export function createUpdates({
       return
     }
     busy = true
+    outcome = undefined
     const previous = last
     if (!last) publish({ version: '', ready: false, notes: [], phase: 'checking' })
     try {
       await (manual ? byHand() : byTimer())
     } finally {
       if (last?.phase === 'checking') publish(previous)
+      if (outcome) checked?.(outcome)
       busy = false
     }
   }
@@ -459,7 +462,6 @@ export function createUpdates({
     },
   })
 }
-export const CHECK_INTERVAL = 15 * 60 * 1000
 
 /** show brings the window to the front (creating it if needed) and get returns that window. */
 export function startUpdates(
@@ -500,9 +502,10 @@ export function startUpdates(
       : undefined
   // First of the quit listeners, because a later one may end the process at once.
   if (installer) app.prependListener('quit', installer.swap)
-  const check = createUpdates({ ko, options, window, current: get, tell, changed, installer })
-  setTimeout(() => void check(false), 15000).unref()
-  setInterval(() => void check(false), CHECK_INTERVAL).unref()
+  const schedule = updateSchedule(join(app.getPath('userData'), 'update-check.json'))
+  const checked = (result: Checked) => schedule.note(result, options().updateTrack)
+  const check = createUpdates({ ko, options, window, current: get, tell, changed, checked, installer })
+  const look = lookForUpdates({ schedule, options, news: () => news, check, version: () => app.getVersion() })
   const unattended = unattendedUpdate({
     options,
     news: () => news,
@@ -517,7 +520,7 @@ export function startUpdates(
         options,
         view,
         held,
-        check: () => check(false),
+        check: look,
         install: unattended,
         watch: (tell) => (watcher = tell),
       }),

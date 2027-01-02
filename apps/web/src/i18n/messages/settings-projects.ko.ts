@@ -99,6 +99,10 @@ export const settingsProjects = {
   'settings.updateLinkedComputers': '연결된 컴퓨터도 업데이트',
   'settings.linkedHint':
     '연결된 컴퓨터의 백그라운드 앱이 이전 버전이면 작업이 끝난 뒤 업데이트해요. 열어 둔 터미널은 계속 실행돼요.',
+  'settings.updateCheckInterval': '업데이트 확인 주기',
+  'settings.checkEvery.daily': '하루 한 번',
+  'settings.checkEvery.sixHours': '6시간마다',
+  'settings.checkEvery.hourly': '1시간마다',
   'settings.updateDelayDays': '출시 후 대기 기간',
   'settings.delayHint': '직접 확인하면 대기 기간을 적용하지 않아요.',
   'settings.noDelay': '즉시',

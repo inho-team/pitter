@@ -1,5 +1,6 @@
 import * as z from 'zod'
 export const delayChoices = [0, 1, 3, 7, 14, 30] as const
+export const checkChoices = ['daily', 'sixHours', 'hourly'] as const
 export const DesktopOptions = z.strictObject({
   showMenuBarIcon: z.boolean(),
   minimizeToTrayOnClose: z.boolean(),
@@ -7,6 +8,8 @@ export const DesktopOptions = z.strictObject({
   automaticUpdateMode: z.enum(['off', 'notify', 'auto', 'install']),
   updateTrack: z.enum(['stable', 'nightly']),
   updateDelayDays: z.literal(delayChoices),
+  /** How often automatic checks ask for a new version. Older desktop apps do not send it. */
+  updateCheckInterval: z.enum(checkChoices).optional(),
 })
 export type DesktopOptions = z.infer<typeof DesktopOptions>
 export const defaultDesktopOptions: DesktopOptions = {
@@ -15,6 +18,7 @@ export const defaultDesktopOptions: DesktopOptions = {
   automaticUpdateMode: 'notify',
   updateTrack: 'stable',
   updateDelayDays: 0,
+  updateCheckInterval: 'daily',
 }
 
 export type ReleaseNote = { version: string; name: string; body: string; published: string }
