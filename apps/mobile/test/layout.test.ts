@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { SIZES, TALK_GRID, ROUND_CONTROL } from '../src/ui/tokens'
 import { expect, test } from 'vitest'
-import { columnsOf, isOpen, placeOf } from '../src/state/layout'
+import { columnsOf, isOpen, listWidth, placeOf } from '../src/state/layout'
 
 test.each([
   [320, 640, 'one'],
@@ -10,14 +10,20 @@ test.each([
   [844, 390, 'one'],
   [699, 600, 'one'],
   [900, 599, 'one'],
-  [700, 600, 'rail'],
-  [794, 715, 'rail'],
-  [899, 700, 'rail'],
+  [699, 1024, 'one'],
+  [700, 600, 'split'],
+  [768, 1024, 'split'],
+  [794, 715, 'split'],
+  [899, 700, 'split'],
   [900, 700, 'split'],
   [1024, 768, 'split'],
   [1366, 1024, 'split'],
 ] as const)('chooses columns at %i × %i', (width, height, expected) => {
   expect(columnsOf(width, height)).toBe(expected)
+})
+
+test('the list narrows below 900', () => {
+  expect([700, 768, 899, 900, 1024].map(listWidth)).toEqual([280, 280, 280, 320, 320])
 })
 
 const tabs = (index: number) => ({

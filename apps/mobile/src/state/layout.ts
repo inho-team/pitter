@@ -1,10 +1,14 @@
 /** The layout for wide screens (section 5 of DESIGN.md). Decides how to split the width and what is open now. */
 
-/** one is bottom tabs with one screen, rail is a left rail with one screen, and split is rail, list and work area. */
-export type Columns = 'one' | 'rail' | 'split'
+import { SIZES } from '../ui/tokens'
+
+/** one is bottom tabs with one screen, and split is rail, list and work area. */
+export type Columns = 'one' | 'split'
 
 export const columnsOf = (width: number, height: number): Columns =>
-  Math.min(width, height) < 600 || width < 700 ? 'one' : width < 900 ? 'rail' : 'split'
+  Math.min(width, height) < 600 || width < 700 ? 'one' : 'split'
+
+export const listWidth = (width: number): number => SIZES[width < 900 ? 'size.list.narrow' : 'size.list']
 
 export const TABS = ['index', 'dms', 'activity', 'more'] as const
 export type Tab = (typeof TABS)[number]

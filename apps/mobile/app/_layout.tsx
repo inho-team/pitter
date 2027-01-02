@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { useHinge, splitAtHinge } from '../src/state/fold'
-import { columnsOf, TABS, type Tab } from '../src/state/layout'
+import { columnsOf, listWidth, TABS, type Tab } from '../src/state/layout'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
@@ -19,7 +19,7 @@ import { headStatusBar } from '../src/ui/parts'
 import { Rail } from '../src/ui/rail'
 import { useColors } from '../src/ui/theme'
 import { useFade } from '../src/ui/conversation-motion'
-import { MOTION, SIZES } from '../src/ui/tokens'
+import { MOTION } from '../src/ui/tokens'
 import { UpdateBanner } from '../src/ui/update-banner'
 import { UpdateRequired } from '../src/ui/update-required'
 import { useForegroundUpdate, useUpdatePrompt } from '../src/updates'
@@ -163,7 +163,7 @@ function Pages() {
                       <NativeRecovery quiet>
                         <Rail />
                       </NativeRecovery>
-                      {columns === 'split' && <ListPane divided={!!band} />}
+                      <ListPane width={band ? undefined : listWidth(width)} />
                     </View>
                   )}
 
@@ -200,8 +200,8 @@ function TabList({ name, active }: { name: Tab; active: boolean }) {
   )
 }
 
-/** 세 칸 배치의 목록. 한 번 연 탭은 남겨 두어 보던 자리와 찾던 말을 지킨다. */
-function ListPane({ divided }: { divided: boolean }) {
+/** The list column. Lists stay mounted once opened, so they keep their scroll position and search text. */
+function ListPane({ width }: { width: number | undefined }) {
   const colors = useColors()
   const { tab } = usePlace()
   const [seen, setSeen] = useState<Tab[]>([tab])
@@ -209,7 +209,7 @@ function ListPane({ divided }: { divided: boolean }) {
   return (
     <View
       style={{
-        ...(divided ? { flex: 1 } : { width: SIZES['size.list'] }),
+        ...(width ? { width } : { flex: 1 }),
         borderRightWidth: 1,
         borderRightColor: colors.lineSubtle,
       }}

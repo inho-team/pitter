@@ -124,8 +124,8 @@ test('loading exposes only the accessible splash, then unpaired users can reach 
 test.each([
   [640, 'one'],
   [641, 'one'],
-  [700, 'rail'],
-  [899, 'rail'],
+  [700, 'split'],
+  [899, 'split'],
   [900, 'split'],
 ])('paired navigation at %i uses %s columns', async (width, mode) => {
   route.width = width
@@ -139,7 +139,7 @@ test.each([
   expect(routes()).not.toContain('pair')
   expect(document.querySelector('[data-route=answer]').dataset.presentation).toBe('modal')
   expect(content()).toContain('listener')
-  expect(content().includes('rail')).toBe(mode !== 'one')
+  expect(content().includes('rail')).toBe(mode === 'split')
   expect(!!document.querySelector('input')).toBe(mode === 'split')
 })
 test('split lists retain local search on tab switches but are removed on revocation', async () => {

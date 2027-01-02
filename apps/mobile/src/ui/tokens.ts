@@ -136,6 +136,7 @@ export const SIZES = {
   'size.fab': 56,
   'size.icon': 24,
   'size.list': 320,
+  'size.list.narrow': 280,
   'size.rail': 76,
   'size.row.bot': 84,
   'size.tabbar': 56,
