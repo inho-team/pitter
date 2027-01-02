@@ -192,6 +192,7 @@ export function AgentsPanel({
                 fontSize: 'var(--app-size, 13px)',
                 lineHeight: 1.6,
                 wordBreak: 'keep-all',
+                overflowWrap: 'anywhere',
                 color: 'var(--muted)',
               }}
             >

@@ -481,6 +481,8 @@ The following roles, assets, and rules describe the native app.
 | Noto Sans KR | `@fontsource/noto-sans-kr` | 400, 500, 600, 700 |
 | JetBrains Mono | `@fontsource/jetbrains-mono` | 400, 500, 700 |
 
+No Hangul font here has an italic, so Markdown emphasis that holds Hangul stays upright at its own weight over a dotted underline. The text decides this, not the page language. Other emphasis is italic.
+
 Unless the user overrides the family, the interface tries Inter, Apple SD Gothic Neo, Noto Sans KR, then system and generic sans-serif fonts. Use the following exceptions when reviewing existing web CSS and inline styles. Keep new body text at least 12px. Check labels and controls at 200% zoom before extending an exception.
 
 | Size | Existing web use | Examples |

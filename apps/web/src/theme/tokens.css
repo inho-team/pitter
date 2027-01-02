@@ -695,6 +695,13 @@ a,
 .md-edit-em {
   font-style: italic;
 }
+/* Emphasis that holds Hangul, in rendered Markdown and in the editor. Fonts have no slanted Hangul, and a weight would
+   read as bold, so it stays upright over a dotted line. Emphasis without Hangul keeps the italic of its font. */
+[data-hangul] {
+  font-style: normal;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
 .md-edit-strike {
   text-decoration: line-through;
 }

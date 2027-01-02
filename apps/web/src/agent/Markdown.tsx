@@ -6,6 +6,7 @@ import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock.js'
 import { growingMarkdown } from './growing-markdown.js'
+import { hasHangul } from './hangul.js'
 import { remarkBreaks } from './remark-breaks.js'
 import { remarkUrlTail } from './remark-url-tail.js'
 import { ScrollTable } from './ScrollTable.js'
@@ -26,6 +27,13 @@ const boldOnly = (node: { children: { type: string; value?: string; tagName?: st
   const rest = node?.children.filter((c) => c.type !== 'text' || c.value?.trim()) ?? []
   return rest.length === 1 && rest[0]!.tagName === 'strong'
 }
+
+interface Inline {
+  type: string
+  value?: string
+  children?: Inline[]
+}
+const inlineText = (node: Inline): string => node.value ?? node.children?.map(inlineText).join('') ?? ''
 
 const Source = createContext<string | undefined>(undefined)
 
@@ -83,6 +91,7 @@ const components: Components = {
     )
   },
   p: ({ node, children }) => <p data-bold-line={boldOnly(node) || undefined}>{children}</p>,
+  em: ({ node, children }) => <em data-hangul={(node && hasHangul(inlineText(node))) || undefined}>{children}</em>,
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
   // Images are shown as links instead of loaded, so that merely viewing an answer sends no request outside.
   img: ({ src, alt }) => <Link href={typeof src === 'string' ? src : undefined}>{alt || src}</Link>,

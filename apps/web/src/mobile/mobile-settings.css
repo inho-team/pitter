@@ -170,6 +170,7 @@
 /* Break Korean between words. Long codes and addresses still wrap anywhere. */
 :is(.phone-page, [data-admin]) {
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 [data-admin] div:has(> .computer-pause) {
   flex-wrap: wrap;
