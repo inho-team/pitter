@@ -159,7 +159,7 @@ export function FindDialog(p: {
                     borderRadius: 6,
                     fontSize: 12.5,
                     cursor: 'pointer',
-                    ...(i === index ? { background: 'var(--hover)' } : {}),
+                    ...(i === index ? { background: 'var(--active)' } : {}),
                   }}
                 >
                   {f.match ? (

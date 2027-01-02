@@ -43,7 +43,7 @@
   cursor: pointer;
 }
 .kr .move-item[aria-selected='true'] {
-  background: var(--hover);
+  background: var(--active);
 }
 .kr .move-title,
 .kr .move-detail {
