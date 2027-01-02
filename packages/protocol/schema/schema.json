@@ -11770,7 +11770,7 @@
       },
       "side": { "type": "string", "enum": ["buy", "sell"] },
       "symbol": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9.-]{0,11}$" },
-      "quantity": { "type": "integer", "minimum": 1, "maximum": 999999 },
+      "quantity": { "type": "number", "exclusiveMinimum": 0, "maximum": 999999 },
       "price": { "type": "string" }
     },
     "required": ["id", "side", "symbol", "quantity", "price"],
