@@ -193,8 +193,9 @@ export const remote = {
   'lock.cut.body':
     'If you continue, the connection you are using will close. You can only turn it back on or pair again from the server computer.',
   'lock.cut.yes': 'Continue and disconnect',
-  'lock.section': 'REMOTE ADMIN LOCK',
-  'lock.isSet': 'A PIN is set. Phones and tablets can unlock with it to manage Pitter.',
+  'lock.section': 'Remote management PIN',
+  'lock.on': 'On',
+  'lock.off': 'Off',
   'lock.isNotSet': 'Set a PIN to manage devices and access from phones and tablets too.',
   'lock.set': 'Set PIN',
   'lock.change': 'Change PIN',
@@ -226,8 +227,7 @@ export const remote = {
   'remote.practice': 'Practice phone approval',
   'remote.practiceSent': 'Open Pitter on your phone and choose either answer.',
   'remote.practiceFailed': 'Check your connection or answer the pending request, then try again.',
-  'remote.practiceHelp':
-    'Practice without running a task. Notifications are optional. To revoke access, remove the phone below.',
+  'remote.practiceHelp': 'No real task runs.',
   'remote.paired': 'A new device has been paired.',
   'remote.added': 'Added {time}',
   'remote.title': 'Phone access',

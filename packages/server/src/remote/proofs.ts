@@ -7,10 +7,17 @@ const header = z.object({
   jwk: z.strictObject({ crv: z.literal('P-256'), kty: z.literal('EC'), x: coordinate, y: coordinate }),
 })
 
+/** A correctly signed proof. Anyone can make one with a fresh key, so the signature alone identifies nobody. */
+export interface DeviceProof {
+  jkt: string
+  /** Records the proof and tells whether this is its first use. Call it only once the device is known. */
+  use(): boolean
+}
+
 /** Shared by all listeners. Never surface verifier errors (they can include the raw proof). */
 export class DeviceProofs {
   private readonly used = new Map<string, number>()
-  async check(jwt: string, method: string, path: string, origins: string[]) {
+  async check(jwt: string, method: string, path: string, origins: string[]): Promise<DeviceProof | undefined> {
     try {
       if (jwt.length > 2048) return
       const { jwk } = header.parse(decode(jwt).header)
@@ -31,16 +38,19 @@ export class DeviceProofs {
       // RFC 7638 orders the required public JWK members lexicographically.
       const { crv, kty, x, y } = jwk
       const jkt = createHash('sha256').update(JSON.stringify({ crv, kty, x, y })).digest('base64url')
-      const key = jkt + ':' + jti
-      for (const [id, until] of this.used) {
-        if (until >= now) break
-        this.used.delete(id)
-      }
-      if (this.used.has(key) || this.used.size >= 32768) return
-      this.used.set(key, now + 120)
-      return jkt
+      return { jkt, use: () => this.use(jkt + ':' + jti) }
     } catch {
       return
     }
+  }
+  private use(key: string) {
+    const now = Math.floor(Date.now() / 1000)
+    for (const [id, until] of this.used) {
+      if (until >= now) break
+      this.used.delete(id)
+    }
+    if (this.used.has(key) || this.used.size >= 32768) return false
+    this.used.set(key, now + 120)
+    return true
   }
 }

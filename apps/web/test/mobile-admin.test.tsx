@@ -36,9 +36,9 @@ test('remote access can be managed on the phone but only the local window can in
   await flush()
   expect(screen.getByText('iPhone')).toBeTruthy()
   // The section for setting the PIN is only in the Mac window.
-  expect(screen.queryByText('원격 관리 잠금')).toBeNull()
+  expect(screen.queryByText('원격 관리 PIN', { exact: false })).toBeNull()
   phones.unmount()
   show('remote', true)
   await flush()
-  expect(screen.getByText('원격 관리 잠금')).toBeTruthy()
+  expect(screen.getByText('원격 관리 PIN', { exact: false })).toBeTruthy()
 })
