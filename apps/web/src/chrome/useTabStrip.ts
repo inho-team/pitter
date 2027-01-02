@@ -1,8 +1,42 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
+/**
+ * The width of the tabs alone. scrollWidth also counts the selection marker while it slides in from a tab that was just
+ * closed, which would turn the scroll arrows on and off endlessly.
+ */
+function widthOf(strip: HTMLElement) {
+  const tabs = strip.querySelectorAll('[data-tab]')
+  const first = tabs[0]?.getBoundingClientRect()
+  const last = tabs[tabs.length - 1]?.getBoundingClientRect()
+  return first && last ? Math.min(strip.scrollWidth, Math.round(last.right - first.left)) : strip.scrollWidth
+}
+
 /** Scrolls the selected tab into view only when the tab or the window size changes. */
 export function useTabStrip(activeId: string | undefined, activeIndex: number, count: number) {
   const strip = useRef<HTMLDivElement>(null)
+  const previous = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const from = previous.current
+    const to = strip.current?.querySelector<HTMLElement>('[data-active=true]') ?? null
+    previous.current = to
+    if (!from?.isConnected || !to || from === to || to.closest('.reduce-effects')) return
+    const line = to.querySelector<HTMLElement>('.tab-indicator')
+    if (!line?.animate || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
+    // Both tabs scroll together. Measure before reveal() scrolls the strip.
+    const delta = from.offsetLeft + from.offsetWidth / 2 - (to.offsetLeft + to.offsetWidth / 2)
+    const slide = line.animate(
+      [
+        { transform: `translateX(${delta}px)`, opacity: 0 },
+        { opacity: 1, offset: 0.35 },
+        { transform: 'none', opacity: 0 },
+      ],
+      {
+        duration: 200,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    )
+    return () => slide.cancel()
+  }, [activeId])
   const [edges, setEdges] = useState({ left: false, right: false })
   const overflow = edges.left || edges.right
   useLayoutEffect(() => {
@@ -11,9 +45,9 @@ export function useTabStrip(activeId: string | undefined, activeIndex: number, c
     function measure() {
       if (!el) return
       // Restores the full width as soon as every tab fits without the arrows (24px each) and More (30px).
-      const fits = el.scrollWidth <= el.clientWidth + (overflow ? 48 + 30 : 0)
+      const fits = widthOf(el) <= el.clientWidth + (overflow ? 48 + 30 : 0)
       const left = !fits && el.scrollLeft > 0.5
-      const right = !fits && el.scrollWidth - el.clientWidth - el.scrollLeft > 0.5
+      const right = !fits && widthOf(el) - el.clientWidth - el.scrollLeft > 0.5
       setEdges((old) => (old.left === left && old.right === right ? old : { left, right }))
     }
     function reveal() {

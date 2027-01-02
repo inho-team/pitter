@@ -5,19 +5,27 @@ import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
 import { rig, worktree } from './helpers.js'
 
-test('a refused proposal never sends an edit', async () => {
+test('an agent submits an unapproved proposal and reports refusal without retrying', async () => {
   const r = rig({ reply: {} })
-  r.io.confirm = async () => false
-  expect(await run(['template', 'edit', 'handoff', '--scope', 'personal', '--lang', 'ko'], r.io)).toBe(3)
-  expect(r.calls.map((c) => c.method)).toEqual(['POST'])
-  expect(r.err()).toContain('인계')
+  r.io.env.PITTER_AGENT_SESSION_ID = 'chat'
+  const request = r.io.fetch
+  r.io.fetch = async (url, init) => {
+    const reply = await request(url, init)
+    return String(url).endsWith('/settings')
+      ? Response.json({ code: 'forbidden', message: 'Approval refused.' }, { status: 403 })
+      : reply
+  }
+  expect(await run(['template', 'edit', 'handoff', '--scope', 'personal', '--lang', 'ko'], r.io)).toBe(1)
+  expect(r.calls.map((c) => c.method)).toEqual(['POST', 'POST'])
+  expect(r.calls[1]?.body).toMatchObject({ op: 'template', edit: { draft: { language: 'ko' } } })
+  expect(r.calls[1]?.body).not.toHaveProperty('edit.approved')
+  expect(r.err()).toContain('Approval refused.')
 })
 test('editing and resetting require confirmation and distinguish empty from absent', async () => {
   for (const action of ['edit', 'reset']) {
-    const r = rig({ replies: [() => ({ worktree }), () => ({}), () => ({})] })
+    const r = rig({ replies: [() => ({ worktree }), () => ({}), () => ({ result: {} })] })
     const file = join(r.dir, 'empty.md')
     writeFileSync(file, '')
-    r.io.confirm = async (phrase) => phrase === action + ' workspace handoff'
     expect(
       await run(
         [
@@ -32,13 +40,15 @@ test('editing and resetting require confirmation and distinguish empty from abse
       ),
     ).toBe(0)
     expect(r.calls.at(-1)).toMatchObject({
-      method: 'PATCH',
+      method: 'POST',
       body: {
-        scope: 'workspace',
-        target: { host: worktree.hostId, worktree: worktree.id },
-        approved: true,
-        previous: null,
-        draft: action === 'reset' ? null : { language: 'ko', style: 'brief', body: '' },
+        op: 'template',
+        edit: {
+          scope: 'workspace',
+          target: { host: worktree.hostId, worktree: worktree.id },
+          previous: null,
+          draft: action === 'reset' ? null : { language: 'ko', style: 'brief', body: '' },
+        },
       },
     })
   }
@@ -121,32 +131,32 @@ test.each(['edit', 'reset'])(
   'personal brief_share %s needs approval and targets only personal settings',
   async (action) => {
     const previous = starter('brief_share')
-    const r = rig({ replies: [() => ({ personal: { brief_share: previous } }), () => ({})] })
-    r.io.confirm = async (phrase) => phrase === action + ' personal brief_share'
+    const r = rig({ replies: [() => ({ personal: { brief_share: previous } }), () => ({ result: {} })] })
     const options = action === 'edit' ? ['--lang', 'ko'] : []
     expect(await run(['template', action, 'brief_share', '--scope', 'personal', ...options], r.io)).toBe(0)
     expect(r.calls[0]?.body).toEqual({ personal: true })
     expect(r.calls[1]).toMatchObject({
-      method: 'PATCH',
+      method: 'POST',
       body: {
-        target: { personal: true },
-        scope: 'personal',
-        name: 'brief_share',
-        previous,
-        approved: true,
-        draft: action === 'edit' ? starter('brief_share', 'ko') : null,
+        op: 'template',
+        edit: {
+          target: { personal: true },
+          scope: 'personal',
+          name: 'brief_share',
+          previous,
+          draft: action === 'edit' ? starter('brief_share', 'ko') : null,
+        },
       },
     })
   },
 )
 
 test.each(['starter_autonomy', 'starter_checkpoint'] as const)(
-  'editing %s still requires confirmation',
+  'editing %s still requires server confirmation',
   async (name) => {
-    const r = rig({ reply: {} })
-    r.io.confirm = async () => false
-    expect(await run(['template', 'edit', name, '--scope', 'personal', '--lang', 'ko'], r.io)).toBe(3)
-    expect(r.calls.map((c) => c.method)).toEqual(['POST'])
-    expect(r.err()).toContain(starter(name, 'ko').body.split('\n')[0])
+    const r = rig({ replies: [() => ({}), () => ({ result: {} })] })
+    expect(await run(['template', 'edit', name, '--scope', 'personal', '--lang', 'ko'], r.io)).toBe(0)
+    expect(r.calls[1]?.body).toMatchObject({ op: 'template', edit: { draft: starter(name, 'ko') } })
+    expect(r.calls[1]?.body).not.toHaveProperty('edit.approved')
   },
 )

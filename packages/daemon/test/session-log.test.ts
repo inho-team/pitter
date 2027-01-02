@@ -14,7 +14,7 @@ function tempDir(onFinished: OnFinished): string {
 }
 
 const texts = (log: SessionLog) =>
-  log.load().records.map((r) => (r.type === 'output' ? r.data.toString() : `${r.cols}`))
+  log.load().records.map((r) => (r.type === 'output' ? r.data.toString() : r.type === 'resize' ? `${r.cols}` : r.type))
 /** The screen restored from the records alone */
 const rebuilt = (log: SessionLog) => Screen.from(log.load(), { cols: 80, rows: 10 }).snapshot()
 

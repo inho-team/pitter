@@ -244,7 +244,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage, grouped: 
       <div>
         <Byline model={model} msg={msg} grouped={grouped} />
         <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
-        <RoomReference text={msg.text} />
+        <RoomReference message={msg} />
         {run?.state === 'done' && run.videoJobId && <ChatVideo store={p.store} id={run.videoJobId} />}
         {!!msg.unassigned?.length && (
           <small>

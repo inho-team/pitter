@@ -3,14 +3,16 @@ import type { PitterStore } from '../api/store.js'
 import { requestWorkflowEdit } from './RoomWorkflows.js'
 import { type RoomReader } from './RoomText.js'
 import { useCommandPicker } from '../agent/CommandPicker.js'
+import { usePreloadMarkdown } from '../agent/LazyMarkdown.js'
 import type { BotToolsClient } from './BotTools.js'
 import { callTargets, channelTeams } from '@pitter/protocol'
 import type { Member, Workflow, Team, ChannelMessage, ChannelRef } from '@pitter/protocol'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { workspaceKey } from './panel-routing.js'
 import type { Rooms } from './rooms.js'
 
+export type RoomTab = 'chat' | 'team' | 'workers'
 export type Space = ChannelRef & { label: string }
 export type Props = {
   ticketActions?: import('../ticket/room-tickets.js').MessageActions
@@ -52,7 +54,6 @@ function useRoomMessages(p: RoomViewProps) {
   const lead = dm ?? participants.find((m) => m.id === room?.leadId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [settingsTab, setSettingsTab] = useState<'team' | 'workers'>()
   const input = useRef<HTMLTextAreaElement>(null)
   const { skills } = p
   const commands = useMemo(
@@ -86,6 +87,11 @@ function useRoomMessages(p: RoomViewProps) {
   const [reading, setReading] = useState<{ key: string; id: string }>()
   const key = JSON.stringify([roomId, thread])
   const seen = reading?.key === key ? reading.id : undefined
+  const settingsTeams = dm ? p.teams.filter((team) => team.memberIds.includes(dm.id)) : invited
+  const [picked, setPicked] = useState<{ key: string; tab: RoomTab }>()
+  // Moving to another thread returns to the chat, as does losing the last team.
+  const tab = picked?.key !== key || (picked.tab === 'team' && !settingsTeams.length) ? 'chat' : picked.tab
+  const setTab = (next: RoomTab) => setPicked({ key, tab: next })
   const setAway = (away: boolean) => {
     const id = messages.at(-1)?.id
     setReading((old) => (!away || !id ? undefined : old?.key === key ? old : { key, id }))
@@ -156,7 +162,7 @@ function useRoomMessages(p: RoomViewProps) {
     const el = log.current
     // Hiding loses the scroll position, so return to where the reader was when shown again.
     if (el) el.scrollTop = stickRef.current ? el.scrollHeight : scrolled.current
-  }, [last?.id, p.visible])
+  }, [last?.id, p.visible, tab])
   // 그림은 글보다 늦게 자리를 잡는다. 끝을 보고 있었으면 계속 끝을 보인다.
   useEffect(() => {
     if (!lines.current || typeof ResizeObserver !== 'function') return
@@ -186,9 +192,9 @@ function useRoomMessages(p: RoomViewProps) {
     setBusy,
     error,
     setError,
-    settingsTeams: dm ? p.teams.filter((team) => team.memberIds.includes(dm.id)) : invited,
-    settingsTab,
-    setSettingsTab,
+    settingsTeams,
+    tab,
+    setTab,
     input,
     invited,
     menu,
@@ -234,6 +240,7 @@ export function useDmLocations(spaces: ChannelRef[]) {
 }
 
 export function useRoomView(props: RoomViewProps) {
+  usePreloadMarkdown(true)
   const base = useRoomMessages(props)
   const { p, r, spaces, data, roomId, thread, dm, busy, setBusy, setError, input, stickRef } = base
   const prior = data.runs.find((run) => run.messageId === thread)
@@ -250,8 +257,12 @@ export function useRoomView(props: RoomViewProps) {
   const at = dm
     ? spaces.find((s) => workspaceKey(s) === (thread ? workspaceKey(prior?.ref ?? undefined) : key))
     : undefined
+  const lengthHintId = useId()
+  const text = r.draft.trim()
+  const tooLong = text.length > 16_000
+  const canSend = !!roomId && !busy && !!text && !tooLong
   const send = async () => {
-    if (!roomId || !r.draft.trim() || busy) return
+    if (!canSend) return
     setBusy(true)
     setError('')
     try {
@@ -263,7 +274,7 @@ export function useRoomView(props: RoomViewProps) {
         kind: 'post',
         id: crypto.randomUUID(),
         roomId,
-        text: r.draft.trim(),
+        text,
         threadId: thread,
         dmRef: at && { hostId: at.hostId, worktreeId: at.worktreeId },
       })
@@ -293,7 +304,7 @@ export function useRoomView(props: RoomViewProps) {
     }
   }
 
-  return { ...base, chooseLocation, at, send, targets, setTargets, target, chooseFlow }
+  return { ...base, chooseLocation, at, send, canSend, tooLong, lengthHintId, targets, setTargets, target, chooseFlow }
 }
 
 export type RoomViewModel = ReturnType<typeof useRoomView>

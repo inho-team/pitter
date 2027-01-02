@@ -1,8 +1,10 @@
+import { settings, settingsHelp } from './settings.js'
 import { trends } from './trends.js'
 import { archive } from './archive.js'
 import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
+import { slot, slotHelp } from './slot.js'
 import { agentUsage } from './agent-usage.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
@@ -10,6 +12,8 @@ import {
   CLI_SESSION_STATUSES,
   optionFix,
   CliTicket,
+  TicketEventCursor,
+  TicketEventPage,
   TICKET_STATUSES,
   type CliTicketCreate,
   type CliTicketUpdate,
@@ -27,7 +31,7 @@ import { design } from './design.js'
 import { install, update } from './install.js'
 import { debug } from './debug.js'
 import { project } from './project.js'
-import { host, session, worktree } from './lookup.js'
+import { host, session, worktree, worktreeHelp } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
 import { readIssue } from './issue.js'
 import { plan } from './plan.js'
@@ -60,7 +64,8 @@ export const USAGE = `Usage:
   pitter export verify <file>
   pitter batch --json [--file plan.json|-]
   pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
-  pitter ticket show PIT-12 [--json]
+  pitter ticket show PIT-12 [--after e41] [--json]
+  pitter ticket events PIT-12 [--after e41] [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
   pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
@@ -77,14 +82,10 @@ export const USAGE = `Usage:
   pitter debug source <project> <run> <file> <line>
   pitter debug patch <project> <run> <file> <digest> (pass oldText and newText as JSON on stdin)
   pitter debug network <page> start|read|stop
-  pitter worktree list [--host device] [--repo repository] [--json]
-  pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
-  pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
-  pitter worktree merged --host deviceID [--json]
-  pitter worktree current [--json]
-  pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
-  pitter worktree-sweep [same options]
+${worktreeHelp}
   pitter plan list [--json]
+${settingsHelp}
+${slotHelp}
   pitter usage report [--period day|month] [--date YYYY-MM-DD] [--json]
   pitter usage budget --period day|month --estimate-cents N [--warn-cents N] [--limit-cents N]
   pitter usage disable
@@ -124,7 +125,8 @@ export const USAGE = `Usage:
   pitter task stop <task ID> [--json]
   pitter task close <task ID> [--json]
   pitter task retry <task ID> [--agent agent] [--model model [--effort effort]] [--body-file file|-]
-                   [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+                   [--reopen] [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+                   (--reopen counts failed tries from zero again, only when the user asks for another try)
   pitter terminal report <claude|codex> <session ID>
   pitter terminal list [--host device] [--worktree ID] [--json]
   pitter terminal create --worktree ID [--title title] [--command command] [--host device] [--retry requestID] [--json]
@@ -259,6 +261,8 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    settings: { name: 'Settings', run: settings },
+    slot: { name: 'AI slots', run: slot },
     usage: { name: 'Agent usage', run: agentUsage },
     goal: { name: 'Goal', run: goal },
     kibitzer: { name: 'Kibitzer', run: kibitzer },
@@ -313,6 +317,30 @@ async function listTickets(argv: string[], io: Io) {
   return
 }
 
+async function activity(io: Io, id: string, after = '0', asJson = false) {
+  const cursor = TicketEventCursor.safeParse(after)
+  if (!cursor.success) throw new UsageError('Use an event number such as e41 with --after.')
+  const page = await call(io, 'GET', '/tickets/' + id + '/events?after=' + cursor.data, TicketEventPage)
+  if (asJson) return io.out(JSON.stringify(page) + '\n')
+  for (const e of page.events) {
+    const actor = flat(e.actor.name ?? (e.actor.kind === 'user' ? 'You' : 'Contributor'))
+    const label = {
+      made: 'Created ticket',
+      edited: 'Edited ticket',
+      status: 'Changed status',
+      commented: 'Commented',
+      linked: 'Changed link',
+      reassigned: 'Changed assignee',
+      dispatch: 'Updated bot assignment',
+    }[e.kind]
+    const value = e.data.body ?? e.data.title ?? (e.kind === 'status' || e.kind === 'linked' ? e.data.to : '')
+    const detail = typeof value === 'string' && value ? '  ' + flat(value) : ''
+    io.out(`e${e.id}  ${new Date(e.createdAt).toISOString()}  ${actor}  ${label}${detail}\n`)
+  }
+  if (!page.events.length) io.out('No new activity.\n')
+  io.out(`${page.hasMore ? 'More events' : 'Check for updates'}: --after e${page.nextAfter}\n`)
+}
+
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const me = agentSessionId(io.env)
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
@@ -320,9 +348,12 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
   switch (command) {
     case 'list':
       return listTickets(argv, io)
+    case 'events':
     case 'show': {
-      const { values, positionals } = args(argv, { json }, 1)
-      const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
+      const { values, positionals } = args(argv, { after: text, json }, 1)
+      const id = key(positionals[0]!)
+      if (command === 'events' || values.after !== undefined) return activity(io, id, values.after, values.json)
+      const r = await call(io, 'GET', `/tickets/${id}`, One)
       return show(values.json, r.ticket, detail)
     }
     case 'import': {

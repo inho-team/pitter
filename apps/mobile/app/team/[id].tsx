@@ -46,6 +46,11 @@ function useTeamActions(id: string) {
   return { all, team, api, busy, problem, off, run }
 }
 
+function currentForm(team: ReturnType<typeof useTeamActions>['team'], edited?: TeamForm) {
+  if (edited) return { ...edited, owns: team?.owns ?? '' }
+  return team ? teamFormOf(team) : EMPTY_TEAM
+}
+
 /** Edits one team (id) or creates one (new). */
 export default function Team() {
   const { id, remove } = useLocalSearchParams<{ id: string; remove?: string }>()
@@ -67,7 +72,7 @@ export default function Team() {
       </Screen>
     )
 
-  const form = edited ?? (team ? teamFormOf(team) : EMPTY_TEAM)
+  const form = currentForm(team, edited)
   const bad = teamProblem(form)
   const change = team ? teamPatch(team, form) : undefined
   const inTeam = all.members.filter((m) => form.memberIds.includes(m.id))
@@ -120,14 +125,6 @@ export default function Team() {
             onPick={(color) => setEdited({ ...form, color })}
           />
         </Group>
-        <Field
-          label={t('team.owns')}
-          hint={t('team.ownsHint')}
-          value={form.owns}
-          multiline
-          editable={!busy}
-          onChangeText={(owns) => setEdited({ ...form, owns })}
-        />
         <Group label={t('team.members')}>
           {all.members.length ? (
             <Card>

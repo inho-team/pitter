@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { pendingRequests } from '../pending-requests.js'
 import { exceptAssistant } from '@pitter/protocol'
 import type { TicketStatus } from '@pitter/protocol'
 import { usePitter } from '../../api/store.js'
@@ -7,7 +8,7 @@ import { useOpenSpace } from '../../pwa/open-space.js'
 import { type ShortcutsModel } from './useShortcuts.js'
 
 export function useActivity(model: ShortcutsModel) {
-  const { store, t, tabs, agents, closeDrawer } = model
+  const { store, t, tabs, agents, closeDrawer, openSettings } = model
   const openTerminals = useMemo(
     () => tabs.reduce((n, tab) => n + (tab.kind === 'terminal' ? tab.panes.length : 0), 0),
     [tabs],
@@ -30,8 +31,8 @@ export function useActivity(model: ShortcutsModel) {
   const browserSpaces = usePitter(store, (s) => s.browserSpaces)
   const waiting = browserSpaces.filter((s) => s.state === 'waiting')
   const pendingSessions = allSessions.filter((s) => s.status === 'attention' && !s.hidden)
-  const needsYou = pendingSessions.length + waiting.length
-  useOpenSpace(store, closeDrawer)
+  const approvals = usePitter(store, (s) => s.approvals)
+  useOpenSpace(store, closeDrawer, model.rooms, () => openSettings('ai'))
   const teams = usePitter(store, (s) => s.teams)
   const members = usePitter(store, (s) => s.members)
   // 비서는 목록 맨 위에 따로 보인다. 고르는 곳에는 members를 그대로 쓴다.
@@ -43,6 +44,9 @@ export function useActivity(model: ShortcutsModel) {
   const tickets = usePitter(store, (s) => s.tickets)
   const workflows = usePitter(store, (s) => s.workflows)
   const runs = usePitter(store, (s) => s.runs)
+  const pending = pendingRequests(model.rooms.data, approvals, runs)
+  const needsYou = pendingSessions.length + waiting.length
+  const inboxCount = needsYou + pending.requests.length + pending.decisions.length + pending.threads.length
   const editor = usePitter(store, (s) => s.editor)
   const flow = editor ? workflows.find((w) => w.id === editor.workflowId) : undefined
   /** 티켓 대화상자: 티켓 id, 또는 새 티켓의 처음 상태. */
@@ -72,6 +76,8 @@ export function useActivity(model: ShortcutsModel) {
     allSessions,
     browserPages,
     browserSpaces,
+    pending,
+    inboxCount,
     pendingSessions,
     waiting,
     needsYou,

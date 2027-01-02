@@ -1,0 +1,20 @@
+appId: dev.pitter.mobile
+name: Tabs
+---
+- runFlow: shared/pair.yaml
+- takeScreenshot: home
+- tapOn: DMs
+- assertNotVisible: Channels
+- takeScreenshot: dms
+- tapOn: Activity.*
+- assertVisible: Which way should I fix it\?
+- takeScreenshot: activity
+- tapOn: More
+- scrollUntilVisible:
+    element: Settings, .*
+- tapOn: Settings, .*
+- assertVisible: Notifications
+- takeScreenshot: settings
+- tapOn: About Pitter
+- scrollUntilVisible:
+    element: Privacy policy

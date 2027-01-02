@@ -1,13 +1,15 @@
 import { profileEnvironment, profileHome, profileUnavailable, type ProfileRef } from '../hosts/local-profile-files.js'
-import { ResumeArgv, type ShellChoice, type TerminalCommand } from '@pitter/protocol'
+import { ResumeArgv, type ShellChoice, type TerminalCommand, type TerminalLaunch } from '@pitter/protocol'
 import { setTimeout as delay } from 'node:timers/promises'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { dirname, join } from 'node:path'
 import { launchProfile, windowsShells, posixShells, PTY_DRIVER, SessionManager } from '@pitter/daemon'
 import type { DaemonStreamSink } from '../hosts/daemon-connection.js'
 import { DaemonRequestFailed } from '../shared/errors.js'
 
 export type LocalTerminalOptions = { dataDir: string; daemonFile: string; daemonNode: string }
+/** unconfirmed: the agent was not ready or ended, and part of the message may have been typed. */
+export type Delivery = 'delivered' | 'unconfirmed' | NonNullable<TerminalLaunch['reason']>
 const unavailable = () => new DaemonRequestFailed('not_linked', 'Could not connect to the Pitter daemon')
 
 export class LocalTerminals {
@@ -61,6 +63,7 @@ export class LocalTerminals {
       .then((manager) => {
         this.manager = manager
         manager.onChange(this.changed)
+        this.changed()
         return manager
       })
       .catch(() => {
@@ -153,25 +156,30 @@ export class LocalTerminals {
     }
   }
 
-  async deliver(id: string, text: string) {
+  /** Nothing is typed into an agent that is waiting for a person. */
+  async deliver(id: string, text: string): Promise<Delivery> {
     const { manager } = await this.session(id)
+    const blocked = () => manager.list().find((s) => s.id === id)?.agent?.state === 'blocked'
     const end = Date.now() + 10000
     while (!this.closed && Date.now() < end) {
       await delay(100)
+      if (blocked()) return 'agent_blocked'
       if (!(await manager.agentPrompt(id))) continue
       await delay(150)
-      if (manager !== (await this.session(id)).manager || !(await manager.agentPrompt(id))) continue
+      if (manager !== (await this.session(id)).manager || !(await manager.agentPrompt(id)) || blocked()) continue
       manager.write(id, '\x1b[200~' + text.replace(/\r\n?/g, '\n') + '\x1b[201~')
       await delay(150)
-      if (!(await manager.agentPrompt(id, true))) return false
-      manager.write(id, '\r')
-      return true
+      if (!(await manager.agentPrompt(id, true)) || blocked()) return 'unconfirmed'
+      const start = await manager.submitPrompt(id)
+      if (start === 'stalled') return 'agent_prompt_stalled'
+      return start === 'ended' ? 'unconfirmed' : 'delivered'
     }
-    return false
+    return 'unconfirmed'
   }
 
-  async input(id: string, data: string, automatic?: 'reply' | 'note') {
+  async input(id: string, data: string, automatic?: 'reply' | 'note', check?: () => void) {
     const { manager } = await this.session(id)
+    check?.()
     manager.write(id, data, automatic)
   }
 

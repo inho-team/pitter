@@ -1,4 +1,10 @@
-import { notificationChannels, notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
+import {
+  notificationChannels,
+  notificationLevels,
+  type NotificationChannel,
+  type NotificationLevel,
+  type AppPushStatus,
+} from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, useRootNavigationState, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,13 +34,20 @@ Notifications.setNotificationHandler({
   },
 })
 
+// Android keeps the first importance and vibration of a channel. Changing them later needs a new channel ID.
+function channelStyle(id: NotificationChannel): Omit<Notifications.NotificationChannelInput, 'name'> {
+  const { HIGH, DEFAULT, LOW } = Notifications.AndroidImportance
+  if (id === 'pr') return { importance: DEFAULT, enableVibrate: false }
+  return { importance: id === 'usage' ? LOW : HIGH }
+}
+
 /** The address Apple or Google gave this phone's app. Fails if the app was built without notifications. */
 async function pushToken() {
   if (platform === 'android')
     for (const id of notificationChannels)
       await Notifications.setNotificationChannelAsync(id, {
         name: id === 'default' ? 'Pitter' : t(id === 'failed' ? 'push.workflowFailed' : `push.${id}`),
-        importance: Notifications.AndroidImportance.HIGH,
+        ...channelStyle(id),
       })
   if (platform === 'ios') {
     const options = { isAuthenticationRequired: true, opensAppToForeground: true }
@@ -140,7 +153,9 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   return null
 }
 
-/** Notifications in settings. If the server does not have this feature, nothing is shown. */
+type PushNote = { key: TextKey; bad: boolean; settings?: boolean }
+
+/** Notification settings for this phone. */
 export function PushCard() {
   const { phase } = useConnection()
   const api = usePushApi()
@@ -148,25 +163,37 @@ export function PushCard() {
   const [preferences, setPreferences] = useState<{ level: NotificationLevel; failed: boolean }>()
   const [status, setStatus] = useState<AppPushStatus>()
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ key: TextKey; bad: boolean; settings?: boolean }>()
+  const [note, setNote] = useState<PushNote>()
   const turn = useRef(0)
+  const [failedAttempt, setFailedAttempt] = useState<number>()
+  const [attempt, retry] = useState(0)
   const on = !!status?.subscribed && pushOn()
 
   useFocusEffect(
     useCallback(() => {
       if (!api || !connected) return
       const mine = ++turn.current
+      let active = true
+      setFailedAttempt(undefined)
       setPreferences(undefined)
       api.preferences().then(
-        (p) => mine === turn.current && setPreferences(p),
+        (p) => active && setPreferences(p),
         () => {},
       )
       api.status().then(
         (s) => mine === turn.current && setStatus(s),
-        // An old server, or briefly disconnected. It asks again on the next visit.
-        () => {},
+        () => {
+          if (mine === turn.current) {
+            setStatus(undefined)
+            setFailedAttempt(attempt)
+          }
+        },
       )
-    }, [api, connected]),
+      return () => {
+        active = false
+        ++turn.current
+      }
+    }, [api, connected, attempt]),
   )
 
   const run = async (work: () => Promise<void>, failed: TextKey) => {
@@ -203,7 +230,16 @@ export function PushCard() {
     setNote({ key: 'push.sent', bad: false })
   }
 
-  if (!api || !status) return null
+  if (!api || (!status && !connected)) return null
+  if (!status)
+    return failedAttempt === attempt ? (
+      <View style={{ gap: SIZES['space.3'] }}>
+        <Text accessibilityRole="alert">{t('push.readFailed')}</Text>
+        <Button label={t('update.retry')} onPress={() => retry((n) => n + 1)} />
+      </View>
+    ) : (
+      <Text color="muted">{t('common.loading')}</Text>
+    )
   const ready = status.ready[platform]
   return (
     <Card>
@@ -212,7 +248,7 @@ export function PushCard() {
         label={t('push.title')}
         help={t('push.help')}
         on={on}
-        disabled={busy || !connected}
+        disabled={busy || !connected || (!ready && !on)}
         onPress={() => void run(on ? turnOff : turnOn, 'push.failed')}
       />
       {preferences && (
@@ -245,24 +281,39 @@ export function PushCard() {
           />
         </>
       )}
-      {(on || !ready || note) && (
-        <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
-          {!ready && (
-            <Text kind="support" color="need">
-              {t(platform === 'ios' ? 'push.noKeyIos' : 'push.noKeyAndroid')}
-            </Text>
-          )}
-          {note && (
-            <Text kind="support" color={note.bad ? 'need' : 'muted'} accessibilityRole="alert">
-              {t(note.key)}
-            </Text>
-          )}
-          {note?.settings && <Button label={t('push.settings')} onPress={() => void Linking.openSettings()} />}
-          {on && ready && (
-            <Button label={t('push.test')} busy={busy} onPress={() => void run(testing, 'push.testFailed')} />
-          )}
-        </View>
-      )}
+      <PushFeedback on={on} ready={ready} note={note} busy={busy} test={() => void run(testing, 'push.testFailed')} />
     </Card>
+  )
+}
+
+function PushFeedback({
+  on,
+  ready,
+  note,
+  busy,
+  test,
+}: {
+  on: boolean
+  ready: boolean
+  note: PushNote | undefined
+  busy: boolean
+  test(): void
+}) {
+  if (!on && ready && !note) return null
+  return (
+    <View style={{ padding: SIZES['space.4'], paddingTop: 0, gap: SIZES['space.3'] }}>
+      {!ready && (
+        <Text kind="support" color="need">
+          {t(platform === 'ios' ? 'push.noKeyIos' : 'push.noKeyAndroid')}
+        </Text>
+      )}
+      {note && (
+        <Text kind="support" color={note.bad ? 'need' : 'muted'} accessibilityRole="alert">
+          {t(note.key)}
+        </Text>
+      )}
+      {note?.settings && <Button label={t('push.settings')} onPress={() => void Linking.openSettings()} />}
+      {on && ready && <Button label={t('push.test')} busy={busy} onPress={test} />}
+    </View>
   )
 }

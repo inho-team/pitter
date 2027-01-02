@@ -13,6 +13,7 @@ import { desktopNetwork } from './network.js'
 // Pitter desktop app. Runs the Pitter server inside main and shows the screen in one window.
 import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
+import { openExternalLink } from './open-external.js'
 import { defaultKnowledgeDir, startPitterServer, terminalsHeld, type PitterServer } from '@pitter/server'
 import { configureControlHelper, prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
 import {
@@ -27,7 +28,6 @@ import {
   protocol,
   screen,
   session,
-  shell,
 } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -286,7 +286,7 @@ function showWindow(checksTarget?: string, query?: string): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
     const mail = remote ? undefined : mailLink(url)
     if (mail) w.webContents.send(MAIL_LINK, mail)
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    void openExternalLink(url)
     return { action: 'deny' }
   })
   // When the screen reloads, detach the placed browser pages. The new screen reports their bounds again.
@@ -438,6 +438,7 @@ async function startDesktop() {
     alertLang: () => (ko() ? 'ko' : 'en'),
     onAlert: alerts,
     onLocalWork: (n) => caffeinate.working(n),
+    sleepEvents: powerMonitor,
     // Sleep prevention can be viewed and changed from the phone too.
     awake: { get: () => caffeinate.get(), set: (s) => caffeinate.set(s) },
     menus: captureMenus(!!update, (korean) => startupModeItems(remote, remoteFile, () => korean)),

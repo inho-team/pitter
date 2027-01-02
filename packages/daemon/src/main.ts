@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Clients } from './clients.js'
 import { startDaemon } from './daemon.js'
+import { enterRuntime } from './host/runtime-env.js'
 import { readCurrent } from './install/current.js'
 import { PTY_DRIVER } from './install/pty-files.js'
 import { install, openTerminals, uninstall, type Exec } from './install/install.js'
@@ -169,6 +170,7 @@ export async function main(argv: string[], trustedUpdateKey?: import('node:crypt
 
   switch (command) {
     case 'serve': {
+      enterRuntime()
       const conptyDllPath = values.conpty
       const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
       const build = buildOf(readFileSync(fileURLToPath(import.meta.url)))

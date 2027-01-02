@@ -1,14 +1,18 @@
 import { useEffect, useRef } from 'react'
+import type { ChannelSnapshot } from '@pitter/protocol'
+import { alertThread, openThread, type Thread } from '../chrome/pending-requests.js'
 import { isSshHost } from '../api/terminal-id.js'
 import type { PitterState, PitterStore } from '../api/store.js'
 
 type Want =
   | { assistant: true }
+  | { usage: true }
   | { space: string }
   | { approvalId: string }
   | { run: string }
   | { hostId: string; sessionId: string }
   | { hostId: string; terminalId: string }
+type Place = Exclude<Want, { usage: true }>
 type Opened = (screen: 'teams' | 'session') => void
 const PARAMS = [
   'space',
@@ -21,6 +25,7 @@ const PARAMS = [
   'chatHost',
   'chat',
   'assistant',
+  'usage',
 ]
 
 function address(params: URLSearchParams): Want | undefined {
@@ -29,6 +34,7 @@ function address(params: URLSearchParams): Want | undefined {
   )
   if (approvalId) return { approvalId }
   if (params.get('assistant') === '1') return { assistant: true }
+  if (params.get('usage') === '1') return { usage: true }
   if (space) return { space }
   if (run) return { run }
   if (hostId && terminalId) return { hostId, terminalId }
@@ -40,6 +46,7 @@ function message(data: unknown): Want | undefined {
   if (!data || typeof data !== 'object' || !('type' in data)) return
   const d: Record<string, unknown> = { ...data }
   if (d.type === 'open-assistant') return { assistant: true }
+  if (d.type === 'open-usage') return { usage: true }
   if (d.type === 'open-space' && typeof d.space === 'string') return { space: d.space }
   if (d.type === 'open-run' && typeof d.run === 'string') return { run: d.run }
   if (d.type === 'open-approval' && typeof d.approvalId === 'string') return { approvalId: d.approvalId }
@@ -56,7 +63,11 @@ function coordinates(ref: unknown, terminal: boolean): Want | undefined {
   } else if ('sessionId' in ref && typeof ref.sessionId === 'string') return { hostId, sessionId: ref.sessionId }
 }
 
-function list(s: PitterState, w: Want) {
+function canOpenThread(target: Place) {
+  return 'sessionId' in target || 'approvalId' in target || 'run' in target
+}
+
+function list(s: PitterState, w: Place) {
   if ('assistant' in w) return s.hosts
   if ('space' in w) return s.browserSpaces
   if ('approvalId' in w) return s.approvals
@@ -82,8 +93,20 @@ function terminalAction(store: PitterStore, hostId: string, terminalId: string) 
     }
 }
 
-export function resolveNotification(store: PitterStore, w: Want): (() => void | boolean) | undefined {
+export function resolveNotification(
+  store: PitterStore,
+  w: Place,
+  data?: ChannelSnapshot,
+): (() => void | boolean) | undefined {
   const s = store.get()
+  if (data && canOpenThread(w)) {
+    const thread = alertThread(data, w, s.approvals)
+    if (thread)
+      return () => {
+        openThread(store, thread)
+        if ('approvalId' in w) store.selectApproval(w.approvalId)
+      }
+  }
   if ('assistant' in w) return () => store.openAssistant()
   if ('approvalId' in w) {
     if (s.approvals?.some((r) => r.id === w.approvalId)) return () => store.selectApproval(w.approvalId)
@@ -102,17 +125,42 @@ export function resolveNotification(store: PitterStore, w: Want): (() => void | 
 }
 
 /** Handle both cold launch URLs and running PWA/desktop clicks. Retry only until the next relevant list. */
-export function useOpenSpace(store: PitterStore, onOpened: Opened): void {
+export function useOpenSpace(
+  store: PitterStore,
+  onOpened: Opened,
+  rooms?: { data: ChannelSnapshot; loaded: boolean; error: boolean; visit?: (thread: Thread) => void },
+  onUsage?: () => void,
+): void {
+  const channels = useRef(rooms)
+  const checkPending = useRef<() => void>(() => {})
+  useEffect(() => {
+    channels.current = rooms
+    checkPending.current()
+  }, [rooms])
   const opened = useRef(onOpened)
+  const openUsage = useRef(onUsage)
   useEffect(() => {
     opened.current = onOpened
+    openUsage.current = onUsage
   })
-  const pending = useRef<{ target: Want; seen: unknown } | undefined>(undefined)
+  const pending = useRef<{ target: Place; seen: unknown } | undefined>(undefined)
   useEffect(() => {
     function check() {
       if (!pending.current) return
       const { target, seen } = pending.current
-      const open = resolveNotification(store, target)
+      const snapshot = channels.current
+      if (snapshot && !snapshot.loaded && !snapshot.error && canOpenThread(target)) return
+      if (snapshot?.visit && canOpenThread(target)) {
+        const thread = alertThread(snapshot.data, target, store.get().approvals)
+        if (thread) {
+          pending.current = undefined
+          opened.current('session')
+          snapshot.visit(thread)
+          if ('approvalId' in target) store.selectApproval(target.approvalId)
+          return
+        }
+      }
+      const open = resolveNotification(store, target, snapshot?.data)
       if (!open && list(store.get(), target) === seen) return
       pending.current = undefined
       if (!open) return
@@ -124,9 +172,11 @@ export function useOpenSpace(store: PitterStore, onOpened: Opened): void {
     }
     function look(target: Want | undefined) {
       if (!target) return
+      if ('usage' in target) return openUsage.current?.()
       pending.current = { target, seen: list(store.get(), target) }
       check()
     }
+    checkPending.current = check
     const url = new URL(location.href)
     if (PARAMS.some((p) => url.searchParams.has(p))) {
       const target = address(url.searchParams)

@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
+import { linkSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from '../diagnostics/sync-fs.js'
 import { transactions } from './transactions.js'
 
 export type Address = { hostId: string; sessionId: string }
@@ -112,38 +112,50 @@ export class Mailbox {
 
   // BEGIN IMMEDIATE serializes first use across connections to this mailbox.
   private loadJournalKey() {
-    const file = this.db.location()
-    if (!file) return randomBytes(32)
-    const path = file + '.send-text.key'
     try {
-      writeFileSync(path, randomBytes(32), { mode: 0o600, flag: 'wx' })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      const file = this.db.location()
+      if (!file) return randomBytes(32)
+      const path = file + '.send-text.key'
+      const stat = lstatSync(path, { throwIfNoEntry: false })
+      if (!stat) {
+        // Publish a complete key without replacing an existing one.
+        const temp = path + '.' + randomUUID()
+        writeFileSync(temp, randomBytes(32), { mode: 0o600, flag: 'wx', flush: true })
+        try {
+          linkSync(temp, path)
+        } finally {
+          unlinkSync(temp)
+        }
+      } else if (!stat.isFile() || stat.size !== 32) return
+      const key = readFileSync(path)
+      return key.length === 32 ? key : undefined
+    } catch {
+      // Delivery must still work without diagnostics. Retry key access on the next event.
+      return
     }
-    const key = readFileSync(path)
-    if (key.length !== 32) throw new Error('Invalid send journal key')
-    return key
   }
 
   private journal(m: Message, event: Event) {
-    this.journalKey ??= this.loadJournalKey()
-    const hash = createHmac('sha256', this.journalKey).update(m.body).digest('hex').slice(0, 16)
     event.sender = { hostId: m.sender.hostId, sessionId: m.sender.sessionId }
     event.recipient = { hostId: m.recipient.hostId, sessionId: m.recipient.sessionId }
     event.text_len = Buffer.byteLength(m.body)
-    event.text_hmac = hash
     if (event.action !== 'accepted') {
       event.send_id = m.id
       event.attempt = m.attempts
     }
-    // Compare like stages so the first delivery never counts its own acceptance.
+    const key = this.journalKey ?? this.loadJournalKey()
+    if (!key) return
+    this.journalKey = key
+    const hash = createHmac('sha256', key).update(m.body).digest('hex').slice(0, 16)
+    event.text_hmac = hash
+    // Compare different messages at the same stage, excluding scheduler retries.
     const repeated = this.db
       .prepare(
         `
       SELECT 1 FROM bot_events WHERE json_extract(event,'$.text_hmac') IS NOT NULL
       AND json_extract(event,'$.text_hmac')=? AND json_extract(event,'$.action')=?
       AND json_extract(event,'$.at')>? AND json_extract(event,'$.at')<=?
-      AND json_extract(event,'$.sender')=? AND json_extract(event,'$.recipient')=? LIMIT 1
+      AND id<>? AND json_extract(event,'$.sender')=? AND json_extract(event,'$.recipient')=? LIMIT 1
     `,
       )
       .get(
@@ -151,6 +163,7 @@ export class Mailbox {
         event.action,
         event.at - 60_000,
         event.at,
+        m.id,
         JSON.stringify(event.sender),
         JSON.stringify(event.recipient),
       )

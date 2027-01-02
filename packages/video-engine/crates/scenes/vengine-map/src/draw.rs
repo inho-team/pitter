@@ -201,6 +201,7 @@ impl SceneRenderer for MapScene {
             .collect::<Result<Vec<_>>>()?;
 
         let need_text = b.color_scale.is_some()
+            || b.fronts.iter().any(|f| f.label().is_some())
             || !b.labels.is_empty()
             || b.pins.iter().any(|p| !p.label.is_empty())
             || b.markers.iter().any(|m| !m.label.trim().is_empty())
@@ -233,6 +234,7 @@ impl SceneRenderer for MapScene {
                 )
             })
         };
+        let fronts = crate::fronts::Fronts::prepare(&b.fronts, tl, ctx.theme, &countries, &lay)?;
         let pins = b
             .pins
             .iter()
@@ -580,6 +582,7 @@ impl SceneRenderer for MapScene {
             pins,
             labels,
             routes,
+            fronts,
             markers,
             callouts,
             links,

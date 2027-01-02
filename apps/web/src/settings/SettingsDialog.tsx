@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../theme/exit.js'
 import { UsageOverview } from './UsageOverview.js'
 import { TrendsPanel } from './TrendsPanel.js'
 import { layers } from '../theme/layers.js'
@@ -7,6 +8,7 @@ import { Assistants } from './Assistants.js'
 import { AutomationIntro } from './AutomationPanel.js'
 import { ChatPermissionsPanel } from './ChatPermissionsPanel.js'
 import { EmulatorPanel } from './EmulatorPanel.js'
+import { SlotPanel } from './SlotPanel.js'
 import { DesktopPanel } from './DesktopPanel.js'
 import { TaskFilters } from './TaskFilters.js'
 import { Privacy } from './Privacy.js'
@@ -20,6 +22,7 @@ import { DeviceTools } from './DeviceTools.js'
 import { QuickCommands } from './QuickCommands.js'
 import { Cleanup } from './Cleanup.js'
 import { LaunchOptions } from './LaunchOptions.js'
+import { RemoteProjects } from './ProjectDefaultsPanel.js'
 import { Projects } from './Projects.js'
 import { Dictation } from './Dictation.js'
 import { TerminalShellPanel } from './TerminalShellPanel.js'
@@ -48,7 +51,7 @@ type DialogProps = Props & { pluginReview?: ReviewPlugin | undefined }
 export function SettingsDialog(props: DialogProps) {
   const { t } = useI18n()
   const touch = useCoarsePointer()
-  const { section, onSection, onClose, hosts } = props
+  const { section, onSection, hosts } = props
   const [deviceId, selectDevice] = useState(
     () => props.pluginReview?.host ?? hosts.find((h) => h.state === 'connected')?.id,
   )
@@ -79,6 +82,7 @@ export function SettingsDialog(props: DialogProps) {
     observer.observe(panel, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [destination, section])
+  const onClose = () => dismissAfterExit(root.current, props.onClose)
   useEscape(onClose)
   return (
     <div
@@ -156,6 +160,11 @@ export function SettingsDialog(props: DialogProps) {
           >
             {section === 'general' && props.local && <ClosePrompts />}
             {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
+            {!props.local &&
+              section === 'projects' &&
+              hosts
+                .filter((h) => h.isLocal && h.state === 'connected')
+                .map((host) => <RemoteProjects key={host.id} client={props.client.settings} id={host.id} />)}
             <SettingsPages {...{ props, deviceId, selectDevice, destination, setDestination }} />
             {section === 'daemons' && <DaemonsPanel {...props} />}
             {section === 'notifications' && <Notifications />}
@@ -197,7 +206,12 @@ function SettingsPages({
         {section === 'floating' && props.floating}
         {section === 'privacy' && props.local && <Privacy hosts={hosts} version={version} />}
         {import.meta.env.DEV && section === 'dev' && props.local && <DevTools />}
-        {section === 'desktop' && props.local && <DesktopPanel />}
+        {section === 'desktop' && props.local && (
+          <>
+            <DesktopPanel />
+            <SlotPanel api={props.client.settings.slots} />
+          </>
+        )}
         {section === 'advanced' && <Advanced />}
         {section === 'guide' && props.local && <FirstChat {...props} />}
         {section === 'mobileAccess' && props.local && <MobileAccess client={props.client} />}

@@ -18,7 +18,7 @@ export function HomeWorktreesCard() {
   }
   return (
     <>
-      <SectionTitle>{t('settings.advanced')}</SectionTitle>
+      <SectionTitle>{t('tab.home')}</SectionTitle>
       <Card>
         <Check first label={t('settings.homeWorktrees')} on={on} onPress={toggle} />
         {failed && (

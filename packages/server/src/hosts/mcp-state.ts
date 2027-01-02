@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { createHmac, randomBytes } from 'node:crypto'
 import type { McpState } from '@pitter/protocol'
 import type { SecretBox } from '../shared/secret-box.js'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import { invalid } from './settings-error.js'
 
@@ -23,7 +24,24 @@ export type State = { items: Entry[]; allowed: string[] }
 const key = 'localMcp'
 const signingKey = randomBytes(32)
 export const sign = (value: unknown) => createHmac('sha256', signingKey).update(JSON.stringify(value)).digest('hex')
-export const read = (store: Store) => store.getSetting<State>(key, { items: [], allowed: [] })
+/** Unreadable tool settings offer no tools, and the settings page stays open for adding them again. */
+export function read(store: Store): State {
+  const saved = savedOr<Partial<State> | null>(store, key, null, null)
+  return {
+    items: Array.isArray(saved?.items) ? saved.items : [],
+    allowed: Array.isArray(saved?.allowed) ? saved.allowed : [],
+  }
+}
+/** The servers an agent may use. One whose access settings are not valid is left out, because any guess could widen them. */
+export const enabledEntries = (items: Entry[], agent: string, project: string | undefined) =>
+  items.filter(
+    (e) =>
+      Array.isArray(e.agentsOff) &&
+      Array.isArray(e.exceptions) &&
+      typeof e.later === 'boolean' &&
+      !e.agentsOff.includes(agent) &&
+      (project ? e.later !== e.exceptions.includes(project) : e.later),
+  )
 const vaults = new WeakMap<Store, SecretBox>()
 const homes = new WeakMap<Store, string>()
 export function mcpHome(store: Store) {

@@ -71,6 +71,13 @@ test('only the local CLI token can reach Git actions and normal CLI requests sti
   expect(
     (await f.app.request('/agent-usage', { method: 'POST', headers: { authorization: 'Bearer remote' } })).status,
   ).toBe(401)
+  expect(
+    (await f.app.request('/settings', { method: 'POST', headers: { authorization: 'Bearer remote' } })).status,
+  ).toBe(401)
+  expect(
+    (await f.app.request('/templates', { method: 'PATCH', headers: { authorization: 'Bearer local' }, body: '{}' }))
+      .status,
+  ).toBe(403)
   for (const path of ['review', 'checks', 'status', 'sweep'])
     expect((await f.post(path, {}, 'remote')).status).toBe(401)
   expect((await f.app.request('/hosts', { headers: { authorization: 'Bearer local' } })).status).toBe(200)

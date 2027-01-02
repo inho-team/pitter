@@ -208,6 +208,7 @@ test('accepts one explicit decision, declines wider permissions and unsupported 
   expect(f.turn.approve).toHaveBeenCalledTimes(3)
   expect(f.turn.approve).toHaveBeenLastCalledWith(
     expect.objectContaining({ approval: expect.objectContaining({ detail: 'test.txt\n+line' }) }),
+    'turn:item:file',
   )
   const reply = (id: number) => f.messages.find((m) => m.id === id)
   expect(reply(10)?.result).toEqual({ decision: 'accept' })

@@ -151,6 +151,7 @@ function Typed({
   onFound(target: PairTarget): void
   onScan(): void
 }) {
+  const adding = useConnection().session.kind === 'paired'
   const { host, code } = draft
   const insets = useSafeAreaInsets()
   const codeField = useRef<ComponentRef<typeof TextInput>>(null)
@@ -196,7 +197,12 @@ function Typed({
       <Button label={t('pair.scan')} onPress={onScan} />
     </Step>
   )
-  if (!android) return <Screen title={t('pair.title')}>{form}</Screen>
+  if (!android)
+    return (
+      <Screen back={adding} title={t('pair.title')}>
+        {form}
+      </Screen>
+    )
 
   // Android에서 자판이 열려도 다음 단추는 스크롤 영역 밖에 둔다.
   const column = {
@@ -208,6 +214,7 @@ function Typed({
   } as const
   return (
     <Screen
+      back={adding}
       title={t('pair.title')}
       fill
       footer={
@@ -296,14 +303,14 @@ export default function Connect({ initialCode = '' }: { initialCode?: string }) 
   if (!target && typing)
     return <Typed draft={draft} onChange={setDraft} onFound={setTarget} onScan={() => setTyping(false)} />
   return (
-    <Screen title={t('pair.title')}>
+    <Screen back={session.kind === 'paired'} title={t('pair.title')}>
       {target ? (
         <Step key="confirm">
           <Confirm target={target} onCancel={() => setTarget(undefined)} />
         </Step>
       ) : (
         <Step key="scan">
-          <Button label={t('tour.open')} onPress={() => router.push('/tour')} />
+          {session.kind === 'unpaired' && <Button label={t('tour.open')} onPress={() => router.push('/tour')} />}
           <Scanner onFound={setTarget} />
           <Button label={t('pair.type')} onPress={() => setTyping(true)} />
           <Button label={t('privacy.title')} onPress={() => router.push('/privacy')} />

@@ -1,7 +1,8 @@
 import { layers } from '../theme/layers.js'
 import { Pin } from 'lucide-react'
 import { useId, useEffect, useState, useRef, useLayoutEffect, type ReactNode } from 'react'
-import type { AgentStatus, BrowserPage, Connection, Member } from '@pitter/protocol'
+import type { AgentStatus, BrowserPage, Connection, Member, TreeTerminal } from '@pitter/protocol'
+import { terminalForegroundText } from '@pitter/app-core/terminal-foreground'
 import type { Tab } from '../api/store.js'
 import type { PitterClient } from '../api/client.js'
 import { useI18n, type Translate } from '../i18n/index.js'
@@ -76,6 +77,7 @@ type Props = {
   servers?: Connection[]
   /** 에이전트 탭의 세션 상태(탭 id → 상태). */
   agentStatus?: Record<string, AgentStatus>
+  terminalDetails?: Record<string, TreeTerminal>
   /** 보지 않는 사이 벨이 울린 탭. */
   bells?: Record<string, true>
   /** 이름을 고치는 탭. */
@@ -156,7 +158,10 @@ export function TabRow(props: Props) {
       const room = row.getBoundingClientRect().right - anchor.getBoundingClientRect().left
       anchor.style.setProperty('--menu-left', Math.min(0, room - popup.offsetWidth - 6) + 'px')
       // The bars above the tab row vary, so measure where the menu starts and end it 8px above the window bottom.
-      const height = Math.max(0, window.innerHeight - popup.getBoundingClientRect().top - 8)
+      // The menu is still sliding into place, so take its resting position instead of its current one.
+      const parent = popup.offsetParent
+      const top = parent ? parent.getBoundingClientRect().top + popup.offsetTop : popup.getBoundingClientRect().top
+      const height = Math.max(0, window.innerHeight - top - 8)
       row.style.setProperty('--menu-height', height + 'px')
     }
     align()
@@ -349,6 +354,7 @@ function renderTabs(
     hostNames = {},
     servers = [],
     agentStatus = {},
+    terminalDetails = {},
     unsaved = [],
     site,
     bells = {},
@@ -360,6 +366,9 @@ function renderTabs(
     const server = servers.find((c) => sshHostOf(c.id) === tabHost(tab))
     const host = server ? `${server.user}@${server.host}` : hostNames[tabHost(tab)]
     const page = tab.kind === 'browser' ? site?.pages[tab.pageId] : undefined
+    const terminal = terminalDetails[tab.id]
+    const foreground = terminalForegroundText(terminal)
+    const title = host && host !== name ? `${name} — ${host}` : name
     return (
       <div
         key={tab.id}
@@ -407,13 +416,14 @@ function renderTabs(
           }
         }}
       >
+        <span className="tab-indicator" aria-hidden="true" hidden={!on} />
         {props.renaming === tab.id ? (
           <RenameField name={name} onDone={(title) => props.onRename?.(tab.id, title)} />
         ) : (
           <button
             id={tabIds[index]}
             role="tab"
-            aria-description={preview ? t('tabs.preview') : undefined}
+            aria-description={preview ? t('tabs.preview') : foreground || undefined}
             data-preview={preview || undefined}
             onDoubleClick={() => {
               if (preview) props.onKeepFile?.(tab.id)
@@ -421,7 +431,7 @@ function renderTabs(
             }}
             tabIndex={on ? 0 : -1}
             aria-selected={on}
-            title={host && host !== name ? `${name} — ${host}` : name}
+            title={foreground ? `${title}\n${foreground}` : title}
             onClick={() => onActivate(tab.id)}
             onKeyDown={(e) => {
               if (preview && e.key === 'Enter') props.onKeepFile?.(tab.id)
@@ -450,6 +460,11 @@ function renderTabs(
             <span className="tab-label" style={preview ? { fontStyle: 'italic' } : undefined}>
               {name}
             </span>
+            {foreground && (
+              <bdi className="tab-label tab-foreground" aria-hidden="true">
+                {terminalForegroundText(terminal, true)}
+              </bdi>
+            )}
             <TabSound page={page} onMute={props.onMute} />
             <TabMarks
               tab={tab}

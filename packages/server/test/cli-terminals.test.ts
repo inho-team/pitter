@@ -62,6 +62,16 @@ test('an agent, a failed check or an ended session blocks typing and closing', a
   conn.sessions = [session('s1', { agent: { state: 'working', at: 1 } })]
   await expect(cli.send(id, enter('ls'), me)).rejects.toThrow('An agent is running')
   await expect(cli.close(id, undefined, me)).rejects.toThrow('An agent is running')
+  conn.sessions = [
+    { ...session('s1'), agentInputGuard: true, foreground: { pid: 1, name: 'sh', argv: ['sh'], cwd: '/tmp' } },
+  ]
+  await expect(cli.send(id, enter('ls'), me)).rejects.toThrow('Could not check')
+  await expect(cli.close(id, undefined, me)).rejects.toThrow('Could not check')
+  expect((await cli.list({})).terminals.find((t) => t.id === id)).toMatchObject({
+    program: 'sh',
+    cwd: '/tmp',
+    agent: null,
+  })
   vi.spyOn(terminals, 'sessions').mockResolvedValueOnce(conn.sessions).mockRejectedValueOnce(new Error('lost'))
   await expect(cli.send(id, { ...enter('ls'), host: 'win' }, me)).rejects.toMatchObject({ status: 502 })
   conn.sessions = [session('s1', { alive: false })]
@@ -73,9 +83,12 @@ test('an agent, a failed check or an ended session blocks typing and closing', a
 test('live terminal list and screen reflect the device, with no duplicate command or resize', async () => {
   const { cli, me, daemon } = await cliFixture()
   const { id } = await cli.create(q, me)
-  expect((await cli.list({ worktree: WT.id })).terminals).toMatchObject([
-    { id, made: true, agent: false, worktreeId: WT.id },
-  ])
+  // The daemon sends its new list after the reply to the create.
+  await vi.waitFor(async () =>
+    expect((await cli.list({ worktree: WT.id })).terminals).toMatchObject([
+      { id, made: true, agent: false, worktreeId: WT.id },
+    ]),
+  )
   expect((await cli.list({ worktree: 'missing' })).terminals).toEqual([])
   expect(await cli.read(id, { limit: 5, screen: true }, me)).toMatchObject({
     lines: ['screen s1'],

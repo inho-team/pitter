@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { TabRow } from '../src/chrome/TabRow.js'
@@ -8,12 +9,30 @@ const tabs = [
   { id: 'b', kind: 'terminal' as const, panes: [{ hostId: 'h', terminalId: '2', title: 'cargo build' }], sizes: [1] },
 ]
 const noop = () => undefined
+const layOutTabs = (strip: HTMLElement, width: number) =>
+  strip.querySelectorAll('[data-tab]').forEach((tab, i) => {
+    tab.getBoundingClientRect = () => new DOMRect(i * width, 0, width, 26)
+  })
 const renderRow = () =>
   render(
     <I18nProvider lang="en">
       <TabRow tabs={tabs} activeTabId="a" onActivate={noop} onClose={noop} onNewTab={noop} menu={null} />
     </I18nProvider>,
   )
+
+test('moves one selection marker without replacing the focused tab button', () => {
+  const row = renderRow()
+  const second = screen.getByRole('tab', { name: 'cargo build' })
+  second.focus()
+  row.rerender(
+    <I18nProvider lang="en">
+      <TabRow tabs={tabs} activeTabId="b" onActivate={noop} onClose={noop} onNewTab={noop} menu={null} />
+    </I18nProvider>,
+  )
+  expect(document.activeElement).toBe(second)
+  expect(row.container.querySelectorAll('.tab-indicator:not([hidden])')).toHaveLength(1)
+  expect(second.closest('[data-tab]')?.querySelector('.tab-indicator:not([hidden])')).toBeTruthy()
+})
 
 test('gives the close buttons of inactive tabs an accessible name too', () => {
   renderRow()
@@ -52,10 +71,44 @@ test('More tabs dismisses the new tab menu and activates the selected tab', () =
   )
   const strip = screen.getByRole('tablist').parentElement!
   Object.defineProperty(strip, 'scrollWidth', { value: 500 })
+  layOutTabs(strip, 250)
   fireEvent.scroll(strip)
   fireEvent.click(screen.getByRole('button', { name: 'More tabs' }))
   expect(onMenuDismiss).toHaveBeenCalledOnce()
   fireEvent.click(screen.getByRole('menuitem', { name: /cargo build/ }))
   expect(onActivate).toHaveBeenCalledWith('b')
   expect(screen.queryByRole('menuitem', { name: /cargo build/ })).toBeNull()
+})
+
+test('a selection marker that slides past the last tab does not bring up the scroll arrows', () => {
+  renderRow()
+  const strip = screen.getByRole('tablist').parentElement!
+  Object.defineProperty(strip, 'clientWidth', { value: 200 })
+  Object.defineProperty(strip, 'scrollWidth', { value: 260, configurable: true })
+  layOutTabs(strip, 100)
+  fireEvent.scroll(strip)
+  expect(screen.queryByRole('button', { name: 'More tabs' })).toBeNull()
+  Object.defineProperty(strip, 'scrollWidth', { value: 400 })
+  layOutTabs(strip, 200)
+  fireEvent.scroll(strip)
+  expect(screen.getByRole('button', { name: 'More tabs' })).toBeTruthy()
+})
+
+test('the menu height comes from where the menu rests, not from where it is while sliding in', () => {
+  const row = (menu: ReactNode) => (
+    <I18nProvider lang="en">
+      <TabRow tabs={tabs} activeTabId="a" onActivate={noop} onClose={noop} onNewTab={noop} menu={menu} />
+    </I18nProvider>
+  )
+  const anchor = document.createElement('div')
+  anchor.getBoundingClientRect = () => new DOMRect(0, 40, 40, 40)
+  const place = (el: HTMLElement | null) => {
+    if (!el) return
+    Object.defineProperty(el, 'offsetParent', { value: anchor })
+    Object.defineProperty(el, 'offsetTop', { value: 38 })
+    el.getBoundingClientRect = () => new DOMRect(0, 84, 200, 300)
+  }
+  const { container } = render(row(<div role="menu" ref={place} />))
+  const height = container.querySelector<HTMLElement>('.workspace-tabs')!.style.getPropertyValue('--menu-height')
+  expect(height).toBe(`${window.innerHeight - 78 - 8}px`)
 })

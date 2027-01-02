@@ -178,7 +178,7 @@
   background: var(--active);
 }
 .kr .mail-rows:focus-visible .mail-row[data-current] {
-  box-shadow: inset 3px 0 var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .kr .mail-line {
   display: flex;
