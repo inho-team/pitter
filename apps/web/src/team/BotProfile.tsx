@@ -159,7 +159,7 @@ export function ChannelRunFields({ engine, profile }: { engine: Member['engine']
             label={t('agent.effort')}
             disabled={!loaded}
             value={values.effort}
-            placeholder={t('room.default')}
+            placeholder={t('member.effortHint')}
             maxLength={50}
             onChange={(effort) => edit({ effort })}
           />

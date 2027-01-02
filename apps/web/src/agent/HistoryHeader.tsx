@@ -8,12 +8,14 @@ function FirstMessage(data: PaneModel) {
   if (data.retired || offline || ended || view.working || view.items.length || tab.pendingText !== undefined)
     return null
   const connecting = sessionId && !currentSession?.view
-  if (connecting || tab.assistant)
+  if (connecting)
     return (
-      <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
-        {t(connecting ? 'agent.connecting' : 'assistant.welcome')}
+      <div role="status" className="first-message">
+        <Spinner />
+        {t('agent.connecting')}
       </div>
     )
+  if (tab.assistant) return <div className="first-message">{t('assistant.welcome')}</div>
   return (
     <StartExamples
       icon={<EngineMark agent={tab.agent} size={40} />}

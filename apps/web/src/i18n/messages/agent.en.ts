@@ -153,7 +153,7 @@ export const agent = {
   'assistant.default': 'Default',
   'assistant.main': 'Main session',
   'assistant.effort': 'Reasoning effort',
-  'assistant.effortHint': 'Reasoning effort (optional, e.g. high)',
+  'assistant.effortHint': 'Default when empty (e.g. high)',
   'assistant.instructionsNote': 'Changes apply from the next conversation. The current one carries on as it is.',
   'profiles.title': 'Model profile',
   'profiles.match': 'Profile and matching engines or prefixes',

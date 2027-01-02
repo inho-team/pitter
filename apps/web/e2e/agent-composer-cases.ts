@@ -163,7 +163,7 @@ export function registerAgentComposerTests() {
     await expect(rows.last().locator('time')).toHaveAttribute('datetime', '2026-12-04T15:17:00.000Z')
     const card = pane.locator('[data-composer]')
     await expect(card.getByRole('button', { name: 'Add', exact: true })).toBeVisible()
-    const checkpoint = rows.first().getByRole('button', { name: 'Before this turn…' })
+    const checkpoint = rows.first().getByRole('button', { name: 'Go back to before this turn' })
     await expect(checkpoint).toBeVisible()
     await expect(checkpoint).toHaveCSS('height', '24px')
     const perm = card.getByRole('button', { name: 'Permissions Always ask' })

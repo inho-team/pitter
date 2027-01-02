@@ -50,7 +50,7 @@ export function registerComposerLayoutTests() {
       const box = pane.locator('[data-composer] textarea')
       await box.fill('Keep my draft')
       const handoff = pane.getByRole('button', { name: 'Hand off to agent' })
-      const checkpoint = pane.getByRole('button', { name: 'Before this turn…' }).last()
+      const checkpoint = pane.getByRole('button', { name: 'Go back to before this turn' }).last()
       await expect(checkpoint).toHaveCSS('height', width === 390 ? '44px' : '24px')
       const add = pane.locator('.draft-plus')
       await expect(handoff).toHaveCount(0)

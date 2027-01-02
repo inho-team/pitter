@@ -1,6 +1,6 @@
 export const git = {
   'checkpoint.title': 'Checkpoints',
-  'checkpoint.before': 'Before this turn…',
+  'checkpoint.before': 'Go back to before this turn',
   'checkpoint.create': 'Create checkpoint',
   'checkpoint.confirm': 'Restore files',
   'checkpoint.close': 'Close',

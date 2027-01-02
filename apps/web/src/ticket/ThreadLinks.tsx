@@ -1,5 +1,6 @@
 import { ticketKey, type WorkflowRun } from '@pitter/protocol'
 import type { AppModel } from '../chrome/app/model.js'
+import { TicketsIcon, WorkflowIcon } from '../theme/icons.js'
 import { messageAnchor, ticketAnchors } from './room-tickets.js'
 
 export function openMessage(model: AppModel, link: string) {
@@ -65,19 +66,26 @@ export function SessionLinks({ model }: { model: AppModel }) {
   )
   if (!linked.length && !related.length) return null
   return (
-    <div style={{ display: 'flex', gap: 6, overflowX: 'auto', maxWidth: 260, whiteSpace: 'nowrap' }}>
+    <div style={{ display: 'flex', flex: 'none', gap: 6, overflowX: 'auto', maxWidth: 260, whiteSpace: 'nowrap' }}>
       {related.map((k) => (
-        <button key={k.id} title={k.title} onClick={() => model.setTicketAt({ id: k.id })}>
+        <button
+          key={k.id}
+
+          title={`${ticketKey(k)} · ${k.title}`}
+          onClick={() => model.setTicketAt({ id: k.id })}
+        >
+          <TicketsIcon size={14} />
           {ticketKey(k)}
         </button>
       ))}
       {linked.map((r) => (
         <button
           key={r.id}
-          title={workflows.find((w) => w.id === r.workflowId)?.name}
+
+          title={`${workflows.find((w) => w.id === r.workflowId)?.name} #${r.number}`}
           onClick={() => store.selectProcess(r.workflowId, r.id)}
         >
-          #{r.number}
+          <WorkflowIcon size={14} />#{r.number}
         </button>
       ))}
     </div>

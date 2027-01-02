@@ -5,7 +5,7 @@ import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pit
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import type { ProfileSource } from '../src/team/BotProfile.js'
 import { expect, test, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/index.js'
+import { I18nProvider, translator } from '../src/i18n/index.js'
 import { autoWrite } from '../src/team/autowrite.js'
 import { MemberDialog } from '../src/team/MemberDialog.js'
 import { TeamDialog } from '../src/team/TeamDialog.js'
@@ -37,15 +37,21 @@ const seoha: Member = {
   createdAt: 1,
 }
 
+test('autoWrite drafts in the language of the screen', () => {
+  const draft = autoWrite(translator('ko'), { name: '서하', role: '', team: 'Release' })
+  expect(draft).toMatch(/^이름: 서하, 팀: Release\n- /)
+  expect(draft).not.toMatch(/You are|ticket/)
+})
+
 test('autoWrite follows the mockup template and role duty', () => {
-  expect(autoWrite({ name: '서하', role: 'Release manager', team: 'Release' })).toBe(
+  expect(autoWrite(translator('en'), { name: '서하', role: 'Release manager', team: 'Release' })).toBe(
     [
       'You are 서하, the Release manager on Release.',
       '- Write release notes in docs/release and keep tags and changelogs aligned with main.',
       '- When done, write the result and what is left on the ticket.',
     ].join('\n'),
   )
-  expect(autoWrite({ name: 'X', role: 'Designer', team: '' })).toContain(
+  expect(autoWrite(translator('en'), { name: 'X', role: 'Designer', team: '' })).toContain(
     '- Stay within the ticket scope and record results on the ticket when done.',
   )
 })

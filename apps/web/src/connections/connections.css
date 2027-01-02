@@ -137,6 +137,9 @@
   border-radius: 8px;
   color: var(--text);
 }
+.kr .empty-state .cn-create {
+  margin-inline: 0;
+}
 .cn-form {
   display: flex;
   flex-direction: column;

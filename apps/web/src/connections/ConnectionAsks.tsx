@@ -70,7 +70,9 @@ function HostKeyDialog({ store, question }: { store: PitterStore; question: Host
     >
       <div className="cn-form">
         <strong className="cn-name">{c ? `${c.name} · ${c.host}:${c.port}` : ''}</strong>
-        <span>{t(changed ? 'ssh.key.changedBody' : 'ssh.key.firstBody')}</span>
+        <span className={changed ? 'cn-error' : undefined}>
+          {t(changed ? 'ssh.key.changedBody' : 'ssh.key.firstBody')}
+        </span>
         {changed && <Key label={t('ssh.key.previous')} of={question.previous} />}
         <Key
           label={t(changed ? 'ssh.key.now' : demoFrame ? 'ssh.key.example' : 'ssh.key.fingerprint')}
@@ -117,7 +119,7 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
           send()
         }}
       >
-        <span className="cn-hint">{t(prompt.kind === 'server' ? 'ssh.prompt.server' : 'ssh.prompt.notSaved')}</span>
+        {prompt.kind === 'server' && <span className="cn-hint">{t('ssh.prompt.server')}</span>}
         {prompt.prompts.map((q, i) => (
           <label key={i} className="cn-field">
             <span className="cn-label" style={{ whiteSpace: 'pre-wrap' }}>
@@ -141,6 +143,7 @@ function PromptDialog({ store, prompt }: { store: PitterStore; prompt: Connectio
             />
           </label>
         ))}
+        {prompt.kind !== 'server' && <span className="cn-hint">{t('ssh.prompt.notSaved')}</span>}
         <button type="submit" hidden />
       </form>
     </DialogFrame>

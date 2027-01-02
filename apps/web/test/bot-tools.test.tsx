@@ -43,8 +43,8 @@ test('대기 판의 파일과 바뀐 곳을 읽은 뒤 본 해시로 승인한�
   // 펼치기 전에는 파일을 보여 주지 않는다.
   expect(screen.queryByText(/execFileSync/)).toBeNull()
   await press(/pr-summary/)
-  expect(screen.getByRole('button', { name: '1판 · 실행 중인 판' }).getAttribute('aria-pressed')).toBe('false')
-  expect(screen.getByRole('button', { name: '2판 · 승인 대기' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: '버전 1 · 실행 중인 버전' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByRole('button', { name: '버전 2 · 승인 대기' }).getAttribute('aria-pressed')).toBe('true')
   expect(screen.getByText('node main.mjs')).toBeTruthy()
   // 새 파일과 바뀐 파일을 표시하고, 바뀐 파일은 승인된 내용도 볼 수 있다.
   expect(within(screen.getByText('lib/args.mjs').closest('summary')!).getByText('새 파일')).toBeTruthy()
@@ -55,10 +55,10 @@ test('대기 판의 파일과 바뀐 곳을 읽은 뒤 본 해시로 승인한�
   expect(diff.querySelector('.del')!.textContent).toContain("'main..'")
   expect(diff.querySelector('.add')!.textContent).toContain("import { base } from './lib/args.mjs'")
   expect(diff.textContent).toContain("  import { execFileSync } from 'node:child_process'")
-  await press('2판 승인')
+  await press('버전 2 승인')
   expect(acts).toEqual([{ kind: 'approve', id: 'mock-tool', n: 2, hash: '2'.repeat(64) }])
-  expect(screen.getByRole('button', { name: '2판 · 실행 중인 판' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: /판 승인/ })).toBeNull()
+  expect(screen.getByRole('button', { name: '버전 2 · 실행 중인 버전' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^버전 \d+ 승인/ })).toBeNull()
   expect(screen.getByText('승인')).toBeTruthy()
 })
 
@@ -72,14 +72,14 @@ test('거절은 이유를 함께 보내고, 끄기와 지우기는 한 번 더 �
   await press('거절 확정')
   expect(acts[0]).toEqual({ kind: 'reject', id: 'mock-tool', n: 2, reason: '네트워크 호출을 빼 주세요' })
   // 거절해도 승인된 1판은 실행된다.
-  expect(screen.getByRole('button', { name: '1판 · 실행 중인 판' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: '버전 1 · 실행 중인 버전' }).getAttribute('aria-pressed')).toBe('true')
   await press('끄기')
   expect(acts[1]).toEqual({ kind: 'off', id: 'mock-tool', off: true })
   expect(screen.getByText('꺼짐')).toBeTruthy()
   expect(screen.getByRole('button', { name: '켜기' })).toBeTruthy()
   await press('지우기')
   expect(acts).toHaveLength(2)
-  await press('모든 판 지우기')
+  await press('모든 버전 지우기')
   expect(acts[2]).toEqual({ kind: 'delete', id: 'mock-tool' })
   expect(screen.getByText('만든 도구', { selector: 'b' }).textContent).toBe('만든 도구 0')
   expect(screen.getByText(/아직 만든 도구가 없어요/)).toBeTruthy()
@@ -100,9 +100,9 @@ test('그 사이 판이 바뀌어 승인이 거절되면 이유를 보여 준다
     },
   })
   await press(/pr-summary/)
-  await press('2판 승인')
+  await press('버전 2 승인')
   expect(screen.getByRole('alert').textContent).toContain('그 사이 판이 바뀌었어요')
-  expect(screen.getByRole('button', { name: '2판 승인' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '버전 2 승인' })).toBeTruthy()
 })
 
 test('다른 봇의 도구를 배정하고 거둔다', async () => {
@@ -128,13 +128,13 @@ test('다른 봇의 도구를 배정하고 거둔다', async () => {
 test('전에 승인한 판으로 되돌린다', async () => {
   const acts = await show()
   await press(/pr-summary/)
-  await press('2판 승인')
-  // 실행 중인 판에는 되돌리기가 없다.
+  await press('버전 2 승인')
+  // 실행 중인 버전에는 되돌리기가 없다.
   expect(screen.queryByRole('button', { name: /되돌리기/ })).toBeNull()
-  await press(/^1판/)
-  await press('1판으로 되돌리기')
+  await press(/^버전 1/)
+  await press('버전 1 복원')
   expect(acts.at(-1)).toEqual({ kind: 'restore', id: 'mock-tool', n: 1 })
-  expect(screen.getByRole('button', { name: '1판 · 실행 중인 판' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '버전 1 · 실행 중인 버전' })).toBeTruthy()
 })
 
 test('주인 없는 도구를 이 봇에게 넘긴다', async () => {

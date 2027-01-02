@@ -237,7 +237,7 @@ export function InstructionsField({ d, setD, teams, assistant }: Edit & { teams:
             title={t('member.autoWriteHint')}
             disabled={!d.name.trim()}
             onClick={() => {
-              setD({ ...d, instructions: autoWrite({ name: d.name.trim(), role: d.role.trim(), team }) })
+              setD({ ...d, instructions: autoWrite(t, { name: d.name.trim(), role: d.role.trim(), team }) })
               setWrote(true)
             }}
           >
