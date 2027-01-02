@@ -1,10 +1,11 @@
 import { Link } from './Link.js'
 import { ChatFile, ChatFileScope } from './ChatFiles.js'
-import { Children, createContext, isValidElement, useContext, useId, memo, type ReactNode } from 'react'
-import ReactMarkdown, { type Components, type Options } from 'react-markdown'
+import { Children, createContext, isValidElement, useContext, useId, useMemo, memo, type ReactNode } from 'react'
+import type { Components, Options } from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock.js'
+import { growingMarkdown } from './growing-markdown.js'
 import { remarkBreaks } from './remark-breaks.js'
 import { remarkUrlTail } from './remark-url-tail.js'
 
@@ -103,19 +104,20 @@ export const Markdown = memo(function Markdown({
   /** A plugin that changes the rendered result (highlighting quoted spots in knowledge). Do not create a new one on every call. */
   rehypePlugins?: Options['rehypePlugins']
 }) {
-  const scope = useContext(ChatFileScope)
+  const files = useContext(ChatFileScope)?.plugin
+  const parse = useMemo(
+    () =>
+      growingMarkdown({
+        remarkPlugins: files ? [...plugins, files] : plugins,
+        rehypePlugins,
+        components,
+        urlTransform: webUrl,
+      }),
+    [files, rehypePlugins],
+  )
   return (
     <div className="md">
-      <Source.Provider value={source}>
-        <ReactMarkdown
-          remarkPlugins={scope?.plugin ? [...plugins, scope.plugin] : plugins}
-          rehypePlugins={rehypePlugins}
-          components={components}
-          urlTransform={webUrl}
-        >
-          {text}
-        </ReactMarkdown>
-      </Source.Provider>
+      <Source.Provider value={source}>{parse(text)}</Source.Provider>
     </div>
   )
 })
