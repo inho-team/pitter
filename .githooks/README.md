@@ -23,7 +23,7 @@ Only changed files are checked: `oxlint` when `node_modules` is installed, then 
 
 ## Affected tests
 
-After the guard passes, the pre-commit hook runs `node scripts/test-affected.mjs --staged`. It selects tests from the index and executes them on the working tree. A failure blocks the commit. Merge commits skip this step. Preview with `pnpm test:affected --staged --dry-run`. If you already have custom Git hooks, chain this repository’s pre-commit hook from your existing hooks directory instead of replacing it.
+After the guard passes, the pre-commit hook runs `node scripts/test-affected.mjs --staged`. It selects tests from the index and executes them on the working tree. A failure blocks the commit. Merge commits skip this step. Desktop tests that open Electron windows do not run here. The `desktop` job runs them on macOS for every pull request that affects the desktop app. Preview with `pnpm test:affected --staged --dry-run`. If you already have custom Git hooks, chain this repository’s pre-commit hook from your existing hooks directory instead of replacing it.
 
 ## Exceptions
 
