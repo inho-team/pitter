@@ -76,8 +76,7 @@ export function useTextPaste(
     p.onDraftInput?.()
   }
   const hasPastes = files.some((file) => pastes.has(file))
-  const inline = !p.compact && !budget.warning && !budget.over && !hasPastes
-  const notice = (budget.bytes > 0 || hasPastes) && (
+  const notice = (budget.warning || budget.over || hasPastes) && (
     <div style={{ fontSize: 12, color: 'var(--muted)', maxHeight: '22vh', overflowY: 'auto' }}>
       {files.map((file, i) => {
         const saved = pastes.get(file)
@@ -101,11 +100,8 @@ export function useTextPaste(
           </div>
         )
       })}
-      {budget.bytes > 0 && (
-        <div
-          role={budget.warning ? 'alert' : undefined}
-          style={{ color: budget.warning ? 'var(--redtext)' : undefined }}
-        >
+      {(budget.warning || budget.over) && (
+        <div role="alert" style={{ color: 'var(--redtext)' }}>
           {budget.over ? (
             <>
               {t('attach.overLimit', { limit: budget.limit })}{' '}
@@ -118,13 +114,11 @@ export function useTextPaste(
               </button>
             </>
           ) : (
-            <>
-              {budget.warning && t('attach.nearLimit')} {t('attach.usage', { used: budget.used, limit: budget.limit })}
-            </>
+            t('attach.usage', { used: budget.used, limit: budget.limit })
           )}
         </div>
       )}
     </div>
   )
-  return { body, target, over: budget.over, paste, remove, notice: !inline && notice, usage: inline && notice }
+  return { body, target, over: budget.over, paste, remove, notice }
 }

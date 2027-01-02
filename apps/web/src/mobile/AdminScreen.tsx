@@ -64,7 +64,16 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
             onConnectRemote={() => setAdding(true)}
           />
         ) : (
-          <AdminGate unlock={client.unlock} local={local}>
+          <AdminGate
+            unlock={client.unlock}
+            local={local}
+            intro={
+              <>
+                <h2>{t('remote.lockedTitle')}</h2>
+                <p>{t('remote.lockedBody')}</p>
+              </>
+            }
+          >
             <RemotePanel client={client} local={local} compact />
           </AdminGate>
         )}

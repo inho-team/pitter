@@ -1,85 +1,96 @@
-/* Keep draft actions beside permissions when the model and both buttons fit. */
-.composer-toolbar > .draft-tools > .ui-btn {
-  min-height: var(--ui-small);
-  padding-inline: 8px;
-  font-size: 12px;
-}
-.composer-toolbar:is([data-tools-row], :has(> .draft-tools > [aria-expanded='true'])) {
-  flex-wrap: wrap;
-}
-.composer-toolbar:is([data-tools-row], :has(> .draft-tools > [aria-expanded='true'])) > .draft-tools {
-  order: -1;
-  flex: 0 0 100%;
-  box-sizing: border-box;
-}
-
-.draft-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.draft-tools:has(> [aria-expanded='true']) > div {
-  flex-basis: 100%;
-}
-
-.draft-short {
-  display: none;
-}
-.composer-toolbar[data-tools-row] > .draft-tools {
-  container: draft-actions / inline-size;
-}
-@container draft-actions (max-width: 260px) {
-  .draft-full {
-    display: none;
-  }
-  .draft-short {
-    display: inline;
-  }
-}
-
-.draft-icon {
-  display: none;
-}
-
-.composer-toolbar[data-mobile] {
-  justify-content: space-between;
-  margin-inline: -10px -4px;
-}
-.composer-toolbar[data-mobile] > .draft-tools {
+.draft-tools,
+.draft-menu:not([data-open]) {
   display: contents;
 }
-.composer-toolbar[data-mobile] .draft-icon {
-  display: block;
-}
-.composer-toolbar[data-mobile] .draft-tools > button > span {
+.draft-menu:not([data-open]) > button {
   display: none;
 }
-.composer-toolbar[data-mobile] > :is(button, div),
-.composer-toolbar[data-mobile] .draft-tools > button {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 44px;
+.draft-menu[data-open] > .draft-panel {
+  display: none;
 }
-.composer-toolbar[data-mobile] > div > button {
-  width: 100%;
-  max-width: 100%;
-  justify-content: center;
-}
-.kr .composer-toolbar[data-mobile] .draft-tools > button.ui-btn {
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+.kr .draft-plus {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   color: var(--chat-faint);
 }
-.kr .composer-toolbar[data-mobile] .draft-tools > button.ui-btn:is(:hover, [aria-expanded='true']) {
+.kr .draft-plus:is(:hover, [aria-expanded='true']) {
   background: var(--hover);
   color: var(--text);
 }
-.composer-toolbar[data-mobile] .draft-tools > div {
-  order: -1;
+.draft-menu[data-open] {
+  position: absolute;
+  bottom: 46px;
+  left: 6px;
+  z-index: var(--z-dropdown);
   box-sizing: border-box;
-  margin-inline: 6px;
-  flex: 0 0 calc(100% - 12px);
+  display: grid;
+  width: max-content;
+  min-width: min(220px, 100% - 12px);
+  max-width: calc(100% - 12px);
+  padding: 6px;
+  border: 1px solid var(--line3);
+  border-radius: 12px;
+  background: var(--menu);
+  box-shadow: var(--popover-shadow);
+}
+.kr .draft-menu[data-open] > button.ui-btn {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.kr .draft-menu[data-open] > button.ui-btn:enabled:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.draft-menu > small {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.composer-toolbar:has(.draft-menu:not([data-open]) > .draft-panel, .draft-tools > .draft-panel) {
+  flex-wrap: wrap;
+}
+.draft-panel {
+  order: -1;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  max-height: 32vh;
+  overflow-y: auto;
+  padding: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.composer-toolbar[data-mobile] {
+  margin-inline: -10px -4px;
+}
+.composer-toolbar[data-mobile] .draft-plus {
+  width: 44px;
+  height: 44px;
+}
+.kr .composer-toolbar[data-mobile] .draft-menu[data-open] > button.ui-btn {
+  min-height: 44px;
+  font-size: 15px;
+}
+.composer-toolbar[data-mobile] .draft-menu[data-open] {
+  bottom: 60px;
+}
+/* The model keeps its name on a phone and shortens before any button does. */
+.composer-toolbar[data-mobile] > .composer-model {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: flex-end;
+}
+.composer-toolbar[data-mobile] [data-model-label] > span {
+  white-space: nowrap;
 }

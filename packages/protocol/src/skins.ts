@@ -113,7 +113,7 @@ const logo = { fill: [orange, orange], ink: ['#9c4a16', '#ffcfae'] } as const
 
 // The last highlight is blended over the side at 55%. These stops reproduce the original selections.
 const presets = {
-  pitter: { bar: orange, side: '#ff9979', highlight: '#fff9ed', ink: '#20191a', dim: '#512718', accent: logo },
+  pitter: { bar: white, side: '#fff1ec', highlight: '#ffb299', ink: '#20191a', dim: '#6b4436', accent: logo },
   navy: { bar: navy, side: '#1b2840', highlight: '#526f9d', ink: '#f5f8ff', dim: '#c0cbdf', accent: logo },
   purple: {
     bar: '#39164b',
@@ -134,6 +134,11 @@ const presets = {
     accent: { fill: ansi.cyan, ink: [ansi.cyan[0], '#b9d3ff'] },
   },
 } as const
+
+// The default skin follows the theme. The other skins keep one navigation color in both themes.
+const nightChrome: Partial<Record<Skin, SkinPalette['chrome']>> = {
+  pitter: { bar: '#2a1a14', side: '#1c1512', highlight: '#533024', ink: '#f5e9e4', dim: '#d3b9ae' },
+}
 
 export type SkinPalette = {
   bg: string
@@ -158,7 +163,8 @@ export type SkinPalette = {
 export function skinPalette(skin: Skin, theme: 'dark' | 'light'): SkinPalette {
   const dark = theme === 'dark'
   const index = dark ? 1 : 0
-  const { accent, ...chrome } = presets[skin]
+  const { accent, ...day } = presets[skin]
+  const chrome = (dark && nightChrome[skin]) || day
   return {
     // Cool ramp stops calibrated against the original DESIGN.md swatches.
     ramp: dark

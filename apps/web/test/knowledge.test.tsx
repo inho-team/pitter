@@ -265,10 +265,10 @@ test('물을 수 없는 까닭을 알리고 보내지 않는다', async () => {
 test('AI에 보내지 않는 주제는 한계를 함께 적고, 업무 주제는 규정을 확인해야 켤 수 있다', async () => {
   const { k } = await open({ topic: { ai: false, kind: 'work' } })
   const update = vi.spyOn(k, 'updateTopic').mockResolvedValue({} as never)
-  expect(screen.getByText(/셸을 쓰는 에이전트는 지식 폴더의 파일을 직접 열 수 있어요/)).toBeTruthy()
+  expect(screen.getByText(/이 컴퓨터의 에이전트가 읽어도 되는 문서만 넣으세요/)).toBeTruthy()
   await press('주제 설정')
   const save = screen.getByRole<HTMLButtonElement>('button', { name: '저장' })
-  fireEvent.click(screen.getByRole('checkbox', { name: /이 주제의 자료를 AI에/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /AI 답변에 사용/ }))
   expect(save.disabled).toBe(true)
   fireEvent.click(screen.getByRole('checkbox', { name: /회사 규정/ }))
   fireEvent.click(save)
@@ -297,7 +297,7 @@ test('읽는 중과 읽지 못한 이유를 글로 보이고, 알림이 오면 �
   })
   const row = (n: number) => document.querySelector(`[data-source="${id(n)}"]`)!
   expect(row(1).textContent).toContain('읽는 중')
-  expect(row(2).textContent).toContain('글을 읽지 못함: 공개된 웹 주소를 입력해 주세요')
+  expect(row(2).textContent).toContain('읽지 못함 · 공개된 웹 주소를 입력해 주세요')
   state.sources = [source(1)]
   await changed()
   expect(row(1).textContent).toContain('읽을 수 있음')

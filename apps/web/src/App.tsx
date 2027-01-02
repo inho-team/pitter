@@ -143,7 +143,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
                   client={store.client}
                   hosts={hosts}
                   checkUpdates={usage.loaded && usage.settings.checkAgentCliUpdates}
-                  openTerminals={openTerminals}
                   notify={store.notify}
                   onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
                   tasks={(hostId, worktreeId) => {

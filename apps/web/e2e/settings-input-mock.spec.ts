@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { expectValue, inList, pickValue, select } from './pick.js'
+import { expectValue, inList, openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 import { closeChannelTab } from './channel-tab.js'
 
@@ -112,7 +112,7 @@ test('에이전트 단축키를 여러 개 지정하고 탭 번호와 충돌을 
   const dialog = page.getByRole('dialog', { name: '설정' })
   const open = async () => {
     await page.getByRole('button', { name: '설정', exact: true }).click()
-    await dialog.locator('nav').getByRole('button', { name: '키보드 단축키', exact: true }).click()
+    await openPage(dialog, '키보드 단축키')
   }
   await open()
   const find = dialog.getByRole('searchbox', { name: '명령 또는 키 조합 검색' })
@@ -169,7 +169,7 @@ test('단축키 파일을 미리 보고 충돌이 없는 명령을 적용한다'
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '설정' })
-  await dialog.locator('nav').getByRole('button', { name: '키보드 단축키', exact: true }).click()
+  await openPage(dialog, '키보드 단축키')
   const upload = (keybindings: Record<string, string>) =>
     dialog.getByLabel('단축키 파일 가져오기').setInputFiles({
       name: 'keybindings.json',
@@ -273,7 +273,7 @@ test('이전 전역 단축키를 보존하고 터미널 복사와 붙여넣기�
   await expect(page.locator('body')).toHaveAttribute('data-paste', 'yes')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '설정' })
-  await dialog.locator('nav').getByRole('button', { name: '키보드 단축키', exact: true }).click()
+  await openPage(dialog, '키보드 단축키')
   await expect(dialog.locator('[data-setting=editorWrap] .binding-key')).toContainText('미지정')
   await pickValue(select(dialog, '단축키 필터'), 'keyConflicts')
   await expect(dialog.locator('.binding-row')).toHaveCount(0)

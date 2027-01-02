@@ -33,6 +33,7 @@
   background: var(--ch-rail);
   color: var(--ch-on);
   min-height: max(44px, env(titlebar-area-height, 0px));
+  box-shadow: inset 0 -1px 0 var(--brand-line);
   justify-content: center;
   position: relative;
   -webkit-app-region: drag;
@@ -100,6 +101,7 @@
 }
 .ch-mode .rail-items {
   gap: 14px;
+  border-right-color: var(--brand-line);
 }
 /* 왼쪽 옆줄은 스킨의 옆줄 색을 쓴다. */
 .ch-mode [data-region='left'] {
@@ -402,12 +404,6 @@
 
 .ch-mode .titlebar-left .brand-mark-fold {
   fill: var(--ch-on);
-}
-:root[data-skin='pitter'] .titlebar-left .brand-mark path:last-child {
-  fill: #111827;
-}
-:root[data-skin='pitter'] .titlebar-left .brand-mark-fold {
-  fill: #fff4e6;
 }
 
 /* A short landscape drawer has room for a single scroll area. */

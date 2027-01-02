@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 test('saves commands, reviews what will be sent in the current terminal, and verifies changes and deletion', async ({
   page,
@@ -10,7 +10,7 @@ test('saves commands, reviews what will be sent in the current terminal, and ver
   const d = page.getByRole('dialog', { name: 'Settings' })
   async function open() {
     await settings.click()
-    await d.getByRole('button', { name: 'Quick commands', exact: true }).click()
+    await openPage(d, 'Quick commands')
   }
   await open()
   await d.getByRole('button', { name: 'Add command' }).click()

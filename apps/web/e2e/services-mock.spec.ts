@@ -1,11 +1,11 @@
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 test('tool changes per device apply to the selected device after confirmation', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
   const button = (name: string) => d.getByRole('button', { name, exact: true })
-  const open = async (name: string) => d.locator('nav').getByRole('button', { name, exact: true }).click()
+  const open = (name: string) => openPage(d, name)
   const apply = async () => button('Apply').click()
   await open('Setup guide')
   await expect(d.getByRole('progressbar')).toBeVisible()

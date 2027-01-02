@@ -1,3 +1,5 @@
+import { Bell, ChevronRight, MonitorSmartphone, Settings, Smartphone } from 'lucide-react'
+import { useId } from 'react'
 import { useI18n } from '../i18n/index.js'
 import type { MessageKey } from '../i18n/en.js'
 import { fold } from '../settings/SettingsNav.js'
@@ -42,6 +44,8 @@ const labels: Record<keyof typeof titles, readonly MessageKey[]> = {
 }
 export type PhonePage = Exclude<keyof typeof titles, AdminKind>
 
+const icons = { basics: Settings, notifications: Bell, hosts: MonitorSmartphone, remote: Smartphone } as const
+
 export function SettingsIndex({
   query,
   change,
@@ -69,11 +73,23 @@ export function SettingsIndex({
     if (id === 'remote') return ['qr', 'tailscale', 'cloudflare'].some((word) => word.includes(q))
     return false
   }
-  function row(id: keyof typeof titles) {
+  const hints = useId()
+  function row(id: keyof typeof icons) {
+    const Icon = icons[id]
     return (
-      <button key={id} type="button" onClick={() => (id === 'hosts' || id === 'remote' ? admin?.(id) : open(id))}>
-        {t(titles[id])}
-        <span aria-hidden>›</span>
+      <button
+        key={id}
+        type="button"
+        aria-label={t(titles[id])}
+        aria-describedby={hints + id}
+        onClick={() => (id === 'hosts' || id === 'remote' ? admin?.(id) : open(id))}
+      >
+        <Icon size={20} aria-hidden="true" />
+        <strong>
+          {t(titles[id])}
+          <small id={hints + id}>{t(`mobile.settingsHint.${id}`)}</small>
+        </strong>
+        <ChevronRight size={18} aria-hidden="true" />
       </button>
     )
   }

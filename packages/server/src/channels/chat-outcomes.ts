@@ -5,6 +5,8 @@ import {
   isVideoJobOver,
   koreanText,
   paperAmounts,
+  paperQuantity,
+  readQuantity,
   type ChannelMessage,
   type ChannelRun,
   type VideoJob,
@@ -35,15 +37,15 @@ export const isOutcomeCommand = (msg: ChannelMessage, run: ChannelRun, resume: b
   !resume && !run.direct && msg.author === null && /^\/(?:paper-trade|render-video)(?:\s|$)/i.test(msg.text)
 
 function simulation(text: string) {
-  const match = /^\/paper-trade (buy|sell) (\S+) ([1-9]\d{0,5}) (\S+)$/i.exec(text)
+  const match = /^\/paper-trade (buy|sell) (\S+) (\S+) (\S+)$/i.exec(text)
   const parsed = PaperOrder.omit({ id: true }).safeParse(
-    match && { side: match[1]!.toLowerCase(), symbol: match[2], quantity: Number(match[3]), price: match[4] },
+    match && { side: match[1]!.toLowerCase(), symbol: match[2], quantity: readQuantity(match[3]!), price: match[4] },
   )
   if (!parsed.success)
-    throw new ChannelError('Enter a side, symbol, whole quantity and price, like /paper-trade buy DEMO 3 12.30.')
+    throw new ChannelError('Enter a side, symbol, quantity and price, like /paper-trade buy DEMO 3 12.30.')
   const order = parsed.data
   const { price, total } = paperAmounts(order)
-  const details = order.symbol + ' · ' + order.quantity + ' × ' + price + ' = ' + total
+  const details = order.symbol + ' · ' + paperQuantity(order.quantity) + ' × ' + price + ' = ' + total
   const summary = order.side === 'buy' ? 'Simulate a purchase' : 'Simulate a sale'
   return { order, summary, details }
 }

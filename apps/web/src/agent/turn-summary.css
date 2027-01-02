@@ -17,7 +17,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 5px 0;
+  padding: 4px 0;
 }
 .turn-summary details {
   font-size: inherit;
@@ -26,8 +26,23 @@
   --fold-margin: 0 1px 2px 2px;
 }
 .turn-summary header {
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.kr .turn-summary .turn-files {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.turn-summary .turn-files svg {
+  color: var(--muted);
+}
+.turn-summary .turn-files[aria-expanded='true'] svg {
+  transform: rotate(90deg);
 }
 .turn-summary button {
   margin-left: auto;
