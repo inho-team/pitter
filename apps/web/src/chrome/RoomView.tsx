@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useAdvancedMode } from '../settings/WorkspaceMode.js'
 import { ContextMenu } from './ContextMenu.js'
 import { ThreadPrompts } from './ThreadPrompts.js'
-import { RoomTeam } from './RoomTeam.js'
+import { RoomSessions, RoomTeam } from './RoomTeam.js'
 import { ReferenceLayout } from './RoomReference.js'
 import { messageLine } from './RoomMessage.js'
 import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
@@ -14,11 +14,13 @@ import type { ChannelMessage } from '@pitter/protocol'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
 import { ArrowUpIcon, BackIcon, GearIcon, MoreIcon } from '../theme/icons.js'
+import { Tabs } from '../theme/form.js'
 import './rooms.css'
 
 export function RoomView(props: RoomViewProps) {
   const model = useRoomView(props)
-  const { p, r, room, t, dm } = model
+  const { p, r, room, t, dm, tab } = model
+  const panel = useId()
   if (!room && !dm)
     return (
       <>
@@ -70,13 +72,27 @@ export function RoomView(props: RoomViewProps) {
   return (
     <>
       {roomHeader(model, title)}
-      {roomDetails(model)}
-      {model.settingsTab && <RoomTeam model={model} initial={model.settingsTab} />}
+      {roomDetails(model, panel)}
       {r.error && <div role="alert">{t('room.offline')}</div>}
-      <ReferenceLayout model={model}>
-        {roomLog(model, title)}
-        {roomComposer(model, title)}
-      </ReferenceLayout>
+      {/* The chat and the team form stay mounted so that drafts survive a tab change. */}
+      <div
+        id={panel + 'chat'}
+        className="room-pane"
+        role="tabpanel"
+        aria-label={t('room.chatTab')}
+        hidden={tab !== 'chat'}
+      >
+        <ReferenceLayout model={model}>
+          {roomLog(model, title)}
+          {roomComposer(model, title)}
+        </ReferenceLayout>
+      </div>
+      <RoomTeam id={panel + 'team'} model={model} />
+      {tab === 'workers' && (
+        <div id={panel + 'workers'} className="room-pane" role="tabpanel" aria-label={t('room.sessions')}>
+          <RoomSessions model={model} />
+        </div>
+      )}
     </>
   )
 }
@@ -166,8 +182,8 @@ function DmLocation({ model }: { model: RoomViewModel }) {
   )
 }
 
-function roomDetails(model: RoomViewModel) {
-  const { p, spaces, room, t, dm, lead, setSettingsTab, settingsTeams, direct, workers } = model
+function roomDetails(model: RoomViewModel, panel: string) {
+  const { p, spaces, room, t, dm, tab, setTab, settingsTeams, direct, workers } = model
   const count = new Set(room?.participants.flatMap((x) => (x.ref ? [workspaceKey(x.ref)] : []))).size
   const teamDefault =
     count === 1 &&
@@ -183,16 +199,17 @@ function roomDetails(model: RoomViewModel) {
     )
   return (
     <div className="room-meta">
-      {lead && (
-        <span>
-          {t('room.lead')} · {lead.name}
-        </span>
-      )}
-      {!!settingsTeams.length && (
-        <button onClick={() => setSettingsTab('team')}>
-          <GearIcon size={14} /> {t('room.teamSettings')}
-        </button>
-      )}
+      <Tabs
+        label={t('room.views')}
+        panel={panel + tab}
+        value={tab}
+        onPick={setTab}
+        tabs={[
+          { id: 'chat', label: t('room.chatTab') },
+          ...(settingsTeams.length ? [{ id: 'team' as const, label: t('room.teamSettings') }] : []),
+          { id: 'workers', label: t('room.sessions'), count: direct.length + workers.length },
+        ]}
+      />
       {dm && spaces.length ? (
         <DmLocation key={dm.id} model={model} />
       ) : (
@@ -204,9 +221,6 @@ function roomDetails(model: RoomViewModel) {
           </button>
         )
       )}
-      <button onClick={() => setSettingsTab('workers')}>
-        {t('room.sessions')} · {direct.length + workers.length}
-      </button>
     </div>
   )
 }

@@ -6,6 +6,8 @@ export const collaboration = {
   'room.findBots': '봇 이름 또는 역할 검색',
   'room.selectedBots': '선택한 봇 {count}명',
   'room.otherBots': '기타',
+  'room.chatTab': '대화',
+  'room.views': '대화 보기',
   'room.teamTab': '팀',
   'room.workflowTab': '워크플로',
   'room.canvas': '캔버스에서 편집',
