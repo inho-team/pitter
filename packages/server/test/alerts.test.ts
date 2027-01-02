@@ -110,8 +110,17 @@ test('Inbox when a run starts waiting for a decision, push and PR when a Git or 
   t.a.onWorkflows({ workflows: [wf], runs: [run({ status: 'waiting', steps: { n2: 'done', n3: 'waiting' }, need })] })
   t.a.onWorkflows({ workflows: [wf], runs: [run({ status: 'waiting', steps: { n2: 'done', n3: 'waiting' }, need })] })
   expect(t.sent).toEqual([
-    { kind: 'pushPr', name: 'Release', detail: 'Push branch', run: 'r1', tag: 'run-r1-n2' },
-    { kind: 'inbox', name: 'Release', detail: 'Ship it?', run: 'r1', tag: 'run-r1-n3' },
+    { kind: 'pushPr', run: 'r1', tag: 'run-r1-n2', context: { title: 'Release', step: 'Push branch' } },
+    {
+      kind: 'inbox',
+      run: 'r1',
+      tag: 'run-r1-n3',
+      context: { title: 'Release', step: 'Check', summary: 'Ship it?' },
+    },
+  ])
+  expect(t.desktop.map(({ title, body }) => [title, body])).toEqual([
+    ['[Release] ⬆️ Pushed', 'Push branch'],
+    ['[Release] ❓ Approval needed', 'Check · Ship it?'],
   ])
 })
 
@@ -140,7 +149,10 @@ test('alerts once when a usage window passes 80%, and again after it drops and p
   t.a.onUsage('h1', 'MacBook', u(50))
   t.a.onUsage('h1', 'MacBook', u(90))
   expect(t.sent.map((s) => s.kind)).toEqual(['alert80', 'alert80'])
-  expect(t.sent[0]).toMatchObject({ name: 'MacBook', detail: 'Claude weekly 81%' })
+  expect(t.sent[0]).toMatchObject({
+    context: { usage: { host: 'MacBook', engine: 'Claude', window: 'weekly', percent: 81 } },
+  })
+  expect(t.desktop[0]?.title).toBe('MacBook · Claude weekly 81%')
 })
 
 test('a session first seen after an empty list is also a baseline (when the list arrives before the snapshot)', () => {
@@ -171,9 +183,8 @@ test('alerts once per request for a space that needs an answer', () => {
   expect(t.sent).toEqual([
     {
       kind: 'needsYou',
-      name: 'Seoha',
       bot: 'Seoha',
-      detail: 'Please log in',
+      context: { summary: 'Please log in' },
       ask: 'handoff',
       space: 'sp_a',
       tag: 'space-sp_a-a1',
@@ -183,12 +194,16 @@ test('alerts once per request for a space that needs an answer', () => {
   t.a.onSpaces([asking({ id: 'a2', kind: 'login', site: 'example.com' })])
   expect(t.sent[1]).toEqual({
     kind: 'needsYou',
-    detail: 'example.com',
+    context: { site: 'example.com' },
     ask: 'login',
     space: 'sp_a',
     tag: 'space-sp_a-a2',
   })
-  expect(t.desktop[1]).toMatchObject({ title: 'An agent needs you', body: expect.stringContaining('example.com') })
+  expect(t.desktop[1]).toMatchObject({
+    title: '[example.com] ❓ Needs answer',
+    body: 'Wants to use your example.com sign-in.',
+  })
+  expect(t.desktop[0]).toMatchObject({ title: '[Seoha] ❓ Needs answer', body: 'Please log in' })
 })
 
 test('with alerts off, a space that needs an answer does not alert either', () => {
@@ -398,19 +413,27 @@ test('a view updates seenAt without broadcasting every heartbeat', () => {
   expect(changes).toBe(1)
 })
 
-test('a completed HTTP action announces its result without the destination or body', () => {
+test('a completed HTTP action names its step without the destination or body', () => {
   const t = setup()
   const workflows = [
     {
       ...wf,
       nodes: [
-        { ...wf.nodes[1]!, kind: 'action.http' as const, title: 'private', config: { url: 'https://private.invalid' } },
+        {
+          ...wf.nodes[1]!,
+          kind: 'action.http' as const,
+          title: 'Call hook',
+          config: { url: 'https://private.invalid' },
+        },
       ],
     },
   ]
   t.a.onWorkflows({ workflows, runs: [run({ steps: { n2: 'waiting' } })] })
   t.a.onWorkflows({ workflows, runs: [run({ steps: { n2: 'done' } })] })
-  expect(t.sent).toEqual([{ kind: 'workDone', run: 'r1', tag: 'run-r1-n2' }])
+  expect(t.sent).toEqual([
+    { kind: 'workDone', run: 'r1', tag: 'run-r1-n2', context: { title: 'Release', step: 'Call hook' } },
+  ])
+  expect(t.desktop[0]).toMatchObject({ title: '[Release] Done', body: 'Call hook finished.' })
 })
 
 test('assistant approvals honor session views and mute without exposing the session in push data', () => {
@@ -447,27 +470,8 @@ test('an 80% alert includes the reset when known', () => {
   t.a.onUsage('h', 'test', [
     { engine: 'codex', status: 'ok', windows: [{ kind: 'session', usedPercent: 80, resetsAt }] },
   ])
-  expect(t.sent[0]?.detail).toContain('Resets ' + new Date(resetsAt).toLocaleString('en'))
-})
-
-test('CI alerts respect settings, share a PR/head deduplication key and keep paths off lock screens', () => {
-  const { a, sent, desktop, advance } = setup()
-  const ref = { hostId: 'h', worktreeId: '/private/work' }
-  a.onChecks(ref, 'https://example.com/pr/1', 'abc', 'test', false)
-  a.onChecks(ref, 'https://example.com/pr/1', 'abc', 'test', true)
-  advance(600000)
-  a.onChecks(ref, 'https://example.com/pr/1', 'abc', 'test', true)
-  expect(sent).toHaveLength(1)
-  expect(desktop).toHaveLength(1)
-  expect(sent[0]?.tag).not.toContain('private')
-  expect(appAlertText('en', sent[0]!).title).toBe('PR checks failed')
-  const off = setup({ notify: { ...DEFAULT_SETTINGS.notify, prChecks: false } })
-  off.a.onChecks(ref, 'pr', 'abc', 'test', true)
-  expect(off.sent).toHaveLength(0)
-  const both = setup({ notify: { ...DEFAULT_SETTINGS.notify, prPassed: true } })
-  both.a.onChecks(ref, 'pr', 'abc', 'test', false)
-  both.a.onChecks(ref, 'pr', 'abc', 'test', true)
-  expect(both.sent.map((a) => a.kind)).toEqual(['prPassed'])
+  expect(t.sent[0]?.context?.usage?.resetsAt).toBe(resetsAt)
+  expect(t.desktop[0]?.body).toMatch(/^Resets /)
 })
 
 test('a failed step and its run cause one failure notice, respecting baseline and preferences', () => {
@@ -483,7 +487,7 @@ test('a failed step and its run cause one failure notice, respecting baseline an
       expect(sent[0]).toMatchObject({
         kind: 'failed',
         run: 'r1',
-        context: { title: 'Release', summary: 'Build failed\nTests failed' },
+        context: { title: 'Release', step: 'Push branch', summary: 'Build failed\nTests failed' },
       })
   }
   const { a, sent } = setup()

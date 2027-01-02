@@ -346,8 +346,9 @@
   display: inline;
 }
 .kn-sentence[data-checked='false'] {
-  padding-left: 12px;
-  border-left: 3px solid var(--amberline);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--amberrow);
 }
 .kn .kn-cite {
   min-width: 22px;

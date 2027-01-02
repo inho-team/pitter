@@ -6,6 +6,7 @@ export function settings(ctx: Transport): Pick<PitterClient, 'settings'> {
   const project = (id: string, key: string) => hub(id) + '/' + encodeURIComponent(key)
   return {
     settings: {
+      slots: (action) => ctx.call('/api/v1/ai-slots', action ? { method: 'POST', body: JSON.stringify(action) } : {}),
       terminalShell: (id) => ctx.call(ctx.host(id) + '/terminal-shell'),
       setTerminalShell: (id, choice) =>
         ctx.call(ctx.host(id) + '/terminal-shell', { method: 'PATCH', body: JSON.stringify(choice) }),

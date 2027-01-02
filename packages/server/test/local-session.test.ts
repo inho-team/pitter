@@ -446,3 +446,50 @@ it('pauses on restart between turns and fences the old availability check', asyn
   await change(next, id, { op: 'resume' })
   expect(provider.run.mock.calls.map(([t]) => t.text)).toEqual(['hello', 'continue'])
 })
+
+it('admits six providers across ten projects and releases only the finished turn', async () => {
+  const ends = Array.from({ length: 10 }, () => Promise.withResolvers<void>())
+  let starts = 0
+  const { owner } = fixture(async (turn) => {
+    turn.connected(turn.sessionId)
+    turn.started('one')
+    await ends[starts++]!.promise
+  })
+  await Promise.all(ends.map((_, i) => owner.create({ ...create, reqId: String(i), worktreeId: 'tree-' + i })))
+  await vi.waitFor(() => expect(starts).toBeGreaterThan(0))
+  expect(starts).toBe(6)
+  ends[0]!.resolve()
+  await vi.waitFor(() => expect(starts).toBe(7))
+  for (const end of ends) end.resolve()
+  await vi.waitFor(() => expect(starts).toBe(10))
+})
+
+it('runs a child while awaiting approval and resumes once after the child finishes', async () => {
+  const child = Promise.withResolvers<void>()
+  const events: string[] = []
+  const { owner } = fixture(async (turn) => {
+    turn.connected(turn.sessionId)
+    turn.started('one')
+    events.push(turn.text)
+    if (turn.text === 'hello') events.push(await turn.approve(approval))
+    else await child.promise
+  })
+  owner.slots.change('host', { op: 'configure', limit: 1 })
+  const parent = await owner.create(create)
+  const item = owner.snapshot('host', parent).items.find((i) => i.approval)!
+  expect(owner.slots.status('host').waiting).toHaveLength(1)
+  await owner.create({ ...create, reqId: 'child', text: 'worker' })
+  const decision = {
+    ...target(parent),
+    type: 'agent.approve' as const,
+    itemId: item.id,
+    revision: 3,
+    optionId: 'accept',
+  }
+  owner.approve(decision)
+  expect(() => owner.approve(decision)).toThrow()
+  await vi.waitFor(() => expect(owner.slots.status('host').queue).toHaveLength(1))
+  expect(events).toEqual(['hello', 'worker'])
+  child.resolve()
+  await vi.waitFor(() => expect(events).toEqual(['hello', 'worker', 'accept']))
+})

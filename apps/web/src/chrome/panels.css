@@ -304,7 +304,6 @@
 }
 .kr .recent-tabs-shade button[aria-current='true'] {
   background: var(--active);
-  box-shadow: inset 3px 0 var(--accent);
 }
 .prompt-cache-timer {
   display: inline-flex;

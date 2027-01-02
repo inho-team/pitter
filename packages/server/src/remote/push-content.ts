@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { appAlertText, reminderDetail, type Alert, type NotificationLevel } from '@pitter/protocol'
+import { appAlertText, reminderDetail, type Alert, type AlertContext, type NotificationLevel } from '@pitter/protocol'
 
 // Resolve links before URL masking consumes the closing punctuation. A session preview
 // can end midway through an emphasis span or a link destination.
@@ -45,7 +45,7 @@ export function maskPreview(raw = '', markdown = false) {
       )
       .replace(/\S+/g, (word) => (word.includes('@') ? '[redacted]' : word))
       .replace(/\+?\d(?:[ ().-]*\d){7,}/g, '[redacted]')
-      .replace(/(?:[a-z]:[\\/]|\\\\|\/(?:Users|home)\/|(?<![\w.-])\/)\S*/gi, '[redacted]')
+      .replace(/(?:[a-z]:[\\/]|\\\\|\/(?:Users|home)\/|(?<![\w.-])\/(?=\S))\S*/gi, '[redacted]')
     lines.push(safe)
     if (lines.length === 3) break
   }
@@ -53,6 +53,39 @@ export function maskPreview(raw = '', markdown = false) {
 }
 
 const first = (s?: string) => maskPreview(s).split('\n')[0] ?? ''
+
+const count = (n: number) => Number.isSafeInteger(n) && n >= 0
+
+/** Numbers and single masked lines. Anything unexpected is dropped. */
+function cleanDetails({ step, pr, site, app, terminal, usage }: AlertContext): AlertContext {
+  return {
+    ...(step ? { step: first(step) } : {}),
+    ...(site ? { site: first(site) } : {}),
+    ...(app ? { app: first(app) } : {}),
+    ...(terminal ? { terminal: first(terminal) } : {}),
+    ...(pr && [pr.number, pr.failed, pr.total].every(count)
+      ? {
+          pr: {
+            number: pr.number,
+            failing: pr.failing.slice(0, 3).map(first).filter(Boolean),
+            failed: pr.failed,
+            total: pr.total,
+          },
+        }
+      : {}),
+    ...(usage && count(usage.percent)
+      ? {
+          usage: {
+            host: first(usage.host),
+            engine: first(usage.engine),
+            window: usage.window,
+            percent: usage.percent,
+            ...(usage.resetsAt && count(usage.resetsAt) ? { resetsAt: usage.resetsAt } : {}),
+          },
+        }
+      : {}),
+  }
+}
 
 export function cleanAlert(a: Alert, level: NotificationLevel): Alert {
   const { context: c, bot, name: _name, detail: _detail, worktreeId: _tree, ...rest } = a
@@ -80,6 +113,7 @@ export function cleanAlert(a: Alert, level: NotificationLevel): Alert {
       summary: maskPreview(c.summary, true)
         .split('\n', level === 'summary' ? 1 : 3)
         .join('\n'),
+      ...cleanDetails(c),
     },
   }
 }
