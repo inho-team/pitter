@@ -256,7 +256,7 @@ a,
     .question-footer button:last-child
   ) {
   opacity: 1 !important;
-  color: var(--btn-disabled-fg) !important;
+  color: var(--muted) !important;
 }
 .kr
   button:disabled:is(
@@ -270,6 +270,7 @@ a,
   ) {
   border-color: transparent;
   background: var(--btn-disabled-bg) !important;
+  color: var(--btn-disabled-fg) !important;
 }
 .kr input {
   font: inherit;
@@ -453,7 +454,8 @@ a,
 }
 
 /* 데스크톱 패널을 폰 전체 화면으로 열 때: 손가락 크기와, iOS가 초점에 확대하지 않는 글자 크기. */
-.kr [data-touch] button {
+.kr [data-touch] button,
+.kr [data-touch] .ui-btn.small {
   min-height: 44px;
 }
 .kr [data-touch] .icon-btn {
