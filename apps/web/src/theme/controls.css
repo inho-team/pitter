@@ -21,7 +21,10 @@
   font-size: inherit;
 }
 
-/* Fold-out sections. Replaces the browser's own triangle, so a screen only sets size and spacing. */
+/*
+ * Fold-out sections. Replaces the browser's own triangle, so a screen only sets size and spacing.
+ * A heading laid out with flex and a gap sets --fold-margin, or the gap adds to the arrow's own space.
+ */
 .kr :where(summary) {
   display: block;
   list-style: none;
@@ -37,7 +40,7 @@
   box-sizing: content-box;
   width: 5px;
   height: 5px;
-  margin: 0 9px 0 2px;
+  margin: var(--fold-margin, 0 9px 0 2px);
   border: solid var(--muted);
   border-width: 0 1.5px 1.5px 0;
   vertical-align: 2px;
