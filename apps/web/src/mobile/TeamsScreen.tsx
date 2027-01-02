@@ -261,7 +261,7 @@ function UsageWarning({ usage }: { usage: ReturnType<typeof primaryUsage> }) {
         style={{
           margin: '0 4px',
           padding: 12,
-          borderRadius: 10,
+          borderRadius: 8,
           background: 'var(--surface)',
           // An inline display would win over hidden.
           ...(open && { display: 'grid', gap: 12 }),
