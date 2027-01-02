@@ -6,6 +6,7 @@ import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { Notices } from '../src/chrome/Notices.js'
 import { TeamsScreen } from '../src/mobile/TeamsScreen.js'
+import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { connectedHost, fakeClient, summary } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
@@ -160,4 +161,42 @@ test('holding a bot opens one menu without opening its chat, and team deletion r
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('a limit that is almost used up opens in place with the time it resets', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()] })
+  const window = (kind: 'session' | 'weekly', usedPercent: number) => ({
+    kind,
+    usedPercent,
+    resetText: kind === 'session' ? '5pm' : 'Monday',
+  })
+  fake.usage.h1 = {
+    hostId: 'h1',
+    engines: [
+      { engine: 'claude', status: 'ok', windows: [window('session', 95), window('weekly', 41)], updatedAt: 1 },
+      { engine: 'codex', status: 'ok', windows: [window('weekly', 20)], updatedAt: 1 },
+    ],
+  }
+  const store = createPitterStore(fake.client)
+  store.start()
+  const onSettings = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={[connectedHost()]} notify={() => {}}>
+        <TeamsScreen store={store} onOpen={() => {}} onSettings={onSettings} onTab={() => {}} />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
+  await flush()
+  const warning = screen.getByRole('button', { name: 'Claude Code limit 95%' })
+  const details = document.getElementById(warning.getAttribute('aria-controls')!)!
+  expect(details.hidden).toBe(true)
+  fireEvent.click(warning)
+  expect(details.hidden).toBe(false)
+  expect(within(details).getByText(/5pm/)).toBeTruthy()
+  expect(within(details).getByText('41%')).toBeTruthy()
+  expect(within(details).queryByText('20%')).toBeNull()
+  fireEvent.click(warning)
+  expect(details.hidden).toBe(true)
+  expect(onSettings).not.toHaveBeenCalled()
 })
