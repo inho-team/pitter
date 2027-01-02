@@ -81,7 +81,7 @@
 }
 .quick-scopes > div {
   position: absolute;
-  z-index: var(--z-raised);
+  z-index: var(--z-dropdown);
   inset: 36px 0 auto auto;
   background: var(--panel);
   padding: 6px;

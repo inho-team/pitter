@@ -48,6 +48,24 @@ test('saves commands, reviews what will be sent in the current terminal, and ver
   await expect(d.getByText('Location')).toHaveCount(0)
 })
 
+test('the open scope list stays above the device row below it', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const d = page.getByRole('dialog', { name: 'Settings' })
+  await d.getByRole('button', { name: 'Quick commands', exact: true }).click()
+  await d.locator('.quick-scopes summary').click()
+  const list = d.locator('.quick-scopes > div')
+  const box = (await list.boundingBox())!
+  const row = (await select(d, 'Target device').boundingBox())!
+  expect(row.y).toBeLessThan(box.y + box.height)
+  const covered = await list.evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect()
+    const x = (left + right) / 2
+    return [top + 4, (top + bottom) / 2, bottom - 4].filter((y) => !el.contains(document.elementFromPoint(x, y)))
+  })
+  expect(covered).toEqual([])
+})
+
 async function installMic(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
