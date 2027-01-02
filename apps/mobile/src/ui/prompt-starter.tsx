@@ -69,7 +69,7 @@ export function PromptStarter(field: StarterField) {
         ))}
       </View>
       {ui.checkpoint && (
-        <Text kind="support" color="muted" numberOfLines={1} adjustsFontSizeToFit>
+        <Text kind="support" color="muted">
           {t('starter.gate')}
         </Text>
       )}
