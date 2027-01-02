@@ -902,6 +902,7 @@ fn paint_vignette(pm: &mut Pixmap, size: (u32, u32)) {
     let r = (w * w + h * h).sqrt() * 0.52;
     if let Some(sh) = RadialGradient::new(
         Point::from_xy(w / 2.0, h / 2.0),
+        0.0,
         Point::from_xy(w / 2.0, h / 2.0),
         r,
         vec![

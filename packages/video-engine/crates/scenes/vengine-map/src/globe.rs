@@ -480,6 +480,7 @@ fn radial(
 ) {
     let Some(sh) = RadialGradient::new(
         Point::from_xy(c.0, c.1),
+        0.0,
         Point::from_xy(c.0, c.1),
         r,
         stops,
