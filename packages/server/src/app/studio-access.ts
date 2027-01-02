@@ -2,6 +2,7 @@ import { UnityAction, type UnityStudioBridge } from '@pitter/protocol'
 import { randomBytes } from 'node:crypto'
 import type { Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
+import type { DeviceProof } from '../remote/proofs.js'
 import type { RemoteAccess } from '../remote/remote.js'
 
 function grants(ttl: number) {
@@ -28,11 +29,12 @@ export function studioAccess(remote: Pick<RemoteAccess, 'verify' | 'list'>) {
     sessions = grants(1800)
   const cookie = 'pitter_studio'
   return {
-    mount(app: Hono, proof: (c: Context) => Promise<string | undefined>) {
+    mount(app: Hono, proof: (c: Context) => Promise<DeviceProof | undefined>) {
       app.post('/api/v1/video/studio-ticket', async (c) => {
         const bearer = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1]
-        const device = bearer && !c.req.header('origin') && remote.verify(bearer, await proof(c))
-        if (!device) return c.json({ code: 'unauthorized' }, 401)
+        const signed = bearer && !c.req.header('origin') ? await proof(c) : undefined
+        const device = signed && remote.verify(bearer, signed.jkt)
+        if (!device || !signed.use()) return c.json({ code: 'unauthorized' }, 401)
         c.header('Cache-Control', 'no-store')
         return c.json({ ticket: tickets.issue(device.id) })
       })
