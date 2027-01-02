@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { useOpenSpace } from '../src/pwa/open-space.js'
 import { MobileApp } from '../src/mobile/MobileApp.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
 
@@ -266,4 +267,21 @@ test('workflow push waits for the snapshot and selects the requested older run',
   })
   expect(store.get().editor).toEqual({ workflowId: 'w1', runId: 'older' })
   expect(await screen.findByText(/Older run\?/)).toBeTruthy()
+})
+
+test('a usage notification runs the usage action from a cold launch and a running window', async () => {
+  history.replaceState(null, '', '/?usage=1')
+  const store = createPitterStore(fakeClient({ hosts: [connectedHost()] }).client)
+  const onUsage = vi.fn()
+  const onOpened = vi.fn()
+  function Probe() {
+    useOpenSpace(store, onOpened, undefined, onUsage)
+    return null
+  }
+  render(<Probe />)
+  expect(onUsage).toHaveBeenCalledOnce()
+  expect(location.search).toBe('')
+  act(() => void sw.dispatchEvent(new MessageEvent('message', { data: { type: 'open-usage', usage: true } })))
+  expect(onUsage).toHaveBeenCalledTimes(2)
+  expect(onOpened).not.toHaveBeenCalled()
 })

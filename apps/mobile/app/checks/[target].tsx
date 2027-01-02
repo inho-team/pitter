@@ -6,9 +6,10 @@ import { Review } from '../../src/ui/review'
 import { Text } from '../../src/ui/theme'
 
 export default function Checks() {
-  const { target } = useLocalSearchParams<{ target: string }>()
+  const { target, pr } = useLocalSearchParams<{ target: string; pr?: string }>()
   const { lists } = useConnection()
   const review = lists.reviews?.find((r) => r.target === target)
+  const state = lists.reviews ? 'review.missing' : 'review.loading'
   return (
     <Screen back linked title={t('review.refresh')}>
       {review ? (
@@ -19,7 +20,7 @@ export default function Checks() {
           initial={{ status: review.status, checks: review.checks.filter((c) => !c.stale) }}
         />
       ) : (
-        <Text>{t('review.neutral')}</Text>
+        <Text>{pr ? t(`${state}Pr`, { n: pr }) : t(state)}</Text>
       )}
     </Screen>
   )

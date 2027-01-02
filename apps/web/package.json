@@ -28,7 +28,7 @@
     "@codemirror/view": "^6.44.4",
     "@fontsource/inter": "^5.2.0",
     "@fontsource/jetbrains-mono": "^5.2.0",
-    "@fontsource/noto-sans-kr": "^5.2.0",
+    "@fontsource/noto-sans-kr": "^6.0.1",
     "@internationalized/date": "^3.12.4",
     "@lezer/highlight": "^1.2.5",
     "@pitter/app-core": "workspace:*",

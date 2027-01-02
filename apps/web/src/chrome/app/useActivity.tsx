@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { pendingRequests } from '../pending-requests.js'
 import { exceptAssistant } from '@pitter/protocol'
 import type { TicketStatus } from '@pitter/protocol'
@@ -8,11 +8,17 @@ import { useOpenSpace } from '../../pwa/open-space.js'
 import { type ShortcutsModel } from './useShortcuts.js'
 
 export function useActivity(model: ShortcutsModel) {
-  const { store, t, tabs, agents, closeDrawer } = model
+  const { store, t, tabs, agents, closeDrawer, openSettings } = model
   const openTerminals = useMemo(
     () => tabs.reduce((n, tab) => n + (tab.kind === 'terminal' ? tab.panes.length : 0), 0),
     [tabs],
   )
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const notificationBell = useRef<HTMLButtonElement>(null)
+  const showNotifications = () => {
+    closeDrawer()
+    setNotificationsOpen(true)
+  }
   const drafts = usePitter(store, (s) => s.drafts)
   const unsavedTabs = Object.keys(drafts).filter((id) => unsaved(drafts[id]))
   const assistant = usePitter(store, (s) => s.assistant)
@@ -32,7 +38,7 @@ export function useActivity(model: ShortcutsModel) {
   const waiting = browserSpaces.filter((s) => s.state === 'waiting')
   const pendingSessions = allSessions.filter((s) => s.status === 'attention' && !s.hidden)
   const approvals = usePitter(store, (s) => s.approvals)
-  useOpenSpace(store, closeDrawer, model.rooms)
+  useOpenSpace(store, closeDrawer, model.rooms, () => openSettings('ai'))
   const teams = usePitter(store, (s) => s.teams)
   const members = usePitter(store, (s) => s.members)
   // 비서는 목록 맨 위에 따로 보인다. 고르는 곳에는 members를 그대로 쓴다.
@@ -78,6 +84,10 @@ export function useActivity(model: ShortcutsModel) {
     browserSpaces,
     pending,
     inboxCount,
+    notificationsOpen,
+    setNotificationsOpen,
+    showNotifications,
+    notificationBell,
     pendingSessions,
     waiting,
     needsYou,

@@ -319,7 +319,7 @@ a,
   width: 3px;
   height: 24px;
   border-radius: 3px;
-  background: var(--accent);
+  background: var(--text);
 }
 .kr.rail-tip {
   position: fixed;

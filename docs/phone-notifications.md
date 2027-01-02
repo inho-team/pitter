@@ -10,11 +10,11 @@ Do not send the keys to anyone or commit them to a repository. Anyone who has a 
 
 Create a `push-keys` folder inside the data folder of the computer running the Pitter server. Use `~/Library/Application Support/Pitter/push-keys` on macOS or `%APPDATA%\Pitter\push-keys` on Windows. Windows x64 hosting is available starting with v0.6.0. Configure each sending server separately. Computer sync does not transfer keys or phone registrations.
 
-| File | Contents |
-| --- | --- |
-| `AuthKey_<key ID>.p8` | The file from Apple, as is. Do not rename it |
-| `apple-team.txt` | One line with the 10-character ID of the Apple team that signed the app |
-| `firebase.json` | The Firebase service account key. Rename the file you downloaded |
+| File                  | Contents                                                                |
+| --------------------- | ----------------------------------------------------------------------- |
+| `AuthKey_<key ID>.p8` | The file from Apple, as is. Do not rename it                            |
+| `apple-team.txt`      | One line with the 10-character ID of the Apple team that signed the app |
+| `firebase.json`       | The Firebase service account key. Rename the file you downloaded        |
 
 The next notification uses them. You do not need to restart the server.
 
@@ -43,12 +43,12 @@ On the phone, turn on **More → Settings → Notifications** and choose **Send 
 Apple or Google can read the title and body of native notifications. Choose **Lock screen previews** under Settings → Notifications. This shared setting controls what Pitter sends to all phones and web push subscriptions. Your device's lock screen settings control whether it displays previews.
 
 - **Minimal** keeps the generic message and, for session events, the bot name when available.
-- **Summary (default)** adds the project and branch (or a conversation title or bot name), the agent, and one line of the result or question. Workflow failures include the workflow name and the first line of the error. The preview is limited to 200 characters.
+- **Summary (default)** adds the project and branch (or a conversation title or bot name), the agent, and one line of the result or question. Workflow notifications add the workflow name, the step, and the first line of the question or error. PR check notifications add the repository, branch, PR number, up to three failed check names and the counts. Browser and app requests name the site or app, bells name the worktree and terminal, and usage alerts name the computer, the limit and its reset time. The preview is limited to 200 characters.
 - **Detail** allows up to three lines and 300 characters for the preview. Titles are limited to 120 characters at every level.
 
-The server removes recognized credentials, contact details, URLs, absolute paths, fenced code and diff lines before sending. Automatic filtering cannot identify every sensitive phrase. Choose Minimal for confidential work. Approval notifications always use generic wording and an opaque request ID. Commands, diffs, file lists and decision tokens from approvals are never included. Routing data contains identifiers and an optional question revision, without preview text.
+The server removes recognized credentials, contact details, URLs, absolute paths, fenced code and diff lines before sending. Automatic filtering cannot identify every sensitive phrase. Choose Minimal for confidential work. Approval notifications always use generic wording and an opaque request ID. Commands, diffs, file lists and decision tokens from approvals are never included. PR links and descriptions, check output and local paths are never included. Routing data contains identifiers, an optional question revision and, except at Minimal, the PR number. It has no preview text.
 
-iOS groups sessions by worktree. Android keeps the newest notification of each kind in a worktree and offers separate channels for questions, completions, failures and approvals. Tapping opens the latest represented conversation. If the server supplied a question or turn ID, the app opens that question or locates the result in the loaded conversation.
+iOS groups sessions by worktree. Android keeps the newest notification of each kind in a worktree and offers separate channels for questions, completions, failures, approvals, PR checks, workflows, usage limits and terminal bells. Android keeps the sound and importance you set for each channel. Tapping opens the latest represented conversation. If the server supplied a question or turn ID, the app opens that question or locates the result in the loaded conversation.
 
 ## Answer a chat notification
 
