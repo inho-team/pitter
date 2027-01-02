@@ -73,7 +73,18 @@ export function useRooms(store: PitterStore) {
     accept(snapshot)
     return snapshot
   }
-  return { ...(client.channels.earlier ? { earlier } : {}), data, loaded, act, error, drafts, setDrafts, dialog, edit }
+  return {
+    ...(client.channels.search ? { search: client.channels.search } : {}),
+    ...(client.channels.earlier ? { earlier } : {}),
+    data,
+    loaded,
+    act,
+    error,
+    drafts,
+    setDrafts,
+    dialog,
+    edit,
+  }
 }
 
 /** The room and thread one tab shows. */
@@ -92,6 +103,7 @@ export function roomAt(
   const before = data.older?.find((x) => x.roomId === roomId)?.before
   const loadEarlier = roomId && before && shared.earlier ? () => shared.earlier?.(roomId, before) : undefined
   return {
+    ...(shared.search ? { search: shared.search } : {}),
     ...(loadEarlier ? { loadEarlier } : {}),
     data,
     loaded,

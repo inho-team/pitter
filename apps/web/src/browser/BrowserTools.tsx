@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../theme/exit.js'
 import {
   BROWSER_IDENTITIES,
   BROWSER_SEARCHES,
@@ -27,9 +28,11 @@ import { ProfileOptions } from './ProfilesDialog.js'
 /** A panel that opens below its button. Closes on an outside press or Esc. */
 export function Popup(p: { button: ReactNode; open: boolean; onClose(): void; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
-  const close = useRef(p.onClose)
+  const dismiss = () =>
+    dismissAfterExit(root.current?.querySelector<HTMLElement>('.browser-menu, .browser-panel') ?? null, p.onClose)
+  const close = useRef(dismiss)
   useEffect(() => {
-    close.current = p.onClose
+    close.current = dismiss
   })
   useEffect(() => {
     if (!p.open) return
@@ -48,7 +51,7 @@ export function Popup(p: { button: ReactNode; open: boolean; onClose(): void; ch
   return (
     <div ref={root} className="browser-pop">
       {p.button}
-      {p.open && <Escapable onClose={p.onClose}>{p.children}</Escapable>}
+      {p.open && <Escapable onClose={dismiss}>{p.children}</Escapable>}
     </div>
   )
 }

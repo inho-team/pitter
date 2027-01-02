@@ -1,5 +1,7 @@
-import { formatDateTime, type ApprovalPreview } from '@pitter/protocol'
-import { Redirect, useLocalSearchParams } from 'expo-router'
+import { serverText } from '../../src/i18n/server-text'
+import { koreanSettingsPreview, formatDateTime, type ApprovalPreview } from '@pitter/protocol'
+import { RequestFailed } from '../../src/connection/api'
+import { router, Redirect, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { useConnection } from '../../src/connection/provider'
@@ -62,7 +64,8 @@ function Decision({ id }: { id: string }) {
     setFailed(false)
     try {
       await approvalApi(fetch, credentials, id).decide({ decision, token: request.token, digest: request.digest })
-    } catch {
+    } catch (e) {
+      if (e instanceof RequestFailed && e.code === 'locked') router.push('/admin')
       setFailed(true)
     } finally {
       setBusy(false)
@@ -74,9 +77,13 @@ function Decision({ id }: { id: string }) {
       {(!credentials || failed) && <Note>{t('approval.error')}</Note>}
       {credentials && request?.id === id ? (
         <>
-          <Text kind="row-title">{request.summary}</Text>
+          <Text kind="row-title">{serverText(request.summary)}</Text>
           <Text selectable>{request.target}</Text>
-          <Text selectable>{request.impact}</Text>
+          <Text selectable>
+            {lang === 'ko' && request.impact.includes('\nProposed · ')
+              ? koreanSettingsPreview(request.impact)
+              : serverText(request.impact)}
+          </Text>
           {request.state === 'pending' && (
             <Text kind="support">{t('approval.expiresAt', { time: formatDateTime(request.expiresAt, lang) })}</Text>
           )}

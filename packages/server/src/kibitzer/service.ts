@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import * as z from 'zod'
 import type { EventEmitter } from 'node:events'
 import type { AgentSummary, KibitzerRequest, Lesson } from '@pitter/protocol'
 import type { chat } from '../channels/channel-chat.js'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import type { SavedTask } from '../storage/records.js'
 import type { TaskStore } from '../tasks/task-store.js'
@@ -20,14 +22,29 @@ type Options = {
   send: (host: string, session: string, text: string) => Promise<void>
   now?: () => number
 }
-type Policy = { engine: Engine | null; dailyTokens: number; member: string[]; task: string[] }
+const ids = z.array(z.string())
+const Policy = z.object({
+  engine: z.enum(['claude', 'codex']).nullable(),
+  dailyTokens: z.number().nonnegative(),
+  member: ids,
+  task: ids,
+})
+type Policy = z.infer<typeof Policy>
 type Budget = { day: string; tokens: number; at: number; tasks: string[] }
 const policyKey = 'kibitzer.policy'
 const budgetKey = 'kibitzer.budget'
 
 function readPolicy(store: Store) {
-  const saved = store.getSetting<Policy>(policyKey, { engine: null, dailyTokens: 0, member: [], task: [] })
-  return saved.engine && !Object.hasOwn(models, saved.engine) ? { ...saved, engine: null } : saved
+  const off: Policy = { engine: null, dailyTokens: 0, member: [], task: [] }
+  const saved = savedOr<unknown>(store, policyKey, off, off)
+  const policy = Policy.safeParse(saved)
+  if (policy.success) return policy.data
+  // Without a readable budget or engine it stays off. Exclusions that can still be read are kept.
+  const { member, task } = z
+    .object({ member: ids.catch([]), task: ids.catch([]) })
+    .catch(off)
+    .parse(saved)
+  return { ...off, member, task }
 }
 
 export function kibitzerEnabled(store: Store) {

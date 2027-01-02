@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
 import { App } from '../src/App.js'
 import { createPitterStore } from '../src/api/store.js'
 import { AgentsPanel } from '../src/chrome/AgentsPanel.js'
@@ -316,12 +316,14 @@ test('Bot 대화 탭은 모델 대신 Bot의 아바타를 보인다', () => {
   expect(container.querySelector('[data-engine="claude"]')).toBeTruthy()
 })
 
-async function openShortcuts() {
+async function openShortcuts(search?: (text: string) => Promise<string[]>) {
   const fake = fakeClient()
   fake.teams.members = [mem('m1', 'Ada')]
   fake.teams.teams = [team({ memberIds: ['m1'] })]
+  if (search) fake.client.channels.search = search
   fake.client.channels.list = async () => ({
     ...emptyChannels(),
+    ...(search ? { older: [{ roomId: 'r', before: '500' }] } : {}),
     rooms: [{ id: 'r', name: 'Planning', leadId: 'm1', participants: [{ memberId: 'm1', ref: null }] }],
   })
   const store = createPitterStore(fake.client)
@@ -333,6 +335,33 @@ async function openShortcuts() {
   await flush()
   return fake
 }
+
+test('channel search includes older messages and drops matches when the query changes', async () => {
+  const lookup = vi.fn(async (q: string) => (q === 'old plan' ? ['r'] : []))
+  await openShortcuts(lookup)
+  const list = within(document.querySelector<HTMLElement>('.ch-list')!)
+  expect(list.getByText('Planning')).toBeDefined()
+  const search = screen.getByLabelText('Search channels, sessions and people')
+  fireEvent.change(search, { target: { value: 'Old plan' } })
+  expect(list.queryByText('Planning')).toBeNull()
+  await list.findByText('Planning')
+  expect(lookup).toHaveBeenCalledWith('old plan')
+  fireEvent.change(search, { target: { value: 'not found' } })
+  expect(list.queryByText('Planning')).toBeNull()
+})
+
+test('channel search refreshes older matches after history changes on reconnect', async () => {
+  const lookup = vi.fn(async (): Promise<string[]> => []).mockResolvedValueOnce(['r'])
+  const fake = await openShortcuts(lookup)
+  const list = within(document.querySelector<HTMLElement>('.ch-list')!)
+  fireEvent.change(screen.getByLabelText('Search channels, sessions and people'), { target: { value: 'old plan' } })
+  await list.findByText('Planning')
+  const snapshot = await fake.client.channels.list(-1)
+  fake.client.channels.list = async () => ({ ...snapshot!, revision: snapshot!.revision + 1 })
+  await act(async () => fake.reconnect())
+  await waitFor(() => expect(list.queryByText('Planning')).toBeNull())
+  expect(lookup).toHaveBeenCalledTimes(2)
+})
 
 const items = () => screen.getAllByRole('menuitem').map((b) => b.textContent)
 const tabs = ['Open in new tab', 'Open in split right', 'Open in split below']

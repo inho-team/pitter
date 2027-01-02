@@ -1,10 +1,16 @@
 import type { Context, Hono } from 'hono'
 import * as z from 'zod'
+import { ExecutionLocked } from '../shared/http.js'
 import { ChannelAction, ChannelError, WorkflowInput, memoryCommand } from '@pitter/protocol'
 import type { ChannelService } from './channels.js'
 import { skills } from './bot-skills.js'
 
-export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c: Context) => boolean) {
+export function mountChannels(
+  app: Hono,
+  service: ChannelService,
+  unlocked?: (c: Context) => boolean,
+  canExecute?: (c: Context) => boolean,
+) {
   app.post('/api/v1/channels/draft', async (c) => {
     try {
       const a = z
@@ -30,6 +36,23 @@ export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c:
     if (!page) return c.json({ code: 'bad_request', message: 'Choose a message in this conversation.' }, 400)
     return c.json(page)
   })
+  // Keep search text out of URLs. Only send IDs, never the matching history or DM contents.
+  app.post('/api/v1/channels/search', async (c) => {
+    const input = z.object({ query: z.string().trim().min(1) }).safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ code: 'bad_request', message: 'Enter text to search for.' }, 400)
+    const query = input.data.query.toLowerCase()
+    const { rooms, messages } = service.snapshot()
+    const remaining = new Set(rooms.map((room) => room.id))
+    const matches: string[] = []
+    for (const message of messages) {
+      if (!remaining.size) break
+      if (remaining.has(message.roomId) && message.text.toLowerCase().includes(query)) {
+        matches.push(message.roomId)
+        remaining.delete(message.roomId)
+      }
+    }
+    return c.json(matches)
+  })
   // Old clients have no way to request missing messages.
   const screen = (c: Context) => (c.req.query('recent') === '1' ? service.recent() : service.snapshot())
   app.get('/api/v1/channels', (c) => {
@@ -49,9 +72,14 @@ export function mountChannels(app: Hono, service: ChannelService, unlocked?: (c:
         !unlocked(c)
       )
         return c.json({ code: 'locked', message: 'The remote admin lock must be opened.' }, 403)
-      await service.act(input)
+      if (input.kind === 'profile' && canExecute && !canExecute(c)) throw new ExecutionLocked()
+      if (canExecute && (input.kind === 'post' || input.kind === 'choose')) {
+        if ((input.kind === 'post' || input.workflowId) && !canExecute(c)) throw new ExecutionLocked()
+        await service.act(input, undefined, () => canExecute(c))
+      } else await service.act(input)
       return c.json(screen(c))
     } catch (e) {
+      if (e instanceof ExecutionLocked) return c.json({ code: 'locked', message: e.message }, 403)
       if (e instanceof ChannelError) return c.json({ code: 'bad_request', message: e.message }, 400)
       throw e
     }

@@ -1,3 +1,5 @@
+import { Hono } from 'hono'
+import { mountChannels } from '../src/channels/channel-routes.js'
 import { randomUUID } from 'node:crypto'
 import { rig } from './workflow-engine-rig.js'
 import { mkdtempSync, readFileSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs'
@@ -136,6 +138,39 @@ function setup(
   const answers = () => now().messages.flatMap((m) => (m.author ? [m.text] : []))
   return { service, now, task, news, post, answers, opened, log, tasks, disk, requests }
 }
+test('search returns only matching channel IDs even when the matches precede the recent page', async () => {
+  const { service, now } = setup(() => '')
+  now().rooms.push({ id: 'team', name: 'Planning', leadId: bot.id, participants: [{ memberId: bot.id, ref: null }] })
+  for (let i = 0; i < 503; i++) {
+    const id = String(i)
+    now().messages.push({
+      id,
+      threadId: id,
+      roomId: i === 0 ? 'dm:b1' : 'team',
+      at: i,
+      text: i < 3 ? 'Old plan' : 'new',
+      author: null,
+      name: '',
+      targets: [],
+    })
+  }
+  const app = new Hono()
+  mountChannels(app, service)
+  const recent = service.recent()
+  expect(recent.messages.filter((m) => m.roomId === 'team')).toHaveLength(500)
+  expect(recent.messages.some((m) => m.roomId === 'team' && m.text === 'Old plan')).toBe(false)
+  const search = (query: string) =>
+    app.request('/api/v1/channels/search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ query }),
+    })
+  const found = await search(' OLD PLAN ')
+  expect(found.status).toBe(200)
+  expect(await found.json()).toEqual(['team'])
+  expect(await (await search('missing')).json()).toEqual([])
+  expect((await search(' ')).status).toBe(400)
+})
 test('direct questions include only this bot’s notes and recent DM exchanges without starting a worker', async () => {
   const prompts: string[] = []
   const t = setup((text) => {

@@ -2,6 +2,7 @@ import {
   CLI_TERMINAL_READ_MAX,
   ResumeArgv,
   TerminalCommand,
+  terminalForegroundFields,
   AgentState,
   WindowsShell,
   PosixProfile,
@@ -23,6 +24,8 @@ export function buildOf(data: Uint8Array): number | undefined {
 export const CLOSE = { revoked: 4401, restarting: 1012 } as const
 
 export const Session = z.object({
+  ...terminalForegroundFields,
+  agentInputGuard: z.boolean().optional(),
   id: z.string(),
   pid: z.number(),
   cwd: z.string(),
@@ -41,6 +44,8 @@ export const Session = z.object({
   resume: ResumeArgv.optional().catch(undefined),
   /** Even if a later version sends an unknown state, the terminal keeps working. */
   agent: AgentState.optional().catch(undefined),
+  /** Turns the agent finished in this terminal. Absent from older daemons, which is not the same as none. */
+  completionSeq: z.int().min(0).optional().catch(undefined),
 })
 export type Session = z.infer<typeof Session>
 

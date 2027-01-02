@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { SessionManager, type Shell } from '../src/index.js'
@@ -124,6 +124,7 @@ function daemons(onFinished: OnFinished) {
   return { dir, start }
 }
 const stateIn = async (d: Driver) => (await d.list())[0]!.agent?.state
+const completionsIn = async (d: Driver) => (await d.list())[0]!.completionSeq
 
 test('the status continues after the daemon is killed and restarted, and changes made meanwhile are known too', async ({
   onTestFinished,
@@ -138,6 +139,7 @@ test('the status continues after the daemon is killed and restarted, and changes
 
   const b = await start()
   expect(await stateIn(b)).toBe('working')
+  expect(await completionsIn(b)).toBe(0)
   await b.write(s.id, whileAway(agentProgram(dir, 'done', `say('state=done')`)))
   await b.text(s.id)
   await b.kill()
@@ -145,6 +147,13 @@ test('the status continues after the daemon is killed and restarted, and changes
 
   const c = await start()
   await waitFor(async () => expect(await stateIn(c)).toBe('done'))
+  // The turn that ended while the daemon was away counts once. Starting again adds nothing.
+  expect(await completionsIn(c)).toBe(1)
+  await waitFor(() => expect(savedSession(dir, s.id)).toMatchObject({ completionSeq: 1 }))
+  await c.kill()
+  const d = await start()
+  await d.text(s.id)
+  expect([await stateIn(d), await completionsIn(d)]).toEqual(['done', 1])
 })
 
 test('even if killed before the status is saved, recovers it from the terminal records', async ({ onTestFinished }) => {
@@ -178,7 +187,7 @@ const powershells = [...(pwsh ? [pwsh] : []), ...(win ? [testShell().file] : [])
 
 /** Opens a PowerShell with a customized prompt and watches the output after sending a command. */
 async function customShell(onFinished: OnFinished, file: string, setup: string) {
-  const { manager, create } = await open(onFinished)
+  const { dir, manager, create } = await open(onFinished)
   const { args } = await pickShell((f) => Promise.resolve(f === file || f.endsWith('pwsh.exe')))
   const s = await create({
     file,
@@ -197,7 +206,7 @@ async function customShell(onFinished: OnFinished, file: string, setup: string) 
     text = ''
     manager.write(s.id, `${line}\r`)
   }
-  return { run, shows }
+  return { dir, run, shows }
 }
 test.for(powershells)(
   'keeps $? of a customized prompt as is and sends the mark: %s',
@@ -209,6 +218,17 @@ test.for(powershells)(
     await shows('\x1b]133;A')
     run('1+1')
     await shows('myTrue> ')
+  },
+)
+
+test.for(win ? powershells : [])(
+  'reports an encoded directory after changing folders: %s',
+  async (file, { onTestFinished }) => {
+    const { dir, run, shows } = await customShell(onTestFinished, file, '')
+    await shows('\x1b]133;A')
+    mkdirSync(join(dir, 'my folder %'))
+    run("Set-Location -LiteralPath 'my folder %'")
+    await shows('/my%20folder%20%25\x07')
   },
 )
 

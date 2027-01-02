@@ -38,6 +38,12 @@ export const scenarios: readonly Scenario[] = [
     'mobile',
     { code: 'ABCD2345' },
   ),
+  scene(
+    'projects',
+    start,
+    copy('Project settings'),
+    copy('Choose a lead bot for one project, then switch to the other.'),
+  ),
   scene('empty', start, copy('New chat'), copy('Send your first message.'), 'mobile'),
   scene('empty-list', start, copy('Empty bot list'), copy('Find where to add your first bot.'), 'mobile', {
     chat: 'demo-empty-list',

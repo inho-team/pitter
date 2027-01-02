@@ -20,6 +20,11 @@ export const common = {
   'github.not_connected': 'Check your GitHub account and review the report again.',
   'github.bad_request': 'Edit the report and check the preview again.',
   'link.openFailed': 'Could not open the link.',
+  'maintenance.memoryRequest':
+    'Find duplicate or outdated memories and suggest what to clean up. Leave them unchanged for now.',
+  'maintenance.reviewRequest':
+    'Review bot instructions and drafts for recurring mistakes. Suggest improvements and wait for my approval before saving.',
+  'maintenance.reviewTitle': 'Review bot instructions',
   'maintenance.title': 'New model · {model}',
   'maintenance.body': 'You can check your bot instructions against the new model. Nothing changes until you review it.',
   'maintenance.open': 'Check instructions',
@@ -213,7 +218,7 @@ export const common = {
   'floor.details': 'View job details',
   'floor.hide': 'Hide job details',
   'more.tickets': 'Work items and progress',
-  'more.settings': 'Connection, version, updates',
+  'more.settings': 'Notifications, display, app lock and connection',
   'more.knowledge': 'Collect sources and get cited answers',
   'more.connections': 'SSH servers and open terminals',
 } as const

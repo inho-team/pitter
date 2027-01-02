@@ -1,3 +1,4 @@
+import { savedOr } from '../storage/settings.js'
 import { PREFS_KEY } from '../shared/browser-key.js'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -74,8 +75,14 @@ export abstract class BrowserSettings extends EventEmitter {
       Object.entries(opts.store.getSetting<Record<string, number>>(ZOOM_KEY, {})).filter(([, z]) => ZOOMS.includes(z)),
     )
     this.looks = new Map(Object.entries(opts.store.getSetting<Record<string, Omit<SiteDisplay, 'zoom'>>>(LOOK_KEY, {})))
+    // Anything other than a saved yes or no is asked again.
     this.permissions = new Map(
-      Object.entries(opts.store.getSetting<Record<string, Record<string, boolean>>>(PERMISSION_KEY, {})),
+      Object.entries(savedOr<Record<string, unknown> | null>(opts.store, PERMISSION_KEY, {}, {}) ?? {}).flatMap(
+        ([origin, answers]) => {
+          const known = Object.entries(answers ?? {}).filter((a): a is [string, boolean] => typeof a[1] === 'boolean')
+          return known.length ? [[origin, Object.fromEntries(known)] as const] : []
+        },
+      ),
     )
   }
 

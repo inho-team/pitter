@@ -92,3 +92,13 @@ test('remote consent is native, forces review and is not persisted', async () =>
   expect(await fake.settings(event, options)).toMatchObject({ registered: true, options: { review: true } })
   expect(readdirSync(fake.dir)).toEqual([])
 })
+
+test('a privacy pane that will not open is reported to the screen', async () => {
+  install()
+  expect(await fake.settings(event, 'microphone')).toBeDefined()
+  expect(fake.open).toHaveBeenCalledOnce()
+  fake.open.mockRejectedValueOnce(new Error('no handler'))
+  await expect(fake.settings(event, 'microphone')).rejects.toThrow()
+  // This test opens a pane on purpose, unlike the others the check after each test guards.
+  fake.open.mockClear()
+})

@@ -5,8 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** Base folders used everywhere. They do not use each other. */
-const BASE = ['shared', 'storage']
+const BASE = ['diagnostics', 'shared', 'storage']
 /** Folders each folder uses besides the base. */
 const ALLOWED = {
   live: [],
@@ -77,6 +76,7 @@ for (const file of files) {
     const to = folderOf(relative(src, resolve(src, dirname(file), spec)).replace(/\.js$/, '.ts'))
     if (to === from) continue
     if (from === 'index.ts' || (from === 'app' && to !== 'index.ts')) continue
+    if (to === 'diagnostics') continue
     if (from in ALLOWED && (BASE.includes(to) || ALLOWED[from].includes(to))) continue
     broken.add(`${file}: ${from} → ${to}(${spec})`)
   }

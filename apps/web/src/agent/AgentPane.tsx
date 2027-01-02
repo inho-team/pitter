@@ -3,14 +3,15 @@ import { AssistantVoiceSend } from './AssistantVoiceSend.js'
 import { TodayCard } from './TodayCard.js'
 import { DelegationPanel } from './DelegationPanel.js'
 import { ChatHandoff } from './ChatHandoff.js'
+import { usePreloadMarkdown } from './LazyMarkdown.js'
 import { useViewing } from '../api/use-viewing.js'
+import { ChatPulse, type ControlledPane } from './ChatPulse.js'
 import { useStop } from './use-stop.js'
 import { useState } from 'react'
 import { PreviewScope } from './LinkPreview.js'
 import { ChatFiles } from './ChatFiles.js'
 import { revealMessage } from './reply.js'
 import { PendingPrompts } from './PendingPrompts.js'
-import { TurnActivity } from './ChatProgress.js'
 import { ToolOutputContext } from './ToolLines.js'
 import { Transcript } from './Transcript.js'
 import { handleMemory } from './assistant-entry.js'
@@ -83,7 +84,7 @@ function VoiceChoice({ tab, active, mobile, offline, ended, store, pending, view
     />
   )
 }
-function History(data: PaneModel) {
+function History(data: ControlledPane) {
   const {
     store,
     tab,
@@ -100,7 +101,6 @@ function History(data: PaneModel) {
     reply,
     log,
     stick,
-    pending,
     transcript,
   } = data
 
@@ -121,14 +121,7 @@ function History(data: PaneModel) {
         >
           <HistoryHeader {...data} />
           <Messages {...data} />
-          {active && !offline && !ended && !pending.length && (
-            <TurnActivity
-              agent={tab.agent}
-              items={transcript}
-              sending={tab.pendingText !== undefined && !view.items.length}
-              working={view.working}
-            />
-          )}
+          {active && !offline && !ended && !data.retired && <ChatPulse {...data} />}
           {offline && <Reconnecting {...data} />}
           {!offline && ended && (
             <div style={{ fontSize: 12, color: 'var(--redtext)', textAlign: 'center' }}>
@@ -140,7 +133,7 @@ function History(data: PaneModel) {
     </>
   )
 }
-function Controls(data: PaneModel) {
+function Controls(data: ControlledPane) {
   const {
     store,
     tab,
@@ -264,7 +257,7 @@ function composerDetails(data: PaneModel) {
     ...modelLabels(data),
   }
 }
-function Input(data: PaneModel) {
+function Input(data: ControlledPane) {
   if (data.tab.comparison)
     return (
       <div style={{ padding: 12, overflowWrap: 'anywhere' }}>
@@ -289,9 +282,9 @@ function Input(data: PaneModel) {
     )
   return <ChatInput {...data} />
 }
-function ChatInput(data: PaneModel) {
+function ChatInput(data: ControlledPane) {
   const [pinned, setPinned] = useState(false)
-  const control = useStop(data)
+  const { control } = data
   const {
     local,
     store,
@@ -384,6 +377,8 @@ function ChatInput(data: PaneModel) {
 export function AgentPane(props: PaneProps) {
   const data = useAgentPane({ ...props, mobile: props.mobile ?? false })
   const { store, t, offline, tabId, forking, setForking, canFork, mobile, hostId, sessionId } = data
+  usePreloadMarkdown(props.active)
+  const control = useStop(data)
   useViewing(store, hostId, sessionId, props.active && !offline && !data.ended && !!data.currentSession?.view)
   return (
     <div
@@ -444,7 +439,7 @@ export function AgentPane(props: PaneProps) {
           {t('agent.forkTerminal')}
         </button>
       )}
-      <History {...data} />
+      <History {...data} control={control} />
       {!data.retired && sessionId && (
         <ChatComputer store={store} hostId={hostId} sessionId={sessionId} mobile={mobile} />
       )}
@@ -453,7 +448,7 @@ export function AgentPane(props: PaneProps) {
           {t('agent.retired')}
         </div>
       ) : (
-        <Controls {...data} />
+        <Controls {...data} control={control} />
       )}
     </div>
   )

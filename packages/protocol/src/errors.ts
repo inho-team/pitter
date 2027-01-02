@@ -64,6 +64,8 @@ export type ApiErrorCode =
   | 'denied'
   /** The request seen on screen already ended or changed. */
   | 'request_gone'
+  /** Three tries of the same work failed in a row, so Pitter stopped handing it out again. */
+  | 'circuit_broken'
   /** the device does not accept this kind of answer (several choices, typed text). */
   | 'answer_unsupported'
   /** The chat to send the picked element to was closed */

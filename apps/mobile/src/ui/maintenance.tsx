@@ -52,7 +52,7 @@ export function MaintenanceCards({ settings = false }: { settings?: boolean }) {
         ) : (
           models.map((m) => (
             <View key={m.id} style={{ gap: 6 }}>
-              <Text>{settings ? m.id : t('maintenance.title', { model: m.id })}</Text>
+              <Text>{settings ? m.id : t('maintenance.reviewTitle')}</Text>
               {!settings && <Text>{t('maintenance.body')}</Text>}
               <Button
                 busy={busy}

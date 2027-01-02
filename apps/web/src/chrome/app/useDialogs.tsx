@@ -1,3 +1,4 @@
+import { demoFrame } from '../../demo/session.js'
 import { type ReviewPlugin } from '../../settings/plugin-suggestions.js'
 import { useCallback, useLayoutEffect, useState } from 'react'
 import { usePitter } from '../../api/store.js'
@@ -12,7 +13,9 @@ export function useDialogs(model: FilesModel) {
   const [adding, setAdding] = useState(false)
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [pluginReview, setPluginReview] = useState<ReviewPlugin>()
-  const [settingsAt, setSettingsAt] = useState<SettingsSection>()
+  const [settingsAt, setSettingsAt] = useState<SettingsSection | undefined>(() =>
+    demoFrame && new URLSearchParams(location.search).get('scenario') === 'projects' ? 'projects' : undefined,
+  )
   const [focusAgentMenu, setFocusAgentMenu] = useState(false)
   const openSettings = (section: SettingsSection = 'general', agentMenu = false) => {
     setFocusAgentMenu(agentMenu)

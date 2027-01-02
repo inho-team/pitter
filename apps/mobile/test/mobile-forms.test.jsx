@@ -44,6 +44,7 @@ test('cancelling bot removal restores the unsaved form and its validation', asyn
   connection.lists = { ...connection.lists, teams: { members, teams } }
   route.params = { id: members[0].id }
   await render(<Bot />)
+  expect(content()).not.toMatch(/bot\.(instructions|model|traits|effort|rules)/)
   await type('bot.role', 'updated role')
   await type('bot.name', '')
   await click('bot.removeBot')

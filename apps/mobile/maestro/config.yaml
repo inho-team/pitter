@@ -1,0 +1,8 @@
+# The flows share one server, and Answer takes away the question that Tabs looks for.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - Tour
+    - Tabs
+    - Ticket
+    - Answer

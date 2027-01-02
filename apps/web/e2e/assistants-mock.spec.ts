@@ -1,18 +1,23 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { pickValue, select } from './pick.js'
 
 // Connects an assistant with the mock API, in the settings window. Phones do not offer it.
 const text = {
-  ko: { access: '연결한 어시스턴트가', project: '프로젝트', connect: '어시스턴트 연결', copy: '메시지 복사' },
-  en: { access: 'Let connected assistants', project: 'Project', connect: 'Connect assistant', copy: 'Copy message' },
-}
-const connect = async (root: Locator, lang: 'ko' | 'en') => {
-  const say = text[lang]
-  await root.getByRole('checkbox', { name: say.access }).check()
-  await pickValue(select(root, say.project), { index: 0 })
-  await root.getByRole('button', { name: say.connect }).click()
-  await expect(root.getByRole('button', { name: say.copy })).toBeVisible()
-  await expect(root.getByText('mac.example.ts.net:10000')).toBeVisible()
+  ko: {
+    access: '연결한 어시스턴트가',
+    start: '어시스턴트 연결',
+    next: '다음',
+    connect: '피클 연결',
+    copy: '메시지 복사',
+    key: '키 복사',
+  },
+  en: {
+    access: 'Let connected assistants',
+    start: 'Connect assistant',
+    next: 'Next',
+    connect: 'Connect Pickle',
+    copy: 'Copy message',
+    key: 'Copy key',
+  },
 }
 const unlock = async (page: Page) => {
   await page.getByRole('button', { name: 'Unlock to manage' }).tap()
@@ -41,8 +46,36 @@ for (const lang of ['ko', 'en'] as const)
     const nav = dialog.locator('nav')
     await nav.getByRole('button', { name: lang === 'ko' ? '서비스 연동' : 'Integrations', exact: true }).click()
     const root = dialog.locator('[data-setting=assistants]')
-    await connect(root, lang)
-    await root.screenshot({ path: info.outputPath(`settings-${lang}.png`) })
+    const say = text[lang]
+    await root.getByRole('button', { name: say.start }).click()
+    const guide = page.getByRole('dialog', { name: say.connect })
+    const button = (name: string) => guide.getByRole('button', { name, exact: true })
+    const shot = async (name: string) => {
+      await guide.screenshot({ path: info.outputPath(`guide-${lang}-${name}.png`) })
+      expect(await overflow(guide)).toEqual([])
+    }
+    await guide.getByRole('checkbox', { name: say.access }).check()
+    await shot('ready')
+    await button(say.next).click()
+    await guide.getByRole('radio').first().check()
+    await shot('project')
+    await button(say.connect).click()
+    await expect(button(say.copy)).toBeVisible()
+    await expect(guide.getByText('mac.example.ts.net')).toBeVisible()
+    await shot('message')
+    await button(say.next).click()
+    await expect(button(say.key)).toBeVisible()
+    await shot('key')
+    await page.setViewportSize({ width: 660, height: 800 })
+    await shot('key-narrow')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await button(say.next).click()
+    await shot('waiting')
+    // Escape closes only the guide.
+    await page.keyboard.press('Escape')
+    await expect(guide).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await expect(root.getByRole('article')).toHaveCount(1)
     expect(await overflow(root)).toEqual([])
   })
 

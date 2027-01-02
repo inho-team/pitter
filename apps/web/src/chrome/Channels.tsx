@@ -3,7 +3,7 @@ import type { MenuItem } from './tab-menu.js'
 import { memberLabel } from '@pitter/protocol'
 import type { Rooms } from './rooms.js'
 import { isPending, memberOf, memberSession, type AgentSummary, type Member } from '@pitter/protocol'
-import { createContext, useContext, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import type { WorktreeRef } from '../api/store.js'
 import { EngineMark, engineOf } from '../agent/EngineMark.js'
 import { useI18n } from '../i18n/index.js'
@@ -70,6 +70,7 @@ export function Channels(p: Props) {
   const { t } = useI18n()
   const q = p.query.trim().toLowerCase()
   const matches = (s: string) => s.toLowerCase().includes(q)
+  const olderMatches = useOlderMatches(p.rooms, q)
   const pending = p.rooms.data.runs.filter(isPending)
   const attention = new Set(pending.filter((x) => x.state === 'waiting').map((x) => x.messageId))
   const needs = new Set(p.rooms.data.messages.filter((m) => attention.has(m.id)).map((m) => m.roomId))
@@ -78,7 +79,9 @@ export function Channels(p: Props) {
       (!p.scope ||
         !r.participants.some((x) => x.ref) ||
         r.participants.some((x) => workspaceKey(x.ref ?? undefined) === workspaceKey(p.scope))) &&
-      (matches(r.name) || (!!q && p.rooms.data.messages.some((m) => m.roomId === r.id && matches(m.text)))),
+      (matches(r.name) ||
+        olderMatches?.has(r.id) ||
+        (!!q && p.rooms.data.messages.some((m) => m.roomId === r.id && matches(m.text)))),
   )
   const spaces = p.spaces.filter((s) => matches(s.label))
   const chats = p.chats.filter((s) => matches([s.title, s.agent, s.lastMessage].join(' ')))
@@ -305,4 +308,22 @@ function ChannelFooter(p: Props) {
       {p.expanded && p.children}
     </>
   )
+}
+
+function useOlderMatches({ data, search }: Rooms, query: string) {
+  const hasOlder = !!data.older?.length
+  const [result, setResult] = useState<{ query: string; search: Rooms['search']; ids: Set<string> }>()
+  useEffect(() => {
+    if (!query || !hasOlder || !search) return
+    let active = true
+    const timer = setTimeout(async () => {
+      const ids = await search(query).catch(() => [])
+      if (active) setResult({ query, search, ids: new Set(ids) })
+    }, 200)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [query, hasOlder, search, data.revision])
+  return hasOlder && result?.query === query && result.search === search ? result.ids : undefined
 }

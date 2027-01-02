@@ -6,7 +6,14 @@ import { ticketSocket } from './ws-ticket.js'
 import { iconCache } from './icon-cache.js'
 import { withDeadline } from '../request-timeout.js'
 import { ApiFailure } from '../api-failure.js'
-import type { ApiError, DiffEncodingOptions, ServerMessage } from '@pitter/protocol'
+import {
+  needsPhoneGrant,
+  phoneMutation,
+  UNLOCK_HEADER,
+  type ApiError,
+  type DiffEncodingOptions,
+  type ServerMessage,
+} from '@pitter/protocol'
 import { createUnlockGate, sendAdmin, type UnlockGate } from '../../admin/unlock.js'
 import type { PitterClient } from './types.js'
 import { sessionToken } from './auth.js'
@@ -103,6 +110,7 @@ export function createTransport(
       if (!message) return ws?.close()
       wake.cancel()
       if (message.type === 'connection.alive') return
+      if (!token && message.type === 'error' && message.code === 'locked') void gate.ask('unlock')
       if (!listeners.size) initial.push(message)
       for (const l of listeners) l(message)
     }
@@ -151,7 +159,8 @@ export function createTransport(
     return {
       // Input before opening is dropped (it is sent only while the screen is live).
       send: (input: Input) => {
-        if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(input))
+        if (sock.readyState === WebSocket.OPEN)
+          sock.send(JSON.stringify(token ? input : { ...input, unlockToken: gate.token() }))
       },
       close: () => {
         sock.onopen = sock.onmessage = sock.onclose = null
@@ -160,28 +169,10 @@ export function createTransport(
     }
   }
 
-  const call = <T>(path: string, init: RequestInit = {}): Promise<T> =>
-    withDeadline(path, init, async (signal) => {
-      const r = await deviceFetch(`${base}${path}`, {
-        ...init,
-        signal,
-        credentials: 'same-origin',
-        headers: {
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-          'content-type': 'application/json',
-          ...init.headers,
-        },
-      })
-      // Returns undefined for 204 (no body).
-      if (r.status === 204) return undefined as T
-      const body = (await r.json()) as unknown
-      if (!r.ok) throw new ApiFailure(body as ApiError)
-      return body as T
-    })
-
+  const call = requests(base, token, gate)
   /** An admin request. If locked on a phone, unlocks and sends again. The Mac window is never blocked. */
   const admin = <T>(path: string, init: RequestInit = {}, o: { quiet?: boolean } = {}) =>
-    sendAdmin(gate, (headers) => call<T>(path, { ...init, headers }), o)
+    sendAdmin(gate, (headers) => call<T>(path, { ...init, headers }, false), o)
 
   const encodingQuery = (encoding?: DiffEncodingOptions): Record<string, string> =>
     encoding
@@ -211,9 +202,10 @@ export function createTransport(
     dispose,
     socket: {
       send: (m) => {
-        const text = JSON.stringify(m)
+        const sensitive = needsPhoneGrant(m)
+        const text = JSON.stringify(!token && sensitive ? { ...m, unlockToken: gate.token() } : m)
         if (ws?.readyState === WebSocket.OPEN) ws.send(text)
-        else if (!disposed && !opened) queue.push(text)
+        else if (!disposed && !opened && !sensitive) queue.push(text)
       },
       onMessage: (l) => {
         listeners.add(l)
@@ -233,3 +225,31 @@ export function createTransport(
   }
 }
 export type Transport = ReturnType<typeof createTransport>
+
+function requests(base: string, token: string | undefined, gate: UnlockGate) {
+  return <T>(path: string, init: RequestInit = {}, prompt = true): Promise<T> =>
+    withDeadline(path, init, async (signal) => {
+      const grant = !token && phoneMutation(path, init.method) ? gate.token() : undefined
+      const r = await deviceFetch(`${base}${path}`, {
+        ...init,
+        signal,
+        credentials: 'same-origin',
+        headers: {
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          'content-type': 'application/json',
+          ...(grant ? { [UNLOCK_HEADER]: grant } : {}),
+          ...init.headers,
+        },
+      })
+      // Returns undefined for 204 (no body).
+      if (r.status === 204) return undefined as T
+      const body = (await r.json()) as unknown
+      if (!r.ok) {
+        const error = new ApiFailure(body as ApiError)
+        if (prompt && !token && error.error.code === 'locked' && phoneMutation(path, init.method))
+          void gate.ask('unlock')
+        throw error
+      }
+      return body as T
+    })
+}

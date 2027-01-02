@@ -1,4 +1,5 @@
 import { daemonTerminal, looseTerminals } from './terminal-tree.js'
+import { TerminalForegroundUpdates } from './terminal-foreground.js'
 import { TerminalImages } from './terminal-images.js'
 import { TerminalTitles } from './terminal-titles.js'
 import { HostUptime } from './uptime.js'
@@ -47,7 +48,9 @@ export class HostsService extends EventEmitter {
   }
   private local: HostSummary | undefined
   private treeSig?: string | undefined
+  private localTerminalSig?: string
   private polling = false
+  private readonly foreground = new TerminalForegroundUpdates((event) => this.emit('terminal.foreground', event))
   /** Daemon terminal list last announced per device (compared without titles, which change often). */
   private readonly daemonSigs = new Map<string, string>()
   private poller: ReturnType<typeof setInterval> | undefined
@@ -63,13 +66,23 @@ export class HostsService extends EventEmitter {
     daemons?.on('state', () => this.emit('hosts', this.summaries()))
     daemons?.on('sessions', (id) => {
       if (id === this.local?.id) return
+      const sessions = this.daemonSessions(id)
+      this.foreground.update(id, sessions)
       const sig = JSON.stringify(
-        this.daemonSessions(id).map((s) => [s.id, s.alive, s.worktreeId, s.keep, s.detectTitle, s.recoveryError]),
+        sessions.map((s) => [s.id, s.alive, s.worktreeId, s.keep, s.detectTitle, s.recoveryError]),
       )
       if (sig === (this.daemonSigs.get(id) ?? '[]')) return
       this.daemonSigs.set(id, sig)
       this.emit('tree', id)
     })
+  }
+
+  localTerminalsChanged(id: string, sessions: Session[]) {
+    this.foreground.update(id, sessions)
+    const sig = JSON.stringify(sessions.map(({ foreground: _foreground, lastCwd: _lastCwd, ...s }) => s))
+    if (sig === this.localTerminalSig) return
+    this.localTerminalSig = sig
+    this.emit('tree', id)
   }
 
   start(): void {
@@ -275,7 +288,7 @@ export class HostsService extends EventEmitter {
     return { position }
   }
 
-  async tree(id: string): Promise<TreeRepo[]> {
+  async tree(id: string, foreground = true): Promise<TreeRepo[]> {
     const local = this.localProjects(id)
     if (local) {
       const [tree, sessions] = await Promise.all([local.tree(), this.localTerminals?.(id)])
@@ -286,7 +299,9 @@ export class HostsService extends EventEmitter {
           if (sessions)
             w.terminals = sessions
               .filter((s) => s.worktreeId === w.id && s.cwd === w.rootPath)
-              .map((s) => daemonTerminal({ ...this.terminalTitles.apply(s), parent: this.parentOf?.(id, s.id) }))
+              .map((s) =>
+                daemonTerminal({ ...this.terminalTitles.apply(s), parent: this.parentOf?.(id, s.id) }, foreground),
+              )
         }
       const replica = this.store.replica
       if (replica?.identity()) {
@@ -346,7 +361,7 @@ export class HostsService extends EventEmitter {
     this.polling = true
     try {
       this.summaries()
-      const tree = await this.tree(host.id)
+      const tree = await this.tree(host.id, false)
       if (this.local !== host) return
       this.emit('observed', host.id, tree)
       const sig = JSON.stringify(tree)

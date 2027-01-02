@@ -108,8 +108,12 @@ async function lookup(
         return get('/tasks/' + z.strictObject({ task: z.string().regex(/^tk_[\w-]+$/) }).parse(a).task)
       case 'ticket list':
         return get('/tickets', z.strictObject({ status: text.optional() }).parse(a))
-      case 'ticket show':
-        return get('/tickets/' + z.strictObject({ ticket: segment }).parse(a).ticket)
+      case 'ticket events':
+      case 'ticket show': {
+        const { ticket, after } = z.strictObject({ ticket: segment, after: text.optional() }).parse(a)
+        const path = '/tickets/' + ticket
+        return op.cmd === 'ticket events' || after !== undefined ? get(path + '/events', { after }) : get(path)
+      }
       case 'tool list':
         empty.parse(a)
         return get('/tools', { me })

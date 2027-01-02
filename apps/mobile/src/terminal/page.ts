@@ -43,6 +43,10 @@ function start() {
     scrollback: 5000,
     // Scrolling is done by dragging a finger, so the bar only shows the position.
     scrollbar: { width: 4 },
+    // A program can name any address in a link. The pane only loads about:blank, so a
+    // link is never followed from here. This replaces xterm's own handler, which asks in
+    // English and then goes to whatever the address says.
+    linkHandler: { allowNonHttpProtocols: false, activate: () => {} },
   })
   let answered = false
   let latch: Latch = NO_LATCH

@@ -65,9 +65,20 @@ pub struct TextBox {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct RenderLog {
     pub text_boxes: Vec<TextBox>,
+    /// Ordered half-open frame ranges for independent encoding.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub segments: Vec<RenderedSegment>,
     /// Mix statistics (peak, number of BGM and sound effect tracks)
     #[serde(default)]
     pub mix: Option<crate::audio::MixStats>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderedSegment {
+    pub scene: usize,
+    pub start: u32,
+    pub end: u32,
+    pub reused: bool,
 }
 
 /// Key for detecting duplicate scene text boxes (rounded to 0.5px)
@@ -452,22 +463,25 @@ pub fn render_episode_cached(
     let mut timing = FrameTiming::default();
     let mut finish = Duration::ZERO;
     let temp = segments.map(|_| tempfile::tempdir()).transpose()?;
-    let mut list = String::new();
     let mut reused = 0;
     let mut start = 0;
+    log.segments.clear();
     loop {
+        let scene = tl.scene_at(start as f32 / fps as f32);
         let end = if segments.is_some() {
-            segment_end(start, frames, fps)
+            let cut = next_cut(&spans, scene, frames, fps);
+            segment_end(start, cut, fps)
         } else {
             frames
         };
         let path = if let Some(dir) = &temp {
-            list.push_str(&format!("file '{start}.mp4'\n"));
             dir.path().join(format!("{start}.mp4"))
         } else {
             out.to_owned()
         };
-        if let Some(boxes) = segments.and_then(|c| c.restore(start..end, &path)) {
+        let restored = segments.and_then(|c| c.restore(start..end, &path));
+        let hit = restored.is_some();
+        if let Some(boxes) = restored {
             for (items, n) in boxes {
                 record(&items, n);
             }
@@ -517,6 +531,14 @@ pub fn render_episode_cached(
                 cache.save(start..end, &path, &logs);
             }
         }
+        if segments.is_some() {
+            log.segments.push(RenderedSegment {
+                scene,
+                start,
+                end,
+                reused: hit,
+            });
+        }
         if end == frames {
             break;
         }
@@ -525,7 +547,7 @@ pub fn render_episode_cached(
     if let Some(dir) = temp {
         let started = Instant::now();
         let manifest = dir.path().join("list.ffconcat");
-        std::fs::write(&manifest, list)?;
+        std::fs::write(&manifest, concat_manifest(&log.segments, fps))?;
         Encoder::join_with_audio(&manifest, input, out)?;
         finish += started.elapsed();
         eprintln!(
@@ -554,6 +576,37 @@ pub fn render_episode_cached(
         finish.as_millis(),
     );
     Ok(())
+}
+
+/// Subtract absolute timestamps to avoid accumulating the MP4 duration
+/// rounding error over thousands of short cuts.
+fn concat_manifest(segments: &[RenderedSegment], fps: u32) -> String {
+    let micros = |frame: u32| (u64::from(frame) * 1_000_000 + u64::from(fps) / 2) / u64::from(fps);
+    let mut list = String::new();
+    for segment in segments {
+        let start = segment.start;
+        let duration = micros(segment.end) - micros(start);
+        list.push_str(&format!("file '{start}.mp4'\nduration {duration}us\n"));
+    }
+    list
+}
+
+/// Find the first sample owned by the next scene with the same f32 comparison
+/// as Timeline::scene_at. Multiplying seconds by fps and rounding can move a cut.
+fn next_cut(spans: &[(f32, f32)], scene: usize, frames: u32, fps: u32) -> u32 {
+    let Some(&(boundary, _)) = spans.get(scene + 1) else {
+        return frames;
+    };
+    let (mut lo, mut hi) = (0, frames);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if mid as f32 / (fps as f32) < boundary {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
 }
 
 /// Computes the end of the 5-second segment from start using the total frames and fps, merging a short tail.
@@ -646,9 +699,31 @@ mod stream_tests {
         assert_eq!(std::fs::read(out).unwrap(), b"original");
     }
 
+    #[test]
+    fn short_cuts_do_not_accumulate_rounding_error() {
+        let segments = (0..54000)
+            .step_by(7)
+            .map(|start| RenderedSegment {
+                scene: 0,
+                start,
+                end: (start + 7).min(54000),
+                reused: false,
+            })
+            .collect::<Vec<_>>();
+        let micros: u64 = concat_manifest(&segments, 30)
+            .lines()
+            .filter_map(|line| line.strip_prefix("duration "))
+            .map(|s| s.strip_suffix("us").unwrap().parse::<u64>().unwrap())
+            .sum();
+        assert_eq!(micros, 1_800_000_000);
+    }
+
     // Checks the split boundaries, including a short last segment.
     #[test]
     fn segment_boundaries() {
+        let spans = [(0., 0.51), (0.51, 1800.)];
+        assert_eq!(next_cut(&spans, 0, 54000, 30), 16);
+        assert_eq!(next_cut(&spans, 1, 54000, 30), 54000);
         assert_eq!(segment_end(0, 152, 30), 152);
         assert_eq!(segment_end(0, 153, 30), 150);
         assert_eq!(segment_end(150, 153, 30), 153);

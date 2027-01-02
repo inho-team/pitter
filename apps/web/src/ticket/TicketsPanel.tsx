@@ -1,3 +1,4 @@
+import { TicketUnread } from '../ticket/TicketUnread.js'
 import {
   sortTickets,
   ticketKey,
@@ -93,6 +94,7 @@ export function TicketsPanel({ store, tickets, members, agents, spaces = [], onN
                       }}
                     >
                       <span className="mono">{ticketKey(k)}</span>
+                      <TicketUnread ticket={k} />
                       <TagPill tag={k.tag} />
                       {spacesOf(k, spaces).length > 0 && (
                         <span title={t('space.group')} style={{ flex: 'none', display: 'flex' }}>

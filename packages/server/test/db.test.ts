@@ -86,6 +86,35 @@ const input = DbConnectionCreate.parse({
 const query = (sql = 'SELECT 1') => DbQuery.parse({ id: randomUUID(), revision: 1, sql })
 const signal = new AbortController().signal
 
+test.each([
+  ['28P01', 'auth_failed'],
+  ['ETIMEDOUT', 'timeout'],
+  ['57014', 'timeout'],
+  ['CERT_HAS_EXPIRED', 'tls_error'],
+  ['42601', 'syntax_error'],
+  ['25006', 'read_only_violation'],
+  ['ECONNREFUSED', 'connection_refused'],
+  ['unknown-driver-code', 'bad_request'],
+])('returns only a safe category and fixed message for %s', async (code, expected) => {
+  const { call, jobs, store } = setup()
+  const db = await store.saveDatabase(input)
+  const sql = "SELECT 'private fixture'"
+  const error = Object.assign(new Error(sql + ' password=synthetic'), { code, detail: sql })
+  vi.spyOn(jobs, 'run').mockRejectedValueOnce(error)
+  const response = await call('/' + db.id + '/query', query(sql))
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ code: expected, message: 'Check the database connection and SQL statement.' })
+})
+
+test('reports a blocked write without treating a stale revision as a write', async () => {
+  const { call, store } = setup()
+  const db = await store.saveDatabase(input)
+  const path = '/' + db.id + '/query'
+  expect(await (await call(path, query('DELETE FROM sample'))).json()).toMatchObject({ code: 'read_only_violation' })
+  expect(await (await call(path, { ...query(), revision: 2 })).json()).toMatchObject({ code: 'bad_request' })
+  expect(calls).toEqual([])
+})
+
 test('masks secrets, isolates SSH, keeps keychain data across reload and enforces phone lock', async () => {
   const { call, lock, tables, box } = setup()
   const db = DbConnection.parse(await (await call('', { ...input, production: true })).json())
@@ -137,7 +166,18 @@ test('only confirmed writes on the current non-production revision can commit', 
   const approved = { ...q, confirmed: true }
   expect(() => isWrite({ ...db, production: true }, approved)).toThrow()
   expect(() => isWrite({ ...db, revision: 2 }, approved)).toThrow()
-  await jobs.run(db, approved, signal)
+  for (const sql of [
+    'DROP TABLE sample',
+    'TRUNCATE sample',
+    'UPDATE sample SET x=1',
+    'INSERT INTO sample VALUES (1)',
+  ]) {
+    const write = { ...approved, sql }
+    expect(() => isWrite({ ...db, readOnly: true }, write)).toThrow()
+    expect(() => isWrite({ ...db, production: true }, write)).toThrow()
+    expect(() => isWrite(db, { ...write, confirmed: false })).toThrow()
+  }
+  expect((await jobs.run(db, approved, signal)).risk).toEqual({ level: 'moderate', missingWhere: true })
   expect(calls).toContain('BEGIN READ WRITE')
   expect(calls).toContain('COMMIT')
 })

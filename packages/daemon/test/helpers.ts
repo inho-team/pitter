@@ -50,7 +50,8 @@ export function testShell(): { file: string; args: string[] } {
   return { file: powershell, args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', utf8] }
 }
 
-export const ENTER = win ? '\r' : '\n'
+/** The byte the Enter key sends. An interactive zsh can bind the line feed to something other than running the line. */
+export const ENTER = '\r'
 /** The result string (a+b) does not appear as is in the command line, so echoed input is not counted as output. */
 export const printLine = (a: string, b: string) =>
   (win ? `Write-Output ('${a}'+'${b}')` : `printf '%s%s\\n' '${a}' '${b}'`) + ENTER
