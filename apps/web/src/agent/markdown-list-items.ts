@@ -1,11 +1,4 @@
-import {
-  columns,
-  markdownRows,
-  parseListItem,
-  type MarkdownRow,
-  type ListItem,
-  type MarkdownTextChange,
-} from './markdown-lines.js'
+import { columns, parseListItem, type MarkdownRow, type ListItem, type MarkdownTextChange } from './markdown-lines.js'
 
 type Entry = MarkdownRow & { item: ListItem }
 type Edits = MarkdownTextChange[]
@@ -62,10 +55,6 @@ function renumber(rows: MarkdownRow[], start: number, level: ListItem, n: number
   }
 }
 
-export function listLineBreak(text: string, caret: number): Edits | null {
-  return continueList([...markdownRows(text)], caret)
-}
-
 export function continueList(rows: MarkdownRow[], caret: number): Edits | null {
   const row = rows.find((r) => r.line.end >= caret)
   if (!row?.item || caret < row.line.start + row.item.contentStart) return null
@@ -80,10 +69,6 @@ export function continueList(rows: MarkdownRow[], caret: number): Edits | null {
   ]
   if (level?.ordered) renumber(rows, row.index + 1, level, level.ordered.number + 2, changes)
   return changes
-}
-
-export function indentListItem(text: string, caret: number, outdent: boolean): Edits | null {
-  return changeLevel([...markdownRows(text)], caret, outdent)
 }
 
 export function changeLevel(rows: MarkdownRow[], caret: number, outdent: boolean): Edits | null {

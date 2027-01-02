@@ -1,13 +1,8 @@
 // Historical Orca (MIT) cursor attribution is in packages/core-runtime/PORTS.md.
 import { planCursorPath, type CursorPath, type CursorPoint, type CursorBounds } from './path.js'
 export type SpringConfig = { response: number; damping: number }
-export const VISIBILITY = { response: 0.42, damping: 0.86 }
 export const POSITION = { response: 0.19, damping: 0.9 }
-export const HEADING = { response: 0.12, damping: 0.9 }
-export const STRETCH = { response: 0.2, damping: 0.85 }
 export const PROGRESS_DAMPING = 0.9
-export const LEAN = { response: 0.055, damping: 0.82 }
-export const SQUASH_SPRING = { response: 0.12, damping: 0.86 }
 
 export class Spring {
   velocity = 0

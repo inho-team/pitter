@@ -386,9 +386,6 @@
     "GET /api/v1/local-files": {
       "todo": "P5"
     },
-    "GET /api/v1/mail/accounts": {
-      "user": "Reading mail. Closed to commands until each account can allow it (mail stage M3)"
-    },
     "GET /api/v1/mail/briefing": {
       "user": "Desktop-only inbox counts and subjects"
     },

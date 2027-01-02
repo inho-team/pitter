@@ -68,7 +68,6 @@ export function workflows(doFetch: Fetch, c: Credentials) {
     remove: (id: string) => send(flow(id), undefined, 'DELETE'),
   }
 }
-export type WorkflowsApi = ReturnType<typeof workflows>
 
 /** The schedule, and the Google Calendar connected on the computer. Accounts can be connected and disconnected only on the computer. */
 export function schedule(doFetch: Fetch, c: Credentials) {

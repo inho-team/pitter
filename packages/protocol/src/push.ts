@@ -161,11 +161,6 @@ export function quietTime({ from, until, days }: typeof defaultQuiet, date: Date
   return days.includes(weekday) && (overnight ? time >= from || time < until : time >= from && time < until)
 }
 
-/** Default quiet hours for callers without a settings snapshot. */
-export function quietHour(date: Date) {
-  return quietTime(defaultQuiet, date)
-}
-
 /** Whether the settings allow this notification. Phone alert nodes and tests are independent of the item settings. */
 export function alertAllowed(s: PitterSettings, kind: AlertKind, date: Date): boolean {
   if (kind === 'test') return true
