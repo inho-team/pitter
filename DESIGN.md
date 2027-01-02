@@ -955,7 +955,7 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 
 - The rail shows Home, DM, Activity, Tickets, and More in that order, with Search and Settings at the bottom. Choosing a list on the rail changes only the list column, and the open screen stays. Tickets uses the list column and opens a ticket in the work view. Phones keep four bottom tabs and reach Tickets and Settings from More. Define every menu item once, in `apps/mobile/src/state/menu.ts`.
 
-- More ends with a collapsed Advanced group for Work floor, Spaces, Remote projects, and Connections. Requests that need an answer stay in Activity.
+- More lists every screen that the tabs or the rail do not show, without a collapsed group. Settings comes last on a phone. Requests that need an answer stay in Activity.
 
 - Folding and unfolding keeps the open screen and unsent text.
 
