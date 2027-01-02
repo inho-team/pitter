@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../theme/exit.js'
 import type { Notice, NoticeTone } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { AlertIcon, BellIcon, CloseIcon } from '../theme/icons.js'
@@ -42,7 +43,12 @@ export function Notices({
               <span title={n.requestFailed || text === n.message ? undefined : n.message}>{text}</span>
               {actions}
             </div>
-            <button aria-label={t('error.dismiss')} onClick={() => onDismiss(n.id)}>
+            <button
+              aria-label={t('error.dismiss')}
+              onClick={(event) =>
+                dismissAfterExit(event.currentTarget.closest<HTMLElement>('.notice'), () => onDismiss(n.id))
+              }
+            >
               <CloseIcon size={12} stroke={2.4} />
             </button>
           </div>

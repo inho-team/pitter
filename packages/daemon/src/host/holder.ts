@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createServer, type Socket } from 'node:net'
+import { basename, dirname, join, resolve } from 'node:path'
+import { discardHolderScope } from '../session-scope.js'
 import { HostClient, type HostHello, type HostSession } from './client.js'
 import { encodeData, encodeReply, FrameDecoder } from './frame.js'
 import { hostAddress } from './process.js'
@@ -10,7 +12,39 @@ type Command = { id: number; op: string; ptyId: number; token?: string; startBuf
   string,
   unknown
 >
-type Terminal = { session: HostSession; tail: RawTail; exitCode?: number }
+type Terminal = { session: HostSession; tail: RawTail; exitCode?: number; scopeDir?: string }
+
+function sessionFolder(dir: string, path: unknown) {
+  if (typeof path !== 'string') return
+  const folder = resolve(path)
+  const root = resolve(dir)
+  const parent = dirname(folder)
+  if (parent === join(root, 'sessions')) return folder
+  if (/^h-[a-f0-9]{12}$/.test(basename(root)) && parent === join(dirname(root), 'sessions')) return folder
+  throw new Error('Unexpected terminal folder')
+}
+
+function forgetScope(terminal?: Terminal) {
+  if (terminal?.scopeDir) discardHolderScope(terminal.scopeDir, process.pid, terminal.session.ptyId)
+}
+
+function applyReply(terminals: Map<number, Terminal>, cmd: Command, pid: number, scopeDir?: string) {
+  const { op, ptyId } = cmd
+  if (op === 'spawn') {
+    const { cols, rows, meta } = cmd
+    if (typeof cols !== 'number' || typeof rows !== 'number') throw new Error('Invalid terminal size')
+    terminals.set(ptyId, {
+      session: { ptyId, pid, cols, rows, meta: typeof meta === 'string' ? meta : undefined, isAlive: true },
+      tail: new RawTail(),
+      scopeDir,
+    })
+  }
+  if (op === 'resize') {
+    const t = terminals.get(ptyId)
+    if (t) Object.assign(t.session, { cols: cmd.cols, rows: cmd.rows })
+  }
+  if (op === 'dispose') terminals.delete(ptyId)
+}
 
 function startDriver(binary: string) {
   const child = spawn(process.execPath, [binary], {
@@ -109,6 +143,8 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
     release(ptyId)
     const t = terminals.get(ptyId)
     if (!t) return
+    // The daemon may be away until after this holder has retired.
+    forgetScope(t)
     t.exitCode = exitCode
     if (!buffered.has(ptyId)) controller?.write(encodeReply({ event: 'exit', ptyId, exitCode }))
     reconsider()
@@ -161,12 +197,14 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
   }
 
   async function forward(cmd: Command, reply: (payload: unknown) => void) {
-    const { id: _id, op, ptyId, ...args } = cmd
+    const { id: _id, op, ptyId, scopeDir, ...args } = cmd
+    const path = sessionFolder(dir, scopeDir)
     if (op === 'spawn') {
       if (draining || !Number.isInteger(ptyId) || terminals.has(ptyId) || workers.has(ptyId))
         throw new Error('Holder cannot accept this terminal')
       nextPtyId = Math.max(nextPtyId, ptyId + 1)
     }
+    if (op === 'dispose') forgetScope(terminals.get(ptyId))
     const driver = shared ?? (op === 'spawn' ? openDriver(ptyId) : workers.get(ptyId))
     if (!driver) {
       if (op === 'dispose') terminals.delete(ptyId)
@@ -175,21 +213,8 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
     }
     await driver
       .call<{ pid: number }>({ op, ptyId, ...args }, (payload) => {
-        if (op === 'spawn') {
-          const { cols, rows, meta } = args as Pick<HostSession, 'cols' | 'rows' | 'meta'>
-          terminals.set(ptyId, {
-            session: { ptyId, pid: payload.pid, cols, rows, meta, isAlive: true },
-            tail: new RawTail(),
-          })
-        }
-        if (op === 'resize') {
-          const t = terminals.get(ptyId)
-          if (t) Object.assign(t.session, { cols: args.cols, rows: args.rows })
-        }
-        if (op === 'dispose') {
-          terminals.delete(ptyId)
-          release(ptyId)
-        }
+        applyReply(terminals, cmd, payload.pid, path)
+        if (op === 'dispose') release(ptyId)
         reply(payload)
       })
       .catch((error) => {
@@ -221,6 +246,7 @@ export async function runHolder(dir: string, binary: string, idleMs: number): Pr
         reply({ pong: true, pid: process.pid })
       } else if (op === 'detach' || op === 'shutdown') {
         await flushDrivers()
+        if (op === 'shutdown') for (const terminal of terminals.values()) forgetScope(terminal)
         reply({})
         socket.end()
         if (op === 'shutdown') stop()
@@ -243,5 +269,5 @@ function hello(terminals: Map<number, Terminal>, draining: boolean, nextPtyId: n
     if (t.exitCode === undefined) sessions.push(t.session)
     else exitedSessions.push({ ptyId: key, exitCode: t.exitCode })
   }
-  return { pid: process.pid, holder: true, draining, nextPtyId, sessions, exitedSessions }
+  return { pid: process.pid, holder: true, scopeCleanup: true, draining, nextPtyId, sessions, exitedSessions }
 }
