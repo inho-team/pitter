@@ -28,7 +28,6 @@ type Props = {
   client: PitterClient
   hosts: HostSummary[]
   checkUpdates?: boolean
-  openTerminals: number
   notify(e: unknown): void
   /** Opens an address on this computer in the app's browser. */
   /** hostId: the device that the address's localhost refers to. */
@@ -128,7 +127,7 @@ function PerHost<T>(p: {
 export const sizeText = (bytes: number) =>
   bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)}GB` : `${Math.round(bytes / 1024 ** 2)}MB`
 
-function ResourcesTool({ client, hosts, openTerminals, nameOf, tasks }: Props) {
+function ResourcesTool({ client, hosts, nameOf, tasks }: Props) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ids = hosts.map((h) => h.id)
@@ -142,7 +141,6 @@ function ResourcesTool({ client, hosts, openTerminals, nameOf, tasks }: Props) {
     >
       {(close) => (
         <>
-          <p>{t('machine.terminals', { count: openTerminals })}</p>
           <PerHost hosts={hosts} readings={readings}>
             {(r, h) => {
               // orca counts one core as 100. Converts so that the whole computer is 100.
@@ -155,8 +153,9 @@ function ResourcesTool({ client, hosts, openTerminals, nameOf, tasks }: Props) {
               })
               return (
                 <>
-                  <p>{memory}</p>
+                  <p>{t('machine.processes', { memory: sizeText(r.pitter.memory), cpu: cpu(r.pitter.cpu) })}</p>
                   <div
+                    title={memory}
                     role="meter"
                     aria-label={memory}
                     aria-valuemin={0}
@@ -171,15 +170,17 @@ function ResourcesTool({ client, hosts, openTerminals, nameOf, tasks }: Props) {
                       }}
                     />
                   </div>
-                  <p>{t('machine.processes', { memory: sizeText(r.pitter.memory), cpu: cpu(r.pitter.cpu) })}</p>
-                  {[...r.worktrees]
+                  {r.worktrees
+                    .filter((w) => !tasks || tasks(h.id, w.worktreeId).length > 0)
                     .sort((a, b) => b.memory - a.memory)
                     .slice(0, 8)
                     .map((w) => (
                       <div key={w.worktreeId}>
                         <div className="status-row">
                           <span>{nameOf(h.id, w.worktreeId) ?? `${w.repo} / ${w.name}`}</span>
-                          <small>{t('machine.use', { memory: sizeText(w.memory), cpu: cpu(w.cpu) })}</small>
+                          <small title={t('machine.use', { memory: sizeText(w.memory), cpu: cpu(w.cpu) })}>
+                            {sizeText(w.memory)}
+                          </small>
                         </div>
                         {tasks?.(h.id, w.worktreeId).map((task) => {
                           const label = t(task.kind === 'chat' ? 'machine.openChat' : 'machine.openTerminal', {

@@ -83,16 +83,12 @@ test('explains how to enable saving next to the stash button', async () => {
   await setup()
   const composer = field()
   click('초안 보관함')
+  // With nothing written there is nothing to name, so the panel only says that it is empty.
+  expect(screen.queryByLabelText('초안 이름')).toBeNull()
+  fireEvent.change(composer, { target: { value: '본문' } })
   const button = screen.getByRole<HTMLButtonElement>('button', { name: '보관하기' })
   const name = screen.getByLabelText('초안 이름')
   const hint = () => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent
-  expect(button.disabled).toBe(true)
-  expect(hint()).toContain('글')
-  fireEvent.change(name, { target: { value: '예정' } })
-  expect(button.disabled).toBe(true)
-  expect(hint()).toContain('파일')
-  fireEvent.change(name, { target: { value: '  ' } })
-  fireEvent.change(composer, { target: { value: '본문' } })
   expect(button.disabled).toBe(true)
   expect(hint()).toContain('이름')
   fireEvent.change(name, { target: { value: '새 글' } })
@@ -110,7 +106,7 @@ test('named local drafts wrap at narrow widths and restore only text in a second
     target: { files: [new File(['secret'], 'a.txt')] },
   })
   click('초안 보관함')
-  const empty = '보관한 메시지 초안이 없어요.'
+  const empty = '보관한 초안이 없어요'
   expect(screen.getByText(empty)).toBeTruthy()
   fireEvent.change(screen.getByLabelText('초안 이름'), { target: { value: name } })
   click('보관하기')

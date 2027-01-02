@@ -1,0 +1,40 @@
+.start-examples {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  margin: auto;
+  padding: 40px 16px;
+  text-align: center;
+}
+.start-examples h2 {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+.start-examples p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.start-examples > div:last-child {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.start-examples .ui-btn {
+  max-width: 100%;
+  min-height: 36px;
+  font-weight: 500;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  .start-examples .ui-btn {
+    min-height: 44px;
+  }
+}

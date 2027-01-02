@@ -265,7 +265,7 @@ test('after a failed approval it can be chosen again, and once the answer is set
 test('an empty snapshot removes the connecting message and allows writing', async () => {
   await setup(false, [])
   expect(screen.queryByText('Connecting…')).toBeNull()
-  expect(screen.getByText('Start the conversation below.')).toBeTruthy()
+  expect(screen.getByText('What should we work on?')).toBeTruthy()
   expect(document.querySelector<HTMLTextAreaElement>('[data-composer] textarea')?.readOnly).toBe(false)
 })
 
@@ -306,7 +306,7 @@ test('chat handoff previews only messages, supports undo and keeps the original 
     fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [summary()], available: ['claude', 'codex'] }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Hand off to agent' }))
-  const draft = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Preview context' })
+  const draft = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Full text to send' })
   expect(draft.value).toContain('Four plans landed.')
   expect(draft.value).not.toContain('rm -rf')
   expect(draft.value).not.toContain('git log')
@@ -385,8 +385,8 @@ test('shows reset and retries just the failed turn without replaying user text',
       retryLimit: true,
     },
   ])
-  expect(screen.getByText(/Usage limit reached/)).toBeTruthy()
-  expect(screen.getByText(/Reset time/).textContent).toContain(formatDateTime(resetsAt, 'en'))
+  expect(screen.getByText(/Codex limit reached/)).toBeTruthy()
+  expect(screen.getByText(/Available again/).textContent).toContain(formatDateTime(resetsAt, 'en'))
   expect(screen.queryByText(/turn failed/i)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Try again now' }))
   const request = fake.sent.at(-1)

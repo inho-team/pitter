@@ -1,5 +1,6 @@
 import { layers } from '../theme/layers.js'
 import { Recovery } from '../errors/recovery.js'
+import { Folder, Monitor } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { shownPane, tabStatus, usePitter, worktreeOf, type PitterStore, type PaneTab } from '../api/store.js'
 import { tabMenuItems, type MenuItem } from '../chrome/tab-menu.js'
@@ -97,7 +98,7 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
   const subtitle = (() => {
     // 다른 탭은 워크트리가 없거나 제목이 이미 기기 이름이다.
     if (active?.kind !== 'terminal' && active?.kind !== 'agent' && active?.kind !== 'file' && active?.kind !== 'device')
-      return ''
+      return undefined
     const hostId = active.kind === 'terminal' ? active.panes[0]?.hostId : active.hostId
     const host = hosts.find((h) => h.id === hostId)?.name ?? ''
     const wtId =
@@ -107,7 +108,7 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
           ? active.worktreeId
           : active.panes[0] && worktreeOf(store.get(), active.panes[0].hostId, active.panes[0].terminalId)?.worktreeId
     const wt = (trees[hostId ?? ''] ?? []).flatMap((r) => r.worktrees).find((w) => w.id === wtId)
-    return wt ? `${host} / ${wt.displayName}` : host
+    return { host, place: wt?.displayName }
   })()
 
   const pane = active?.kind === 'terminal' ? shownPane(active) : undefined
@@ -135,9 +136,7 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
               <span style={{ fontSize: 16, fontWeight: 600, ...ellipsis }}>{active ? tabTitle(active) : ''}</span>
               {only && <StatusDot status={tabStatus(only, agents)} />}
             </span>
-            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', ...ellipsis }}>
-              {subtitle}
-            </span>
+            {subtitle && <Location key={active?.id} {...subtitle} />}
           </div>
           {(only || !active) && (
             <IconButton label={t('mobile.newTab')} onClick={onNewTab} style={{ color: 'var(--text4)' }}>
@@ -195,6 +194,36 @@ export function SessionScreen({ store, onBack, onNewTab, renderTab }: Props) {
 }
 
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
+
+/** Where the work happens. A long name is shortened until it is tapped. */
+function Location({ host, place }: { host: string; place: string | undefined }) {
+  const [full, setFull] = useState(false)
+  const Icon = place ? Folder : Monitor
+  const name = place ?? host
+  if (!name) return null
+  return (
+    <button
+      type="button"
+      aria-expanded={full}
+      onClick={() => setFull(!full)}
+      style={{
+        display: 'flex',
+        alignItems: full ? 'flex-start' : 'center',
+        gap: 5,
+        minWidth: 0,
+        maxWidth: '100%',
+        minHeight: 24,
+        alignSelf: 'flex-start',
+        color: 'var(--muted)',
+        fontSize: 13,
+        textAlign: 'left',
+      }}
+    >
+      <Icon size={13} aria-hidden="true" style={{ flex: 'none', marginTop: full ? 3 : 0 }} />
+      <span style={full ? { overflowWrap: 'anywhere' } : ellipsis}>{full && place ? `${host} / ${place}` : name}</span>
+    </button>
+  )
+}
 
 type SessionAction = MenuItem & { closeTab?: boolean }
 function SessionActions({ menu }: { menu: SessionAction[] }) {

@@ -13,16 +13,9 @@ export function CompareModels(props: Props) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button
-        type="button"
-        className="ui-btn"
-        aria-label={t('compareModels.title')}
-        title={t('compareModels.title')}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Columns2 className="draft-icon" size={17} aria-hidden="true" />
-        <span>{t('compareModels.title')}</span>
+      <button type="button" className="ui-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Columns2 size={16} aria-hidden="true" />
+        {t('compareModels.title')}
       </button>
       {open && (
         <Picker
@@ -67,7 +60,7 @@ function Picker({
   }, [agents, hostId, worktreeId, store])
   const count = selected.length
   return (
-    <div style={{ maxHeight: '32vh', overflowY: 'auto', padding: 6, overflowWrap: 'anywhere' }}>
+    <div className="draft-panel">
       <div>{t('compareModels.hint')}</div>
       {!options
         ? t('agent.modelsLoading')

@@ -32,3 +32,15 @@ export async function inList(field: Locator, check: (options: Locator) => Promis
   await field.page().keyboard.press('Escape')
   await expect(list).toHaveCount(0)
 }
+
+/** Opens every group in the settings list. The rarely used ones start closed. */
+export const showSettingsPages = (dialog: Locator) =>
+  dialog.locator('.settings-links details').evaluateAll((groups) => {
+    for (const group of groups) (group as HTMLDetailsElement).open = true
+  })
+
+/** Opens a settings page from the list, whichever group it is in. */
+export async function openPage(dialog: Locator, name: string) {
+  await showSettingsPages(dialog)
+  await dialog.locator('.settings-links').getByRole('button', { name, exact: true }).click()
+}
