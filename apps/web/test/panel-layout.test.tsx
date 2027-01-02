@@ -368,8 +368,9 @@ test('a workflow decision appears in the inbox without changing the session and 
   expect(document.querySelector('.rail-badge')?.textContent).toBe('1')
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Needs you 2' }))
-  expect(screen.getByText('Approve the release?')).toBeTruthy()
-  expect(screen.getByText('Fix the build')).toBeTruthy()
+  const inbox = within(document.querySelector<HTMLElement>('.activity-panel')!)
+  expect(inbox.getByText('Approve the release?')).toBeTruthy()
+  expect(inbox.getByText('Fix the build')).toBeTruthy()
 })
 
 test('marking all activity as read keeps the timeline and pending work', async () => {
@@ -401,7 +402,7 @@ test('marking all activity as read keeps the timeline and pending work', async (
   expect(screen.queryByText('Question answered')).toBeNull()
   tab('Needs you 1')
   expect(screen.queryByRole('heading', { name: /Needs you/ })).toBeNull()
-  expect(screen.getByText('Fix the build')).toBeTruthy()
+  expect(within(document.querySelector<HTMLElement>('.activity-panel')!).getByText('Fix the build')).toBeTruthy()
   tab('All')
   expect(screen.getByText('Question answered')).toBeTruthy()
 })

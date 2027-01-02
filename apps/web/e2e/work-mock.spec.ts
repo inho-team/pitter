@@ -1,6 +1,58 @@
 import { expect, test } from '@playwright/test'
 import { openView } from './open-view.js'
 
+for (const name of ['Approve once', 'Deny']) {
+  test(`live activity answers a simple mock request with ${name}`, async ({ page }) => {
+    await page.goto('/?mock=1&lang=en')
+    const feed = page.getByRole('region', { name: 'Agent activity' })
+    await feed.locator('header button').focus()
+    const decision = feed.getByRole('button', { name, exact: true })
+    await decision.click()
+    await expect(decision).toHaveCount(0)
+    await openView(page, 'Work floor')
+    const pane = page.getByRole('region', { name: 'Work floor' })
+    await expect(pane.locator('.work-card').first()).toBeVisible()
+    await expect(pane.locator('.work-card[data-state=attention]')).toHaveCount(0)
+  })
+}
+
+for (const width of [390, 1440]) {
+  test(`live activity keeps controls accessible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/?mock=1&lang=en&workSample=1' + (width === 390 ? '&device=1' : ''))
+    const feed = page.getByRole('region', { name: 'Agent activity' })
+    await expect(feed).toBeVisible()
+    await feed.locator('header button').focus()
+    await expect(feed.getByRole('button', { name: 'Fold' })).toBeVisible()
+    await expect(feed.locator('.activity-state').first()).toHaveCSS('animation-name', 'none')
+    for (const button of await feed.getByRole('button').all()) {
+      const box = await button.boundingBox()
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    }
+    expect(
+      await feed.evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        return Array.from(document.querySelectorAll('[data-composer],[role=tablist],.phone-screen')).every((other) => {
+          const r = other.getBoundingClientRect()
+          return (
+            !r.height ||
+            !r.width ||
+            r.top >= rect.bottom ||
+            r.bottom <= rect.top ||
+            r.left >= rect.right ||
+            r.right <= rect.left
+          )
+        })
+      }),
+    ).toBe(true)
+    await feed.locator('header button').press('Escape')
+    await expect(feed.getByRole('button', { name: 'Show all' })).toBeVisible()
+  })
+}
+
 // 가짜 API로 작업 현장을 확인한다(+ 메뉴, 바뀌는 카드, 거르기, 답하러 가기).
 test('work floor shows live cards and opens the chat that needs an answer', async ({ page }) => {
   await page.goto('/?mock=1&lang=en&workSample=1')

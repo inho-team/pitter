@@ -1,0 +1,126 @@
+.kr .agent-feed {
+  flex: none;
+  width: min(100%, 420px);
+  align-self: flex-end;
+  padding: 0 8px 6px;
+  color: var(--text);
+  font-size: 13px;
+  pointer-events: none;
+}
+.agent-feed header,
+.agent-feed li {
+  pointer-events: auto;
+}
+.agent-feed header,
+.activity-state,
+.activity-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.agent-feed header {
+  justify-content: space-between;
+}
+.agent-feed ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  max-height: min(36dvh, 350px);
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.agent-feed li {
+  flex: none;
+  padding: 8px 12px 0;
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.agent-feed li + li {
+  margin-top: 4px;
+}
+.agent-feed li[aria-hidden='true'] {
+  height: 6px;
+  overflow: hidden;
+  padding: 0;
+  margin: -1px 8px 0;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  pointer-events: none;
+}
+.agent-feed li[aria-hidden='true'] > * {
+  visibility: hidden;
+}
+.agent-feed li[aria-hidden='true'] + li[aria-hidden='true'] {
+  margin-inline: 16px;
+}
+.activity-state strong {
+  flex: 1;
+  min-width: 0;
+}
+.activity-state svg {
+  color: var(--accent);
+}
+.activity-title {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.activity-buttons {
+  justify-content: flex-end;
+}
+.kr .agent-feed button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.kr .agent-feed button:hover {
+  background: var(--panel);
+}
+.kr .agent-feed :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.activity-track,
+.activity-track span {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--panel);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.activity-track span {
+  background: var(--accent);
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .activity-state {
+    animation: feed-enter 160ms ease-out;
+  }
+  [data-activity='waiting'] .activity-state svg,
+  .activity-track span {
+    animation: feed-pulse 2s ease-in-out infinite alternate;
+  }
+}
+@keyframes feed-pulse {
+  to {
+    opacity: 0.7;
+  }
+}
+@keyframes feed-enter {
+  from {
+    transform: translateY(3px);
+    opacity: 0.5;
+  }
+}

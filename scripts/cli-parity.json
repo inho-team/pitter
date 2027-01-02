@@ -1338,6 +1338,9 @@
     }
   },
   "manual": {
+    "Agent activity › Live stack": {
+      "screen": "Shows and folds live activity in the current window. Decisions use the existing human approval controls."
+    },
     "Studio › Review, save and undo": {
       "user": "Agents can propose edits and preview changes. Only the user decides which changes to apply."
     },
