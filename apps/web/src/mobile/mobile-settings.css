@@ -163,21 +163,6 @@
 :is([data-admin] details, .mobile-prefs) > summary {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-:is([data-admin] details, .mobile-prefs) > summary::-webkit-details-marker {
-  display: none;
-}
-:is([data-admin] details, .mobile-prefs) > summary::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(-45deg);
-}
-:is([data-admin] details, .mobile-prefs)[open] > summary::before {
-  transform: rotate(45deg);
 }
 [data-admin] .phone-actions > div {
   margin-block: 12px;

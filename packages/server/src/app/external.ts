@@ -26,6 +26,7 @@ import {
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { studioAccess } from './studio-access.js'
 import { createApi } from './http.js'
+import { listedOnly } from './phone-surface.js'
 import { claimBodyLimit, cookieValue } from '../shared/http.js'
 import type { VideoService } from '../video/video.js'
 import type { KnowledgeService } from '../knowledge/knowledge.js'
@@ -337,10 +338,11 @@ export class ExternalAccess {
       },
       auth: async (c) => {
         if (media.allows(c) || (await studio.authorized(c))) return true
-        const jkt = await proof(c)
-        if (!jkt) return false
-        const d = this.opts.remote.verify(deviceToken(c.req.header('authorization'), c.req.header('cookie')), jkt)
-        if (!d) return false
+        const signed = await proof(c)
+        if (!signed) return false
+        const token = deviceToken(c.req.header('authorization'), c.req.header('cookie'))
+        const d = this.opts.remote.verify(token, signed.jkt)
+        if (!d || !signed.use()) return false
         this.authenticated.set(c, d)
         return true
       },
@@ -368,6 +370,7 @@ export class ExternalAccess {
               403,
             )
           })
+        a.use('*', listedOnly)
         studio.mount(a, proof)
         if (!gate) this.opts.mountPeers?.(a)
         a.post('/api/v1/pair', claimBodyLimit, async (c) => {
@@ -385,7 +388,8 @@ export class ExternalAccess {
               403,
             )
           try {
-            const jkt = await proof(c)
+            // Anyone can call this, so the proof is not recorded. The code works only once.
+            const jkt = (await proof(c))?.jkt
             if (!jkt) return c.json({ code: 'unauthorized', message: 'Invalid device proof.' }, 401)
             const { token, device } = this.opts.remote.claim(
               body.data.code,

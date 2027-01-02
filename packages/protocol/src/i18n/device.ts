@@ -1,12 +1,5 @@
 // English server text and the Korean shown for it on a Korean screen. {0} is an argument; {0*} may itself be server text.
 export const deviceKorean: [en: string, ko: string][] = [
-  // adb.ts
-  ['Invalid adb serial format', 'adb serial 형식이 올바르지 않다'],
-  ['Stream ended at {0}/{1} bytes', '스트림이 {0}/{1}바이트에서 끝났다'],
-  ['The adb stream is closed', 'adb 스트림이 닫혔다'],
-  ['Unknown adb response: {0}', '알 수 없는 adb 응답: {0}'],
-  ['Invalid adb response length', 'adb 응답 길이가 올바르지 않다'],
-  ['Unknown sync response: {0}', '알 수 없는 sync 응답: {0}'],
   // agent-session.ts
   ['There is no page', 'page가 없다'],
   // emulator.ts
@@ -24,9 +17,6 @@ export const deviceKorean: [en: string, ko: string][] = [
   ['This question is already finished or has changed.', '이미 끝났거나 바뀐 질문이다.'],
   ['This message was already delivered or is gone.', '이미 전달됐거나 없어진 메시지다.'],
   ['This message changed in the meantime.', '그 사이 바뀐 메시지다.'],
-  // serve-sim.ts
-  ['The serve-sim video configuration is truncated', 'serve-sim 영상 설정이 잘렸다'],
-  ['The length of a serve-sim video chunk does not match', 'serve-sim 영상 조각의 길이가 맞지 않는다'],
   // speech.ts
   ['No dictation model is selected.', '받아쓰기 모델을 고르지 않았다.'],
   [

@@ -44,9 +44,3 @@ export function samplePath(path: CursorPath, progress: number) {
     right = mix(b, c, t)
   return { point: mix(left, right, t), heading: (Math.atan2(right.y - left.y, right.x - left.x) * 180) / Math.PI }
 }
-export function projectedProgress(point: CursorPoint, start: CursorPoint, end: CursorPoint) {
-  const x = end.x - start.x,
-    y = end.y - start.y
-  const length = x * x + y * y
-  return length ? clamp(((point.x - start.x) * x + (point.y - start.y) * y) / length, 0, 1) : 1
-}
