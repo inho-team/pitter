@@ -10,6 +10,7 @@ export const files = {
   'edit.resumed': 'Continuing your unsaved edits.',
   'edit.back': 'Back to editing',
   'edit.unknown': 'Could not confirm the save. It is safe to save again.',
+  'edit.failed': 'Could not save. {detail}',
   'edit.blockBinary': 'This is not a text file, so it cannot be edited.',
   'edit.blockLarge': 'This is too large to edit on a phone. Edit it on your computer.',
   'edit.blockEncoding': 'This file is not UTF-8, so editing could corrupt it. Edit it on your computer.',
