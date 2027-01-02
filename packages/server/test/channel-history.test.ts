@@ -63,3 +63,24 @@ test('channel summaries preserve the original question and latest response only 
   ])
   expect(priorChats(rows, room('missing'), 'lead')).toEqual([])
 })
+
+import { emptyChannels } from '@pitter/protocol'
+import { HistoryPages } from '../src/channels/history-page.js'
+test('room pages retain roots and independent rooms without truncating stored history', () => {
+  const data = emptyChannels()
+  data.messages = Array.from({ length: 1002 }, (_, i) => turn(String(i)))
+  data.messages.push({ ...turn('reply'), threadId: '0' }, { ...turn('other'), roomId: 'other' })
+  const pages = new HistoryPages()
+  const recent = pages.recent(data)
+  expect(recent.messages).toHaveLength(502)
+  expect(recent.messages[0]?.id).toBe('0')
+  expect(recent.older).toEqual([{ roomId: 'dm:lead', before: '503' }])
+  expect(pages.page(data, 'other', '503')).toBeUndefined()
+  const previous = pages.page(data, 'dm:lead', '503')
+  expect(previous?.messages).toHaveLength(500)
+  expect(previous?.before).toBe('3')
+  expect(pages.page(data, 'dm:lead', '3')).toMatchObject({ messages: [turn('0'), turn('1'), turn('2')], before: null })
+  data.messages.push(turn('new'))
+  expect(pages.recent(data).messages.at(-1)?.id).toBe('new')
+  expect(data.messages).toHaveLength(1005)
+})

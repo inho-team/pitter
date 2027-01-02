@@ -1,3 +1,5 @@
+import { socketViewer, snapshotEncoder } from '../src/app/socket-output.js'
+import { SLOW_VIEWER_BYTES } from '../src/terminals/terminal-relay.js'
 import { ticketUrl } from './socket-ticket.js'
 import type { ServerMessage, TeamsSnapshot, TicketsSnapshot } from '@pitter/protocol'
 import { afterEach, expect, test } from 'vitest'
@@ -208,4 +210,73 @@ test('ticket activity follows an exclusive cursor, with validated input and tick
     expect((await req('GET', path + '/events?after=' + bad)).status).toBe(400)
   }
   expect((await req('GET', '/api/v1/tickets/missing/events')).status).toBe(404)
+})
+
+test('delta screens receive one baseline per connection and omit unchanged ticket bodies', async () => {
+  const t = await rig()
+  const original = 'unchanged'.repeat(800)
+  await t.req('POST', '/api/v1/tickets', { title: 'A', body: original })
+  const connect = async () => {
+    const ws = new WebSocket(await ticketUrl(t.server.url.replace('http', 'ws') + '/api/v1/ws?delta=1'), {
+      headers: { origin: t.server.url },
+    })
+    const list: string[] = []
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(String(raw))
+      if (msg.type === 'tickets.changed' || msg.stream === 'tickets.changed') list.push(String(raw))
+    })
+    await new Promise((r) => ws.once('open', r))
+    return { ws, list }
+  }
+  const { ws, list } = await connect()
+  try {
+    await t.req('POST', '/api/v1/tickets', { title: 'B' })
+    for (let i = 0; i < 100 && list.length < 2; i++) await new Promise((r) => setTimeout(r, 10))
+    expect(list[0]).toContain(original)
+    expect(JSON.parse(list[1]!)).toMatchObject({ type: 'snapshot.delta', version: 1, stream: 'tickets.changed' })
+    expect(list[1]).not.toContain(original)
+    expect(list[1]!.length).toBeLessThan(list[0]!.length / 4)
+  } finally {
+    ws.close()
+  }
+  const again = await connect()
+  try {
+    for (let i = 0; i < 100 && !again.list.length; i++) await new Promise((r) => setTimeout(r, 10))
+    expect(JSON.parse(again.list[0]!).tickets.map((ticket: { title: string }) => ticket.title)).toEqual(['A', 'B'])
+  } finally {
+    again.ws.close()
+  }
+})
+
+test('slow general viewers disconnect once, leaving terminal recovery to the relay', () => {
+  let sent = 0,
+    closed = 0
+  const ws = {
+    send() {
+      sent++
+    },
+    terminate() {
+      closed++
+    },
+    bufferedAmount: SLOW_VIEWER_BYTES + 1,
+  }
+  const viewer = socketViewer(ws, () => true, true)
+  viewer.send({ v: 1, type: 'terminal.ended', reason: 'slow-client', hostId: 'h', terminalId: 't' })
+  expect(sent).toBe(1)
+  viewer.send({ v: 1, type: 'notes.changed', notes: [] })
+  ws.bufferedAmount = 0
+  viewer.send({ v: 1, type: 'notes.changed', notes: [] })
+  expect(closed).toBe(1)
+  expect(sent).toBe(1)
+  socketViewer(ws, () => true, false).send({ v: 1, type: 'notes.changed', notes: [] })
+  expect(sent).toBe(2)
+})
+test('notes and workflows use independent baselines', () => {
+  const encode = snapshotEncoder()
+  const notes = { v: 1 as const, type: 'notes.changed' as const, notes: [] }
+  const flows = { v: 1 as const, type: 'workflows.changed' as const, workflows: [], runs: [] }
+  expect(encode(notes)).toEqual(notes)
+  expect(encode(flows)).toEqual(flows)
+  expect(encode(flows)).toMatchObject({ version: 1, stream: flows.type })
+  expect(encode(notes)).toMatchObject({ version: 1, stream: notes.type })
 })

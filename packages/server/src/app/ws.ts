@@ -26,6 +26,7 @@ export { resumeCommand } from './agent-resume.js'
 import { deviceSocket } from '../devices/device-ws.js'
 import { browserSocket } from '../browser/browser-ws.js'
 import { toApiError } from '../shared/http.js'
+import { socketViewer } from './socket-output.js'
 import { Leaders, ViewerControl } from './viewer-control.js'
 import { type FitEvent } from '../terminals/phone-fit.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
@@ -145,7 +146,7 @@ export function createWsHandler(opts: WsOptions) {
           return daemon
         }
         screenSocket(ws, open, gone, undefined, opts.computer, check)
-      } else session(ws, who)
+      } else session(ws, who, q.get('delta') === '1')
     })
   }
 
@@ -153,13 +154,13 @@ export function createWsHandler(opts: WsOptions) {
   const revoked = new WeakSet<WebSocket>()
 
   const leaders = new Leaders()
-  const session = (ws: WebSocket, who: WsIdentity) => {
+  const session = (ws: WebSocket, who: WsIdentity, delta: boolean) => {
     // A registered device always attaches as a phone regardless of screen width (so it does not move the desktop viewport).
     const deviceId = who.kind === 'device' ? who.id : null
     const device = deviceId !== null
     let closed = false
     const connected = () => !closed && !revoked.has(ws) && ws.readyState === ws.OPEN
-    const viewer = socketViewer(ws, connected)
+    const viewer = socketViewer(ws, connected, delta)
     const { send } = viewer
 
     let stopAsks: (() => void) | undefined
@@ -355,15 +356,6 @@ function localPreference(
   if (remote) return
   if (m.type === 'terminal.parent') return opts.terminals.setParent(m.hostId, m.terminalId, m.parentId)
   return opts.terminals.preference(m.hostId, m.terminalId, m.setting, m.enabled)
-}
-
-function socketViewer(ws: WebSocket, connected: () => boolean): Viewer {
-  return {
-    send: (message) => {
-      if (connected()) ws.send(JSON.stringify(message))
-    },
-    bufferedAmount: () => ws.bufferedAmount,
-  }
 }
 
 async function checkPhoneRoot(opts: WsOptions, hostId: string, worktreeId: string, cwd: string) {

@@ -1,3 +1,5 @@
+import { snapshotStream } from './snapshot-stream.js'
+import type { SnapshotDelta } from '@pitter/protocol'
 import { WakeProbe } from '@pitter/app-core/wake-probe'
 import { deviceFetch } from './proof.js'
 import { ticketSocket } from './ws-ticket.js'
@@ -93,7 +95,8 @@ export function createTransport(
   const connect = () => {
     cancelRetry()
     if (disposed || offline || ws) return
-    ws = ticketSocket(base, token, 'ws')
+    const restore = snapshotStream()
+    ws = ticketSocket(base, token, 'ws?delta=1')
     ws.onopen = () => {
       retry = 0
       for (const m of queue.splice(0)) ws?.send(m)
@@ -101,8 +104,10 @@ export function createTransport(
       opened = true
     }
     ws.onmessage = (e) => {
-      const message = socketMessage<ServerMessage>(e.data)
-      if (!message) return
+      const wire = socketMessage<ServerMessage | SnapshotDelta>(e.data)
+      if (!wire) return
+      const message = restore(wire)
+      if (!message) return ws?.close()
       wake.cancel()
       if (message.type === 'connection.alive') return
       if (!token && message.type === 'error' && message.code === 'locked') void gate.ask('unlock')

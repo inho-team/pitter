@@ -1,3 +1,4 @@
+import { keepPages, prependPage } from './room-history.js'
 import { useI18n } from '../i18n/index.js'
 import { emptyChannels, memoryCommand, type ChannelAction, type ChannelSnapshot } from '@pitter/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -13,12 +14,27 @@ export function useRooms(store: PitterStore) {
   const [error, setError] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [dialog, edit] = useState<{ person?: string }>()
+  const expanded = useRef(new Set<string>())
+  const loading = useRef(new Set<string>())
+  const earlier = async (roomId: string, before: string) => {
+    if (!client.channels.earlier || loading.current.has(roomId)) return
+    loading.current.add(roomId)
+    try {
+      const page = await client.channels.earlier(roomId, before)
+      expanded.current.add(roomId)
+      setData((prev) => prependPage(prev, roomId, before, page))
+    } catch {
+      store.notify(t('agent.olderFailed'), 'error')
+    } finally {
+      loading.current.delete(roomId)
+    }
+  }
   const accept = useCallback(
     (next: ChannelSnapshot) => {
       if (next.revision < revision.current) return
       revision.current = next.revision
       store.syncRooms(next.rooms)
-      setData(next)
+      setData((prev) => keepPages(prev, next, expanded.current))
       setLoaded(true)
     },
     [store],
@@ -57,7 +73,18 @@ export function useRooms(store: PitterStore) {
     accept(snapshot)
     return snapshot
   }
-  return { data, loaded, act, error, drafts, setDrafts, dialog, edit }
+  return {
+    ...(client.channels.search ? { search: client.channels.search } : {}),
+    ...(client.channels.earlier ? { earlier } : {}),
+    data,
+    loaded,
+    act,
+    error,
+    drafts,
+    setDrafts,
+    dialog,
+    edit,
+  }
 }
 
 /** The room and thread one tab shows. */
@@ -73,6 +100,24 @@ export function roomAt(
   const key = JSON.stringify([roomId, thread])
   const draft = drafts[key] ?? ''
   const write = (text: string) => setDrafts((prev) => ({ ...prev, [key]: text }))
-  return { data, loaded, roomId, room, dmId, act, thread, reply, error, draft, write, dialog, edit }
+  const before = data.older?.find((x) => x.roomId === roomId)?.before
+  const loadEarlier = roomId && before && shared.earlier ? () => shared.earlier?.(roomId, before) : undefined
+  return {
+    ...(shared.search ? { search: shared.search } : {}),
+    ...(loadEarlier ? { loadEarlier } : {}),
+    data,
+    loaded,
+    roomId,
+    room,
+    dmId,
+    act,
+    thread,
+    reply,
+    error,
+    draft,
+    write,
+    dialog,
+    edit,
+  }
 }
 export type Rooms = ReturnType<typeof roomAt>
