@@ -46,92 +46,99 @@ export function McpActions({
       {i.locked ? (
         locked
       ) : (
-        <div className="tool-agents">
-          {McpAgent.options.map((agent) => (
-            <label key={agent}>
-              <input
-                type="checkbox"
-                disabled={!data.allowed.includes(agent) || disabled}
-                checked={!i.agentsOff.includes(agent) && data.allowed.includes(agent)}
-                onChange={(e) =>
-                  ask({
-                    id: i.id,
-                    action: agent + ' · ' + toggle(!e.target.checked),
-                    edit: { kind: 'agent', id: i.id, agent, enabled: e.target.checked },
-                  })
-                }
-              />
-              {agent}
-            </label>
-          ))}
-          {i.transport === 'command' && (
-            <label>
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={i.sharedProcess}
-                onChange={(e) =>
-                  ask({
-                    id: i.id,
-                    action: t('settings.sharedProcess') + ' · ' + toggle(i.sharedProcess),
-                    edit: { kind: 'shared', id: i.id, enabled: e.target.checked },
-                  })
-                }
-              />
-              {t('settings.sharedProcess')}
-            </label>
-          )}
-          <div className="mcp-projects">
-            {i.scope ? (
-              <details className="ui-more">
-                <summary>
-                  {t('settings.mcpWorkspaces')} · {i.scope.projects.filter((p) => p.enabled).length} /{' '}
-                  {i.scope.projects.length}
-                </summary>
-                <label>
-                  <span>
-                    {t('settings.mcpLater')}
-                    <small>{t('settings.mcpKeep')}</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    disabled={disabled}
-                    aria-label={t('settings.mcpLater')}
-                    checked={i.scope.later}
-                    onChange={(e) =>
-                      ask({
-                        id: i.id,
-                        action: t('settings.mcpLater') + ' · ' + toggle(!e.target.checked),
-                        edit: { kind: 'workspace', id: i.id, target: null, enabled: e.target.checked },
-                      })
-                    }
-                  />
-                </label>
-                <div className="mcp-catalog">
-                  {i.scope.projects.map((p) => (
-                    <label key={p.id}>
-                      <span>{p.name}</span>
-                      <input
-                        type="checkbox"
-                        checked={p.enabled}
-                        disabled={disabled}
-                        onChange={(e) =>
-                          ask({
-                            id: i.id,
-                            action: p.name + ' · ' + toggle(!e.target.checked),
-                            edit: { kind: 'workspace', id: i.id, target: p.id, enabled: e.target.checked },
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
-              </details>
-            ) : (
-              <small>{t('settings.mcpMissing')}</small>
+        <details className="ui-more mcp-agents">
+          <summary>
+            {t('settings.mcpAgents', {
+              count: McpAgent.options.filter((a) => !i.agentsOff.includes(a) && data.allowed.includes(a)).length,
+            })}
+          </summary>
+          <div className="tool-agents">
+            {McpAgent.options.map((agent) => (
+              <label key={agent}>
+                <input
+                  type="checkbox"
+                  disabled={!data.allowed.includes(agent) || disabled}
+                  checked={!i.agentsOff.includes(agent) && data.allowed.includes(agent)}
+                  onChange={(e) =>
+                    ask({
+                      id: i.id,
+                      action: agent + ' · ' + toggle(!e.target.checked),
+                      edit: { kind: 'agent', id: i.id, agent, enabled: e.target.checked },
+                    })
+                  }
+                />
+                {agent}
+              </label>
+            ))}
+            {i.transport === 'command' && (
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={disabled}
+                  checked={i.sharedProcess}
+                  onChange={(e) =>
+                    ask({
+                      id: i.id,
+                      action: t('settings.sharedProcess') + ' · ' + toggle(i.sharedProcess),
+                      edit: { kind: 'shared', id: i.id, enabled: e.target.checked },
+                    })
+                  }
+                />
+                {t('settings.sharedProcess')}
+              </label>
             )}
+            <div className="mcp-projects">
+              {i.scope ? (
+                <details className="ui-more">
+                  <summary>
+                    {t('settings.mcpWorkspaces')} · {i.scope.projects.filter((p) => p.enabled).length} /{' '}
+                    {i.scope.projects.length}
+                  </summary>
+                  <label>
+                    <span>
+                      {t('settings.mcpLater')}
+                      <small>{t('settings.mcpKeep')}</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={disabled}
+                      aria-label={t('settings.mcpLater')}
+                      checked={i.scope.later}
+                      onChange={(e) =>
+                        ask({
+                          id: i.id,
+                          action: t('settings.mcpLater') + ' · ' + toggle(!e.target.checked),
+                          edit: { kind: 'workspace', id: i.id, target: null, enabled: e.target.checked },
+                        })
+                      }
+                    />
+                  </label>
+                  <div className="mcp-catalog">
+                    {i.scope.projects.map((p) => (
+                      <label key={p.id}>
+                        <span>{p.name}</span>
+                        <input
+                          type="checkbox"
+                          checked={p.enabled}
+                          disabled={disabled}
+                          onChange={(e) =>
+                            ask({
+                              id: i.id,
+                              action: p.name + ' · ' + toggle(!e.target.checked),
+                              edit: { kind: 'workspace', id: i.id, target: p.id, enabled: e.target.checked },
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              ) : (
+                <small>{t('settings.mcpMissing')}</small>
+              )}
+            </div>
           </div>
-        </div>
+        </details>
       )}
     </>
   )

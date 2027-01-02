@@ -22,9 +22,24 @@
   border: 1px solid var(--line);
   color: inherit;
 }
-.project-defaults button {
+.project-defaults button:not(.ui-btn) {
   padding: 8px;
   border-radius: 8px;
+  background: var(--hover);
+}
+.project-defaults h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.kr .project-defaults :is(.project-reset, .project-remove) {
+  justify-self: start;
+  background: none;
+  color: var(--text4);
+}
+.kr .project-defaults .project-remove {
+  color: var(--redtext);
+}
+.kr .project-defaults :is(.project-reset, .project-remove):hover {
   background: var(--hover);
 }
 .project-hub {

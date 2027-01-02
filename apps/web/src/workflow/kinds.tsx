@@ -29,9 +29,9 @@ export function nodeMember(n: WorkflowNode, members: Member[]): Member | undefin
 
 type Badge = { bg: string; fg: string; key: string }
 export const STEP_BADGE: Record<RunStep, Badge> = {
-  running: { bg: 'var(--tagamber)', fg: 'var(--hash)', key: 'wf.step.running' },
+  running: { bg: 'var(--status-work-bg)', fg: 'var(--status-work)', key: 'wf.step.running' },
   waiting: { bg: 'var(--redbg)', fg: 'var(--redtext)', key: 'wf.step.waiting' },
-  done: { bg: 'var(--tagblue)', fg: 'var(--blue)', key: 'wf.step.done' },
+  done: { bg: 'var(--status-done-bg)', fg: 'var(--status-done)', key: 'wf.step.done' },
   failed: { bg: 'var(--redbg)', fg: 'var(--redtext)', key: 'wf.step.failed' },
   skipped: { bg: 'var(--taggray)', fg: 'var(--text4)', key: 'wf.step.skipped' },
 }

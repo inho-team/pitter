@@ -16,9 +16,8 @@ for (const lang of ['ko', 'en']) {
       .locator('.md')
       .filter({ hasText: ko ? '이 대화에서 다시 볼 수 있어요' : 'in this chat' })
     await expect(reply).toContainText(ko ? '해가 지고 파도 소리만 남는 시간' : 'After sunset, only the waves remain.')
+    await app.getByRole('button', { name: ko ? '추가' : 'Add', exact: true }).click()
     await app.getByRole('button', { name: ko ? '초안 보관함' : 'Draft stash', exact: true }).click()
-    await expect(
-      app.getByText(ko ? '보관한 메시지 초안이 없어요.' : 'No saved message drafts yet.', { exact: true }),
-    ).toBeVisible()
+    await expect(app.getByText(ko ? '보관한 초안이 없어요' : 'No saved drafts', { exact: true })).toBeVisible()
   })
 }

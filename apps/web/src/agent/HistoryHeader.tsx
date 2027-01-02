@@ -1,4 +1,6 @@
 import { Spinner } from '../chrome/EmptyState.js'
+import { EngineMark } from './EngineMark.js'
+import { StartExamples } from './StartExamples.js'
 import type { PaneModel } from './use-agent-pane.js'
 
 function FirstMessage(data: PaneModel) {
@@ -6,22 +8,20 @@ function FirstMessage(data: PaneModel) {
   if (data.retired || offline || ended || view.working || view.items.length || tab.pendingText !== undefined)
     return null
   const connecting = sessionId && !currentSession?.view
+  if (connecting || tab.assistant)
+    return (
+      <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
+        {t(connecting ? 'agent.connecting' : 'assistant.welcome')}
+      </div>
+    )
   return (
-    <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
-      {connecting ? t('agent.connecting') : tab.assistant ? t('assistant.welcome') : t('agent.empty')}
-      {data.mobile && !tab.assistant && !connecting && (
-        <div style={{ marginTop: 12 }}>
-          <button
-            type="button"
-            className="ui-btn"
-            style={{ minHeight: 44 }}
-            onClick={() => data.composer.current?.focus()}
-          >
-            {t('agent.writeFirst')}
-          </button>
-        </div>
-      )}
-    </div>
+    <StartExamples
+      icon={<EngineMark agent={tab.agent} size={40} />}
+      onPick={(text) => {
+        data.composer.current?.take('', text)
+        data.composer.current?.focus()
+      }}
+    />
   )
 }
 

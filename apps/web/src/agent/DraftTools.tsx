@@ -1,7 +1,9 @@
 import './draft-tools.css'
-import { Archive } from 'lucide-react'
+import { Archive, Hand, Paperclip, Plus } from 'lucide-react'
 import { CompareModels } from './CompareModels.js'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { InfoTip } from '../theme/InfoTip.js'
+import { isMode } from './PermissionMenu.js'
 import type { ComposerModel } from './use-composer.js'
 import { promptText } from './image-references.js'
 
@@ -33,37 +35,113 @@ function describe(files: Metadata[]) {
   return files.map((f) => f.path + ' · ' + f.size + ' B').join(', ')
 }
 
-export function DraftTools({ model }: { model: ComposerModel }) {
-  const { t, p } = model
+export function DraftTools({ model, attach }: { model: ComposerModel; attach?: () => void }) {
+  const { t, p, sending } = model
   const [open, setOpen] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useMenuDismiss(root, menu, setMenu)
+  const permission = phonePermission(p)
   return (
-    <div className="draft-tools" style={{ fontSize: 12, minWidth: 0, paddingInline: 6 }}>
+    <div className="draft-tools" ref={root}>
       <button
-        aria-label={t('stash.title')}
-        title={t('stash.title')}
         type="button"
-        className="ui-btn small"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        className="draft-plus"
+        aria-label={t('agent.add')}
+        title={t('agent.add')}
+        aria-expanded={menu}
+        onClick={() => setMenu(!menu)}
       >
-        <Archive className="draft-icon" size={17} aria-hidden="true" />
-        <span className="draft-full">{t('stash.title')}</span>
-        <span className="draft-short">{t('stash.short')}</span>
+        <Plus size={16} />
       </button>
-      {p.compareStore && p.hostId && p.worktreeId && (
-        <CompareModels
-          store={p.compareStore}
-          hostId={p.hostId}
-          worktreeId={p.worktreeId}
-          text={model.text.trim()}
-          disabled={!model.ready || model.listening || !!model.reply || !!model.files.length}
-        />
-      )}
-      {p.handoff}
-      {model.input.usage}
+      {/* The buttons stay mounted while the menu is closed, because their dialogs and panels belong to them. */}
+      <div
+        className="draft-menu"
+        role={menu ? 'group' : undefined}
+        aria-label={menu ? t('agent.add') : undefined}
+        data-open={menu || undefined}
+        onClick={(e) => {
+          if (menu && (e.target as Element).closest('button')) setMenu(false)
+        }}
+      >
+        {attach && (
+          <button type="button" className="ui-btn" disabled={sending} onClick={attach}>
+            <Paperclip size={16} aria-hidden="true" />
+            {t('agent.attachFiles')}
+          </button>
+        )}
+        <button type="button" className="ui-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Archive size={16} aria-hidden="true" />
+          {t('stash.title')}
+        </button>
+        {p.compareStore && p.hostId && p.worktreeId && (
+          <CompareModels
+            store={p.compareStore}
+            hostId={p.hostId}
+            worktreeId={p.worktreeId}
+            text={model.text.trim()}
+            disabled={!model.ready || model.listening || !!model.reply || !!model.files.length}
+          />
+        )}
+        {p.handoff}
+        {permission && (
+          <button
+            type="button"
+            className="ui-btn"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={p.onPermissionClick}
+          >
+            <Hand size={16} aria-hidden="true" />
+            {permission.mode ? `${t('agent.permissions')} · ${t(`perm.${permission.mode}`)}` : t('agent.permissions')}
+          </button>
+        )}
+        {menu && <small>{t(pickerHint(p))}</small>}
+        {menu && p.compact && p.contextPercent !== undefined && (
+          <small>{t('agent.context', { percent: Math.round(p.contextPercent) })}</small>
+        )}
+      </div>
+      {permission && p.permissionMenu}
       {open && <Stash model={model} close={() => setOpen(false)} />}
     </div>
   )
+}
+
+/** What @ and / find in this chat. */
+function pickerHint(p: ComposerModel['p']) {
+  const commands = p.commands || p.builtins?.length
+  if (p.people?.length) return commands ? 'agent.fullPicks' : 'agent.skillPicks'
+  return commands ? 'agent.fileCommandPicks' : 'agent.fileSkillPicks'
+}
+
+/** On a phone the permission is in the menu. Full access stays on the bar, where it cannot be missed. */
+function phonePermission(p: ComposerModel['p']) {
+  if (!p.compact || !p.onPermissionClick || p.terminalDraft) return undefined
+  const mode = isMode(p.permission) ? p.permission : undefined
+  return mode === 'full-access' ? undefined : { mode }
+}
+
+function useMenuDismiss(root: RefObject<HTMLDivElement | null>, open: boolean, setOpen: (open: boolean) => void) {
+  useEffect(() => {
+    if (!open) return
+    root.current?.querySelector<HTMLElement>('.draft-menu button:enabled')?.focus({ preventScroll: true })
+    const outside = (e: Event) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      root.current?.querySelector('button')?.focus({ preventScroll: true })
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside, true)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside, true)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [root, open, setOpen])
 }
 
 function Stash({ model, close }: { model: ComposerModel; close(): void }) {
@@ -101,43 +179,47 @@ function Stash({ model, close }: { model: ComposerModel; close(): void }) {
     if (listening) return t('stash.listening')
     if (p.busy) return t('stash.busy')
     if (reply) return t('stash.reply')
-    if (!hasDraft) return t('stash.needDraft')
     if (!name.trim()) return t('stash.needName')
   }
   const hint = saveHint()
   return (
-    <div style={{ maxHeight: '30vh', overflowY: 'auto', padding: 6 }}>
-      <div>{t('stash.hint')}</div>
-      {!rows.length && <div role="status">{t('stash.empty')}</div>}
-      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-        <input
-          aria-label={t('stash.name')}
-          placeholder={t('stash.name')}
-          maxLength={80}
-          value={name}
-          style={{ minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button
-          type="button"
-          className="ui-btn"
-          disabled={!!hint}
-          aria-describedby={hint ? hintId : undefined}
-          onClick={() => {
-            const entry = {
-              name: name.trim(),
-              text: promptText(prompt, []),
-              files: files.map((f) => ({ path: f.webkitRelativePath || f.name, size: f.size })),
-            }
-            if (write([entry, ...rows])) replace('', [])
-          }}
-        >
-          {t('stash.save')}
-        </button>
+    <div className="draft-panel">
+      <div role={rows.length ? undefined : 'status'}>
+        <span>{rows.length ? t('stash.title') : t('stash.empty')}</span> <InfoTip text={t('stash.hint')} />
       </div>
-      <div id={hintId} role="status">
-        {hint}
-      </div>
+      {hasDraft && (
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          <input
+            aria-label={t('stash.name')}
+            placeholder={t('stash.name')}
+            maxLength={80}
+            value={name}
+            style={{ minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            type="button"
+            className="ui-btn"
+            disabled={!!hint}
+            aria-describedby={hint ? hintId : undefined}
+            onClick={() => {
+              const entry = {
+                name: name.trim(),
+                text: promptText(prompt, []),
+                files: files.map((f) => ({ path: f.webkitRelativePath || f.name, size: f.size })),
+              }
+              if (write([entry, ...rows])) replace('', [])
+            }}
+          >
+            {t('stash.save')}
+          </button>
+        </div>
+      )}
+      {hasDraft && (
+        <div id={hintId} role="status">
+          {hint}
+        </div>
+      )}
       {occupied && !!rows.length && <div>{t('stash.occupied')}</div>}
       <ul style={{ padding: 0, listStyle: 'none' }}>
         {rows.map((row, i) => (

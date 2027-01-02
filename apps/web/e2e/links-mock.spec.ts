@@ -1,3 +1,4 @@
+import { openPage } from './pick.js'
 import { test, expect } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -64,7 +65,7 @@ test('limits the browser wait time, turns it off and restores the default', asyn
   await page.goto('/?mock=1&lang=en')
   const open = async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Browser and links', exact: true }).click()
+    await openPage(page.getByRole('dialog', { name: 'Settings' }), 'Browser and links')
   }
   await open()
   const d = page.getByRole('dialog', { name: 'Settings' })

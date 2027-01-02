@@ -105,6 +105,19 @@
 .activity-row strong {
   font-weight: 600;
 }
+.activity-row[data-unread] {
+  position: relative;
+}
+.activity-row[data-unread]::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .activity-row small,
 .activity-row time,
 .activity-row svg {
