@@ -14,6 +14,7 @@ import {
 } from '@pitter/protocol'
 import { syncAssistantTabs } from '../assistant-tab.js'
 import { sceneTabId, sceneTab, browserTabId, pageTitle, browserTab } from './helpers.js'
+import { withLists } from '../response.js'
 import type { StoreActions } from './actions.js'
 import { type StoreState } from './state.js'
 
@@ -53,7 +54,7 @@ export function createData(ctx: StoreState & { actions: () => StoreActions }) {
   /** 워크플로우 바꾸기: 돌아온 스냅샷을 건다. 실패는 알리고 다시 던진다. */
   const flowsCall = async (p: Promise<WorkflowsSnapshot>): Promise<WorkflowsSnapshot> => {
     try {
-      const snap = await p
+      const snap = withLists(await p, 'workflows', 'runs')
       ctx.set({ workflows: snap.workflows, runs: snap.runs })
       return snap
     } catch (e) {
@@ -63,19 +64,21 @@ export function createData(ctx: StoreState & { actions: () => StoreActions }) {
   }
   /** 티켓 바꾸기: 팀과 같이 돌아온 스냅샷을 건다. */
   const notesCall = (p: Promise<NotesSnapshot>): Promise<boolean> =>
-    p.then(
-      ({ notes }) => {
-        ctx.set({ notes })
-        return true
-      },
-      (e: unknown) => {
-        ctx.notify(e)
-        return false
-      },
-    )
+    p
+      .then((snap) => withLists(snap, 'notes'))
+      .then(
+        ({ notes }) => {
+          ctx.set({ notes })
+          return true
+        },
+        (e: unknown) => {
+          ctx.notify(e)
+          return false
+        },
+      )
   const ticketsCall = async (p: Promise<TicketsSnapshot>): Promise<void> => {
     try {
-      ctx.set({ tickets: (await p).tickets })
+      ctx.set({ tickets: withLists(await p, 'tickets').tickets })
     } catch (e) {
       ctx.notify(e)
       throw e
@@ -84,7 +87,7 @@ export function createData(ctx: StoreState & { actions: () => StoreActions }) {
   /** 팀·팀원 바꾸기: 돌아온 스냅샷을 바로 건다. 실패는 알리고 다시 던진다(대화상자가 닫히지 않게). */
   const teamsCall = async (p: Promise<TeamsSnapshot>): Promise<void> => {
     try {
-      setTeams(await p)
+      setTeams(withLists(await p, 'teams', 'members'))
     } catch (e) {
       ctx.notify(e)
       throw e

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { MessageKey } from '../i18n/en.js'
 import { useI18n } from '../i18n/index.js'
 import { GROUP_COLOR } from './kinds.js'
+import './canvas.css'
 
 export const VARIABLES = [
   ['{{ticket.key}}', 'wf.var.key'],
@@ -35,11 +36,11 @@ export function Palette({ onAdd, onVariable }: Props) {
   return (
     <nav
       aria-label={t('wf.nodes')}
+      className="wf-palette"
       style={{
         flex: '0 0 210px',
         boxSizing: 'border-box',
         borderRight: '1px solid var(--line)',
-        background: 'var(--panel)',
         padding: 12,
         display: 'flex',
         flexDirection: 'column',

@@ -74,6 +74,7 @@ export const settingsProjects = {
   'settings.desktop': 'Desktop and updates',
   'settings.showTitlebarAppName': 'Show app name in title bar',
   'settings.reduceVisualEffects': 'Reduce visual effects',
+  'settings.showUsageInStatusBar': 'Always show AI usage at the bottom',
   'settings.showMenuBarIcon': 'Show menu bar icon',
   'settings.dockHint': 'Reopen the window from the Dock when the icon is hidden.',
   'settings.minimizeToTrayOnClose': 'Keep running in tray on close',

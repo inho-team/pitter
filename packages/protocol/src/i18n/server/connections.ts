@@ -265,6 +265,10 @@ export const connections: Row[] = [
     '이 앱을 쓸 허용이 없다(30분 동안 쓰지 않으면 끝난다). pitter computer use로 부탁한다.',
   ],
   [
+    'This chat already uses or requested another app. Stop app control in this chat first.',
+    '이 채팅은 이미 다른 앱을 쓰고 있거나 요청했어요. 이 채팅의 앱 제어를 먼저 멈춰 주세요.',
+  ],
+  [
     'Another chat is using {0} on {1}, or asked for it first.',
     '{1}의 {0}은(는) 다른 채팅이 쓰고 있거나 먼저 부탁했다.',
   ],

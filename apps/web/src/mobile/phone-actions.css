@@ -15,12 +15,28 @@
   min-height: 48px;
   flex: 1 1 0;
   flex-direction: column;
+  justify-content: flex-start;
   gap: 4px;
   padding: 4px 0;
 }
 .kr .phone-heading .ui-tool.touch:only-of-type {
   flex: none;
   min-width: 54px;
+}
+.phone-badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  min-width: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--accent-on);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
 }
 .phone-heading .phone-caption {
   font-size: 12px;

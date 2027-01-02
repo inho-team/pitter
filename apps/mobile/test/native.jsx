@@ -236,7 +236,7 @@ vi.mock('react-native', () => ({
   ActivityIndicator: Empty,
   useColorScheme: () => 'light',
   View: Box,
-  Keyboard: { dismiss: vi.fn() },
+  Keyboard: { dismiss: vi.fn(), addListener: () => ({ remove: () => {} }) },
   KeyboardAvoidingView: Box,
   Text,
   ScrollView: Box,
@@ -292,7 +292,16 @@ vi.mock('../src/ui/theme', async () => {
   const { SKIN_PALETTES } = await import('../src/ui/tokens')
   return { Text, mono: 'monospace', useColors: () => SKIN_PALETTES.navy.light, useLargeText: () => false }
 })
-vi.mock('../src/ui/field', () => ({ Mark: Empty, Check: Button, Choice: Button, Field, Picker, Swatches: Empty }))
+vi.mock('../src/ui/field', () => ({
+  Mark: Empty,
+  Picked: Empty,
+  Check: Button,
+  Toggle: Button,
+  Choice: Button,
+  Field,
+  Picker,
+  Swatches: Empty,
+}))
 vi.mock('../src/ui/parts', async () => {
   const { ScreenContent } = await import('../src/ui/screen-content')
   return {

@@ -327,6 +327,7 @@ test('practice approval is available after pairing and can be retried after a co
     </I18nProvider>,
   )
   const button = await screen.findByRole('button', { name: 'Practice phone approval' })
+  expect(screen.getByText('No real task runs.')).toBeTruthy()
   fireEvent.click(button)
   expect(await screen.findByText('Check your connection or answer the pending request, then try again.')).toBeTruthy()
   fireEvent.click(button)

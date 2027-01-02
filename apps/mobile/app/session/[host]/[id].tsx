@@ -7,10 +7,12 @@ import { Alert, View } from 'react-native'
 import { useConnection, useTalk } from '../../../src/connection/provider'
 import { t } from '../../../src/i18n'
 import { gate } from '../../../src/state/press'
+import { controlsOf } from '../../../src/state/control'
 import { spacesOf } from '../../../src/state/spaces'
 import { findWorktree, findSession, sessionStatus, whoIs, type SessionRef } from '../../../src/state/views'
 import { assistantName } from '../../../src/ui/names'
 import { handoffBlockedByAsk } from '../../../src/state/talk'
+import { ControlStrip } from '../../../src/ui/control'
 import { Sheet } from '../../../src/ui/sheet'
 import { useDraft } from '../../../src/state/device-drafts'
 import { Composer, quoteDraft } from '../../../src/ui/composer'
@@ -69,6 +71,7 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
   const retired = isRetiredAgent(current?.agent ?? '')
   const original = retired || talk.items.some((i) => i.handoff?.from.sessionId === session.sessionId)
   const spaces = spacesOf(lists, session)
+  const controls = controlsOf(lists, session)
   const asks = talk.items
     .filter(isPendingAsk)
     .map((i) => `${i.id}/${i.revision}`)
@@ -87,6 +90,7 @@ function Chat({ session, head }: { session: SessionRef; head: Omit<Parameters<ty
       fill
       footer={
         <>
+          {controls.length > 0 && <ControlStrip items={controls} />}
           {spaces.length > 0 && <SpaceStrip spaces={spaces} />}
           {original ? (
             <Text>{retired ? t('talk.retired') : t('control.readonly')}</Text>
