@@ -4,6 +4,7 @@ import type { PluginPage, PluginEdit, ToolData } from '@pitter/protocol'
 import { readBytes } from '../projects/local-files-path.js'
 import { sha256 } from '../projects/git-contents.js'
 import type { LocalProjects } from '../projects/local-projects.js'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import {
   catalogPage,
@@ -37,7 +38,13 @@ const key = 'localPlugins'
 const pendingKey = 'localPlugins.pending'
 type Origin = { path: string } | { remote: RemoteSource }
 type Pending = Origin & { token: string; hash: string; expires: number }
-const read = (store: Store) => store.getSetting<State>(key, { enabled: false, installed: [] })
+// Only a saved true turns on the system or a plugin.
+function read(store: Store): State {
+  const off: State = { enabled: false, installed: [] }
+  const saved = savedOr<Partial<State> | null>(store, key, off, off)
+  const installed = Array.isArray(saved?.installed) ? saved.installed : []
+  return { enabled: saved?.enabled === true, installed: installed.map((p) => ({ ...p, enabled: p.enabled === true })) }
+}
 function page(store: Store): PluginPage {
   const state = read(store)
   return {

@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../theme/exit.js'
 import { UsageOverview } from './UsageOverview.js'
 import { TrendsPanel } from './TrendsPanel.js'
 import { layers } from '../theme/layers.js'
@@ -49,7 +50,7 @@ type DialogProps = Props & { pluginReview?: ReviewPlugin | undefined }
 export function SettingsDialog(props: DialogProps) {
   const { t } = useI18n()
   const touch = useCoarsePointer()
-  const { section, onSection, onClose, hosts } = props
+  const { section, onSection, hosts } = props
   const [deviceId, selectDevice] = useState(
     () => props.pluginReview?.host ?? hosts.find((h) => h.state === 'connected')?.id,
   )
@@ -80,6 +81,7 @@ export function SettingsDialog(props: DialogProps) {
     observer.observe(panel, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [destination, section])
+  const onClose = () => dismissAfterExit(root.current, props.onClose)
   useEscape(onClose)
   return (
     <div

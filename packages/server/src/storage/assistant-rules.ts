@@ -1,11 +1,17 @@
 import {
   snoozeExpiry,
+  changesLimits,
   defaultQuiet,
+  mergeSettings,
+  unreadableLimits,
+  type PitterSettings,
+  type SettingsPatch,
   readStoredSettings,
   type PersonalChange,
   defaultRules,
   type AssistantRules,
 } from '@pitter/protocol'
+import { savedOr } from './settings.js'
 import type { Store } from './store.js'
 export type SettingsStore = Pick<Store, 'getSetting' | 'setSetting'>
 export const preferences = 'assistant.alerts'
@@ -18,11 +24,41 @@ export const readRules = (store: SettingsStore) => {
 }
 export const isPaused = (store: SettingsStore, day: string) => store.getSetting(paused, '') === day
 
+const shared = 'pitter.settings'
+/** What stands in for settings that cannot be read. Nothing is sent out, and the limits on AI work count as unreadable. */
+const closed = {
+  notify: { level: 'minimal' },
+  nativeChatLinkPreviews: false,
+  nativeChatPromptSuggestions: false,
+  usage: null,
+}
+function stored(store: SettingsStore): object | null {
+  const saved = savedOr<unknown>(store, shared, null, closed)
+  return saved === null || (typeof saved === 'object' && !Array.isArray(saved)) ? saved : closed
+}
+
+/** The limits that decide whether AI work may start. A damaged limit stops the work instead of falling back to the default. */
+export function usageLimits(store: SettingsStore): PitterSettings['usage'] & { unreadable: boolean } {
+  const { usage } = sharedSettings(store)
+  const damaged = unreadableLimits(stored(store))
+  // Routing applies only while the limits do.
+  const unreadable = 'handoff' in damaged || 'stopAt50' in damaged || ('routing' in damaged && usage.handoff)
+  return { ...usage, unreadable }
+}
+
+/** Saves a change. Unreadable limits are kept as they are until the user chooses a limit again. */
+export function changeSettings(store: SettingsStore, patch: SettingsPatch): PitterSettings {
+  const next = mergeSettings(sharedSettings(store), patch)
+  const damaged = changesLimits(patch) ? {} : unreadableLimits(stored(store))
+  store.setSetting(shared, { ...next, usage: { ...next.usage, ...damaged } })
+  return next
+}
+
 // Explicit shared settings take priority over legacy assistant hours.
 export function sharedSettings(store: SettingsStore) {
-  const settings = readStoredSettings(store.getSetting<unknown>('pitter.settings', null))
+  const settings = readStoredSettings(stored(store))
   if (settings.notify.quiet) return settings
-  const legacy = store.getSetting<AssistantRules | null>(preferences, null)
+  const legacy = savedOr<AssistantRules | null>(store, preferences, null, null)
   if (!legacy) return settings
   const { from, until } = legacy
   return { ...settings, notify: { ...settings.notify, quiet: { ...defaultQuiet, from, until } } }

@@ -39,3 +39,33 @@ test('review shows the destination and impact before a decision and follows stal
 })
 
 vi.mock('../src/api/client/proof.js', () => ({ deviceFetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))
+
+test('private changes require a matching preview before approval', async () => {
+  const f = fakeClient()
+  const store = createPitterStore(f.client)
+  store.start()
+  const r: ApprovalRequest = {
+    id: 'private',
+    digest: 'before',
+    state: 'pending',
+    risk: 'irreversible',
+    quick: false,
+    summary: 'Change bot settings',
+    target: '',
+    impact: '',
+    expiresAt: Date.now() + 60000,
+  }
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...r, digest: 'stale', impact: 'Old proposal' }))
+    .mockResolvedValueOnce(Response.json({ ...r, target: 'Writer', impact: 'Current · Brief\nProposed · Detailed' }))
+  vi.stubGlobal('fetch', send)
+  render(<ApprovalInbox store={store} />)
+  act(() => f.emit({ v: 1, type: 'approvals.changed', requests: [r] }))
+  const retry = await screen.findByText('Try again')
+  expect(screen.queryByText('Old proposal')).toBeNull()
+  expect(screen.getByText('Approve once').hasAttribute('disabled')).toBe(true)
+  fireEvent.click(retry)
+  expect(await screen.findByText('Writer')).toBeTruthy()
+  expect(screen.getByText('Approve once').hasAttribute('disabled')).toBe(false)
+})

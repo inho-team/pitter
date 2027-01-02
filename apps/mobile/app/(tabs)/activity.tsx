@@ -1,3 +1,4 @@
+import { serverText } from '../../src/i18n/server-text'
 import type { PendingAsk } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
@@ -107,7 +108,7 @@ export default function Activity() {
                 key: 'approval/' + a.id,
                 render: () => (
                   <Button
-                    label={t('approval.review') + ' · ' + a.summary}
+                    label={t('approval.review') + ' · ' + serverText(a.summary)}
                     onPress={() => router.push({ pathname: '/approval/[id]', params: { id: a.id } })}
                   />
                 ),

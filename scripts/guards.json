@@ -11,6 +11,8 @@
   "lint-limit-rules.mjs",
   "lint-limits.mjs",
   "lint-limits.test.mjs",
+  "lint-locale-drift.mjs",
+  "lint-locale-drift.test.mjs",
   "lint-server-folders.mjs",
   "lint-sync-fs.mjs",
   "lint-sync-fs.test.mjs",

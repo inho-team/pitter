@@ -493,6 +493,7 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
 }
 
 function protectedScreen(opts: WsOptions, ws: WebSocket, host: string) {
+  if (opts.computer?.hidesScreen(host)) return undefined
   const daemon = opts.daemons.openScreen(host, opts.computer?.masks(host))
   const refresh = (id: string) => {
     if (host === id) daemon?.terminate()

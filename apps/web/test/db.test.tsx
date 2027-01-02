@@ -94,9 +94,31 @@ test('opens a lazy schema tree and confirms the first write per query tab', asyn
   fireEvent.change(screen.getByLabelText('SQL'), { target: { value: 'DELETE FROM sample' } })
   fireEvent.click(screen.getByText('Run'))
   expect(spy).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('dialog').textContent).toContain('This query may affect every row.')
   fireEvent.click(within(screen.getByRole('dialog')).getByText('Run'))
   expect(await screen.findByRole('table')).toBeTruthy()
   expect(spy).toHaveBeenLastCalledWith(db.id, expect.objectContaining({ confirmed: true }), expect.any(AbortSignal))
+  const submit = (value: string) => {
+    fireEvent.change(screen.getByLabelText('SQL'), { target: { value } })
+    fireEvent.click(screen.getByText('Run'))
+  }
+  submit('INSERT INTO sample VALUES (1)')
+  fireEvent.click(within(screen.getByRole('dialog')).getByText('Run'))
+  await screen.findByRole('table')
+  submit('DROP TABLE sample')
+  expect(spy).toHaveBeenCalledTimes(4)
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText('High risk')).toBeTruthy()
+  fireEvent.click(dialog.getByText('Delete data'))
+  await screen.findByRole('table')
+  expect(spy).toHaveBeenLastCalledWith(
+    db.id,
+    expect.objectContaining({ sql: 'DROP TABLE sample', confirmed: true }),
+    expect.any(AbortSignal),
+  )
+  submit('UPDATE sample SET x=1 WHERE id=1')
+  expect(screen.getByRole('dialog').textContent).not.toContain('This query may affect every row.')
+  expect(spy).toHaveBeenCalledTimes(5)
 })
 test('quotes CSV and omits sensitive SQL from local history', () => {
   expect(csv({ columns: ['x'], rows: [['a,"b"']], elapsedMs: 1, truncated: 0, affected: 1 })).toBe('"x"\r\n"a,""b"""')
