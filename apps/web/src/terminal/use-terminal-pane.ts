@@ -341,12 +341,15 @@ function attachTerminal({
     inApp,
     unavailable: () => store.notify(endedLabel.current('agent.fileUnavailable')),
   })
-  fit.fit()
+  const inView = () => el.clientWidth > 0 && el.clientHeight > 0
+  // A hidden pane measures as a 2×1 grid. Its shell keeps its size until the pane is shown.
+  let sized = inView()
+  if (sized) fit.fit()
   const session = store.connectPane(
     { hostId, terminalId },
     { cols: Math.max(2, term.cols), rows: Math.max(1, term.rows) },
     paneSink(output, setEnded, endedLabel),
-    phone ? { phone: true } : {},
+    { ...(phone ? { phone: true } : {}), ...(sized ? {} : { unsized: true }) },
   )
   let typing = false
   const batcher = createInputBatcher((d) => {
@@ -356,7 +359,11 @@ function attachTerminal({
   // If ctrl or alt is latched in the phone's shortcut row, applies it to the next character.
   const typed = inputLine.track((d) => batcher.push(applyLatch(d)))
   const onData = term.onData((d) => (terminalReply(d) ? session.input(d, true) : typed(d)))
-  const focused = () => session.focus?.()
+  const focused = () => {
+    // Focus takes the terminal at the size last sent, so a pane shown for the first time sends its size before that.
+    if (!sized) refit()
+    session.focus?.()
+  }
   el.addEventListener('focusin', focused)
   const ios = isIOS(navigator.userAgent, navigator.maxTouchPoints)
   const macWebKit =
@@ -397,10 +404,11 @@ function attachTerminal({
   })
   ro.observe(el)
   const refit = () => {
-    // A hidden tab measures as a 2×1 grid in FitAddon. Keep its last visible PTY size.
-    if (!el.clientWidth || !el.clientHeight) return
+    if (!inView()) return
     const { cols, rows } = fit.proposeDimensions() ?? term
-    if (cols >= 2 && rows >= 1) session.resize(cols, rows)
+    if (!(cols >= 2 && rows >= 1)) return
+    sized = true
+    session.resize(cols, rows)
   }
   el.addEventListener('krill-refit', refit)
   const key = paneKey({ hostId, terminalId })

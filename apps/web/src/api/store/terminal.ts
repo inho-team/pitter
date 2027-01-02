@@ -15,13 +15,18 @@ export function terminalActions(ctx: StoreContext) {
       pane: Pick<Pane, 'hostId' | 'terminalId'>,
       size: { cols: number; rows: number },
       sink: PaneSink,
-      opts: { phone?: boolean; observer?: boolean } = {},
+      /** unsized: the pane has no place on the page yet, so size only fills the message and must not reach the shell. */
+      opts: { phone?: boolean; observer?: boolean; unsized?: boolean } = {},
     ): PaneSession => {
       const key = paneKey(pane)
       const ref = { hostId: pane.hostId, terminalId: pane.terminalId }
       const remote = isSshTerminal(pane.terminalId)
       // 끝난 셸에는 다시 붙을 수 없다. 마지막 화면을 남기고 사용자가 새로 연다.
       let resumed = false
+      /** No real size is known yet. */
+      let unsized = opts.unsized === true
+      /** The server has not been told a real size. Until then an attach may not resume quietly with one. */
+      let due = unsized
       let over = false
       let cols = size.cols
       let rows = size.rows
@@ -45,11 +50,13 @@ export function terminalActions(ctx: StoreContext) {
         attaching = newId('req')
         clearTimeout(retryTimer)
         retryTimer = undefined
+        const quiet = unsized || (resumed && !due)
+        if (!unsized) due = false
         ctx.client.send({
           v: 1,
           type: 'terminal.attach',
           reqId: attaching,
-          ...(resumed ? { resumed: true } : {}),
+          ...(quiet ? { resumed: true } : {}),
           ...(opts.observer ? { observer: true } : {}),
           ...ref,
           cols,
@@ -68,7 +75,7 @@ export function terminalActions(ctx: StoreContext) {
         if (m.type === 'terminal.data') return sink.write(m.data)
         if (m.type === 'terminal.fit') {
           // 폰 크기가 풀리면 orca는 폰이 붙기 전 크기로 돌아간다. 데스크톱 칸은 제 크기를 다시 알린다.
-          if (m.mode === 'desktop' && !opts.phone && !opts.observer && !disposed)
+          if (m.mode === 'desktop' && !opts.phone && !opts.observer && !disposed && !unsized)
             ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
         } else if (m.type === 'terminal.snapshot') {
           attaching = undefined
@@ -137,7 +144,9 @@ export function terminalActions(ctx: StoreContext) {
           })
         },
         resize: (c, r) => {
-          if (opts.observer || (c === cols && r === rows)) return
+          if (opts.observer || (!unsized && c === cols && r === rows)) return
+          unsized = false
+          if (!ctx.state.disconnected) due = false
           cols = c
           rows = r
           ctx.client.send({ v: 1, type: 'terminal.resize', ...ref, cols, rows })
