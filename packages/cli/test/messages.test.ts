@@ -287,3 +287,11 @@ test.each([
   expect(await run(['session', act, 's1'], r.io)).toBe(code)
   expect(r.out()).toBe(text)
 })
+
+test('only the send command accepts the one-message budget approval flag', async () => {
+  const r = rig({ stdin: 'Hello' })
+  expect(await run([...send, '--ignore-budget'], r.io)).toBe(0)
+  expect(r.calls[0]?.body).toMatchObject({ ignoreBudget: true })
+  expect(await run([...start, '--ignore-budget'], r.io)).toBe(2)
+  expect(r.calls).toHaveLength(1)
+})

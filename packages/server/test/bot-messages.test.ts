@@ -1,3 +1,5 @@
+import { AgentUsage } from '../src/hosts/agent-usage.js'
+import { tempStore } from './temp-store.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -406,4 +408,26 @@ test('turns stop at twenty and preserve the next ticket across a competing claim
   expect(peer.start(recipient, yes, yes)).toBeUndefined()
   box.closeBatch(batch.id)
   expect(peer.start(recipient, yes, yes)?.messages.map((m) => m.id)).toEqual(ids.slice(20))
+})
+
+test('scheduled wakes and inbox work stay under review when a chat is over budget', async () => {
+  const { db } = fixture().connect()
+  const ledger = new AgentUsage(tempStore(), vi.fn())
+  ledger.configure({ op: 'budget', period: 'session', estimateCents: 10, limitCents: 10 })
+  await ledger.run({ session: JSON.stringify([recipient.hostId, recipient.sessionId]) }, async () => true)
+  const box = new BotInbox(db, () => 100, ledger)
+  box.accept(letter)
+  const send = vi.fn()
+  await recoverMessages(box, { admit: ready, send, status: vi.fn() })
+  expect(send).not.toHaveBeenCalled()
+  expect(box.inspect(letter.id, yes)?.message).toMatchObject({
+    attempts: 0,
+    due: null,
+    budget: { delivery: 'budget_exceeded', budget_reason: 'session', used_usd: 0.1, limit_usd: 0.1 },
+  })
+  expect(box.inspect(letter.id, yes)?.history.at(-1)?.action).toBe('session.budget_exceeded')
+  box.receive(letter.sender, { ...letter, key: 'key', action: 'handoff' }, yes)
+  expect(box.start(recipient, yes, yes)).toBeUndefined()
+  expect(box.active()).toHaveLength(0)
+  expect(box.waiting()).toHaveLength(0)
 })

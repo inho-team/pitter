@@ -1,3 +1,5 @@
+import { BudgetExceeded } from '../shared/send-budget.js'
+import { directSend } from './direct-send.js'
 import { mountTickets, type RoomOf } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
@@ -143,6 +145,27 @@ function authenticate(
     )
     return c.json(response)
   })
+  return internal
+}
+
+function mountSend(
+  cli: Hono<{ Variables: { caller: CliCaller } }>,
+  messages: CliMessages,
+  internal: ReturnType<typeof authenticate>,
+  approvals: CliServices['approvals'],
+) {
+  cli.post('/sessions/:id/messages', async (c) => {
+    const input = await body(c, CliSend.extend({ ignoreBudget: z.literal(true).optional() }))
+    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
+    const { ignoreBudget, ...q } = input.data
+    const caller = c.get('caller')
+    const id = c.req.param('id')
+    const send = () => messages.send(id, q, caller)
+    if (!ignoreBudget) return c.json({ sent: await send() })
+    return c.json({
+      sent: await directSend(id, q, caller.local && !internal.has(c.req.raw), approvals, c.req.raw.signal, send),
+    })
+  })
 }
 
 /**
@@ -176,7 +199,7 @@ export function createCliRoutes(
   templates?: Templates,
 ): Hono {
   const cli = new Hono<{ Variables: { caller: CliCaller } }>()
-  authenticate(cli, auth, templates, teamRun)
+  const internal = authenticate(cli, auth, templates, teamRun)
   cli.use('/browser/*', async (c, next) => {
     if (!c.get('caller').local)
       return fail(c, 403, 'forbidden', 'Browser commands work only on the computer that has the Pitter app.')
@@ -256,11 +279,7 @@ export function createCliRoutes(
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     return c.json({ sent: await messages.start(input.data, c.get('caller')) })
   })
-  cli.post('/sessions/:id/messages', async (c) => {
-    const input = await body(c, CliSend)
-    if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
-    return c.json({ sent: await messages.send(c.req.param('id'), input.data, c.get('caller')) })
-  })
+  mountSend(cli, messages, internal, approvals)
   mountHaltRoutes(cli, sessions, tasks, teamRun, explained)
   cli.get('/requests/:requestId/wait', async (c) => {
     const requestId = c.req.param('requestId')
@@ -330,6 +349,7 @@ export function createCliRoutes(
   mountCaptureCliRoutes(cli as unknown as Hono, capture)
   cli.all('*', (c) => fail(c, 404, 'not_found', 'Unknown command route.'))
   cli.onError((e, c) => {
+    if (e instanceof BudgetExceeded) return c.json({ code: 'forbidden', message: e.message, data: e.data }, 403)
     if (e instanceof DraftBusy) return c.json({ code: 'draft_busy', message: e.message }, 409)
     if (e instanceof LookupError) {
       const code = {

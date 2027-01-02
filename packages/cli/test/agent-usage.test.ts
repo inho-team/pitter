@@ -16,3 +16,11 @@ test('usage reports and optional budgets validate periods and amounts before cal
   expect(await run(['usage', 'disable'], r.io)).toBe(0)
   expect(r.calls).toHaveLength(3)
 })
+
+test('session spending limits never select a calendar window', async () => {
+  const r = rig({ reply: { result: {} } })
+  expect(
+    await run(['usage', 'budget', '--period', 'session', '--estimate-cents', '3', '--limit-cents', '100'], r.io),
+  ).toBe(0)
+  expect(r.calls[0]?.body).toMatchObject({ period: 'session', limitCents: 100 })
+})

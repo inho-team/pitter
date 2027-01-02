@@ -1,3 +1,4 @@
+import { threshold } from '../shared/send-budget.js'
 import { AgentUsageRequest } from '@pitter/protocol'
 import type { Hono } from 'hono'
 import type { Approvals } from '../shared/approvals.js'
@@ -11,6 +12,7 @@ export function mountAgentUsage(app: Hono, ledger: AgentUsage, approvals?: Pick<
     const q = parsed.data
     if (q.op === 'report') return c.json({ result: ledger.report(q.period, q.date) })
     const signal = c.req.raw.signal
+    const warn = q.op === 'budget' ? threshold(q) : undefined
     const decision = await approvals?.wait({
       operation: 'usage.' + q.op,
       summary: q.op === 'disable' ? 'Turn off spending limits and warnings' : 'Change the estimated spending budget',
@@ -21,8 +23,12 @@ export function mountAgentUsage(app: Hono, ledger: AgentUsage, approvals?: Pick<
           : [
               'Each request, including retries, counts as ' +
                 q.estimateCents +
-                (q.period === 'day' ? ' US cents for the entire UTC day.' : ' US cents for the entire UTC month.'),
-              q.warnCents ? 'Warn at ' + q.warnCents + ' cents.' : 'Warnings are off.',
+                (q.period === 'session'
+                  ? ' US cents per chat without a reset.'
+                  : q.period === 'day'
+                    ? ' US cents for the entire UTC day.'
+                    : ' US cents for the entire UTC month.'),
+              warn ? 'Warn at ' + warn + ' cents.' : 'Warnings are off.',
               q.limitCents ? 'Block new requests above ' + q.limitCents + ' cents.' : 'There is no limit.',
               'Running agents continue. Actual charges may differ.',
             ].join('\n'),

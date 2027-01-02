@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, onTestFinished, vi } from 'vitest'
+import { directSend } from '../src/cli/direct-send.js'
 import { LocalSessions } from '../src/agents/local-session.js'
 import type { LocalProvider } from '../src/agents/local-provider.js'
 import { AgentUsage, blocked, warning } from '../src/hosts/agent-usage.js'
@@ -145,4 +146,55 @@ test('disabling provider history keeps budget reservations without retaining tok
   const next = restart()
   expect(next.ledger.report()).toMatchObject({ attempts: 1, providerTokens: null, missingTokenCounts: 1 })
   await expect(next.sessions.create({ ...create, reqId: 'next' })).rejects.toThrow(blocked)
+})
+
+test('only a local decision can admit one extra direct send and it still counts', async () => {
+  const { sessions, ledger, provider } = fixture(async (t) => {
+    t.connected('chat')
+    t.started('turn')
+  })
+  ledger.configure(budget)
+  const sessionId = await sessions.create(create)
+  await vi.waitFor(() => expect(ledger.report().groups[0]?.unknown).toBe(0))
+  const q = { from: { here: { cwd: '/work', real: '/work' } }, requestId: 'extra', body: 'draft' }
+  const signal = new AbortController().signal
+  const wait = vi.fn(async () => 'approved' as const)
+  const send = () => sessions.submitAutomation({ hostId: 'host', sessionId, requestId: q.requestId, text: q.body })
+  await expect(send()).rejects.toMatchObject({ data: { delivery: 'budget_exceeded' } })
+  await expect(directSend(sessionId, q, false, { wait }, signal, send)).rejects.toThrow()
+  await expect(
+    directSend(sessionId, { ...q, from: { ...q.from, me: 'bot' } }, true, { wait }, signal, send),
+  ).rejects.toThrow()
+  expect(wait).not.toHaveBeenCalled()
+  await expect(directSend(sessionId, q, true, { wait: async () => 'denied' }, signal, send)).rejects.toThrow()
+  await expect(directSend(sessionId, q, true, { wait }, signal, send)).resolves.toMatchObject({ status: 'submitted' })
+  expect(wait).toHaveBeenCalledWith(expect.objectContaining({ localOnly: true }))
+  await vi.waitFor(() => expect(ledger.report().groups[0]?.unknown).toBe(0))
+  await expect(
+    sessions.submitAutomation({ hostId: 'host', sessionId, requestId: 'later', text: 'next' }),
+  ).rejects.toThrow(blocked)
+  expect(ledger.report().attempts).toBe(2)
+  expect(provider.run).toHaveBeenCalledTimes(2)
+})
+
+test('an approved request cannot ride the queue or authorize another request', async () => {
+  const first = Promise.withResolvers<void>()
+  const { sessions, ledger, provider } = fixture(async (t) => {
+    t.connected('chat')
+    t.started('turn')
+    await first.promise
+  })
+  ledger.configure(budget)
+  const sessionId = await sessions.create(create)
+  const q = { from: { here: { cwd: '/work', real: '/work' } }, requestId: 'once', body: 'extra' }
+  const send = (requestId: string) => sessions.submitAutomation({ hostId: 'host', sessionId, requestId, text: q.body })
+  const approve = (requestId: string) =>
+    directSend(sessionId, q, true, { wait: async () => 'approved' }, new AbortController().signal, () =>
+      send(requestId),
+    )
+  await expect(approve('once')).rejects.toThrow('Wait for the current reply')
+  first.resolve()
+  await vi.waitFor(() => expect(ledger.report().groups[0]?.unknown).toBe(0))
+  await expect(approve('other')).rejects.toThrow(blocked)
+  expect(provider.run).toHaveBeenCalledOnce()
 })

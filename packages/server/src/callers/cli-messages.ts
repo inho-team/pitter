@@ -1,3 +1,4 @@
+import { BudgetExceeded } from '../shared/send-budget.js'
 import { localWork, requireLocalWork, type LocalWork } from '../agents/local-work.js'
 import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import {
@@ -109,7 +110,7 @@ export class CliMessages {
       if (member) this.bots!.teams.bindSession(member.id, { hostId: to.hostId, worktreeId: q.worktreeId, sessionId })
       return sent
     } catch (e) {
-      if (!(e instanceof LookupError)) throw e
+      if (e instanceof BudgetExceeded || !(e instanceof LookupError)) throw e
       const what = {
         504: 'The chat was created. It is unknown whether the first text arrived',
         400: 'The chat already exists',
