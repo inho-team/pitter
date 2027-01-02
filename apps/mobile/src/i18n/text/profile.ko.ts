@@ -57,7 +57,7 @@ export const profile = {
   'usage.stale': '값이 오래되었거나 갱신 시각을 알 수 없어요.',
   'usage.readError': '조회에 실패했어요.',
   'usage.forecast': '예상 소진 시각',
-  'usage.samples': '아직 소진 시각을 예측할 수 없어요.',
+  'usage.samples': '소진 시각은 아직 예측하지 못해요',
   'usage.session': '세션',
   'usage.weekly': '주간',
   'usage.monthly': '월간',

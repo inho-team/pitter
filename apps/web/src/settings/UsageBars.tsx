@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/index.js'
 import { barColor, clampPercent } from './appearance.js'
 import { planText, resetText } from './usage-text.js'
 import { useNow } from './useNow.js'
+import { InfoTip } from '../theme/InfoTip.js'
 import './usage.css'
 
 /** One usage bar (section 4.9: label and % row, h6 bar, reset text). compact is mobile (section 5.13: reset beside the label). */
@@ -86,37 +87,41 @@ function staleUsage(e: EngineUsage, now: number) {
   return e.status !== 'ok' || !e.updatedAt || e.updatedAt > now || now - e.updatedAt > 900000
 }
 
+const forecastOf = (w: UsageWindow, stale: boolean, now: number) =>
+  !stale && w.forecastAt && w.forecastAt > now ? w.forecastAt : undefined
+const shownWindows = (e: EngineUsage) => (e.windows.length > 2 ? e.windows : usageSlots(e.windows))
+
 /** The engine card in settings. Space is reserved even without a plan or limits, so the cards match in height and bars. */
-export function UsageCard({ e, compact = false }: { e: EngineUsage; compact?: boolean }) {
+export function UsageCard({ e, compact = false, said }: { e: EngineUsage; compact?: boolean; said?: Said }) {
   const { t, lang } = useI18n()
   const now = useNow(30000)
   const stale = staleUsage(e, now)
-  const slots = e.windows.length > 2 ? e.windows : usageSlots(e.windows)
+  const slots = shownWindows(e)
   return (
     <div className="usage-card">
       <EngineHead e={e} size={36} steady={!compact} />
-      {(!compact || !!e.updatedAt) && (
+      {!compact && ((stale && !said?.stale) || e.status === 'error') && (
         <small>
-          {e.updatedAt ? t('usage.updatedAt', { time: formatDateTime(e.updatedAt, lang) }) : null}{' '}
-          {!compact && stale && t('usage.stale')} {!compact && e.status === 'error' && t('usage.readError')}
+          {stale && !said?.stale && t('usage.stale')} {e.status === 'error' && t('usage.readError')}
         </small>
       )}
       <div className="usage-slots">
         {slots.some(Boolean) ? (
-          slots.map((w, i) =>
-            w ? (
+          slots.map((w, i) => {
+            const forecast = w && forecastOf(w, stale, now)
+            return w ? (
               <div key={w.kind}>
                 <UsageBar w={w} when={w.resetsAt ? formatDateTime(w.resetsAt, lang) : undefined} />
                 <small>
-                  {!stale && w.forecastAt && w.forecastAt > now
-                    ? t('usage.forecast') + ' ' + formatDateTime(w.forecastAt, lang)
-                    : !compact && t('usage.samples')}
+                  {forecast
+                    ? t('usage.forecast') + ' ' + formatDateTime(forecast, lang)
+                    : !compact && !said?.samples && t('usage.samples')}
                 </small>
               </div>
             ) : (
               <div key={i} className="usage-slot" />
-            ),
-          )
+            )
+          })
         ) : (
           <>
             <div className="usage-slot">{t('usage.none')}</div>
@@ -128,20 +133,50 @@ export function UsageCard({ e, compact = false }: { e: EngineUsage; compact?: bo
   )
 }
 
+/** Sentences the device already says once for all of its cards. */
+type Said = { stale: boolean; samples: boolean }
+
+/** A sentence moves above the cards only when it holds for every one of them. Otherwise each card or limit keeps its own. */
+function saidOnce(engines: EngineUsage[], now: number): Said {
+  const stale = engines.map((e) => staleUsage(e, now))
+  const forecasts = engines.flatMap((e, i) =>
+    shownWindows(e).flatMap((w) => (w ? [forecastOf(w, stale[i]!, now)] : [])),
+  )
+  return {
+    stale: stale.length > 1 && stale.every(Boolean),
+    samples: forecasts.length > 1 && !forecasts.some(Boolean),
+  }
+}
+
 export function DeviceCards({ engines, compact = false }: { engines: EngineUsage[]; compact?: boolean }) {
   const now = useNow(30000)
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const updated = engines.flatMap((e) => (e.updatedAt ? [e.updatedAt] : []))
+  const said = compact ? undefined : saidOnce(engines, now)
   if (compact && !engines.length) return <p className="mobile-shared-hint">{t('usage.none')}</p>
   return (
     <>
       {compact && engines.some((e) => e.status === 'ok' && staleUsage(e, now)) && (
         <p className="mobile-shared-hint">{t('usage.stale')}</p>
       )}
+      {updated.length > 0 && (
+        <p className={compact ? 'mobile-shared-hint' : 'ui-hint'}>
+          {/* The oldest reading, so that the line never claims more than every card has. */}
+          {t('usage.updatedAt', { time: formatDateTime(Math.min(...updated), lang) })}
+        </p>
+      )}
+      {said?.stale && <p className="ui-hint">{t('usage.stale')}</p>}
+      {said?.samples && (
+        <p className="ui-hint">
+          {t('usage.samples')}
+          <InfoTip text={t('usage.samplesHint')} />
+        </p>
+      )}
       {usageEngines.map((engine) => {
         const row = engines.find((e) => e.engine === engine)
         if (!row && compact) return null
         return row ? (
-          <UsageCard key={engine} e={row} compact={compact} />
+          <UsageCard key={engine} e={row} compact={compact} {...(said ? { said } : {})} />
         ) : (
           <div className="usage-card" key={engine}>
             {t(`engine.${engine}`)} · {t('usage.none')}

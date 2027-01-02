@@ -24,6 +24,9 @@ test('mobile settings: send shortcut and queued follow-ups', async () => {
 test('settings search opens one page and preserves the query on return', async () => {
   const { onBack } = await showSettings()
   expect(screen.queryByText('MacBook')).toBeNull()
+  const row = screen.getByRole('button', { name: 'General' })
+  const hint = document.getElementById(row.getAttribute('aria-describedby') ?? '')
+  expect(hint?.textContent).toBe('Theme, language and send key')
   const search = screen.getByRole('searchbox', { name: 'Search settings' })
   fireEvent.change(search, { target: { value: 'language' } })
   expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull()
@@ -43,3 +46,13 @@ test('desktop editors are not exposed by phone search', async () => {
     expect(screen.getByRole('status')).toBeTruthy()
   }
 })
+
+test.each(['Do not disturb', 'Lock screen previews', 'PR checks failed', 'Alert at 80% of limit'])(
+  'phone search finds the notification setting %s',
+  async (label) => {
+    await showSettings()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: label } })
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0)
+  },
+)

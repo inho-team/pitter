@@ -63,6 +63,7 @@ test('picks a device and period in usage and cost, and manages records per provi
   await pickValue(provider, 'claude')
   const total = d.locator('[data-setting=historyTokens] dd').first()
   const before = await total.innerText()
+  await d.getByText('기록 설정', { exact: true }).click()
   await pickValue(select(d, '집계 범위'), 'all')
   await expect(total).not.toHaveText(before)
   await expect(d.getByText('캐시 재사용률')).toBeVisible()

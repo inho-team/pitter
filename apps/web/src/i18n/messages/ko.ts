@@ -4,6 +4,7 @@ import { calendar } from './calendar.ko.js'
 import { collaboration } from './collaboration.ko.js'
 import { common } from './common.ko.js'
 import { connections } from './connections.ko.js'
+import { daemonLink } from './daemon-link.ko.js'
 import { files } from './files.ko.js'
 import { git } from './git.ko.js'
 import { knowledge } from './knowledge.ko.js'
@@ -17,6 +18,7 @@ import { settingsProjects } from './settings-projects.ko.js'
 import { settingsServices } from './settings-services.ko.js'
 import { studio } from './studio.ko.js'
 import { terminal } from './terminal.ko.js'
+import { trading } from './trading.ko.js'
 import { workflow } from './workflow.ko.js'
 import { workspace } from './workspace.ko.js'
 import type { MessageKey } from './en.js'
@@ -28,6 +30,7 @@ export const parts = [
   collaboration,
   common,
   connections,
+  daemonLink,
   files,
   git,
   knowledge,
@@ -40,6 +43,7 @@ export const parts = [
   settingsProjects,
   settingsServices,
   terminal,
+  trading,
   workflow,
   workspace,
 ] as const
@@ -50,6 +54,7 @@ export const ko: Record<MessageKey, string> = {
   ...collaboration,
   ...common,
   ...connections,
+  ...daemonLink,
   ...files,
   ...git,
   ...knowledge,
@@ -63,6 +68,7 @@ export const ko: Record<MessageKey, string> = {
   ...settingsServices,
   ...studio,
   ...terminal,
+  ...trading,
   ...workflow,
   ...workspace,
 }

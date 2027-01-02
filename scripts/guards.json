@@ -20,6 +20,8 @@
   "lint-sync-fs.test.mjs",
   "lint-type-escapes.mjs",
   "lint-type-escapes.test.mjs",
+  "lint-video-engine.mjs",
+  "lint-video-engine.test.mjs",
   "mobile-ota-signing.test.mjs",
   "release-ci.test.mjs",
   "test-affected.test.mjs"

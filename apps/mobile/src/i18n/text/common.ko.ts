@@ -57,7 +57,7 @@ export const common = {
   'report.warning':
     'inho-team/pitter-releases는 공개 저장소예요. 누구나 등록한 내용과 첨부 파일을 볼 수 있으며, 삭제해도 검색 결과나 미러에 남을 수 있어요.',
   'report.attachment':
-    '가려지지 않은 비밀 정보가 있는지 확인하세요. 스크린샷은 개인정보와 위치 정보를 제거한 뒤 GitHub에서 직접 첨부하세요.',
+    '비밀 정보, 웹사이트 주소, 기기 이름이 남아 있는지 확인하세요. 스크린샷은 개인정보와 위치 정보를 제거한 뒤 GitHub에서 직접 첨부하세요.',
   'report.long': '본문이 길어 링크에는 제목만 포함돼요. 먼저 본문을 복사한 뒤 GitHub 제보란에 붙여 넣으세요.',
   'report.copy': '본문 복사',
   'report.manual': '본문을 직접 복사했어요.',
@@ -108,7 +108,7 @@ export const common = {
   'link.offline': '연결이 끊겼어요.',
   'link.asOf': '{time} 기준',
   'link.retry': '다시 연결',
-  'offline.title': '연결이 끊겼어요',
+  'offline.title': '연결할 수 없어요',
   'offline.reach': '컴퓨터에 연결하지 못했어요',
   'offline.last': '마지막 연결: {time}',
   'offline.check': '차례로 확인하세요',
@@ -154,7 +154,7 @@ export const common = {
   'new.title': '새로 맡기기',
   'new.text': '맡길 일',
   'starter.hint': '대상과 범위, 확인 방법을 적어 보세요.',
-  'starter.gate': '선택지로 승인을 받으려면 --gate와 --option을 함께 쓰세요.',
+  'starter.gate': '계속하기 전에 승인을 요청해요.',
   'starter.refine': '에이전트가 다듬기',
   'starter.dismiss': '힌트 닫기',
   'new.placeholder': '편하게 적으세요. 에이전트가 정리해요.',

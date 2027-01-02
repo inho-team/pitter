@@ -1,4 +1,5 @@
 import { errorMessage } from '../api/api-failure.js'
+import { InfoTip } from '../theme/InfoTip.js'
 import { Select } from '../theme/pick.js'
 import { terminalPaletteNames, ShellVariableName } from '@pitter/protocol'
 import type {
@@ -34,7 +35,10 @@ export function DevicePicker({
     <>
       <div className={scope ? 'prefs-list' : 'prefs-list host-picker'}>
         <label>
-          <span>{t('hostPrefs.device')}</span>
+          <span>
+            {t('hostPrefs.device')}
+            <InfoTip text={scope ?? t('hostPrefs.scope')} />
+          </span>
           <Select
             compact
             aria-label={t('hostPrefs.device')}
@@ -49,7 +53,6 @@ export function DevicePicker({
           />
         </label>
       </div>
-      <span style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>{scope ?? t('hostPrefs.scope')}</span>
       {id && connected.some((h) => h.id === id) && children(id)}
     </>
   )

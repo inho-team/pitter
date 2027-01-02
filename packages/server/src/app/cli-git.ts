@@ -59,6 +59,7 @@ export function localCli(
     '/kibitzer',
     '/trends',
     '/trends/*',
+    '/paper-trades',
   ])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
@@ -80,6 +81,7 @@ export function localCli(
   })
   mountProjectCli(app, hosts, approveLocalProject)
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
+  app.get('/paper-trades', (c) => c.json(cli.paperTrades.list()))
   if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)

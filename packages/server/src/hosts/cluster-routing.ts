@@ -154,29 +154,45 @@ export class ClusterRouter {
     return Math.max(0, free)
   }
 
+  private observedJobs(id: string, now: number, online: boolean) {
+    const reserved = { ai: 0, build: 0, device: 0 }
+    const uncertain = new Set<ReturnType<typeof pool>>()
+    let coordinator = false
+    let queuedHere = 0
+    let oldest: number | undefined
+    for (const entry of this.jobs.values()) {
+      const { request, status } = entry
+      const kind = pool(request)
+      if ('host' in status) {
+        if (status.host !== id) continue
+        if (online && status.until > now) {
+          reserved[kind]++
+          if (kind === 'ai' && this.coordinator(entry)) coordinator = true
+          continue
+        }
+        // An expired lease can wait again, but a running owner may still be working.
+        if (status.state === 'running') {
+          uncertain.add(kind)
+          continue
+        }
+      } else if (status.state !== 'waiting' || (entry.choice?.host ?? request.host) !== id) continue
+      if (kind === 'ai') {
+        queuedHere++
+        oldest ??= entry.queued
+      }
+    }
+    return { reserved, uncertain, coordinator, queuedHere, oldest }
+  }
+
   observations(now: number) {
-    this.expire(now)
     return Array.from(this.known, ([id, last]) => {
-      const host = this.hosts.get(id)
+      const current = this.hosts.get(id)
+      const host = current && now >= last.at && now < current.until ? current : undefined
       const data = host?.report
+      const { reserved, uncertain, coordinator, queuedHere, oldest } = this.observedJobs(id, now, !!host)
+      const active = coordinator || last.coordinatorActive
       const slots = (kind: ReturnType<typeof pool>) =>
-        data
-          ? {
-              used: data[kind].used + this.reserved(kind, id),
-              limit: data[kind].limit,
-            }
-          : null
-      const queue = Array.from(this.jobs.values()).filter(
-        (entry) =>
-          entry.status.state === 'waiting' &&
-          entry.request.kind === 'ai' &&
-          (entry.choice?.host ?? entry.request.host) === id,
-      )
-      const oldest = queue[0]
-      const coordinator = Array.from(this.jobs.values()).some(
-        (entry) =>
-          'host' in entry.status && entry.status.host === id && entry.request.kind === 'ai' && this.coordinator(entry),
-      )
+        data && !uncertain.has(kind) ? { used: data[kind].used + reserved[kind], limit: data[kind].limit } : null
       return {
         id,
         ...last,
@@ -184,9 +200,9 @@ export class ClusterRouter {
         ai: slots('ai'),
         build: slots('build'),
         device: slots('device'),
-        coordinatorActive: coordinator || last.coordinatorActive,
-        queuedHere: queue.length,
-        oldestHereMs: oldest ? now - oldest.queued : null,
+        coordinatorActive: !active && uncertain.has('ai') ? null : active,
+        queuedHere,
+        oldestHereMs: oldest === undefined ? null : now - oldest,
       }
     })
   }

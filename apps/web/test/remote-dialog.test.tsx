@@ -5,6 +5,7 @@ import { sendAdmin } from '../src/admin/unlock.js'
 import { ApiFailure } from '../src/api/client.js'
 import { createPitterStore } from '../src/api/store.js'
 import { RemoteDialog } from '../src/chrome/RemoteDialog.js'
+import { RemotePanel } from '../src/chrome/RemotePanel.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { PhoneFitBanner } from '../src/terminal/PhoneFitBanner.js'
 import { connectedHost, fakeClient, sampleTree } from './fake-client.js'
@@ -53,9 +54,9 @@ test('remote dialog shows qr and revokes device', async () => {
   await flush()
   expect(fake.remoteCalls).toContain('revoke:d1')
   expect(screen.queryByText('iPhone')).toBeNull()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Keep phone size' }))
-  await flush()
-  expect(fake.remoteCalls).toContain('patch:{"keepPhoneSize":true}')
+  // The dialog only connects a phone. Everything else is on the settings page.
+  expect(screen.queryByRole('checkbox', { name: 'Keep phone size' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Practice phone approval' })).toBeNull()
 })
 
 test('desktop pane shows restore when phone-fit', async () => {
@@ -195,7 +196,7 @@ test('접속 끊김 확인이나 잠금을 취소하면 오류를 남기지 않�
   fake.client.remote.patchCloudflare = refuse('locked')
   render(
     <I18nProvider lang="en">
-      <RemoteDialog client={fake.client} local onClose={() => {}} />
+      <RemotePanel client={fake.client} local compact />
     </I18nProvider>,
   )
   await flush()
@@ -322,7 +323,7 @@ test('practice approval is available after pairing and can be retried after a co
   fake.client.remote.practice = practice
   render(
     <I18nProvider lang="en">
-      <RemoteDialog client={fake.client} local onClose={() => {}} />
+      <RemotePanel client={fake.client} local settingsPage />
     </I18nProvider>,
   )
   const button = await screen.findByRole('button', { name: 'Practice phone approval' })

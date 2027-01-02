@@ -1,4 +1,4 @@
-import { useRailTools, railTools, toolLabels } from '../chrome/rail-tools.js'
+import { useRailTools, railTools, toolLooks } from '../chrome/rail-tools.js'
 import { HiddenProjects } from './HiddenProjects.js'
 import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { QuietHours } from './QuietHours.js'
@@ -63,11 +63,11 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
       <div style={{ ...card, marginTop: 12 }}>
         <h3 className="settings-caption">{t('rail.label')}</h3>
         {railTools.map((id) => (
-          <Row key={id} title={t(toolLabels[id])}>
+          <Row key={id} title={t(toolLooks[id].title)}>
             <input
               type="checkbox"
               style={{ accentColor: 'var(--accent)' }}
-              aria-label={t(toolLabels[id])}
+              aria-label={t(toolLooks[id].title)}
               checked={rail.enabled.includes(id)}
               onChange={(e) => {
                 try {
@@ -237,11 +237,24 @@ function RestoreRow({ remote }: { remote: PitterClient['remote'] }) {
   )
 }
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
+function Check({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string
+  hint?: string | undefined
+  checked: boolean
+  onChange(v: boolean): void
+}) {
   return (
     <label>
-      <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
+      <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
   )
 }
@@ -330,6 +343,7 @@ export function Notifications() {
               <Check
                 key={k}
                 label={t(`settings.notify.${k}`)}
+                hint={k === 'needsYou' ? t('settings.notify.needsYouHint') : undefined}
                 checked={settings.notify[k] ?? false}
                 onChange={(v) => void patch({ notify: { [k]: v } })}
               />

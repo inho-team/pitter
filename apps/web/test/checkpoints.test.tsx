@@ -80,3 +80,43 @@ test('a successful restore offers a separate preview for undo', async () => {
     ['preview', 'previous'],
   ])
 })
+
+test('a folder that keeps no checkpoints disables the button and says why without opening a dialog', async () => {
+  const { client } = fakeClient()
+  client.git.checkpoints = async () => ({ entries: [], files: [], commits: 0, token: '', error: 'unsupported' })
+  const button = (id: string) => (
+    <CheckpointButton
+      client={client}
+      at={{ hostId: 'host', worktreeId: 'plain' }}
+      phone={false}
+      turn={{ sessionId: 'chat', turnId: id }}
+    />
+  )
+  const first = render(<I18nProvider lang="en">{button('one')}</I18nProvider>)
+  fireEvent.click(screen.getByText('Before this turn…'))
+  const reason = (await screen.findByRole('status')).textContent
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true)
+  first.unmount()
+  render(<I18nProvider lang="en">{button('two')}</I18nProvider>)
+  expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true)
+  expect(screen.getByRole('button').title).toBe(reason)
+})
+
+test('a dialog opened from a chat row is drawn at the app root', async () => {
+  const { client } = fakeClient()
+  client.git.checkpoints = async () => ({ entries: [], files: [], commits: 0, token: '' })
+  const { container } = render(
+    <div className="kr ch-mode">
+      <div data-row>
+        <I18nProvider lang="en">
+          <CheckpointButton client={client} at={{ hostId: 'host', worktreeId: 'tree' }} phone={false} />
+        </I18nProvider>
+      </div>
+    </div>,
+  )
+  fireEvent.click(screen.getByText('Checkpoints'))
+  const dialog = await screen.findByRole('dialog')
+  expect(container.querySelector('.ch-mode')!.contains(dialog)).toBe(true)
+  expect(dialog.closest('[data-row]')).toBeNull()
+})

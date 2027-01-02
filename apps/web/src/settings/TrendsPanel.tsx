@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { TrendCountry, TrendsChange, TrendsState, TrendResults } from '@pitter/protocol'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { card } from './SettingsControls.js'
 
 type Client = PitterClient['trends']
@@ -109,7 +110,7 @@ function Preview({ results }: { results: TrendResults }) {
   )
 }
 
-export function TrendsPanel({ client }: { client: Client }) {
+export function TrendsPanel({ client, onDevices }: { client: Client; onDevices?: () => void }) {
   const { t, lang } = useI18n()
   const [state, set] = useState<TrendsState>()
   const [query, search] = useState('')
@@ -118,6 +119,7 @@ export function TrendsPanel({ client }: { client: Client }) {
   const [busy, pending] = useState(false)
   const [failed, fail] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  const [attempt, retry] = useState(0)
   const latest = useRef(0)
   useEffect(() => {
     if (!client || busy) return
@@ -142,7 +144,7 @@ export function TrendsPanel({ client }: { client: Client }) {
       live = false
       clearInterval(timer)
     }
-  }, [busy, client, purpose])
+  }, [busy, client, purpose, attempt])
   async function change(input: TrendsChange) {
     if (!client || busy) return
     latest.current++
@@ -158,8 +160,27 @@ export function TrendsPanel({ client }: { client: Client }) {
       pending(false)
     }
   }
+  if (client && !state && !failed) return <p role="status">{t('hostPrefs.loading')}</p>
   if (!client || !state)
-    return <p role="status">{t(!client || failed ? 'settings.trendFailed' : 'hostPrefs.loading')}</p>
+    return (
+      <section className="prefs-group settings-notice">
+        <p>{t('settings.trendIntro')}</p>
+        <p role="alert">{t('settings.trendFailed')}</p>
+        <div className="cleanup-actions">
+          <ActionButton
+            variant="primary"
+            disabled={!client}
+            onClick={() => {
+              fail(false)
+              retry((n) => n + 1)
+            }}
+          >
+            {t('settings.trendRetry')}
+          </ActionButton>
+          {onDevices && <ActionButton onClick={onDevices}>{t('settings.trendDevices')}</ActionButton>}
+        </div>
+      </section>
+    )
   const toggle = (row: TrendCountry) => void change({ op: 'toggle', code: row.code, enabled: !row.enabled })
   const filtered = state.countries.filter((row) =>
     [row.nameEn, row.nameKo, row.code].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())),

@@ -96,8 +96,7 @@ export const settingsInput = {
   'settings.forkSyncMode': '포크 동기화',
   'settings.externalWorktreeVisibility': '외부 워크트리',
   'settings.agentWorktreeVisibility': '에이전트 워크트리',
-  'settings.voiceScope':
-    '녹음 방식, 모델과 API 키는 선택한 기기의 Pitter에서 관리해요. 마이크와 무음 종료 시간은 이 브라우저에만 저장돼요.',
+  'settings.voiceScope': '마이크와 무음 종료 시간은 이 브라우저에만 저장돼요. 나머지는 기기마다 따로 저장돼요.',
   'settings.voiceVocabulary': '받아쓰기 사전',
   'settings.voicePersonal': 'Pitter 개인 사전',
   'settings.voicePersonalHint':
