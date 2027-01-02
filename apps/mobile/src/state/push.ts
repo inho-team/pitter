@@ -20,8 +20,49 @@ export function watchAnswer(ask: Answer | undefined) {
   }
 }
 
+/** Notifications already read on another device. One that arrives after its dismissal is not shown. */
+const dismissed = new Set<string>()
+export function rememberDismissed(id: string) {
+  dismissed.add(id)
+  if (dismissed.size > 256) dismissed.delete(dismissed.values().next().value!)
+}
+
+type Dismissal = { notificationId: string; shownTag?: string; sentAt?: number }
+const record = (v: unknown) => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined)
+
+/** The dismissal in a push, or undefined for any other push. iOS nests the server's fields under body. */
+export function dismissalOf(push: unknown): Dismissal | undefined {
+  const message = record(push)
+  const data = record(message?.data)
+  const d = record(data?.body) ?? data
+  if (d?.kind !== 'dismiss' || typeof d.notificationId !== 'string' || !d.notificationId) return
+  return {
+    notificationId: d.notificationId,
+    ...(typeof d.shownTag === 'string' ? { shownTag: d.shownTag } : {}),
+    ...(typeof message?.sentTime === 'number' ? { sentAt: message.sentTime } : {}),
+  }
+}
+
+/** Whether this is the notification being dismissed. */
+export function holds(
+  shown: { date: number; request: { identifier: string; content: { data?: Record<string, unknown> | null } } },
+  { notificationId, shownTag, sentAt }: Dismissal,
+) {
+  const { identifier, content } = shown.request
+  if (content.data?.notificationId === notificationId) return true
+  // Android drew this one while the app was in the background, so only its tag is known.
+  // One that appeared after the dismissal was sent is newer and stays.
+  return (
+    shownTag !== undefined &&
+    sentAt !== undefined &&
+    identifier === `expo-notifications://foreign_notifications?tag=${encodeURIComponent(shownTag)}&id=0` &&
+    shown.date <= sentAt
+  )
+}
+
 export function showPush(data: Record<string, unknown>, path: string) {
   if (data.kind === 'test') return true
+  if (data.kind === 'dismiss' || dismissed.has(String(data.notificationId))) return false
   if (path === '/answer' && answering && data.kind === 'needsYou')
     return (
       data.hostId !== answering.hostId ||

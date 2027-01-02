@@ -186,7 +186,8 @@
         "properties": {
           "platform": { "type": "string", "const": "ios" },
           "token": { "type": "string", "maxLength": 400, "pattern": "^[0-9a-fA-F]{64,}$" },
-          "lang": { "type": "string", "enum": ["en", "ko"] }
+          "lang": { "type": "string", "enum": ["en", "ko"] },
+          "environment": { "type": "string", "enum": ["production", "sandbox"] }
         },
         "required": ["platform", "token", "lang"],
         "additionalProperties": false
