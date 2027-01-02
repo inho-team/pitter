@@ -5,6 +5,7 @@ import {
   CliTicketSet,
   CliTicketUpdate,
   TicketCommentInput,
+  TicketDecisions,
   TicketEventCursor,
   TicketFilter,
   parseTicketKey,
@@ -87,6 +88,8 @@ export function mountTickets(
   const hostName = (id: string, caller: CliCaller) => lookup.hosts(caller).find((h) => h.id === id)?.name ?? id
   const view = (t: Ticket, caller: CliCaller): CliTicket => ({
     comments: t.comments,
+    question: t.question,
+    waitingAsk: t.waitingAsk,
     roomId: t.roomId,
     teamId: t.teamId,
     source: t.source ?? 'manual',
@@ -166,11 +169,16 @@ export function mountTickets(
     return c.json(tickets.events(found.id, cursor.data))
   })
   cli.post('/tickets/:key/comments', async (c) => {
-    const input = await body(c, TicketCommentInput.extend({ me: z.string().min(1).max(256).optional() }))
+    const input = await body(
+      c,
+      TicketCommentInput.extend({ ask: TicketDecisions.optional(), me: z.string().min(1).max(256).optional() }),
+    )
     if (!input.success) return fail(c, 400, 'bad_request', why(input.error))
     const { found, find } = ticketOf(c.req.param('key'))
     if ((found.comments?.length ?? 0) >= 100) throw new LookupError(400, 'Ticket comment limit reached.')
-    tickets.comment(found.id, input.data.body, await actor(c.get('caller'), input.data.me), input.data.replyTo)
+    const { ask, replyTo, me, body: message } = input.data
+    if (ask && replyTo) throw new LookupError(400, 'Ask a new question without a reply target.')
+    tickets.comment(found.id, message, await actor(c.get('caller'), me), replyTo, ask)
     return c.json({ ticket: view(find()!, c.get('caller')) })
   })
   cli.on(['GET', 'PATCH'], '/tickets/:key', async (c) => {

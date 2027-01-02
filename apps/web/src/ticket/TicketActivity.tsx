@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import {
-  TICKET_STATUSES,
+  TICKET_COLUMNS,
   ticketKey,
   type CliTask,
   type Ticket,
@@ -74,7 +74,7 @@ function useRows({ store, ticket }: Props, events: TicketActivityEvent[], tasks:
   const name = (id: unknown) => members.find((m) => m.id === id)?.name
   function detail({ kind, data }: TicketActivityEvent) {
     if (kind === 'status') {
-      const s = TICKET_STATUSES.find((x) => x === data.to)
+      const s = TICKET_COLUMNS.find((x) => x === data.to)
       return s && t(`ticket.status.${s}`)
     }
     if (kind === 'reassigned') return data.to ? name(data.to) : t('ticket.unassigned')

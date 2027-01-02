@@ -6,7 +6,7 @@ import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
-  TICKET_STATUSES,
+  ticketStatusChoices,
   ticketKey,
   type BrowserSpaceView,
   type Member,
@@ -233,7 +233,10 @@ export function TicketDialog({
             label={t('ticket.statusLabel')}
             value={d.status}
             onChange={(status) => update({ status })}
-            options={TICKET_STATUSES.map((s) => ({ value: s, label: t(`ticket.status.${s}`) }))}
+            options={ticketStatusChoices(ticket).map((s) => ({
+              value: s,
+              label: t(`ticket.status.${s}`),
+            }))}
           />
           <Select
             label={t('ticket.assignee')}

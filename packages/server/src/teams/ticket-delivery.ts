@@ -59,6 +59,7 @@ export function stage(
 ) {
   if (t.source === 'external' || t.issue || author.authorKind === 'external' || author.authorKind === 'system')
     return false
+  if (t.question) return false
   if (!comment && old && unchanged(t, old)) return true
   const history = record(db, t, old, author)
   if (history.hops > 4 || (comment && t.status === 'done')) return false
@@ -67,12 +68,20 @@ export function stage(
   if (!team?.autoStartTickets || !ref) return true
   const targets = recipients(t, old, team, history, author, comment)
   const pending = pendingDeliveries(db)
+  const text = deliveryText(t, old, comment)
   for (const [memberId, kind] of targets) {
-    const text = [ticketKey(t) + ' · ' + t.title, comment?.body].filter(Boolean).join('\n')
     pending.push({ id: randomUUID(), memberId, ticketId: t.id, teamId: team.id, ref, kind, text, author })
   }
   if (targets.size) db.setSetting(pendingSetting, pending)
   return true
+}
+
+function deliveryText(t: Ticket, old?: Ticket, comment?: TicketComment) {
+  const answers =
+    old?.question && comment?.replyTo === old.question.eventId
+      ? t.comments?.filter((c) => c.replyTo === old.question?.eventId && c.authorKind === 'user').map((c) => c.body)
+      : undefined
+  return [ticketKey(t) + ' · ' + t.title, ...(answers ?? [comment?.body])].filter(Boolean).join('\n')
 }
 
 function unchanged(t: Ticket, old: Ticket) {

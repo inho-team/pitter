@@ -146,3 +146,21 @@ test('a session used in several conversations is not guessed at', async () => {
   expect(made.status).toBe(200)
   expect(made.body.ticket.roomId).toBeUndefined()
 })
+
+test('ask and answer across the CLI and the ticket screen', async () => {
+  const t = await rig()
+  const created = await t.ui<{ tickets: { id: string }[] }>('POST', '/tickets', { title: 'Review' })
+  const path = '/tickets/' + created.body.tickets[0]!.id
+  const ask = [{ prompt: 'Send when?', options: [{ label: 'Today' }] }]
+  const asked = await t.cli('POST', '/tickets/PIT-1/comments', { body: 'Ready', ask })
+  expect(asked.status).toBe(200)
+  const q = asked.body.ticket.question!
+  expect(q.decisions).toEqual(ask)
+  expect(asked.body.ticket.status).toBe('needs_you')
+  expect((await t.cli('PATCH', '/tickets/PIT-1', { status: 'done' })).status).toBe(400)
+  expect((await t.ui('POST', path + '/comments', { body: 'Not now', answerTo: 'old' })).status).toBe(400)
+  expect((await t.ui('POST', path + '/comments', { body: 'Today', answerTo: q.eventId })).status).toBe(200)
+  const [ticket] = await t.list()
+  expect(ticket?.comments?.at(-1)?.replyTo).toBe(q.eventId)
+  expect(ticket?.status).toBe('progress')
+})

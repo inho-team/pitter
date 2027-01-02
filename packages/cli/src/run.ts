@@ -52,7 +52,7 @@ export const USAGE = `Usage:
   pitter export chats <new-file>
   pitter export verify <file>
   pitter batch --json [--file plan.json|-]
-  pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
+  pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}|needs_you] [--json]
   pitter ticket show PIT-12 [--after e41] [--json]
   pitter ticket events PIT-12 [--after e41] [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
@@ -61,6 +61,7 @@ export const USAGE = `Usage:
   pitter ticket create --file tickets.json|- [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id]
                        [--worktree ID] [--host device] [--retry requestID] [--json]   (JSON array of 1 to 20 tickets. The flags fill in what a ticket leaves out)
   pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
+  pitter ticket ask PIT-12 --comment "context" --ask "question" [--option "label|detail"] [--recommended 1] [--multi] [--json]
   pitter ticket update PIT-12 [--title "title"] [--body-file file|-] [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id]
                        [--worktree ID [--host device]] [--json]
   pitter host list [--json]

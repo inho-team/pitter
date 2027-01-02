@@ -1342,6 +1342,9 @@
     }
   },
   "manual": {
+    "Tickets › Ask for a decision": {
+      "command": "ticket ask"
+    },
     "Studio › Review, save and undo": {
       "user": "Agents can propose edits and preview changes. Only the user decides which changes to apply."
     },

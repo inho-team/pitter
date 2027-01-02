@@ -173,6 +173,7 @@ export const CLI_RISK = {
   'terminal report': 'irreversible',
   'terminal send': 'change',
   'terminal wait': 'change',
+  'ticket ask': 'change',
   'ticket comment': 'change',
   'ticket create': 'change',
   'ticket events': 'read',

@@ -7,7 +7,7 @@ import { TicketComments } from '../ticket/TicketComments.js'
 import { TicketLinks } from '../ticket/TicketLinks.js'
 import { layers } from '../theme/layers.js'
 import {
-  TICKET_STATUSES,
+  ticketStatusChoices,
   ticketKey,
   type BrowserSpaceView,
   type Member,
@@ -115,7 +115,7 @@ export function TicketSheet(p: {
               border: '1px solid var(--line2)',
             }}
           >
-            {TICKET_STATUSES.map((s) => (
+            {ticketStatusChoices(p.ticket).map((s) => (
               <button
                 key={s}
                 aria-pressed={d.status === s}

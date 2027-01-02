@@ -106,8 +106,15 @@ export function mountTeamsRoutes(
   app.patch('/api/v1/tickets/:id', (c) => run(c, async () => tickets.patch(id(c), await body(c, TicketPatch))))
   app.post('/api/v1/tickets/:id/comments', (c) =>
     run(c, async () => {
-      const input = await body(c, TicketCommentInput)
-      return tickets.comment(id(c), input.body, { authorKind: 'user', authorName: 'Pitter' }, input.replyTo)
+      const input = await body(c, TicketCommentInput.extend({ answerTo: TicketCommentInput.shape.replyTo }))
+      return tickets.comment(
+        id(c),
+        input.body,
+        { authorKind: 'user', authorName: 'Pitter' },
+        input.replyTo,
+        undefined,
+        input.answerTo,
+      )
     }),
   )
   app.delete('/api/v1/tickets/:id', (c) => run(c, () => tickets.delete(id(c))))

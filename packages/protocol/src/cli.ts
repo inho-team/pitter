@@ -3,7 +3,14 @@ import { PROGRAM_STATES } from './program-status.js'
 import { oneLine } from './cli-input.js'
 import * as z from 'zod'
 import { HostSummary } from './hosts.js'
-import { TicketComments, OLD_TICKET_KEY_PREFIX, TICKET_KEY_PREFIX, TICKET_STATUSES, TicketInput } from './ticket.js'
+import {
+  TicketQuestion,
+  TicketComments,
+  OLD_TICKET_KEY_PREFIX,
+  TICKET_KEY_PREFIX,
+  TICKET_COLUMNS,
+  TicketInput,
+} from './ticket.js'
 
 /** Connection info for the CLI, which the server writes to cli.json in the data folder. Created anew every time the app starts. */
 export const CliConnection = z.object({
@@ -87,6 +94,8 @@ export type CliTicketUpdate = z.infer<typeof CliTicketUpdate>
 /** A ticket as shown in the CLI. The assignee is given as the member's name. */
 export const CliTicket = z.object({
   comments: TicketComments.optional(),
+  question: TicketQuestion.optional(),
+  waitingAsk: z.string().optional(),
   roomId: TicketInput.shape.roomId,
   teamId: TicketInput.shape.teamId,
   source: TicketInput.shape.source,
@@ -97,7 +106,7 @@ export const CliTicket = z.object({
   title: z.string(),
   body: z.string(),
   tag: z.string(),
-  status: z.enum(TICKET_STATUSES),
+  status: z.enum(TICKET_COLUMNS),
   assignee: z.string().nullable(),
   link: z.string(),
   updatedAt: z.number(),

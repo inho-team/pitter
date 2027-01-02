@@ -41,6 +41,7 @@ import { mountComputerCliRoutes } from '../computer/computer-routes.js'
 import { allChats, type CliCaller } from '../callers/cli-caller.js'
 import { type CliLookup } from '../callers/cli-lookup.js'
 import { DraftBusy } from '../shared/terminal-draft.js'
+import { TeamBadInput } from '../teams/teams.js'
 import { LookupError } from '../shared/errors.js'
 import { absolute } from '../callers/cli-paths.js'
 import type { CliMessages } from '../callers/cli-messages.js'
@@ -330,6 +331,7 @@ export function createCliRoutes(
   mountCaptureCliRoutes(cli as unknown as Hono, capture)
   cli.all('*', (c) => fail(c, 404, 'not_found', 'Unknown command route.'))
   cli.onError((e, c) => {
+    if (e instanceof TeamBadInput) return fail(c, 400, 'bad_request', e.message)
     if (e instanceof DraftBusy) return c.json({ code: 'draft_busy', message: e.message }, 409)
     if (e instanceof LookupError) {
       const code = {

@@ -28,7 +28,8 @@ export function teamsActions(ctx: StoreContext) {
     editNote: (id: string, text: string) => ctx.notesCall(ctx.client.notes.edit(id, text)),
     deleteNote: (id: string) => ctx.notesCall(ctx.client.notes.delete(id)),
     createTicket: (input: TicketInput) => ctx.ticketsCall(ctx.client.tickets.create(input)),
-    commentTicket: (id: string, body: string) => ctx.ticketsCall(ctx.client.tickets.comment(id, body)),
+    commentTicket: (id: string, body: string, answerTo?: string) =>
+      ctx.ticketsCall(ctx.client.tickets.comment(id, body, answerTo)),
     patchTicket: (id: string, p: TicketPatch) => ctx.ticketsCall(ctx.client.tickets.patch(id, p)),
     deleteTicket: (id: string) => ctx.ticketsCall(ctx.client.tickets.delete(id)),
     /** 주인의 워크플로우를 (없으면 틀로) 만들고 id를 돌려준다. */

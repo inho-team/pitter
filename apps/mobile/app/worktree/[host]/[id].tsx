@@ -1,4 +1,4 @@
-import { TICKET_STATUSES, type TicketStatus } from '@pitter/protocol'
+import { TICKET_STATUSES } from '@pitter/protocol'
 import { terminalForegroundText } from '@pitter/app-core/terminal-foreground'
 import { worktrees } from '../../../src/connection/api'
 import { Choice } from '../../../src/ui/field'
@@ -46,7 +46,7 @@ export default function Worktree() {
     const { host: _host, branch: _branch, ...row } = sessionRow(lists, s)
     return row
   })
-  const move = async (status: TicketStatus | null) => {
+  const move = async (status: (typeof TICKET_STATUSES)[number] | null) => {
     if (session.kind !== 'paired') return
     setOpening(true)
     setProblem('')

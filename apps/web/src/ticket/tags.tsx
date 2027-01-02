@@ -26,13 +26,14 @@ export function TagPill({ tag, style }: { tag: string; style?: CSSProperties }) 
 /** Kanban column dot colors (mockup section 4.7). */
 export const STATUS_DOT: Record<TicketStatus, string> = {
   todo: 'var(--muted2)',
+  needs_you: 'var(--redtext)',
   progress: 'var(--status-work)',
   review: 'var(--purple)',
   done: 'var(--status-done)',
 }
 
 /** Order of the list groups (mockup sections 4.0.5 and 5.5): In progress → To do → Review → Done. */
-export const LIST_ORDER: TicketStatus[] = ['progress', 'todo', 'review', 'done']
+export const LIST_ORDER: TicketStatus[] = ['needs_you', 'progress', 'todo', 'review', 'done']
 
 /** Assignee dot color: follows the assigned member's state. Unassigned is muted2. */
 export function assigneeDot(m: Member | undefined, agents: Record<string, AgentSummary[]>): string {

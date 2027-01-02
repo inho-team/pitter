@@ -28,6 +28,8 @@ export function tickets(doFetch: Fetch, c: Credentials) {
   }
   return {
     start: (id: string, token: string) => send('POST', `/${encodeURIComponent(id)}/start?delegate=1`, undefined, token),
+    answer: (id: string, body: string, answerTo: string) =>
+      send('POST', '/' + encodeURIComponent(id) + '/comments', { body, answerTo }),
     create: (input: TicketInput) => send('POST', '', input),
     patch: (id: string, patch: TicketPatch) => send('PATCH', `/${encodeURIComponent(id)}`, patch),
     remove: (id: string) => send('DELETE', `/${encodeURIComponent(id)}`),

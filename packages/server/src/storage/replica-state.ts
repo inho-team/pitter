@@ -8,6 +8,7 @@ import {
   MemberInput,
   TeamInput,
   type TicketComment,
+  TicketQuestion,
   TicketComments,
   TicketInput,
   WorkflowInput,
@@ -41,6 +42,8 @@ const schemas = {
     })
     .extend({
       comments: TicketComments.optional(),
+      question: TicketQuestion.optional(),
+      waitingAsk: z.string().max(256).optional(),
       order: z.number(),
       createdAt: timestamp,
       updatedAt: timestamp,

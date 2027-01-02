@@ -1,5 +1,6 @@
 import {
   ticketKey,
+  ticketStatusChoices,
   TICKET_STATUSES,
   type ChannelMessage,
   type ChannelSnapshot,
@@ -84,7 +85,7 @@ export function TicketEdits({
           if (status) void save({ status })
         }}
       >
-        {TICKET_STATUSES.map((s) => (
+        {ticketStatusChoices(ticket).map((s) => (
           <option key={s} value={s}>
             {t(`ticket.status.${s}`)}
           </option>

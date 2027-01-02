@@ -1,4 +1,4 @@
-import { GitHubPullRequestUrl, KOREAN_TEXT, TICKET_STATUSES, type Ticket, type TicketPatch } from '@pitter/protocol'
+import { GitHubPullRequestUrl, KOREAN_TEXT, ticketStatusChoices, type Ticket, type TicketPatch } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { Linking, View } from 'react-native'
@@ -20,7 +20,7 @@ import {
   type TicketView,
 } from '../../src/state/tickets'
 import { PromptStarter } from '../../src/ui/prompt-starter'
-import { Choice, Field } from '../../src/ui/field'
+import { Check, Choice, Field } from '../../src/ui/field'
 import { Button, Card, Note, Screen, SectionTitle, Waiting, sessionHref } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
 import { SIZES } from '../../src/ui/tokens'
@@ -164,6 +164,7 @@ export default function TicketScreen() {
         </Text>
         <PullRequest link={ticket.link} />
         <Comments ticket={ticket} />
+        <TicketAnswers ticket={ticket} api={api} disabled={off} run={run} />
         <Dispatch ticket={ticket} />
         <Problem>{handoff.problem}</Problem>
         <UnlockCard act={handoff} />
@@ -202,7 +203,7 @@ export default function TicketScreen() {
 
       <SectionTitle>{t('ticket.status')}</SectionTitle>
       <Card accessibilityRole="radiogroup">
-        {TICKET_STATUSES.map((s, i) => (
+        {ticketStatusChoices(ticket).map((s, i) => (
           <Choice
             key={s}
             first={i === 0}
@@ -338,6 +339,74 @@ function TicketBody({
   )
 }
 
+function TicketAnswers({
+  ticket,
+  api,
+  disabled,
+  run,
+}: {
+  ticket: Ticket
+  api: ReturnType<typeof ticketsApi> | undefined
+  disabled: boolean
+  run: ReturnType<typeof useTicketEditor>['run']
+}) {
+  const question = ticket.question
+  if (!question || !api) return null
+  return (
+    <Answers
+      key={question.eventId + ':' + question.decisions[0]!.prompt}
+      question={question}
+      disabled={disabled}
+      send={(body, clear) => void run(() => api.answer(ticket.id, body, question.eventId), clear)}
+    />
+  )
+}
+
+function Answers({
+  question,
+  disabled,
+  send,
+}: {
+  question: NonNullable<Ticket['question']>
+  disabled: boolean
+  send: (body: string, clear?: () => void) => void
+}) {
+  const [text, setText] = useState('')
+  const [selected, setSelected] = useState<string[]>([])
+  const d = question.decisions[0]!
+  const Option = d.multi ? Check : Choice
+  function answer(labels: string[]) {
+    send(d.prompt + ' → ' + labels.join(', '), () => {
+      setSelected([])
+      setText('')
+    })
+  }
+  return (
+    <View style={{ gap: SIZES['space.2'] }}>
+      <Text kind="row-title">{t('tickets.needs_you')}</Text>
+      <Text selectable>{d.prompt}</Text>
+      {d.options.map(({ label, detail }, i) => (
+        <Option
+          key={label}
+          first={i === 0}
+          label={label + (i === d.recommended ? ' · ' + t('ticket.recommended') : '') + (detail ? ' — ' + detail : '')}
+          on={selected.includes(label)}
+          disabled={disabled}
+          onPress={() => {
+            if (!d.multi) answer([label])
+            else setSelected(selected.includes(label) ? selected.filter((x) => x !== label) : [...selected, label])
+          }}
+        />
+      ))}
+      <Field label={t('ticket.freeAnswer')} value={text} editable={!disabled} onChangeText={setText} />
+      <Button
+        label={t('ticket.sendAnswer')}
+        disabled={disabled || (!text.trim() && !selected.length)}
+        onPress={() => answer(text.trim() ? [text.trim()] : selected)}
+      />
+    </View>
+  )
+}
 function Comments({ ticket }: { ticket: Ticket }) {
   const seen = new Set([ticket.link])
   return (

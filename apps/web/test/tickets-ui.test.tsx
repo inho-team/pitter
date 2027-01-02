@@ -66,13 +66,13 @@ test('tickets panel groups In progress, To do, Review, Done with key, tag and as
   expect(onOpen).toHaveBeenCalledWith('k44')
 })
 
-test('kanban has four columns, a Needs you filter and moves cards by drag and drop', () => {
+test('kanban separates open questions, a Needs you filter and moves cards by drag and drop', () => {
   const onMove = vi.fn()
   const onOpen = vi.fn()
   render(
     <I18nProvider lang="en">
       <KanbanPane
-        tickets={tickets}
+        tickets={[...tickets, k(49, 'needs_you')]}
         members={members}
         agents={agents}
         onMove={onMove}
@@ -81,6 +81,7 @@ test('kanban has four columns, a Needs you filter and moves cards by drag and dr
       />
     </I18nProvider>,
   )
+  expect(screen.getByRole('group', { name: 'Awaiting your reply' })).toBeTruthy()
   const cols = ['To do', 'In progress', 'Review', 'Done'].map((n) => screen.getByRole('group', { name: n }))
   expect(within(cols[1]!).getByText('Needs you')).toBeTruthy()
   expect(within(cols[2]!).getByText('PR #52')).toBeTruthy()
@@ -93,6 +94,7 @@ test('kanban has four columns, a Needs you filter and moves cards by drag and dr
   fireEvent.click(screen.getByRole('button', { name: 'Needs you' }))
   expect(screen.queryByRole('button', { name: /Ticket 40/ })).toBeNull()
   expect(screen.getByRole('button', { name: /Ticket 44/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Ticket 49/ })).toBeTruthy()
 })
 
 test('new ticket dialog creates; Start saves then starts the assignee', async () => {
