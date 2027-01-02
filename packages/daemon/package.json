@@ -9,7 +9,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --dir test",
-    "bundle": "node scripts/bundle.mjs"
+    "bundle": "node scripts/bundle.mjs",
+    "pack:win": "node scripts/pack-install.mjs",
+    "pack:mac": "node scripts/pack-mac.mjs"
   },
   "dependencies": {
     "@pitter/protocol": "workspace:*",

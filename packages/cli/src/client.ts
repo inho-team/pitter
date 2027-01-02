@@ -247,6 +247,14 @@ function failureOf(status: number, text: string, token: string | undefined) {
     : new CliError(message, code, details)
 }
 
+function waitHeaders(io: Io, away: boolean, path: string): Record<string, string> {
+  const waitKey =
+    !away &&
+    /^\/cli\/v1(?:\/(?:requests|tasks|terminals)\/[^/]+\/wait(?:\?|$)|\/git\/checks$)/.test(path) &&
+    io.env.PITTER_WAIT_KEY
+  return waitKey ? { 'x-pitter-wait': waitKey } : {}
+}
+
 async function exchange<T>(
   io: Io,
   { url, token, away, version }: Target,
@@ -264,7 +272,11 @@ async function exchange<T>(
     const res = await io.fetch(`${url}${path}`, {
       method,
       redirect: 'manual',
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' },
+      headers: {
+        ...waitHeaders(io, away, path),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        'content-type': 'application/json',
+      },
       signal,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })

@@ -18,6 +18,14 @@ import { forward } from './forward.js'
 import { here } from './here.js'
 import { agentSessionId, type Io } from './io.js'
 
+export const worktreeHelp = `  pitter worktree list [--host device] [--repo repository] [--json]
+  pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
+  pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
+  pitter worktree merged --host deviceID [--json]
+  pitter worktree current [--json]
+  pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
+  pitter worktree-sweep [same options]`
+
 const Hosts = z.object({ hosts: z.array(CliHost) })
 const Worktrees = z.object({ hosts: z.array(CliHostReport), worktrees: z.array(CliWorktree) })
 const Current = z.object({ worktree: CliWorktree })
