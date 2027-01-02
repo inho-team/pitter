@@ -1,5 +1,5 @@
 import type { Duplex } from 'node:stream'
-import type { DbConnection, DbQuery } from '@pitter/protocol'
+import { classifySqlRisk, type DbConnection, type DbQuery } from '@pitter/protocol'
 import type { ConnectionsStore } from './connections-store.js'
 import type { Held, SshLinks } from './ssh-links.js'
 import { runPostgres } from './postgres.js'
@@ -40,6 +40,7 @@ export class DbQueries {
   async run(c: DbConnection, q: DbQuery, request: AbortSignal) {
     const write = isWrite(c, q)
     if (this.running.has(q.id) || this.running.size >= 8) throw new QueryRejected()
+    const risk = write ? classifySqlRisk(q.sql) : undefined
     const controller = new AbortController()
     this.running.set(q.id, { connection: c.id, controller })
     const signal = AbortSignal.any([controller.signal, request, AbortSignal.timeout(25000)])
@@ -74,7 +75,7 @@ export class DbQueries {
       signal.throwIfAborted()
       if (this.store.database(c.id).revision !== q.revision) throw new QueryRejected()
       const result = await this.execute(c, secrets, tunnel, q.sql, write, signal)
-      return { ...result, elapsedMs: Date.now() - started }
+      return { ...result, ...(risk && { risk }), elapsedMs: Date.now() - started }
     }
     let rejectAbort: () => void
     const stopped = new Promise<never>((_, reject) => {
