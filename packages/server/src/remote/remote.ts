@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import type { DeviceSummary } from '@pitter/protocol'
 import { ClaimRefused, OneTimeCodes } from '../shared/one-time-codes.js'
 import { deviceRestriction, deviceThumbprint } from '../storage/devices.js'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 
 export { ClaimRefused }
@@ -20,7 +21,9 @@ export class RemoteAccess extends EventEmitter {
   constructor(private readonly store: Store) {
     super()
     // Registrations predating profiles retain their original access.
-    for (const { id } of store.listDevices()) this.restrictions.set(id, store.getSetting(deviceRestriction(id), false))
+    // A saved permission that cannot be read keeps the phone restricted.
+    for (const { id } of store.listDevices())
+      this.restrictions.set(id, savedOr<unknown>(store, deviceRestriction(id), false, true) !== false)
   }
 
   createCode(): { code: string; expiresAt: number } {
@@ -52,14 +55,14 @@ export class RemoteAccess extends EventEmitter {
     const d = this.store.findDeviceByHash(hash(token))
     if (!d) return
     const key = deviceThumbprint(d.id)
-    const bound = this.store.getSetting<string | null>(key, null)
-    if (bound && bound !== jkt) return
+    const bound = savedOr<unknown>(this.store, key, undefined, null)
+    if (bound !== undefined && bound !== jkt) return
     if (Date.now() - (d.lastSeenAt ?? d.createdAt) >= 30 * 86400000) {
       this.revoke(d.id)
       return
     }
     // A registration from before key binding upgrades in place without a new pairing code.
-    if (!bound) this.store.setSetting(key, jkt)
+    if (bound === undefined) this.store.setSetting(key, jkt)
     this.store.touchDevice(d.id, Date.now())
     return d
   }

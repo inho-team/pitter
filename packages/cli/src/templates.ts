@@ -96,17 +96,17 @@ export async function template(command: string | undefined, argv: string[], io: 
   const { target, layers } = await read(io, scope.data)
   const current = resolveDraft(layers, name.data, scope.data).draft
   const draft = command === 'reset' ? null : edited(name.data, current, values['body-file'], values.lang, values.style)
-  io.err(JSON.stringify({ target, draft }) + '\n')
-  if (!(await io.confirm?.([command, scope.data, name.data].join(' '))))
-    throw new CliError('User approval required. No draft was changed.', 'waiting_approval')
-  const saved = await call(io, 'PATCH', '/templates', DraftLayers, {
-    target,
-    scope: scope.data,
-    name: name.data,
-    previous: layers[scope.data]?.[name.data] ?? null,
-    draft,
-    approved: true,
-  })
+  const { result: saved } = await call(
+    io,
+    'POST',
+    '/settings',
+    z.object({ result: DraftLayers }),
+    {
+      op: 'template',
+      edit: { target, scope: scope.data, name: name.data, previous: layers[scope.data]?.[name.data] ?? null, draft },
+    },
+    610000,
+  )
   io.out(values.json ? JSON.stringify(resolveDraft(saved, name.data, scope.data)) + '\n' : 'Saved.\n')
   return 0
 }

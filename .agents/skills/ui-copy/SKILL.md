@@ -57,6 +57,7 @@ When you edit existing copy, fix mechanical defects only — a raw enum, an inte
 - `apps/web` never imports `@pitter/mobile`, and `apps/mobile` never imports `@pitter/web`; strings shared by both go through `@pitter/protocol` or `@pitter/app-core`.
 - In `apps/mobile`, do not use `react-native` `Modal` directly; use `CoveredModal` from `src/ui/app-lock` so the app-lock cover hides dialogs.
 - No hex, RGB or HSL literals in inline styles. Use the sources in `docs/terminal-and-color-tokens.md` (theme tokens in `apps/web/src/theme/tokens.css`, skin badge colors, mobile `FIXED`). `apps/web/test/inline-colors.test.ts` fails on literals.
+- A key that exists in both `apps/web/src/i18n` and `apps/mobile/src/i18n` has the same text and placeholders in both. `node scripts/lint-locale-drift.mjs` fails on a new difference. If the phone text is shorter on purpose, record the key in `scripts/locale-drift.json`. When a difference is gone, run the script with `--prune`.
 - If a screen-check baseline in `docs/qa-engine.md` captures text you changed, update the baseline in the same PR and say so.
 
 ## Before you finish
@@ -72,6 +73,7 @@ Read every user-facing string in `git diff` on its own, as someone who has never
 
 ```sh
 node scripts/lint-korean.mjs
+node scripts/lint-locale-drift.mjs
 pnpm --filter @pitter/web test -- inline-colors
 pnpm --filter @pitter/web test -- i18n locale-parts
 pnpm --filter @pitter/mobile test -- locale-parts server-text

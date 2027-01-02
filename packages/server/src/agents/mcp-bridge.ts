@@ -6,7 +6,7 @@ import * as z from 'zod'
 import type { Store } from '../storage/store.js'
 import type { LocalProvider, ProviderTurn } from './local-provider.js'
 import { activePluginEndpoints } from '../hosts/local-plugins.js'
-import { read, sign, signature, watch, type Entry } from '../hosts/mcp-state.js'
+import { enabledEntries, read, sign, signature, watch, type Entry } from '../hosts/mcp-state.js'
 import { connect, type Client } from '../hosts/mcp-transport.js'
 import { invalid } from '../hosts/settings-error.js'
 
@@ -26,9 +26,7 @@ function servers(store: Store, agent: string, worktreeId: string): Entry[] {
   const state = read(store)
   if (agent === 'antigravity' && !state.allowed.includes(agent)) return []
   const project = /^([a-f0-9]{64})::[a-f0-9]{64}$/.exec(worktreeId)?.[1]
-  const entries = state.items.filter(
-    (e) => !e.agentsOff.includes(agent) && (project ? e.later !== e.exceptions.includes(project) : e.later),
-  )
+  const entries = enabledEntries(state.items, agent, project)
   const plugins = activePluginEndpoints(store).map(({ id, name, url }): Entry => ({
     id,
     plugin: true,
