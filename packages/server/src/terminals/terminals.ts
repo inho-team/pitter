@@ -1,6 +1,6 @@
 import type { ProfileRef } from '../hosts/local-profile-files.js'
-import { LocalTerminals, type LocalTerminalOptions } from './local-terminals.js'
-import { AgentProgram, ResumeArgv, TerminalCommand } from '@pitter/protocol'
+import { LocalTerminals, type Delivery, type LocalTerminalOptions } from './local-terminals.js'
+import { AgentProgram, ResumeArgv, TerminalCommand, type TerminalLaunch } from '@pitter/protocol'
 import { TerminalResume } from './terminal-resume.js'
 import type { TerminalStreamHandle } from '@pitter/core-runtime/terminal-stream'
 import type { DaemonLinks } from '../hosts/daemon-links.js'
@@ -33,6 +33,15 @@ export type TerminalsOptions = {
   daemons: DaemonLinks
   local?: LocalTerminalOptions
   ssh?: SshOwners
+}
+
+/** Only a refused message is known to be missing from the terminal. The others may have arrived. */
+const UNDELIVERED: Record<Exclude<Delivery, 'delivered'>, string> = {
+  agent_blocked:
+    'The agent is waiting for an approval or an answer, so your message was not typed. Open the terminal and respond first.',
+  agent_prompt_stalled:
+    'The agent has not started on your message yet. It may already be in the terminal, so read the screen before sending it again.',
+  unconfirmed: 'Check the terminal before sending your message again.',
 }
 
 const key = (hostId: string, terminalId: string) => `${hostId}\u0000${terminalId}`
@@ -200,16 +209,17 @@ export class Terminals {
     worktree: string,
     input: { agent: string; text: string; model?: string | undefined; effort?: string | undefined },
     profile?: ProfileRef,
-  ): Promise<{ terminalId: string; delivered: boolean; warning?: string }> {
+  ): Promise<TerminalLaunch> {
     const { agent, text, model, effort } = input
     const program = AgentProgram.parse({ agent, model, effort })
     const owner = this.local(host)
     if (!owner || !text.trim() || text.length > 256 * 1024 || /[\p{Cc}]/u.test(text.replace(/[\n\t\r]/g, '')))
       throw new Error('Check the message and try again.')
     const terminalId = await this.launch(host, worktree, program, profile)
-    const delivered = await owner.deliver(bareTerminalId(terminalId), text).catch(() => false)
-    if (delivered) return { terminalId, delivered }
-    return { terminalId, delivered, warning: 'Check the terminal before sending your message again.' }
+    const result = await owner.deliver(bareTerminalId(terminalId), text).catch(() => 'unconfirmed' as const)
+    if (result === 'delivered') return { terminalId, delivered: true }
+    const warning = UNDELIVERED[result]
+    return { terminalId, delivered: false, warning, ...(result === 'unconfirmed' ? {} : { reason: result }) }
   }
 
   private async create(hostId: string, worktreeId: string, command?: TerminalCommand, profile?: ProfileRef) {

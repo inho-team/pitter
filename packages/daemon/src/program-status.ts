@@ -67,6 +67,11 @@ export class AgentStatus {
     return { ...(parent?.app ? { app: parent.app } : {}), ...display, ...(progress === undefined ? {} : { progress }) }
   }
 
+  /** The program itself is working, not only something under it. */
+  get working(): boolean {
+    return this.root?.state === 'working'
+  }
+
   get saved(): SavedStatus | undefined {
     if (!this.root && this.asks.size === 0) return undefined
     return {

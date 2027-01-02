@@ -44,6 +44,8 @@ export const Session = z.object({
   resume: ResumeArgv.optional().catch(undefined),
   /** Even if a later version sends an unknown state, the terminal keeps working. */
   agent: AgentState.optional().catch(undefined),
+  /** Turns the agent finished in this terminal. Absent from older daemons, which is not the same as none. */
+  completionSeq: z.int().min(0).optional().catch(undefined),
 })
 export type Session = z.infer<typeof Session>
 
