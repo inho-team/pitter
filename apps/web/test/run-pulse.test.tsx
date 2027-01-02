@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { RunPulse, deriveRunPulse, type RunPulseProps, type PulseEvent } from '../src/agent/RunPulse.js'
 import { latestTurn } from '../src/agent/ChatPulse.js'
-import { I18nProvider } from '../src/i18n/index.js'
+import { I18nProvider, loadLanguage } from '../src/i18n/index.js'
+import type { AgentItem } from '@pitter/protocol'
+import { RunCard } from '../src/agent/RunCard.js'
+import { runCardModel, type Step } from '../src/agent/run-card-model.js'
+import { TurnClock } from '../src/agent/ChatProgress.js'
 import { useTurnClock } from '../src/agent/use-turn-clock.js'
 
 const events: PulseEvent[] = [
@@ -144,4 +148,166 @@ test('movement and countdown do not announce every second', () => {
   act(() => vi.advanceTimersByTime(91000))
   expect(tick.isConnected).toBe(false)
   unmount()
+})
+
+const tools: AgentItem[] = Array.from({ length: 5 }, (_, i) => ({
+  kind: 'tool',
+  id: 'tool' + i,
+  revision: 1,
+  observedAt: i * 1000,
+  tool: { name: 'Build ' + i, input: '', state: i === 4 ? 'running' : 'completed', output: 'Inspecting files' },
+}))
+const steps: Step[] = [...runCardModel(tools, true).steps, { id: 'last', label: 'Publish', status: 'pending' }]
+
+test('counts only finished steps and mounts output on demand', async () => {
+  const view = render(<RunCard title="Review" steps={steps} status="running" />)
+  const bar = screen.getByRole('progressbar')
+  expect(bar.getAttribute('aria-valuenow')).toBe('4')
+  expect(bar.getAttribute('aria-valuemax')).toBe('6')
+  expect(bar.getAttribute('aria-valuetext')).toBe('4 of 6 steps')
+  expect(view.container.textContent).not.toContain('%')
+  expect(screen.queryByText('Inspecting files')).toBeNull()
+  const toggle = screen.getByRole('button', { name: 'Build 4' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(toggle)
+  expect(screen.getByText('Inspecting files')).toBeTruthy()
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(toggle)
+  expect(screen.queryByText('Inspecting files')).toBeNull()
+  await loadLanguage('ko')
+  view.rerender(
+    <I18nProvider lang="ko">
+      <RunCard title="검토" steps={steps} status="running" />
+    </I18nProvider>,
+  )
+  expect(screen.getByText('6단계 중 4단계 완료')).toBeTruthy()
+})
+
+test('the host controls the log, pause and resume independently', () => {
+  const pause = vi.fn(),
+    resume = vi.fn(),
+    change = vi.fn()
+  const card = (status: 'running' | 'paused', show: boolean) => (
+    <RunCard
+      title="Review"
+      steps={steps}
+      status={status}
+      linesOpen={show}
+      onLinesOpenChange={change}
+      onPause={pause}
+      onResume={resume}
+    />
+  )
+  const view = render(card('running', false))
+  fireEvent.click(screen.getByRole('button', { name: 'Build 4' }))
+  expect(change).toHaveBeenCalledWith(true)
+  expect(screen.queryByText('Inspecting files')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+  expect(pause).toHaveBeenCalledOnce()
+  view.rerender(card('paused', true))
+  expect(screen.getByText('Inspecting files')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+  expect(resume).toHaveBeenCalledOnce()
+})
+
+test('measures the same call only and preserves its position across updates', () => {
+  const first = tools[4]!
+  const result = runCardModel(
+    [first, tools[0]!, { ...first, revision: 2, observedAt: 6300, tool: { ...first.tool!, state: 'completed' } }],
+    true,
+  )
+  expect(result.steps).toEqual([
+    { id: first.id, status: 'done', label: 'Build 4', durationMs: 2300 },
+    { id: 'tool0', label: 'Build 0', status: 'done' },
+  ])
+})
+
+test('pairs each artifact with its own call and the shelf', () => {
+  const edit = { path: 'index.ts', added: 3, removed: 1, callId: 'c' }
+  const turn = runCardModel(
+    [
+      { ...tools[0]!, activity: { edits: [edit] } },
+      { kind: 'diff', id: 'd', revision: 1, activity: { edits: [{ ...edit, owner: 'c' }] } },
+    ],
+    true,
+  )
+  expect(turn.artifacts).toHaveLength(1)
+  expect(turn.artifacts[0]?.stepId).toBe('tool0')
+  const open = vi.fn()
+  render(<RunCard title="Review" {...turn} onOpenArtifact={open} />)
+  const chips = screen.getAllByRole('button', { name: /index.ts/ })
+  expect(chips).toHaveLength(2)
+  expect(chips[0]?.closest('li')).toBeTruthy()
+  expect(chips[1]?.closest('li')).toBeNull()
+  for (const chip of chips) fireEvent.click(chip)
+  expect(open.mock.calls).toEqual([[turn.artifacts[0]], [turn.artifacts[0]]])
+})
+
+test('reports the end once independently of the clock and follows keyboard actions', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const stop = vi.fn(),
+    retry = vi.fn()
+  const start = Date.now()
+  const card = (status: 'running' | 'stopped') => (
+    <RunCard title="Review" status={status} steps={steps} onStop={stop} onRetry={retry}>
+      <TurnClock start={start} />
+    </RunCard>
+  )
+  const view = render(card('running'))
+  const live = screen.getByRole('status')
+  const observer = new MutationObserver(() => {})
+  observer.observe(live, { childList: true, characterData: true, subtree: true })
+  expect(live.textContent).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  expect(stop).toHaveBeenCalledOnce()
+  view.rerender(card('stopped'))
+  expect(document.activeElement?.className).toBe('run-controls')
+  expect(live.textContent).toBe('Stopped')
+  expect(observer.takeRecords()).toHaveLength(1)
+  act(() => vi.advanceTimersByTime(10000))
+  expect(observer.takeRecords()).toHaveLength(0)
+  observer.disconnect()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(retry).toHaveBeenCalledOnce()
+  view.rerender(card('running'))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Stop' }))
+})
+
+test('authorization controls require a live approval and an explicit action', () => {
+  const pending: AgentItem = {
+    kind: 'approval',
+    approval: { title: 'Allow?', state: 'pending', options: [] },
+    id: 'ap',
+    revision: 1,
+  }
+  const turn = runCardModel([...tools, pending], true)
+  expect(turn.status).toBe('needs-approval')
+  expect(runCardModel([...tools, { ...pending, historical: true }], true).status).toBe('running')
+  const approve = vi.fn(),
+    deny = vi.fn()
+  const view = render(<RunCard title="Review" {...turn} />)
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull()
+  view.rerender(<RunCard title="Review" {...turn} onApprove={approve} onDeny={deny} onStop={vi.fn()} />)
+  expect(screen.getByRole('alert').textContent).toBe('Waiting for approval')
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+  fireEvent.click(screen.getByText('Approve once'))
+  fireEvent.click(screen.getByText('Deny'))
+  expect(approve).toHaveBeenCalledOnce()
+  expect(deny).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['failed', 'failed'],
+  ['interrupted', 'stopped'],
+  ['completed', 'done'],
+])('derives the outcome of %s', (label, status) => {
+  const turn = runCardModel([...tools, { kind: 'turn', id: 'result', revision: 1, label }], false)
+  expect(turn.status).toBe(status)
+  render(<RunCard title="Review" {...turn} onRetry={vi.fn()} />)
+  expect(!!screen.queryByRole('button', { name: 'Try again' })).toBe(status !== 'done')
 })

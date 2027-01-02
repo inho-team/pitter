@@ -13,6 +13,10 @@ for (const theme of ['light', 'dark']) {
       .click()
     const panel = page.getByRole('region', { name: 'Run activity' })
     await expect(panel).toBeVisible()
+    const card = panel.getByRole('region', { name: 'Run steps' })
+    await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '2 of 2 steps')
+    await expect(card.locator('[data-done]').first()).toHaveCSS('transition-property', 'none')
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     await expect(panel).toHaveCSS('background-color', theme === 'light' ? 'rgb(248, 250, 252)' : 'rgb(26, 32, 42)')
     const contrast = await panel.evaluate((el) => {
       const light = (color: string) =>

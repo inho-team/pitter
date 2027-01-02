@@ -1338,6 +1338,9 @@
     }
   },
   "manual": {
+    "Chat and work floor › Run steps": {
+      "screen": "Groups existing tool activity and workflow steps and expands progress lines in the current view"
+    },
     "Studio › Review, save and undo": {
       "user": "Agents can propose edits and preview changes. Only the user decides which changes to apply."
     },

@@ -6,6 +6,8 @@ import type { useStop } from './use-stop.js'
 import { turnEvents, type RunPulseProps } from './run-pulse.js'
 import { TurnActivity } from './ChatProgress.js'
 import { RunPulse } from './RunPulse.js'
+import { RunCard } from './RunCard.js'
+import { runCardModel } from './run-card-model.js'
 import { useTurnClock } from './use-turn-clock.js'
 
 export type ControlledPane = PaneModel & { control: ReturnType<typeof useStop> }
@@ -23,7 +25,7 @@ export function latestTurn(items: readonly AgentItem[], startedAt?: number) {
   const limit = result?.label === 'completed' ? undefined : turn.findLast((i) => i.reason === 'usage_limit')
   const events = turnEvents(turn, start)
   const latest = turn.findLast((i) => i.tool || i.kind === 'reasoning' || i.kind === 'diff')
-  return { start, end, result, limit, events, latest }
+  return { start, end, result, limit, events, latest, turn }
 }
 
 export function ChatPulse(data: ControlledPane) {
@@ -145,6 +147,9 @@ function usePulseTime(working: boolean, prompt: AgentItem | undefined, turn: Tur
 
   return { tick, now }
 }
+function showCard(steps: number, turn: Turn, prompt?: AgentItem) {
+  return steps > 0 && !turn.limit && !prompt?.ask
+}
 function Live({ data, turn }: { data: ControlledPane; turn: Turn }) {
   const copy = useI18n()
   const { t } = copy
@@ -154,9 +159,12 @@ function Live({ data, turn }: { data: ControlledPane; turn: Turn }) {
   const prompt = pending.find((item) => !tab.assistant || item.kind !== 'approval')
   const anchor = useRef<HTMLDivElement>(null)
   const { tick, now } = usePulseTime(view.working, prompt, turn)
+  const card = useMemo(() => runCardModel(turn.turn, view.working), [turn, view.working])
   let props: RunPulseProps = { events, now }
   if (!prompt && pending.length) return null
-  if (writable && view.working) props.onStop = () => control.stop()
+  const showSteps = showCard(card.steps.length, turn, prompt)
+  const onStop = writable && view.working ? () => control.stop() : undefined
+  if (!showSteps && onStop) props.onStop = onStop
   if (prompt) {
     props.status = 'waiting'
     props.waiting = { question: prompt.approval?.title ?? prompt.ask?.questions[0]?.text ?? t('pulse.waiting') }
@@ -174,7 +182,22 @@ function Live({ data, turn }: { data: ControlledPane; turn: Turn }) {
   }
   return (
     <div ref={anchor}>
-      <RunPulse {...props} />
+      {showSteps ? (
+        <RunPulse {...props}>
+          <RunCard
+            announceEnd={false}
+            title={t('runCard.title')}
+            steps={card.steps}
+            status={card.status}
+            artifacts={card.artifacts.filter((a) =>
+              a.href ? data.settings.nativeChatOpenedPullRequests : data.settings.nativeChatTurnDiffSummary,
+            )}
+            {...(onStop && { onStop })}
+          />
+        </RunPulse>
+      ) : (
+        <RunPulse {...props} />
+      )}
     </div>
   )
 }

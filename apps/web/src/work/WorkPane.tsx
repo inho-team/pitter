@@ -6,6 +6,8 @@ import { WorkSourceContext, type WorkSource } from './work-source-context.js'
 import { useContext, useMemo, useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { ApprovalCard } from '../agent/ApprovalCard.js'
+import { RunCard } from '../agent/RunCard.js'
+import { workflowSteps } from '../agent/run-card-model.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n, type Translate } from '../i18n/index.js'
@@ -44,7 +46,7 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
     : runs.flatMap((run) => {
         if (!run.queued || run.status !== 'waiting') return []
         const flow = workflows.find((w) => w.id === run.workflowId)
-        return flow ? [{ run, name: displayWorkflow(lang, flow, members).name }] : []
+        return flow ? [{ run, flow: displayWorkflow(lang, flow, members) }] : []
       })
   const cards = useWork(store.client, !disconnected)
   const asks = useAsks(store.client, !disconnected)
@@ -103,11 +105,14 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
                 {t('room.queued')} <span>{queue.length}</span>
               </h3>
               <ul className="work-grid">
-                {queue.map(({ run, name }) => (
+                {queue.map(({ run, flow }) => (
                   <li className="work-card" key={run.id}>
                     <button onClick={() => store.selectProcess(run.workflowId, run.id)}>
-                      {name} · #{run.number}
+                      {flow.name} · #{run.number}
                     </button>
+                    {!!flow.nodes.length && (
+                      <RunCard title={t('runCard.title')} steps={workflowSteps(run, flow)} status="queued" />
+                    )}
                   </li>
                 ))}
               </ul>
