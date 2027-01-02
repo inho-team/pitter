@@ -56,12 +56,12 @@ test('the open scope list stays above the device row below it', async ({ page })
   await d.locator('.quick-scopes summary').click()
   const list = d.locator('.quick-scopes > div')
   const box = (await list.boundingBox())!
-  const row = (await select(d, 'Target device').boundingBox())!
+  const row = (await d.locator('.host-picker').boundingBox())!
   expect(row.y).toBeLessThan(box.y + box.height)
   const covered = await list.evaluate((el) => {
     const { left, right, top, bottom } = el.getBoundingClientRect()
     const x = (left + right) / 2
-    return [top + 4, (top + bottom) / 2, bottom - 4].filter((y) => !el.contains(document.elementFromPoint(x, y)))
+    return [top + 1, (top + bottom) / 2, bottom - 1].filter((y) => !el.contains(document.elementFromPoint(x, y)))
   })
   expect(covered).toEqual([])
 })
