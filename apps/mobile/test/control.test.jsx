@@ -95,9 +95,27 @@ test('a locked phone goes to unlock, and nothing is sent until the next press', 
   expect(router.push).toHaveBeenCalledWith('/admin')
   await open()
   expect(answer).toHaveBeenCalledTimes(1)
-  expect(content()).toContain('computer.failed')
+  expect(content()).toContain('ask.locked')
   await click('computer.ask.allow')
   expect(answer).toHaveBeenCalledTimes(2)
+})
+
+test('a refusal shows the reason the computer gave', async () => {
+  answer.mockRejectedValueOnce(new RequestFailed('cloudflare', 'This chat already uses another app.'))
+  await open()
+  await click('computer.ask.allow')
+  expect(content()).toContain('This chat already uses another app.')
+  expect(content()).not.toContain('computer.failed')
+})
+
+test('a lost reply asks the person to check, and is not sent again by itself', async () => {
+  answer.mockRejectedValueOnce(new RequestFailed('unreachable'))
+  await open()
+  await click('computer.ask.allow')
+  expect(content()).toContain('computer.failed')
+  expect(router.push).not.toHaveBeenCalled()
+  await open()
+  expect(answer).toHaveBeenCalledTimes(1)
 })
 
 test.each([

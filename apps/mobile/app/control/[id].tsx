@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { AppState } from 'react-native'
+import { AppState, View } from 'react-native'
 import { appControl, RequestFailed } from '../../src/connection/api'
 import { useConnection } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
@@ -10,6 +10,7 @@ import { LockedDoor } from '../../src/ui/app-lock'
 import { controlFacts, controlTitle } from '../../src/ui/control'
 import { Button, Note, Screen, Waiting } from '../../src/ui/parts'
 import { Text } from '../../src/ui/theme'
+import { SIZES } from '../../src/ui/tokens'
 
 /** Answers one app control request. The person unlocks the phone for each request. */
 export default function Control() {
@@ -30,7 +31,7 @@ function Decision({ id }: { id: string }) {
   /** Set as soon as a press is accepted, before the screen draws again, so a second press sends nothing. */
   const sent = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const [answer, setAnswer] = useState<'allowed' | 'refused'>()
   // Ignore a press meant for whatever was here before.
   useLayoutEffect(() => gate.changed(), [id])
@@ -38,7 +39,7 @@ function Decision({ id }: { id: string }) {
     if (!credentials || !item || sent.current || AppState.currentState !== 'active' || !gate.tap()) return
     sent.current = true
     setBusy(true)
-    setFailed(false)
+    setFailed(undefined)
     try {
       const api = appControl(fetch, credentials)
       await (item.kind === 'ask' ? api.answer(id, allow) : api.permit(id))
@@ -46,8 +47,10 @@ function Decision({ id }: { id: string }) {
     } catch (e) {
       // Nothing is sent again by itself. The person decides after seeing whether the request is still here.
       sent.current = false
-      setFailed(true)
-      if (e instanceof RequestFailed && e.code === 'locked') router.push('/admin')
+      if (e instanceof RequestFailed && e.code === 'locked') {
+        setFailed(t('ask.locked'))
+        router.push('/admin')
+      } else setFailed((e instanceof RequestFailed && e.detail) || t('computer.failed'))
     } finally {
       setBusy(false)
     }
@@ -57,7 +60,7 @@ function Decision({ id }: { id: string }) {
       {answer ? (
         <Text accessibilityLiveRegion="polite">{t(`computer.${answer}`)}</Text>
       ) : item ? (
-        <>
+        <View style={{ gap: SIZES['space.3'] }}>
           <Text kind="row-title" color="strong" accessibilityRole="header">
             {controlTitle(item)}
           </Text>
@@ -74,7 +77,7 @@ function Decision({ id }: { id: string }) {
               ))}
             </>
           )}
-          {failed && <Note>{t('computer.failed')}</Note>}
+          {failed && <Note>{failed}</Note>}
           <Button
             kind="primary"
             label={t(
@@ -90,7 +93,7 @@ function Decision({ id }: { id: string }) {
           {item.kind === 'ask' && (
             <Button label={t('computer.ask.deny')} disabled={busy || !credentials} onPress={() => void choose(false)} />
           )}
-        </>
+        </View>
       ) : lists.computer ? (
         <Note>{t('computer.ended')}</Note>
       ) : (
