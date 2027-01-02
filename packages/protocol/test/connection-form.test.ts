@@ -25,6 +25,18 @@ const saved: Connection = {
 }
 const draft = connectionDraftOf(saved)
 describe('connection-form.ts', () => {
+  it('editing tags preserves the saved SSH startup choices', () => {
+    const before = { ...saved, tags: ['east'], openSftpOnConnected: true, startupCommand: 'pwd' }
+    const input = { ...connectionDraftOf(before), tags: 'west, east, west' }
+    expect(canSaveConnection(input, before)).toBe(true)
+    const update = ConnectionUpdate.parse(connectionUpdateOf(input, before))
+    expect(update.tags).toEqual(['east', 'west'])
+    expect(update).not.toHaveProperty('openSftpOnConnected')
+    expect(update).not.toHaveProperty('startupCommand')
+    expect(connectionUpdateOf({ ...input, tags: '' }, before).tags).toBeNull()
+    expect(canSaveConnection({ ...input, startupCommand: 'pwd\nls' }, before)).toBe(false)
+  })
+
   it('starts new connections independently with the SSH default port', () => {
     const fresh = connectionDraftOf()
     fresh.host = 'example.org'

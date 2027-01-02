@@ -21,6 +21,7 @@ export type ConnectionDraft = {
   port: string
   user: string
   auth: ConnectionAuth
+  tags?: string
   group: string
   color: string | undefined
   production: boolean
@@ -66,6 +67,7 @@ export const connectionDraftOf = (c?: Connection): ConnectionDraft =>
         port: String(c.port),
         user: c.user,
         auth: c.auth,
+        tags: c.tags?.join(', ') ?? '',
         group: c.group ?? '',
         color: c.color,
         production: c.production,
@@ -77,11 +79,18 @@ export const connectionDraftOf = (c?: Connection): ConnectionDraft =>
       }
     : { ...EMPTY }
 
+const tagsOf = (d: ConnectionDraft) =>
+  (d.tags ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
 const portOf = (d: ConnectionDraft) => (/^\d+$/.test(d.port.trim()) ? Number(d.port) : NaN)
 const word = (s: string) => /^\S+$/.test(s.trim())
 
 /** Whether it can be saved. The server checks again. */
 export function canSaveConnection(d: ConnectionDraft, before?: Connection): boolean {
+  const tags = tagsOf(d)
+  if (tags.length > 16 || tags.some((s) => s.length > 32)) return false
   if (d.startupCommand && !StartupCommand.safeParse(d.startupCommand).success) return false
   const port = portOf(d)
   if (!d.name.trim() || !word(d.host) || !word(d.user) || !(port >= 1 && port <= 65535)) return false
@@ -109,12 +118,20 @@ const plain = (d: ConnectionDraft) => ({
 })
 const keyPathOf = (d: ConnectionDraft) => (d.auth === 'key' && d.keyFrom === 'file' ? d.keyPath.trim() : '')
 
+function updatedTags(d: ConnectionDraft, before: Connection) {
+  const tags = tagsOf(d)
+  if (tags.length) return { tags }
+  return before.tags ? { tags: null } : {}
+}
+
 export function connectionCreateOf(d: ConnectionDraft): ConnectionCreate {
+  const tags = tagsOf(d)
   const secrets = typed(d)
   const [group, keyPath] = [d.group.trim(), keyPathOf(d)]
   return {
     ...plain(d),
     kind: 'ssh',
+    ...(tags.length ? { tags } : {}),
     ...(d.openSftpOnConnected ? { openSftpOnConnected: true } : {}),
     ...(d.startupCommand ? { startupCommand: d.startupCommand.trim() } : {}),
     ...(group ? { group } : {}),
@@ -136,6 +153,7 @@ export function connectionUpdateOf(d: ConnectionDraft, before: Connection): Conn
   }
   return {
     ...plain(d),
+    ...updatedTags(d, before),
     ...(d.openSftpOnConnected !== (before.openSftpOnConnected ?? false)
       ? { openSftpOnConnected: d.openSftpOnConnected }
       : {}),

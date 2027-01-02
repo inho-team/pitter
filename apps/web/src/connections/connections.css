@@ -483,3 +483,20 @@
 .db-grid em {
   color: var(--muted);
 }
+
+.cn-search {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+}
+.cn-search input {
+  flex: 1;
+  min-width: 8em;
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+}

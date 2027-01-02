@@ -3,15 +3,7 @@ import { TerminalRelay } from '../src/terminals/terminal-relay.js'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  UNLOCK_HEADER,
-  type ApiError,
-  type Connection,
-  type ConnectionResult,
-  type ConnectionsSnapshot,
-  type ServerMessage,
-  type Unlocked,
-} from '@pitter/protocol'
+import { UNLOCK_HEADER, type ApiError, type Connection, type ServerMessage, type Unlocked } from '@pitter/protocol'
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { newKey, startFakeSshd, type FakeSshd, type FakeSshdOptions } from '../../connections/test/fake-sshd.js'
 import { ConnectionsStore } from '../src/connections/connections-store.js'
@@ -20,9 +12,9 @@ import { SshTerminals } from '../src/connections/ssh-terminals.js'
 import { openStore } from '../src/storage/store.js'
 import { connect, pair, setPhoneRestriction, start } from './external-fixture.js'
 import { screen } from './helpers.js'
+import { api, as, PASSWORD } from './ssh-connection-api.js'
 
 const until = (f: () => void) => vi.waitFor(f, { timeout: 5000, interval: 10 })
-const PASSWORD = 'pw-secret'
 const PIN = '482913'
 const box: SecretBox = {
   seal: async (text) => Buffer.from(text).map((b) => b ^ 0x5a) as Buffer,
@@ -37,37 +29,6 @@ async function sshd(opts: FakeSshdOptions = {}) {
   const s = await startFakeSshd({ password: PASSWORD, ...opts })
   running.push(s)
   return s
-}
-type Is<S extends ConnectionResult['state']> = Extract<ConnectionResult, { state: S }>
-function as<S extends ConnectionResult['state']>(r: ConnectionResult, state: S): Is<S> {
-  expect(r).toMatchObject({ state })
-  return r as Is<S>
-}
-type Call = (path: string, method?: string, body?: unknown) => Promise<{ status: number; body: unknown }>
-
-function api(call: Call) {
-  const post = async (path: string, body: unknown) => (await call(path, 'POST', body)).body as ConnectionResult
-  return {
-    call,
-    list: async () => (await call('/connections')).body as ConnectionsSnapshot,
-    create: async (s: FakeSshd, over: Record<string, unknown> = {}) => {
-      const r = await call('/connections', 'POST', {
-        name: 'Test',
-        kind: 'ssh',
-        host: '127.0.0.1',
-        port: s.port,
-        user: 'me',
-        auth: 'password',
-        secrets: { password: PASSWORD },
-        ...over,
-      })
-      expect(r.status).toBe(200)
-      return r.body as Connection
-    },
-    open: (id: string, size = { cols: 100, rows: 30 }) => post(`/connections/${id}/open`, size),
-    answer: (attempt: string, answers: string[] | null) => post('/connections/answer', { attempt, answers }),
-    trust: (id: string, seen: unknown) => call(`/connections/${id}/host-key`, 'POST', { accept: true, seen }),
-  }
 }
 
 async function setup(dataDir?: string) {
@@ -97,7 +58,42 @@ const text = (s: Screen) =>
     .map((m) => m.data)
     .join('')
 
+const quick = (s: FakeSshd) => ({ quick: { host: '127.0.0.1', port: s.port, user: 'me' } })
 describe('opening', () => {
+  test('quick connections do not save credentials or replace a changed host key', async () => {
+    const { mac } = await setup()
+    const s = await sshd()
+    expect((await mac.call('/connections', 'POST', { ...quick(s), secrets: { password: PASSWORD } })).status).toBe(400)
+    const r = await mac.call('/connections', 'POST', quick(s))
+    expect(r.status).toBe(200)
+    const { id } = r.body as Connection
+    expect((await mac.list()).connections).toEqual([])
+    expect((await mac.call('/connections/' + id, 'PATCH', { name: 'save' })).status).toBe(404)
+    expect(as(await mac.open(id), 'host_key').question.kind).toBe('first')
+    expect(s.events).toEqual([])
+    await mac.trust(id, s.hostKey)
+    const ask = async () => as(await mac.open(id), 'prompt').prompt.attempt
+    as(await mac.answer(await ask(), [PASSWORD]), 'opened')
+    await s.stop()
+    await until(async () => expect((await mac.list()).terminals).toEqual([]))
+    const other = await sshd({ port: s.port })
+    const question = as(await mac.answer(await ask(), [PASSWORD]), 'host_key').question
+    expect(question.kind).toBe('changed')
+    expect(other.events).toEqual([])
+    expect((await mac.trust(id, other.hostKey)).status).toBe(400)
+    expect((await mac.list()).connections).toEqual([])
+  })
+  test('connection tags normalize on create and edit and can be cleared', async () => {
+    const { mac } = await setup()
+    const c = await mac.create(await sshd(), { tags: [' z ', 'a', 'z'] })
+    expect(c.tags).toEqual(['a', 'z'])
+    const patch = (tags: string[] | null) => mac.call('/connections/' + c.id, 'PATCH', { tags })
+    expect((await patch(['a'.repeat(33)])).status).toBe(400)
+    expect((await patch(Array(17).fill('t'))).status).toBe(400)
+    expect((await patch([' y ', 'y'])).body).toMatchObject({ tags: ['y'] })
+    expect((await patch(null)).status).toBe(200)
+    expect((await mac.list()).connections[0]).not.toHaveProperty('tags')
+  })
   test('startup options share one authenticated link and never run a command on shell creation', async () => {
     const { mac, opened } = await setup()
     const s = await sshd({ sftp: { dir: mkdtempSync(join(tmpdir(), 'sftp-start-')), plain: false } })
@@ -384,6 +380,17 @@ describe('phone', () => {
   }
   const refused = (r: { status: number; body: unknown }) => [r.status, (r.body as ApiError).code]
 
+  test('quick launch cannot bypass the production lock', async () => {
+    const { mac, phone } = await phoneSetup()
+    const s = await sshd()
+    await mac.create(s, { production: true })
+    expect((await phone.call('/connections', 'POST', quick(s))).status).toBe(403)
+    const r = await mac.call('/connections', 'POST', quick(s))
+    expect(r.body).toMatchObject({ production: true })
+    expect(
+      (await phone.call('/connections/' + (r.body as Connection).id + '/open', 'POST', { cols: 80, rows: 24 })).status,
+    ).toBe(403)
+  })
   test('creating, editing and deleting need the lock to be opened', async () => {
     const { mac, phone, unlock } = await phoneSetup()
     const s = await sshd()

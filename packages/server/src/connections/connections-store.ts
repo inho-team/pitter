@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import type {
   Connection,
   ConnectionCreate,
+  QuickAddress,
   ConnectionSecrets,
   ConnectionUpdate,
   DbConnection,
@@ -36,6 +37,8 @@ const endpoint = (c: { host: string; port: number }) => `[${c.host.toLowerCase()
  * Secrets are stored only locked, and the screen is told only whether they exist.
  */
 export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: string] }> {
+  private readonly temporary = new Map<string, SavedConnection>()
+  private readonly temporaryKeys = new Map<string, HostKey>()
   private readonly databases = new Map<string, SavedDatabase>()
   private readonly items = new Map<string, SavedConnection>()
   private readonly sealed = new Map<string, SavedSecrets>()
@@ -64,7 +67,31 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
   }
 
   get(id: string): Connection {
-    return this.view(this.saved(id))
+    return this.view(this.temporary.get(id) ?? this.saved(id))
+  }
+
+  quick(address: QuickAddress): Connection {
+    if (this.temporary.size >= 256)
+      throw new ConnectionRefused('in_use', 'Close a temporary connection before opening another.')
+    const production = [...this.items.values()].some((c) => c.production && endpoint(c) === endpoint(address))
+    const id = 'quick-' + this.newId()
+    const c: SavedConnection = {
+      host: address.host,
+      port: address.port,
+      user: address.user,
+      id,
+      name: (address.user + '@' + address.host).slice(0, 80),
+      auth: 'password',
+      kind: 'ssh',
+      production,
+      createdAt: this.now(),
+    }
+    this.temporary.set(id, c)
+    return this.view(c)
+  }
+
+  isQuick(id: string) {
+    return this.temporary.has(id)
   }
 
   async create(input: ConnectionCreate): Promise<Connection> {
@@ -103,6 +130,10 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
 
   /** Deletes it, along with its secrets and any host key no other connection uses. */
   remove(id: string): void {
+    if (this.temporary.delete(id)) {
+      this.emit('removed', id)
+      return
+    }
     const c = this.saved(id)
     const user = [...this.items.values(), ...this.databases.values()].find((x) => x.via === id)
     if (user)
@@ -120,6 +151,7 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
 
   /** Secrets used for connecting. Used only inside the server and never sent to a screen or log. */
   async secrets(id: string): Promise<ConnectionSecrets> {
+    if (this.isQuick(id)) return {}
     if (!this.databases.has(id)) this.saved(id)
     const sealed = this.sealed.get(id)
     const out: ConnectionSecrets = {}
@@ -154,12 +186,21 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
 
   /** Host key the user accepted. */
   hostKey(id: string): HostKey | undefined {
-    return this.hostKeys.get(endpoint(this.saved(id)))?.key
+    const at = endpoint(this.temporary.get(id) ?? this.saved(id))
+    return this.hostKeys.get(at)?.key ?? (this.isQuick(id) ? this.temporaryKeys.get(at) : undefined)
   }
 
   /** Keeps the host key the user confirmed. Accepting a changed key overwrites the old one. */
   trustHostKey(id: string, key: HostKey): void {
+    const quick = this.temporary.get(id)
+    if (quick) {
+      if (this.hostKey(id))
+        throw new ConnectionRefused('bad_input', 'The server key changed. Verify the server before connecting.')
+      this.temporaryKeys.set(endpoint(quick), key)
+      return
+    }
     const at = endpoint(this.saved(id))
+    this.temporaryKeys.delete(at)
     const doc: SavedHostKey = { id: at, key, trustedAt: this.now() }
     this.hostKeys.set(at, doc)
     this.store.connectionHostKeys.save(at, doc, doc.trustedAt)

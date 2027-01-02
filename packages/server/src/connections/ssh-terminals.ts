@@ -61,7 +61,7 @@ export class SshTerminals extends EventEmitter<{ changed: []; sessions: [hostId:
   allows(terminalId: string, deviceId: string): boolean {
     const id = terminalId.slice(SSH_PREFIX.length)
     const o = this.opened.get(id)
-    return !o || !this.opener.production(o.connectionId) || this.granted.get(id)?.has(deviceId) === true
+    return !o || !this.opener.requiresUnlock(o.connectionId) || this.granted.get(id)?.has(deviceId) === true
   }
 
   /** Opens it. If there is a prompt, answers with it, and the screen continues with opener.answer. */

@@ -80,7 +80,10 @@ export function tabsActions(ctx: StoreContext) {
     openFilesTab: (connectionId: string): void => {
       const same = ctx.state.tabs.find((t) => t.kind === 'files' && t.connectionId === connectionId)
       if (same) return ctx.actions().activate(same.id)
-      const title = ctx.state.ssh.connections.find((c) => c.id === connectionId)?.name ?? ''
+      const title =
+        ctx.state.ssh.connections.find((c) => c.id === connectionId)?.name ??
+        ctx.state.ssh.temporary?.find((c) => c.id === connectionId)?.name ??
+        ''
       ctx.openTab({ id: newId('files'), kind: 'files', connectionId, title })
     },
     /** 저장한 서버의 글 파일을 연다. 이미 열었으면 그 탭으로 간다. */

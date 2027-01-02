@@ -272,3 +272,27 @@ describe('resealing secrets', () => {
     expect(again.store.connectionSecrets.list().map((s) => s.id)).toEqual([a.id])
   })
 })
+
+test('quick metadata and trust stay out of all saved tables and cannot authorize saved targets', async () => {
+  const { connections, store } = open()
+  try {
+    const address = { host: 'web.example.com', user: 'deploy', port: 22 }
+    const c = connections.quick(address)
+    connections.trustHostKey(c.id, key('a'))
+    expect(connections.hostKey(c.id)).toEqual(key('a'))
+    expect(await connections.secrets(c.id)).toEqual({})
+    expect(store.connections.list()).toEqual([])
+    expect(store.connectionSecrets.list()).toEqual([])
+    expect(store.connectionHostKeys.list()).toEqual([])
+    const saved = await connections.create(input({ tags: [' z ', 'a', 'a'] }))
+    expect(connections.hostKey(saved.id)).toBeUndefined()
+    expect(new ConnectionsStore(store, box).list()).toEqual([{ ...saved, tags: ['a', 'z'] }])
+    connections.trustHostKey(saved.id, key('b'))
+    expect(connections.hostKey(c.id)).toEqual(key('b'))
+    connections.remove(c.id)
+    expect(connections.hostKey(saved.id)).toEqual(key('b'))
+    expect(() => connections.get(c.id)).toThrow(ConnectionRefused)
+  } finally {
+    store.close()
+  }
+})

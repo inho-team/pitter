@@ -125,6 +125,9 @@ export class SshOpener extends EventEmitter<{ dropped: [connectionId: string] }>
     return this.opts.store.hostKey(connectionId) !== undefined
   }
 
+  requiresUnlock(id: string) {
+    return this.opts.store.isQuick(id) || this.production(id)
+  }
   /** A production server, or goes through one. */
   production(connectionId: string): boolean {
     for (let id: string | undefined = connectionId; id !== undefined;) {

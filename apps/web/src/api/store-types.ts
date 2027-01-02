@@ -311,6 +311,9 @@ export type SshAsk =
   | { kind: 'failed'; connectionId: string; failure: ConnectionFailure }
 
 export type SshState = {
+  temporary?: Connection[]
+  quickMode?: 'ssh' | 'sftp' | undefined
+  recent?: (import('@pitter/protocol').QuickAddress & { protocol: 'ssh' | 'sftp' })[]
   /** false before the first read. */
   loaded: boolean
   connections: Connection[]

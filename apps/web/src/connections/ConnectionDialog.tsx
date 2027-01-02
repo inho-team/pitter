@@ -127,6 +127,7 @@ export function ConnectionDialog({ store, id }: { store: PitterStore; id?: strin
           maxLength={80}
           placeholder={t('ssh.groupPlaceholder')}
         />
+        <TextInput label={t('ssh.tags')} value={d.tags ?? ''} onChange={(tags) => put({ tags })} maxLength={542} />
         <label className="cn-check">
           <input
             type="checkbox"

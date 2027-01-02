@@ -17,7 +17,10 @@ export function RemoteFileView({ store, tab }: { store: PitterStore; tab: Remote
   const failure = useFailureText()
   const { connectionId, path } = tab
   const draft = usePitter(store, (s) => s.drafts[tab.id])
-  const server = usePitter(store, (s) => s.ssh.connections.find((c) => c.id === connectionId))
+  const server = usePitter(
+    store,
+    (s) => s.ssh.connections.find((c) => c.id === connectionId) ?? s.ssh.temporary?.find((c) => c.id === connectionId),
+  )
   const { patch, settings } = usePitterSettings()
   const [error, setError] = useState<string>()
   const [turn, setTurn] = useState(0)
