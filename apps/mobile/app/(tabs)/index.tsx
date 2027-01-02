@@ -167,6 +167,7 @@ export default function Home() {
 function Tiles({ working, onWorking }: { working: boolean; onWorking(): void }) {
   const { lists } = useConnection()
   const go = useGo()
+  const showTab = useShowTab()
   const today = useTodayCount(useNow())
   const busy = Object.values(lists.sessions)
     .flat()
@@ -190,12 +191,11 @@ function Tiles({ working, onWorking }: { working: boolean; onWorking(): void }) 
         on={working}
         onPress={onWorking}
       />
-      <Tile icon="bots" title={t('floor.title')} note={t('floor.open')} onPress={() => go('/floor')} />
       <Tile
         icon="ticket"
         title={t('tab.tickets')}
         note={todo ? t('home.todo', { n: todo }) : t('home.none0')}
-        onPress={() => go('/tickets')}
+        onPress={() => showTab('tickets')}
       />
       <Tile
         icon="calendar"

@@ -192,6 +192,7 @@ For native dimensions, read px as pt on iOS and dp on Android.
 - **size.fab**: `56px` — Floating button. px means pt on iOS and dp on Android
 - **size.icon**: `24px` — Icon size
 - **size.list**: `320px` — List width in a three-column layout
+- **size.list.narrow**: `280px` — List width in a three-column layout below 900px wide
 - **size.rail**: `76px` — Left rail width on wide screens. Add the left safe area separately
 - **size.row.bot**: `84px` — Minimum bot row height. Grow with larger text
 - **size.tabbar**: `56px` — Bottom tab height. Add the safe area separately
@@ -705,7 +706,7 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 **Semantics:** Switch between screens at the same level.
 
 - Anatomy: icon (filled when selected), name, red dot when an answer is needed (a count on the rail)
-- Variants: Four home tabs (Home, DM, Activity, More), five work tabs, left rail on tablets
+- Variants: Four bottom tabs on phones (Home, DM, Activity, More), five work tabs, left rail on wide screens (Home, DM, Activity, Tickets and More, with Search and Settings at the bottom)
 - States: default, hover, focus-visible, pressed, selected
 - Token references: color.dark.bg.canvas, color.light.bg.canvas, color.dark.text.strong, color.light.text.strong, color.dark.text.muted, color.light.text.muted, color.dark.badge.fill, color.light.badge.fill, size.tabbar, size.touch
 
@@ -936,11 +937,15 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 
 - A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right.
 
-- With a shorter side of at least 600 and width of at least 700, use 20px margins, a maximum content width of 720px, and a maximum sheet width of 480px. Below 900px wide, use a left rail and one screen. Selecting the rail closes the detail view and shows the list.
+- With a shorter side of at least 600 and width of at least 700, use 20px margins, a maximum content width of 720px, and a maximum sheet width of 480px. Place the rail, list, and work view side by side, as on the desktop, in both orientations of an unfolded phone. The list is 280px wide below 900px and 320px from there.
+
+- The rail shows Home, DM, Activity, Tickets, and More in that order, with Search and Settings at the bottom. Choosing a list on the rail changes only the list column, and the open screen stays. Tickets uses the list column and opens a ticket in the work view. Phones keep four bottom tabs and reach Tickets and Settings from More. Define every menu item once, in `apps/mobile/src/state/menu.ts`.
+
+- More ends with a collapsed Advanced group for Work floor, Spaces, Remote projects, and Connections. Requests that need an answer stay in Activity.
+
+- Folding and unfolding keeps the open screen and unsent text.
 
 - The rail stays visible when a screen opens and shares its icons and labels with the bottom tabs. Choosing a skin in Settings immediately updates the rail background (`head.bar`), selected and pressed icon backgrounds (`head.field`), and icons and labels (`head.on`). In the light Pitter skin, `head.on` has 6.19:1 contrast against the rail and 8.55:1 against the selected icon background.
-
-- With a shorter side of at least 600 and width from 900 through 1159, place the rail, list, and work view side by side.
 
 - With a shorter side of at least 600 and width of at least 1160, add a secondary pane.
 
