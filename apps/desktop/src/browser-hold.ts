@@ -16,8 +16,6 @@ export function holdMouse(
   let listener: ((at: Press) => void) | undefined
   let down = false
   let over = false
-  /** Whether the picker is waiting for a press to be sent again. Only that press is let through to inspection. */
-  let replay = false
   // A press before the inspector is ready only stores the first position.
   let pending: Press | undefined
   // Mouse events arrive without Shift, so it is tracked from key events. Focus is on the page or the window.
@@ -29,15 +27,16 @@ export function holdMouse(
       pending = at
       return
     }
-    replay = true
     listener(at)
   }
   // Inside an iframe x and y are relative to it, so derive them from screen coordinates.
+  // As a ratio, the spot stays right when the site is zoomed or shown at a phone's size.
   const inPage = (at: Electron.Point): Electron.Point | undefined => {
     const w = window()
     if (!w || w.isDestroyed()) return undefined
-    const [from, area, zoom] = [w.getContentBounds(), view.getBounds(), wc.getZoomFactor()]
-    return { x: (at.x - from.x - area.x) / zoom, y: (at.y - from.y - area.y) / zoom }
+    const [from, area] = [w.getContentBounds(), view.getBounds()]
+    if (!area.width || !area.height) return undefined
+    return { x: (at.x - from.x - area.x) / area.width, y: (at.y - from.y - area.y) / area.height }
   }
   const onShift = (_e: unknown, i: Electron.Input) =>
     void (shift = i.shift && !(i.type === 'keyUp' && i.key === 'Shift'))
@@ -45,12 +44,10 @@ export function holdMouse(
     const key = KEYS[i.code]
     if (!key || i.type === 'keyUp' || i.meta || i.control || i.alt || i.shift) return
     e.preventDefault()
-    if (i.isAutoRepeat || replay || pending) return
+    if (i.isAutoRepeat || pending) return
     const at = inPage(last ?? screen.getCursorScreenPoint())
-    const { width, height } = view.getBounds()
-    const zoom = wc.getZoomFactor()
     // Pointing outside the page leaves nothing to pick.
-    if (at && at.x >= 0 && at.y >= 0 && at.x * zoom < width && at.y * zoom < height) send({ ...at, key })
+    if (at && at.x >= 0 && at.y >= 0 && at.x < 1 && at.y < 1) send({ ...at, key })
   }
   const heard = [wc, window()?.webContents].filter((c) => c !== undefined)
   for (const c of heard) c.on('before-input-event', onShift)
@@ -66,14 +63,9 @@ export function holdMouse(
       if (over) off()
     } else if (m.type === 'mouseDown') {
       if (over) return off()
-      // The press sent again is always a single click. Block the second press of a double click that arrives meanwhile.
-      if (replay && m.button === 'left' && m.clickCount === 1) {
-        replay = false
-        return
-      }
       e.preventDefault()
       down = true
-      if (m.button !== 'left' || replay || pending) return
+      if (m.button !== 'left' || pending) return
       const at = inPage({ x: m.globalX ?? 0, y: m.globalY ?? 0 })
       if (at) send({ ...at, ...(shift ? { shift: true } : {}) })
     }
