@@ -7,6 +7,7 @@
   background: var(--panel);
   color: var(--text);
   font-size: 14px;
+  word-break: keep-all;
 }
 .entry-page > main {
   box-sizing: border-box;
@@ -50,4 +51,11 @@
 }
 .entry-page :is(li, .ui-more p) {
   font-size: 13px;
+}
+/* On a phone the button is as wide as the fields above it. */
+@media (max-width: 480px) {
+  .entry-page .ui-btn.primary {
+    justify-self: stretch;
+    max-width: none;
+  }
 }
