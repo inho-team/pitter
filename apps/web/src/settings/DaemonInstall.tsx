@@ -2,18 +2,9 @@ import type { HostSummary } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { ActionButton } from '../theme/ActionButton.js'
+import { INSTALL_COMMANDS } from './install-commands.js'
 
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
-const LATEST = 'https://github.com/inho-team/pitter-releases/releases/latest/download/'
-
-/**
- * Downloads the latest install bundle and runs it. release.yml publishes the files under these names.
- * A browser download would be quarantined on macOS and blocked from running, so both use curl.
- */
-export const INSTALL_COMMANDS = {
-  windows: `$d="$env:TEMP\\pitter-background"; curl.exe -fL ${LATEST}pitter-background-win-x64.zip -o "$d.zip"; if ($?) { Expand-Archive "$d.zip" $d -Force; & "$d\\pitter-background\\node.exe" "$d\\pitter-background\\daemon.mjs" install }`,
-  mac: `d=$(mktemp -d) && curl -fL ${LATEST}pitter-background-mac-arm64.zip -o "$d/p.zip" && unzip -q "$d/p.zip" -d "$d" && "$d/pitter-background/runtime/node" "$d/pitter-background/daemon.mjs" install`,
-} as const
 
 /** How to update a background app that cannot be updated from here. */
 export function DaemonInstall({ installer }: { installer: NonNullable<HostSummary['daemon']>['installer'] }) {

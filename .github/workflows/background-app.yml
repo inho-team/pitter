@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/background-app.yml'
+      - 'apps/web/src/settings/install-commands.ts'
+      - 'scripts/check-install-command.mjs'
       - 'packages/daemon/package.json'
       - 'packages/daemon/scripts/**'
       - 'packages/daemon/src/install/**'
@@ -68,10 +70,16 @@ jobs:
       run:
         shell: bash
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ${{ matrix.asset }}
-      # Unpack as the command in settings does.
       - if: runner.os == 'Windows'
         shell: powershell
         run: Expand-Archive ${{ matrix.asset }} . -Force
@@ -85,3 +93,5 @@ jobs:
           ./${{ matrix.node }} daemon.mjs status | tee status.txt
           grep -qx Running <(tr -d '\r' < status.txt)
           ./${{ matrix.node }} daemon.mjs uninstall --yes
+      - name: Run the command shown in settings, with good and damaged downloads
+        run: node scripts/check-install-command.mjs ${{ matrix.asset }} pitter-background

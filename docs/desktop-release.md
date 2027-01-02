@@ -24,7 +24,7 @@ As of 2026-12-28 the main ruleset requires only `smoke`. The proposed ruleset ch
 
 ### Background app bundles
 
-A computer without the Pitter app can run only the background app, which provides its terminals and screen. [`background-app.yml`](../.github/workflows/background-app.yml) makes `pitter-background-win-x64.zip` and `pitter-background-mac-arm64.zip`, installs each on a clean runner, checks that it runs and removes it. The release waits for it. Pull requests that change the bundles run the same jobs.
+A computer without the Pitter app can run only the background app, which provides its terminals and screen. [`background-app.yml`](../.github/workflows/background-app.yml) makes `pitter-background-win-x64.zip` and `pitter-background-mac-arm64.zip`, installs each on a clean runner, checks that it runs and removes it. It then runs the install command from settings against good and damaged downloads. The release waits for it. Pull requests that change the bundles run the same jobs.
 
 `BACKGROUND-SHA256SUMS` lists both bundles. Never add them to `SHA256SUMS`. Installed apps rebuild that list from the three installers to check its signature, so another line would stop every automatic update.
 

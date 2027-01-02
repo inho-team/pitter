@@ -6,7 +6,7 @@ import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiFailure } from '../src/api/client.js'
 import { createMockClient } from '../src/api/mock/index.js'
 import { I18nProvider } from '../src/i18n/index.js'
-import { INSTALL_COMMANDS } from '../src/settings/DaemonInstall.js'
+import { INSTALL_COMMANDS } from '../src/settings/install-commands.js'
 import { DaemonLink } from '../src/settings/DaemonLink.js'
 import { connectedHost } from './fake-client.js'
 
@@ -147,8 +147,10 @@ test('the install command can be copied, and says so when it cannot', async () =
 test('the install commands use files that a release publishes', () => {
   const workflow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/release.yml'), 'utf8')
   const published = /BACKGROUND_FILES: (.+)/.exec(workflow)![1]!.trim().split(' ')
-  const used = Object.values(INSTALL_COMMANDS).map((c) => /releases\/latest\/download\/(\S+)/.exec(c)![1])
+  const used = Object.values(INSTALL_COMMANDS).map((c) => /pitter-background-[\w-]+\.zip/.exec(c)![0])
   expect(used.toSorted()).toEqual(published.toSorted())
+  // Selecting the text on screen copies repeated spaces as one.
+  for (const command of Object.values(INSTALL_COMMANDS)) expect(command).not.toMatch(/\s{2}/)
 })
 
 test('a screen-only device does not use terminal wording', () => {
