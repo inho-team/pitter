@@ -314,6 +314,7 @@ test('asks for each kind of permission over the page, and remembers opening othe
       try {
         await expect.poll(asked).toMatchObject({ kind: 'app', from, scheme })
         sent = (await asked())!.id
+        await new Promise((r) => setTimeout(r, Math.random() * Number(process.env['JITTER'] ?? 0)))
         if (process.env['FIX'] === '1')
           await app.evaluate(
             (_e, x) =>

@@ -537,6 +537,7 @@ export class BrowserService extends BrowserSettings {
     if (outer)
       console.error('[1420]', Date.now(), 'NESTED', JSON.stringify(patch).slice(0, 80), 'inside', outer, (new Error().stack ?? '').split('\n').slice(1, 14).map((l) => l.trim().replace(/file:.*main/, 'main')).join(' < '))
     g.in1420 = JSON.stringify(patch).slice(0, 80)
+    console.error('[1420]', Date.now(), 'write', g.in1420)
     const next = patched(page, patch)
     for (const end = Date.now() + Number(process.env['SLOW'] ?? 0); Date.now() < end; );
     if (space === this.me) this.record(next, patch)

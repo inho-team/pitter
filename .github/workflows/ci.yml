@@ -12,9 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { fix: '0', slow: '15', ms: '60000', load: '0' }
-          - { fix: '1', slow: '15', ms: '60000', load: '0' }
-          - { fix: '0', slow: '0', ms: '600000', load: '4' }
+          - { fix: '0', slow: '30', ms: '90000', load: '0' }
+          - { fix: '1', slow: '30', ms: '90000', load: '0' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -31,6 +30,7 @@ jobs:
         env:
           LOAD: ${{ matrix.load }}
           SLOW: ${{ matrix.slow }}
+          JITTER: '120'
           FIX: ${{ matrix.fix }}
           PROBE_MS: ${{ matrix.ms }}
         run: |
