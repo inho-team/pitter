@@ -1,4 +1,4 @@
-import { mixColor, readableColor, skinPalette, SKIN_COLORS, SKINS, type Skin } from '@pitter/protocol'
+import { contrastOf, mixColor, readableColor, skinPalette, SKIN_COLORS, SKINS, type Skin } from '@pitter/protocol'
 
 // Mobile headers and the wide-screen rail share the same night colors to reduce glare.
 const night = {
@@ -80,6 +80,12 @@ export type Palette = Record<keyof ReturnType<typeof palette>, string>
 export const SKIN_PALETTES = Object.fromEntries(
   SKINS.map((skin) => [skin, { dark: palette(skin, 'dark'), light: palette(skin, 'light') }]),
 ) as Record<Skin, Record<Theme, Palette>>
+
+/** Clock and battery color that is easier to read on a background. */
+const statusBar = (background: string) =>
+  contrastOf('#000000', background) >= contrastOf('#ffffff', background) ? 'dark' : 'light'
+export const headStatusBar = (colors: Palette) => statusBar(colors.headBar)
+export const bodyStatusBar = (colors: Palette) => statusBar(colors.canvas)
 
 /** DESIGN.md의 토큰 이름. */
 export const COLOR_NAMES: Record<keyof Palette, string> = {

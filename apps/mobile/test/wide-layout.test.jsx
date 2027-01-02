@@ -9,7 +9,9 @@ import { tickets } from './fixture'
 vi.mock('../src/ui/bug-report', () => ({ ReportHosts: React.createContext(undefined) }))
 vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }))
 vi.mock('expo-updates', () => ({}))
-vi.mock('../src/updates', () => ({ useForegroundUpdate: () => {}, useUpdatePrompt: () => ({}) }))
+const prompt = vi.hoisted(() => ({}))
+vi.mock('../src/updates', () => ({ useForegroundUpdate: () => {}, useUpdatePrompt: () => prompt }))
+vi.mock('../src/ui/update-banner', () => ({ UpdateBanner: Empty }))
 vi.mock('../src/connection/provider', () => ({
   ConnectionProvider: Box,
   useConnection: () => ({
@@ -90,6 +92,7 @@ const selected = () =>
   [...document.querySelectorAll('[role=tablist] button[aria-pressed=true]')].map((b) => b.getAttribute('aria-label'))
 
 beforeEach(async () => {
+  prompt.visible = false
   route.screens = (layout) =>
     stack.routes.map((r) => {
       const Screen = SCREENS[r.name]
@@ -120,6 +123,18 @@ test.each([
   expect(selected()).toEqual(['tab.home'])
   expect(content()).toContain('home list')
   expect(work().querySelector('[aria-label="chat draft"]')).not.toBeNull()
+})
+
+test.each([
+  ['a phone', 390, false, 'dark'],
+  ['a phone with the update notice on top', 390, true, 'light'],
+  ['an open fold', 768, false, 'light'],
+])('the clock can be read on every screen of %s', async (_, width, visible, icons) => {
+  prompt.visible = visible
+  open(tabsRoute(), { name: 'tickets' })
+  await show(width, 840)
+  // The test palette has a dark head over a light screen.
+  expect(work().dataset.statusBar).toBe(icons)
 })
 
 test('Tickets fills the list column, and a ticket opens in the work area with its list still shown', async () => {

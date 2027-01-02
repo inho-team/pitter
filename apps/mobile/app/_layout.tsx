@@ -16,11 +16,10 @@ import { LISTS, type List } from '../src/state/menu'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
-import { headStatusBar } from '../src/ui/parts'
 import { Rail } from '../src/ui/rail'
 import { useColors } from '../src/ui/theme'
 import { useFade } from '../src/ui/conversation-motion'
-import { MOTION } from '../src/ui/tokens'
+import { bodyStatusBar, headStatusBar, MOTION } from '../src/ui/tokens'
 import { UpdateBanner } from '../src/ui/update-banner'
 import { UpdateRequired } from '../src/ui/update-required'
 import { useForegroundUpdate, useUpdatePrompt } from '../src/updates'
@@ -171,7 +170,7 @@ function Pages() {
 
                   {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
                   <View style={{ flex: 1 }}>
-                    <Screens paired={paired} wide={wide} />
+                    <Screens paired={paired} underHead={wide || banner} />
                   </View>
                 </View>
               </View>
@@ -231,7 +230,8 @@ function ListPane({ width }: { width: number | undefined }) {
   )
 }
 
-function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
+/** underHead means the head color is behind the clock on every screen, not only on the tabs. */
+function Screens({ paired, underHead }: { paired: boolean; underHead: boolean }) {
   const colors = useColors()
   const statusBarStyle = headStatusBar(colors)
   const { reduced } = useAccessibility()
@@ -241,7 +241,8 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         headerShown: false,
         ...(reduced ? { animation: 'fade' as const, animationDuration: MOTION.reduced } : {}),
         contentStyle: { backgroundColor: colors.canvas },
-        ...(wide ? { statusBarStyle } : {}),
+        // Android turns the icons white on a screen without its own style once any other screen has one.
+        statusBarStyle: underHead ? statusBarStyle : bodyStatusBar(colors),
       }}
       screenLayout={({ route, options, children }) => (
         <WorkPane id={route.key} modal={options.presentation === 'modal'}>

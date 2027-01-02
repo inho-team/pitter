@@ -262,14 +262,19 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('expo-router', () => ({
   router,
   Redirect: ({ href }) => <span>{href}</span>,
-  Stack: Object.assign(({ children, screenLayout }) => <nav>{route.screens?.(screenLayout) ?? children}</nav>, {
-    Protected: ({ guard, children }) => (guard ? children : null),
-    Screen: ({ name, options }) => (
-      <span data-route={name} data-presentation={options?.presentation}>
-        {name}
-      </span>
+  Stack: Object.assign(
+    ({ children, screenLayout, screenOptions }) => (
+      <nav data-status-bar={screenOptions?.statusBarStyle}>{route.screens?.(screenLayout) ?? children}</nav>
     ),
-  }),
+    {
+      Protected: ({ guard, children }) => (guard ? children : null),
+      Screen: ({ name, options }) => (
+        <span data-route={name} data-presentation={options?.presentation}>
+          {name}
+        </span>
+      ),
+    },
+  ),
   Tabs: Object.assign(({ children, tabBar }) => <div data-bar={tabBar ? 'hidden' : 'shown'}>{children}</div>, {
     Screen: ({ name, options }) => <span data-tab={name}>{options.title}</span>,
   }),
@@ -283,7 +288,10 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => route.params,
   useFocusEffect,
 }))
-vi.mock('../src/ui/theme', () => ({ Text, mono: 'monospace', useColors: () => ({}), useLargeText: () => false }))
+vi.mock('../src/ui/theme', async () => {
+  const { SKIN_PALETTES } = await import('../src/ui/tokens')
+  return { Text, mono: 'monospace', useColors: () => SKIN_PALETTES.navy.light, useLargeText: () => false }
+})
 vi.mock('../src/ui/field', () => ({ Mark: Empty, Check: Button, Choice: Button, Field, Picker, Swatches: Empty }))
 vi.mock('../src/ui/parts', async () => {
   const { ScreenContent } = await import('../src/ui/screen-content')
@@ -300,7 +308,6 @@ vi.mock('../src/ui/parts', async () => {
       </Button>
     ),
     openSession: vi.fn(),
-    headStatusBar: () => 'dark',
     useSessionOpen: () => false,
     sessionHref: ({ hostId, sessionId }) => ({
       pathname: '/session/[host]/[id]',
