@@ -94,10 +94,14 @@ test('채널에서 /로 스킬을, @로 팀과 팀원을 찾아 넣는다', asyn
   expect(document.querySelector('.room-compose > div:last-child small')?.textContent).toMatch(/^서하 ·/)
 })
 
-test('워크트리가 없으면 팀 설정과 워커만 표시한다', () => {
+test('워크트리가 없으면 대화 탭만 표시한다', () => {
   render(<Room />)
   const bar = document.querySelector('.room-meta')!
-  expect([...bar.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['팀 설정', '맡긴 작업 · 0'])
+  expect([...bar.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+    '대화',
+    '팀 설정',
+    '맡긴 작업',
+  ])
 })
 
 test('DM은 화면에서 선택한 워크트리를 상속하지 않고 직접 고른 위치만 사용한다', async () => {
