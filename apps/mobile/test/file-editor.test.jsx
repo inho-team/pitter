@@ -151,6 +151,15 @@ test('a save answered without a version keeps the draft on the phone', async () 
   expect(content()).toContain('edit.unknown')
   expect(content()).not.toContain('edit.saved')
 })
+test('a refused save asks for the reason of a save, not of a load, and keeps the text', async () => {
+  source.problem = (e, action) => `${action ?? 'load'}: ${e.message}`
+  source.write.mockRejectedValueOnce(new RequestFailed('refused', 'locked out', 'locked', 403))
+  await open()
+  await type(field, mine)
+  await click('edit.save')
+  expect(content()).toContain('save: locked out')
+  expect(input(field).value).toBe(mine)
+})
 async function conflict(content, server = false) {
   await open(server)
   await type(field, mine)
