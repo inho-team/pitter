@@ -52,7 +52,7 @@ export const profile = {
     'Pitter 이력을 USD로 표시해요. 오늘과 최근 세션의 비용은 기간별 또는 모델별 비용을 토큰 비율로 나눈 추정치예요. 가격이나 데이터가 없으면 —로 표시해요.',
   'usage.updatedAt': '{time}에 갱신했어요',
   'usage.stale': '값이 오래되었거나 갱신 시각을 알 수 없어요.',
-  'usage.readError': '조회에 실패했어요.',
+  'usage.readError': '사용량을 불러오지 못했어요. 잠시 뒤 다시 확인해 주세요.',
   'usage.forecast': '예상 소진 시각',
   'usage.samples': '소진 시각은 아직 예측하지 못해요',
   'usage.session': '세션',

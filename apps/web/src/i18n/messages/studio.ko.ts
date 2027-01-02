@@ -8,7 +8,7 @@ export const studio = {
   'studio.editor.background': '배경색',
   'studio.editor.bridgeConnected': '브리지가 연결됐어요.',
   'studio.editor.bridgeDisconnected': '브리지가 연결되지 않았어요.',
-  'studio.editor.buildFailed': '빌드에 실패했어요.',
+  'studio.editor.buildFailed': '빌드하지 못했어요. 아래 콘솔에서 원인을 확인해 주세요.',
   'studio.editor.buildSucceeded': '빌드에 성공했어요.',
   'studio.editor.camera': '카메라',
   'studio.editor.cameraKeyframe': '카메라 키프레임',
