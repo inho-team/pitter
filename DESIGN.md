@@ -57,6 +57,10 @@ The type roles and 12px minimum below apply to the native app. [Web and desktop 
 
 - Status conveyed by color alone
 
+- Different colors for the same status. Working is `status.work`, done is `status.done`, a needed reply is `status.need` and waiting is `status.idle` on every screen
+
+- Fading the accent for a button that cannot be pressed. Use `bg.control` with muted text
+
 - Reordering a list when status changes
 
 - Gesture-only actions
@@ -85,12 +89,12 @@ For native dimensions, read px as pt on iOS and dp on Android.
 - **color.dark.bg.control**: `#29354b` — Buttons, selected rows, and pressed controls
 - **color.dark.bg.deep**: `#0d1320` — Conversation and menu backgrounds on wide screens. Phones use bg.canvas
 - **color.dark.bg.raised**: `#172033` — Header, bottom tabs, and input row
-- **color.dark.brand.bar**: `#f07454` — Desktop top bar
-- **color.dark.brand.ink**: `#20191a` — Text in the desktop left list
-- **color.dark.brand.muted**: `#512718` — Group names and secondary text in the desktop left list
-- **color.dark.brand.on**: `#111827` — Text on the desktop top bar and selected rows
-- **color.dark.brand.selected**: `#ffceb9` — Pressed or selected row in the desktop left list
-- **color.dark.brand.side**: `#ff9979` — Desktop left list background
+- **color.dark.brand.bar**: `#2a1a14` — Desktop top bar
+- **color.dark.brand.ink**: `#f5e9e4` — Text in the desktop left list
+- **color.dark.brand.muted**: `#d3b9ae` — Group names and secondary text in the desktop left list
+- **color.dark.brand.on**: `#ffffff` — Text on the desktop top bar and selected rows
+- **color.dark.brand.selected**: `#3a241c` — Pressed or selected row in the desktop left list
+- **color.dark.brand.side**: `#1c1512` — Desktop left list background
 - **color.dark.code.call**: `#8fb4ff` — Functions
 - **color.dark.code.comment**: `#8d939d` — Comments
 - **color.dark.code.keyword**: `#c9a2f2` — Keywords
@@ -128,12 +132,12 @@ For native dimensions, read px as pt on iOS and dp on Android.
 - **color.light.bg.control**: `#eef0f3` — Buttons, selected rows, and pressed controls
 - **color.light.bg.deep**: `#ffffff` — Conversation and menu backgrounds on wide screens. Phones use bg.canvas
 - **color.light.bg.raised**: `#ffffff` — Header, bottom tabs, and input row
-- **color.light.brand.bar**: `#f07454` — Desktop top bar
+- **color.light.brand.bar**: `#ffffff` — Desktop top bar
 - **color.light.brand.ink**: `#20191a` — Text in the desktop left list
-- **color.light.brand.muted**: `#512718` — Group names and secondary text in the desktop left list
+- **color.light.brand.muted**: `#6b4436` — Group names and secondary text in the desktop left list
 - **color.light.brand.on**: `#111827` — Text on the desktop top bar and selected rows
-- **color.light.brand.selected**: `#ffceb9` — Pressed or selected row in the desktop left list
-- **color.light.brand.side**: `#ff9979` — Desktop left list background
+- **color.light.brand.selected**: `#ffcebe` — Pressed or selected row in the desktop left list
+- **color.light.brand.side**: `#fff1ec` — Desktop left list background
 - **color.light.code.call**: `#2d5bc9` — Functions
 - **color.light.code.comment**: `#5c626b` — Comments
 - **color.light.code.keyword**: `#7442b8` — Keywords
@@ -201,7 +205,7 @@ For native dimensions, read px as pt on iOS and dp on Android.
 
 ### Skins
 
-A skin sets the top bar and left navigation colors together with the accent color. The accent is not chosen separately. Mobile headers and the wide-screen rail share the same `head.*` tokens. In light mode, `head.bar` comes from the skin’s `brand.bar` except for the white skin, which uses a gray control background to separate the header from the body. In dark mode, each skin uses a darker bar to reduce glare. The desktop sidebar uses `brand.*` directly. Body, settings, and conversation backgrounds and text follow the white or dark theme. Status symbols in the navigation area use the skin's text color when their contrast is too low.
+A skin sets the top bar and left navigation colors together with the accent color. The accent is not chosen separately. Mobile headers and the wide-screen rail share the same `head.*` tokens. In light mode, `head.bar` comes from the skin’s `brand.bar` with two exceptions. The orange skin uses the accent fill, and the white skin uses a gray control background to separate the header from the body. In dark mode, each skin uses a darker bar to reduce glare. The desktop sidebar uses `brand.*` directly. In the orange skin, the desktop bar and sidebar stay neutral in both themes, so that the accent marks only the main button, the selected row and the focus ring. The other skins use the same navigation colors in both themes. Body, settings, and conversation backgrounds and text follow the white or dark theme. Status symbols in the navigation area use the skin's text color when their contrast is too low.
 
 | ID | Korean | English |
 | --- | --- | --- |
@@ -217,12 +221,12 @@ A skin sets the top bar and left navigation colors together with the accent colo
 | color.dark.accent.fill | `#f07454` | `#f07454` | `#b98ad6` | `#f07454` | `#f07454` | `#6fa0f2` |
 | color.dark.accent.on | `#111827` | `#111827` | `#111827` | `#111827` | `#111827` | `#111827` |
 | color.dark.accent.text | `#ffcfae` | `#ffcfae` | `#e4c8ee` | `#ffcfae` | `#ffcfae` | `#b9d3ff` |
-| color.dark.brand.bar | `#f07454` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
-| color.dark.brand.side | `#ff9979` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
-| color.dark.brand.selected | `#ffceb9` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
-| color.dark.brand.on | `#111827` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
-| color.dark.brand.ink | `#20191a` | `#f5f8ff` | `#fcf5ff` | `#171b24` | `#f5f5f5` | `#ffffff` |
-| color.dark.brand.muted | `#512718` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
+| color.dark.brand.bar | `#2a1a14` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
+| color.dark.brand.side | `#1c1512` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
+| color.dark.brand.selected | `#3a241c` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
+| color.dark.brand.on | `#ffffff` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
+| color.dark.brand.ink | `#f5e9e4` | `#f5f8ff` | `#fcf5ff` | `#171b24` | `#f5f5f5` | `#ffffff` |
+| color.dark.brand.muted | `#d3b9ae` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
 | color.dark.head.bar | `#1f2a40` | `#1b2840` | `#321c40` | `#2a2f3a` | `#000000` | `#17305e` |
 | color.dark.head.field | `#333d51` | `#303b51` | `#443051` | `#3d424c` | `#212121` | `#2c436c` |
 | color.dark.head.on | `#fff8ef` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` |
@@ -233,12 +237,12 @@ A skin sets the top bar and left navigation colors together with the accent colo
 | color.light.accent.fill | `#f07454` | `#f07454` | `#744192` | `#f07454` | `#f07454` | `#1756ba` |
 | color.light.accent.on | `#111827` | `#111827` | `#ffffff` | `#111827` | `#111827` | `#ffffff` |
 | color.light.accent.text | `#9c4a16` | `#9c4a16` | `#744192` | `#9c4a16` | `#9c4a16` | `#1756ba` |
-| color.light.brand.bar | `#f07454` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
-| color.light.brand.side | `#ff9979` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
-| color.light.brand.selected | `#ffceb9` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
+| color.light.brand.bar | `#ffffff` | `#111827` | `#39164b` | `#ffffff` | `#000000` | `#1047ac` |
+| color.light.brand.side | `#fff1ec` | `#1b2840` | `#4a205e` | `#ffffff` | `#101010` | `#1756ba` |
+| color.light.brand.selected | `#ffcebe` | `#394f73` | `#744192` | `#e1e5ec` | `#3a3a3a` | `#326dd0` |
 | color.light.brand.on | `#111827` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |
 | color.light.brand.ink | `#20191a` | `#f5f8ff` | `#fcf5ff` | `#171b24` | `#f5f5f5` | `#ffffff` |
-| color.light.brand.muted | `#512718` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
+| color.light.brand.muted | `#6b4436` | `#c0cbdf` | `#e4c8ee` | `#515968` | `#c2c2c2` | `#e0edff` |
 | color.light.head.bar | `#f07454` | `#111827` | `#39164b` | `#eef0f3` | `#000000` | `#1047ac` |
 | color.light.head.field | `#f59e87` | `#303643` | `#533462` | `#ffffff` | `#212121` | `#2f5fb7` |
 | color.light.head.on | `#111827` | `#ffffff` | `#ffffff` | `#111827` | `#ffffff` | `#ffffff` |

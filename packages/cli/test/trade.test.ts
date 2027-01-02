@@ -3,7 +3,7 @@ import { run } from '../src/run.js'
 import { rig } from './helpers.js'
 
 const trades = [{ id: 'a', side: 'buy', symbol: 'DEMO', quantity: 3, price: '12.30', total: '36.90', at: 0 }]
-const holdings = [{ symbol: 'DEMO', quantity: 3, average: '12.30', cost: '36.90' }]
+const holdings = [{ symbol: 'DEMO', quantity: 0.0000003, average: '12.30', cost: '36.90' }]
 
 test('trade list reads the simulated orders and offers no way to place one', async () => {
   const t = rig({ reply: { trades, holdings } })
@@ -19,5 +19,5 @@ test('trade list reads the simulated orders and offers no way to place one', asy
   const held = rig({ reply: { trades, holdings } })
   expect(await run(['trade', 'holdings'], held.io)).toBe(0)
   expect(await run(['trade', 'holdings', '--json'], held.io)).toBe(0)
-  expect(held.out()).toBe('DEMO  3  12.30  36.90\n' + JSON.stringify({ holdings }) + '\n')
+  expect(held.out()).toBe('DEMO  0.0000003  12.30  36.90\n' + JSON.stringify({ holdings }) + '\n')
 })
