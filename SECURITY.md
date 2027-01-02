@@ -17,7 +17,7 @@ Report access without authorization, a bypass of a stated restriction, or disclo
 
 ## Files and credentials
 
-The [desktop data folder](apps/desktop/src/main.ts) defaults to `~/Library/Application Support/Pitter` on macOS and `%APPDATA%\Pitter` on Windows. Paths beginning with `~` refer to the account running the relevant process. The modes below are Unix permissions. On Windows check the account permissions on the folders.
+The [desktop data folder](apps/desktop/src/main.ts) defaults to `~/Library/Application Support/Pitter` on macOS and `%APPDATA%\Pitter` on Windows. Paths beginning with `~` refer to the account running the relevant process. The modes below are Unix permissions. On Windows the desktop app [limits the data folder](apps/desktop/src/private-data.ts) to your account, the system and administrators each time it starts. Check the account permissions on the other folders yourself.
 
 | Location | What Pitter reads or writes |
 | --- | --- |

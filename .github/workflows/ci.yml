@@ -341,7 +341,7 @@ jobs:
           pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
           pnpm --filter @pitter/server exec vitest run --maxWorkers=1 test/local-cleanup.test.ts test/local-occupancy.test.ts
           pnpm --filter @pitter/server exec vitest run test/cli-access.test.ts -t 'cli.json is private'
-          pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts test/windows-control.test.ts
+          pnpm --filter @pitter/desktop exec vitest run test/windows-features.test.ts test/windows-control.test.ts test/private-data.test.ts
 
       - name: Windows server guidance and PIN lockout
         run: pnpm --filter @pitter/server exec vitest run test/host-guidance.test.ts test/admin-lock.test.ts
