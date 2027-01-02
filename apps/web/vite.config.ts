@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { pwaPlugin } from './src/pwa/vite-plugin.js'
+import { hoverPlugin } from './src/theme/hover-plugin.js'
 
 const demo = process.env.VITE_PITTER_DEMO === '1'
 
@@ -19,6 +20,7 @@ export default defineConfig({
   }),
   plugins: [
     react(),
+    hoverPlugin(),
     {
       name: 'pitter-demo-dev-frame',
       apply: 'serve',
