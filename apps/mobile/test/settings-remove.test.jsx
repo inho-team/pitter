@@ -22,7 +22,10 @@ vi.mock('../src/connection/provider', () => ({
 vi.mock('../src/ui/bug-report', () => ({ BugReport: () => null }))
 vi.mock('../src/ui/error-boundary', () => ({ log: [] }))
 vi.mock('../src/ui/templates', () => ({ TemplateCard: () => null }))
-vi.mock('../src/ui/app-lock', () => ({ AppLockCard: () => null }))
+vi.mock('../src/ui/app-lock', async () => ({
+  AppLockCard: () => null,
+  CoveredModal: (await import('react-native')).Modal,
+}))
 vi.mock('../src/ui/usage', () => ({ UsageCards: () => null }))
 vi.mock('../src/ui/awake', () => ({ AwakeCard: () => null }))
 vi.mock('../src/ui/privacy-link', () => ({ PrivacyLink: () => null }))
@@ -63,15 +66,14 @@ test('alternate computer removal asks for its address and waits for destructive 
   removeComputer.mockReturnValue(response.promise)
   await render(<Settings />)
   await click('settings.removeServer')
-  const [, message, actions] = alert.mock.calls[0]
-  expect(message).toContain(address)
-  expect(actions[0].style).toBe('cancel')
-  actions[0].onPress?.()
+  // Android cannot draw a red button in its own dialog, so a sheet asks.
+  const sheet = () => document.querySelector('section')
+  expect(alert).not.toHaveBeenCalled()
+  expect(sheet().textContent).toContain(address)
+  await click('settings.cancel', sheet())
   expect(removeComputer).not.toHaveBeenCalled()
   await click('settings.removeServer')
-  const confirm = alert.mock.calls[1][2][1]
-  expect(confirm.style).toBe('destructive')
-  await act(async () => confirm.onPress())
+  await click('settings.removeServer', sheet())
   expect(button('settings.removeServer').disabled).toBe(true)
   expect(removeComputer).toHaveBeenCalledExactlyOnceWith(address)
   await act(async () => response.resolve(true))

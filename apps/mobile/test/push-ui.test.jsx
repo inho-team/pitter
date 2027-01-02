@@ -180,13 +180,13 @@ test.each(['disabled', 'unpaired', 'offline', 'denied'])('no renewal when %s', a
   expect(notifications.getDevicePushTokenAsync).not.toHaveBeenCalled()
   expect(api.enable).not.toHaveBeenCalled()
 })
-test('temporary renewal failure warns but does not unregister or disable the preference', async () => {
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+test('temporary renewal failure is noted but does not unregister or disable the preference', async () => {
+  const note = vi.spyOn(console, 'info').mockImplementation(() => {})
   const error = new RequestFailed('unreachable')
   enabled = true
   api.enable.mockRejectedValueOnce(error)
   await render(<PushListener />)
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('renew'), error)
+  expect(note).toHaveBeenCalledWith(expect.stringContaining('renew'), error)
   expect(api.disable).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
   expect(enabled).toBe(true)
