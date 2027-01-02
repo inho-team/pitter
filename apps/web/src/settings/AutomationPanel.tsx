@@ -4,18 +4,10 @@ import { engineOf } from '../agent/EngineMark.js'
 import { useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings } from './SettingsProvider.js'
-import { scheduleTime } from './automation-time.js'
+import { scheduleTime, shortScheduleTime } from './automation-time.js'
 
 type Change = Extract<ToolChange, { kind: `schedule${string}` }>
 type Submit = (edit: Change) => Promise<AutomationPage>
-export function AutomationIntro() {
-  const { t } = useI18n()
-  return (
-    <section className="quick-editor" data-setting="openAutomations">
-      <p className="ui-hint">{t('settings.autoInfo')}</p>
-    </section>
-  )
-}
 type Screen =
   { edit: AutomationItem } | { options: AutomationOptions } | { history: NonNullable<AutomationPage['history']> }
 export function AutomationPanel({
@@ -97,8 +89,8 @@ export function AutomationPanel({
                 <div>
                   <strong>{t(`settings.autoRun.${run.status}`)}</strong> · {t(`settings.autoRun.${run.trigger}`)}
                   {run.waiting && ' · ' + t(`settings.autoRun.${run.waiting.on}`)}
-                  <small>
-                    {scheduleTime(run.scheduledFor, job.timezone, lang)} {run.workspaceDisplayName}
+                  <small title={scheduleTime(run.scheduledFor, job.timezone, lang)}>
+                    {shortScheduleTime(run.scheduledFor, job.timezone, lang)} {run.workspaceDisplayName}
                   </small>
                 </div>
               </div>
@@ -147,9 +139,12 @@ export function AutomationPanel({
                     <strong>{i.name}</strong>
                     <small>
                       {engineOf(i.agentId).name} · {t(i.enabled ? 'settings.toolActive' : 'settings.toolInactive')}
-                      {i.enabled &&
-                        i.nextRunAt != null &&
-                        ' · ' + t('settings.toolNext') + ' ' + scheduleTime(i.nextRunAt, i.timezone, lang)}
+                      {i.enabled && i.nextRunAt != null && (
+                        <span title={scheduleTime(i.nextRunAt, i.timezone, lang)}>
+                          {' · '}
+                          {t('settings.toolNext')} {shortScheduleTime(i.nextRunAt, i.timezone, lang)}
+                        </span>
+                      )}
                     </small>
                     {!i.timing && !i.locked && <small>{t('settings.autoOther')}</small>}
                   </div>

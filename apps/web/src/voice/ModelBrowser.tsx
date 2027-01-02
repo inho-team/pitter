@@ -13,11 +13,19 @@ function Quality({ rating }: { rating: SpeechRating | undefined }) {
   const r = rating.errorRate
   const score = t(`voice.tier${rating.tier}`)
   return (
-    <small>
-      {t('voice.quality')} {score} · {t(r.metric === 'cer' ? 'voice.cer' : 'voice.wer')} {r.percent}% ·{' '}
-      {r.test === 'fleurs' ? 'FLEURS' : 'LibriSpeech'} {t('voice.samples', { count: r.clips })} ·{' '}
-      {dayLabel(r.measuredOn, lang)}
-    </small>
+    <>
+      <small>
+        {t('voice.quality')} {score}
+      </small>
+      <details className="ui-more">
+        <summary>{t('voice.testDetails')}</summary>
+        <small>
+          {t(r.metric === 'cer' ? 'voice.cer' : 'voice.wer')} {r.percent}% ·{' '}
+          {r.test === 'fleurs' ? 'FLEURS' : 'LibriSpeech'} {t('voice.samples', { count: r.clips })} ·{' '}
+          {dayLabel(r.measuredOn, lang)}
+        </small>
+      </details>
+    </>
   )
 }
 

@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select, showSettingsPages } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -147,7 +147,7 @@ test('floating terminals follow advanced mode without losing the saved launcher 
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   const floating = page.getByRole('button', { name: 'Floating workspace', exact: true })
   await settings.click()
-  await dialog.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await openPage(dialog, 'Floating workspace')
   await dialog.getByLabel('Enable floating workspace').check()
   await pickValue(select(dialog, 'Starting workspace'), { index: 1 })
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
@@ -232,8 +232,10 @@ for (const theme of ['다크', '라이트']) {
     const dialog = page.getByRole('dialog', { name: '설정' })
     await dialog.getByRole('button', { name: theme, exact: true }).click()
     const nav = dialog.locator('.settings-links')
+    await showSettingsPages(dialog)
     const links = nav.getByRole('button')
-    await expect(links).toHaveCount(38)
+    // The advanced page is only in the desktop app.
+    await expect(links).toHaveCount(37)
     const remote = nav.getByRole('button', { name: '기기 · 원격', exact: true })
     await remote.focus()
     await expect(remote).toBeInViewport({ ratio: 1 })

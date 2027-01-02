@@ -88,7 +88,9 @@ export function ProjectDefaultsPanel({
             {t('projectHub.path')}
             <input disabled={busy} value={path} onChange={(e) => folder(e.target.value)} />
           </label>
-          <button disabled={busy || !path.trim()}>{t('projectHub.register')}</button>
+          <button className="ui-btn primary" disabled={busy || !path.trim()}>
+            {t('projectHub.register')}
+          </button>
           {adding && <p role="status">{t('projectHub.approve')}</p>}
         </form>
       )}
@@ -213,13 +215,15 @@ function Editor({
               )}
             </label>
           ))}
-          <button disabled={busy || !ProjectDefaults.safeParse(draft).success}>{t('projectHub.save')}</button>
+          <button className="ui-btn primary" disabled={busy || !ProjectDefaults.safeParse(draft).success}>
+            {t('projectHub.save')}
+          </button>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
       {saved && <p role="status">{t('projectHub.saved')}</p>}
       {(draft || error) && (
-        <button disabled={busy} onClick={() => void submit({})}>
+        <button className="project-reset" disabled={busy} onClick={() => void submit({})}>
           {t('projectHub.reset')}
         </button>
       )}
@@ -229,12 +233,12 @@ function Editor({
           <button disabled={busy} onClick={() => ask(false)}>
             {t('projectHub.cancel')}
           </button>
-          <button disabled={busy} onClick={remove}>
+          <button className="ui-btn danger" disabled={busy} onClick={remove}>
             {t('projectHub.remove')}
           </button>
         </div>
       ) : (
-        <button disabled={busy} onClick={() => ask(true)}>
+        <button className="project-remove" disabled={busy} onClick={() => ask(true)}>
           {t('projectHub.remove')}
         </button>
       )}

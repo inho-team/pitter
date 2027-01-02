@@ -237,11 +237,24 @@ function RestoreRow({ remote }: { remote: PitterClient['remote'] }) {
   )
 }
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
+function Check({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string
+  hint?: string | undefined
+  checked: boolean
+  onChange(v: boolean): void
+}) {
   return (
     <label>
-      <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
+      <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
   )
 }
@@ -330,6 +343,7 @@ export function Notifications() {
               <Check
                 key={k}
                 label={t(`settings.notify.${k}`)}
+                hint={k === 'needsYou' ? t('settings.notify.needsYouHint') : undefined}
                 checked={settings.notify[k] ?? false}
                 onChange={(v) => void patch({ notify: { [k]: v } })}
               />

@@ -1,0 +1,53 @@
+.entry-page {
+  box-sizing: border-box;
+  display: grid;
+  min-height: 100dvh;
+  padding: calc(clamp(24px, 8vh, 96px) + env(safe-area-inset-top)) 20px
+    calc(clamp(24px, 8vh, 96px) + env(safe-area-inset-bottom));
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+}
+.entry-page > main {
+  box-sizing: border-box;
+  display: grid;
+  gap: 16px;
+  width: min(100%, 440px);
+  margin: auto;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.entry-page :is(h1, p, ul) {
+  margin: 0;
+}
+.entry-page h1 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.entry-page :is(p, li) {
+  color: var(--text4);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.entry-page ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
+}
+.entry-page form {
+  display: grid;
+  gap: 14px;
+}
+.entry-page .ui-btn.primary {
+  justify-self: start;
+  max-width: 280px;
+  min-height: 44px;
+  padding-inline: 24px;
+  font-size: 15px;
+}
+.entry-page :is(li, .ui-more p) {
+  font-size: 13px;
+}

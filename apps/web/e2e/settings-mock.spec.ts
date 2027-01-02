@@ -1,4 +1,4 @@
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 // 가짜 API로 설정(시안 4.9절)·상태 표시줄 사용량(4.0.6절)·모바일 설정(5.13절)을 확인한다.
@@ -162,7 +162,7 @@ test('설정 검색에서 터미널로 이동하고 변경한 글꼴을 열린 �
   await expect(page.locator('.xterm-rows').first()).toHaveCSS('font-size', '14px')
   await dialog.screenshot({ path: 'test-results/settings-terminal.png' })
   await dialog.getByRole('button', { name: '일반' }).click()
-  await dialog.getByRole('button', { name: '터미널', exact: true }).click()
+  await openPage(dialog, '터미널')
   await expect(dialog.getByRole('button', { name: '세로선' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -294,7 +294,7 @@ test('직접 지정한 단축키가 새로고침해도 남고, 중복을 막고 
   const open = async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
-    await dialog.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+    await openPage(dialog, 'Keyboard shortcuts')
     return dialog
   }
   const dialog = await open()
@@ -369,7 +369,7 @@ test('custom branch prefix is editable only for the custom strategy', async ({ p
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Device settings' }).click()
+  await openPage(d, 'Device settings')
   const field = d.getByLabel('Custom branch prefix')
   await expect(field).toBeDisabled()
   await pickValue(select(d, 'Branch prefix'), 'custom')
@@ -380,7 +380,7 @@ test('custom branch prefix is editable only for the custom strategy', async ({ p
   await directory.fill('.example/trees')
   await d.getByRole('button', { name: 'Save directory' }).click()
   await d.locator('nav').getByRole('button', { name: 'Projects', exact: true }).click()
-  await d.getByRole('button', { name: 'Device settings' }).click()
+  await openPage(d, 'Device settings')
   await expect(directory).toHaveValue('.example/trees')
   await expect(field).toHaveValue('feature')
 })
@@ -393,7 +393,7 @@ test('기기별 설정을 오갈 때 대상이 첫 번째 기기로 바뀌지 �
   const picker = select(d, 'Target device')
   await pickValue(picker, 'mini')
   for (const name of ['Projects', 'Voice dictation', 'Device settings', 'Agent launch']) {
-    await d.getByRole('button', { name, exact: true }).click()
+    await openPage(d, name)
     await expectValue(picker, 'mini')
   }
 })
@@ -402,7 +402,7 @@ test('정리 규칙을 편집하면 이전 미리보기와 저장 확인을 무�
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Workspace cleanup' }).click()
+  await openPage(d, 'Workspace cleanup')
   await d.getByLabel('Delete merged workspaces').check()
   const preview = d.getByRole('button', { name: 'Preview cleanup' })
   const save = d.getByRole('button', { name: 'Save cleanup rules' })
@@ -459,7 +459,7 @@ test('한국어 설정 화면은 좁은 데스크톱에서도 본문이 가로�
     mobileAccess: '모바일 연결',
     emulator: '모바일 에뮬레이터',
   })) {
-    await d.locator('nav').getByRole('button', { name, exact: true }).click()
+    await openPage(d, name)
     if (id === 'projects') await d.locator('.project-advanced > summary').click()
     if (id === 'cleanup' || id === 'host' || id === 'launch')
       await expect(d.locator('.prefs-list input').first()).toBeVisible()

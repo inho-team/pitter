@@ -110,7 +110,10 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
 
   return (
     <section className="prefs-group" data-setting="assistants" style={{ display: 'grid', gap: 12 }}>
-      <h3 className="settings-caption">{t('assistants.title')}</h3>
+      <div className="prefs-title">
+        <h3 className="settings-section">{t('assistants.title')}</h3>
+        {access && <ConnectForm busy={busy} connect={(service) => openGuide({ service })} />}
+      </div>
       <p className="ui-hint">{t('assistants.about')}</p>
       <div className="prefs-list">
         <label>
@@ -129,6 +132,7 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
           />
         </label>
       </div>
+      {access && <h3 className="settings-section">{t('assistants.state')}</h3>}
       {access && <AccessState access={access} />}
       {access?.connections.map((c) => (
         <Connection
@@ -140,12 +144,7 @@ export function Assistants({ client, hosts }: { client: Client; hosts: HostSumma
           disconnect={() => void run(() => api.disconnect(c.id))}
         />
       ))}
-      {access && (
-        <>
-          {!access.connections.length && <p className="ui-hint">{t('assistants.none')}</p>}
-          <ConnectForm busy={busy} connect={(service) => openGuide({ service })} />
-        </>
-      )}
+      {access && !access.connections.length && <p className="ui-hint">{t('assistants.none')}</p>}
       {access && guide && (
         <AssistantGuide
           service={guide.service}
@@ -174,24 +173,17 @@ function ConnectForm({ busy, connect }: { busy: boolean; connect(service: Connec
   const { t } = useI18n()
   const [service, setService] = useState<ConnectableAssistant>('pickle')
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <div className="prefs-list">
-        <label>
-          <span>{t('assistants.service')}</span>
-          <Select
-            compact
-            aria-label={t('assistants.service')}
-            value={service}
-            onChange={(value) => setService(ConnectableAssistant.parse(value))}
-            options={ConnectableAssistant.options.map((s) => ({ value: s, label: t(`assistants.service.${s}`) }))}
-          />
-        </label>
-      </div>
-      <div>
-        <ActionButton variant="primary" disabled={busy} onClick={() => connect(service)}>
-          {t('assistants.connect')}
-        </ActionButton>
-      </div>
+    <div style={row}>
+      <Select
+        compact
+        aria-label={t('assistants.service')}
+        value={service}
+        onChange={(value) => setService(ConnectableAssistant.parse(value))}
+        options={ConnectableAssistant.options.map((s) => ({ value: s, label: t(`assistants.service.${s}`) }))}
+      />
+      <ActionButton variant="primary" size="small" disabled={busy} onClick={() => connect(service)}>
+        {t('assistants.connect')}
+      </ActionButton>
     </div>
   )
 }
