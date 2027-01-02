@@ -142,6 +142,9 @@ export function TicketDialog({
     if (!changed) return go()
     run(() => onSave(clean), go)
   }
+  const save = () => {
+    if (!cannotSave) run(() => onSave(clean), onClose)
+  }
   return (
     <DialogFrame
       title={ticket ? ticketKey(ticket) : gone ? t('ticket.goneTitle') : t('ticket.new')}
@@ -182,7 +185,7 @@ export function TicketDialog({
             }
           />
           <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
-          <ActionButton disabled={cannotSave} onClick={() => run(() => onSave(clean), onClose)} variant="primary">
+          <ActionButton disabled={cannotSave} onClick={save} variant="primary">
             {ticket || gone ? t('member.save') : t('ticket.create')}
           </ActionButton>
         </>
@@ -196,6 +199,21 @@ export function TicketDialog({
           label={t('ticket.title')}
           maxLength={200}
           value={d.title}
+          onKeyDown={(event) => {
+            if (
+              !creating ||
+              event.key !== 'Enter' ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229 ||
+              event.altKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              event.defaultPrevented
+            )
+              return
+            event.preventDefault()
+            if (!event.repeat) save()
+          }}
           onChange={(title) => update({ title })}
         />
         <TextArea

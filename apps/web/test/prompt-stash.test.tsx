@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
 import { AgentPane } from '../src/agent/AgentPane.js'
 import { createPitterStore, type AgentTab } from '../src/api/store.js'
-import { I18nProvider } from '../src/i18n/index.js'
+import { DraftTools } from '../src/agent/DraftTools.js'
+import type { ComposerModel } from '../src/agent/use-composer.js'
+import { I18nProvider, useI18n } from '../src/i18n/index.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
 
 beforeEach(() => localStorage.clear())
@@ -44,6 +46,60 @@ test('keeps each unsent conversation in memory until its tab closes', async () =
   })
   show(1)
   expect(field().value).toBe('')
+})
+
+test.each([
+  ['sending', 'finish sending'],
+  ['listening', 'voice input'],
+  ['busy', 'pending request'],
+  ['reply', 'cancel your reply'],
+])('explains why an otherwise valid draft is blocked while %s', (reason, message) => {
+  function Tools() {
+    const { t } = useI18n()
+    const model = {
+      t,
+      files: [],
+      prompt: { text: 'Draft' },
+      hasDraft: true,
+      input: {},
+      p: { busy: reason === 'busy' },
+      [reason]: true,
+    } as unknown as ComposerModel
+    return <DraftTools model={model} />
+  }
+  render(
+    <I18nProvider lang="en">
+      <Tools />
+    </I18nProvider>,
+  )
+  click('Draft stash')
+  fireEvent.change(screen.getByLabelText('Draft name'), { target: { value: 'Example' } })
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Stash' })
+  expect(save.disabled).toBe(true)
+  expect(document.getElementById(save.getAttribute('aria-describedby') ?? '')?.textContent).toContain(message)
+})
+
+test('explains how to enable saving next to the stash button', async () => {
+  await setup()
+  const composer = field()
+  click('초안 보관함')
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: '보관하기' })
+  const name = screen.getByLabelText('초안 이름')
+  const hint = () => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent
+  expect(button.disabled).toBe(true)
+  expect(hint()).toContain('글')
+  fireEvent.change(name, { target: { value: '예정' } })
+  expect(button.disabled).toBe(true)
+  expect(hint()).toContain('파일')
+  fireEvent.change(name, { target: { value: '  ' } })
+  fireEvent.change(composer, { target: { value: '본문' } })
+  expect(button.disabled).toBe(true)
+  expect(hint()).toContain('이름')
+  fireEvent.change(name, { target: { value: '새 글' } })
+  expect(button.disabled).toBe(false)
+  expect(button.hasAttribute('aria-describedby')).toBe(false)
+  click('보관하기')
+  expect(JSON.parse(localStorage.getItem('pitter.stash.v1')!)[0]).toEqual({ name: '새 글', text: '본문', files: [] })
 })
 
 test('named local drafts wrap at narrow widths and restore only text in a second conversation', async () => {
@@ -97,6 +153,8 @@ test('a full stash keeps all entries until a draft is explicitly deleted', async
   type('unsaved')
   click('초안 보관함')
   fireEvent.change(screen.getByLabelText('초안 이름'), { target: { value: 'new' } })
+  const button = screen.getByRole('button', { name: '보관하기' })
+  expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toContain('가득')
   click('보관하기')
   expect(screen.getByDisplayValue('unsaved')).toBeTruthy()
   expect(JSON.parse(localStorage.getItem('pitter.stash.v1')!)).toEqual(rows)

@@ -5,7 +5,7 @@ import './channel-mode.css'
 import type { AgentItem } from '@pitter/protocol'
 import { MessageRail } from './MessageRail.js'
 import { TranscriptContext, type Navigation } from './VirtualRows.js'
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Stick } from './use-stick.js'
 import { useI18n } from '../i18n/index.js'
 
@@ -26,6 +26,28 @@ export function Transcript({ jumpStart, scroller, log, items, stick, mobile, chi
   const { t } = useI18n()
   const local = useRef<Navigation | null>(null)
   const navigation = navigationRef ?? local
+  // Animate only a newly appended message, never a replay, a streamed revision or a recycled row.
+  const tail = items.at(-1)
+  const tailId = tail?.id
+  const before = items.at(-2)?.id
+  const liveMessage = !tail?.historical && (tail?.kind === 'user' || tail?.kind === 'assistant')
+  const previous = useRef(tailId)
+  useLayoutEffect(() => {
+    const prior = previous.current
+    previous.current = tailId
+    if (!tailId || prior === tailId || before !== prior || !liveMessage) return
+    if (!log.current || log.current.querySelector('[data-virtual-rows]')) return
+    const message = log.current.querySelectorAll<HTMLElement>('[data-message-id]')
+    const last = message[message.length - 1]
+    if (last?.dataset.messageId !== tailId) return
+    last.classList.add('message-enter')
+    const clear = () => last.classList.remove('message-enter')
+    last.addEventListener('animationend', clear, { once: true })
+    return () => {
+      last.removeEventListener('animationend', clear)
+      clear()
+    }
+  }, [tailId, before, liveMessage, log])
   // Keeps the line wrap choice even when code scrolls out of view in the virtual list.
   const [wrappedCode] = useState(() => new Set<string>())
   const viewport = useMemo(

@@ -183,10 +183,10 @@ test('temporary renewal failure warns but does not unregister or disable the pre
   expect(save).not.toHaveBeenCalled()
   expect(enabled).toBe(true)
 })
-test('old server without push support hides the card, retrying on reconnect', async () => {
+test('failed notification load explains how to retry and recovers on reconnect', async () => {
   api.status.mockRejectedValueOnce(new RequestFailed('refused'))
   await render(<PushCard />)
-  expect(content()).toBe('')
+  expect(content()).toContain('push.readFailed')
   connection.phase.kind = 'offline'
   await render(<PushCard />)
   expect(api.status).toHaveBeenCalledOnce()
@@ -195,6 +195,20 @@ test('old server without push support hides the card, retrying on reconnect', as
   expect(api.status).toHaveBeenCalledTimes(2)
   expect(content()).toContain('push.title')
 })
+test('an unavailable service never prompts for permission, but allows an existing subscription to be disabled', async () => {
+  const ready = { android: false, ios: false }
+  api.status.mockResolvedValueOnce({ ...status, ready })
+  await render(<PushCard />)
+  expect(button('push.title').disabled).toBe(true)
+  expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled()
+  await render(null)
+  enabled = true
+  api.status.mockResolvedValueOnce({ ...subscribed, ready })
+  await render(<PushCard />)
+  await click('push.title')
+  expect(api.disable).toHaveBeenCalledOnce()
+})
+
 test('missing Android key explains the missing test action even if iOS is ready', async () => {
   enabled = true
   api.status.mockResolvedValueOnce({ ...subscribed, ready: { android: false, ios: true } })
@@ -438,4 +452,14 @@ test('a replacement can reuse the notification ID and still open the newest sess
   tap({ kind: 'workDone', hostId: 'h', sessionId: 'latest', turnId: 'b' })
   await render(<PushListener />)
   expect(router.navigate.mock.calls).toEqual([['/session/h/first?turnId=a'], ['/session/h/latest?turnId=b']])
+})
+
+test('late preferences remain visible after subscription changes', async () => {
+  const slow = pending()
+  api.preferences.mockReturnValueOnce(slow.promise)
+  await render(<PushCard />)
+  await click('push.title')
+  expect(api.enable).toHaveBeenCalled()
+  await act(async () => slow.resolve({ level: 'summary', failed: false }))
+  expect(content()).toContain('push.detail')
 })
