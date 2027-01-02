@@ -177,11 +177,11 @@ test('목록은 만든 순서(새것이 위)이고, 진행률과 상태를 글�
   expect(rows().map((r) => r.getAttribute('data-job'))).toEqual(['run', 'old'])
   expect(rows()[0]!.textContent).toContain('prices')
   expect(rows()[0]!.textContent).toContain('Rendering 25% · Review copy')
-  expect(
-    within(rows()[0] as HTMLElement)
-      .getByRole('progressbar')
-      .getAttribute('aria-valuenow'),
-  ).toBe('25')
+  const bar = within(rows()[0] as HTMLElement).getByRole('progressbar')
+  expect(bar.getAttribute('aria-valuenow')).toBe('25')
+  const fill = bar.firstElementChild as HTMLElement
+  expect(fill.style.transform).toBe('scaleX(0.25)')
+  expect(fill.style.width).toBe('')
   // 끝나도 자리를 옮기지 않는다.
   act(() =>
     fake.emit({
