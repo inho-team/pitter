@@ -1,9 +1,9 @@
-import { reviewDraft, handoffContext, handoffStrategies, quickPromptFits, type HandoffStrategy } from '@pitter/protocol'
+import { handoffContext, handoffStrategies, quickPromptFits, type HandoffStrategy } from '@pitter/protocol'
 import { useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { useConnection } from '../connection/provider'
-import { lang, t } from '../i18n'
+import { t } from '../i18n'
 import { useDraft } from '../state/device-drafts'
 import type { Plan } from '../state/delegate'
 import { Button } from './parts'
@@ -11,7 +11,7 @@ import { Choice } from './field'
 import { Text } from './theme'
 export function useNewDraft(busy: boolean, review: import('../state/live').Live['reviewTarget']) {
   const { host, source, worktree } = useLocalSearchParams<{ host?: string; source?: string; worktree?: string }>()
-  const { live, lists } = useConnection()
+  const { live } = useConnection()
   const standard = useDraft('new')
   // Keep the preview in memory and leave an unrelated new-task draft untouched.
   const [snapshot] = useState(() => (host && source ? live.talk({ hostId: host, sessionId: source }) : undefined))
@@ -22,14 +22,7 @@ export function useNewDraft(busy: boolean, review: import('../state/live').Live[
     [snapshot, strategy],
   )
   const [preview] = useState(() =>
-    review
-      ? reviewDraft(
-          'status' in review ? review.id : (review.model ?? ''),
-          lists.maintenance?.folders ?? [],
-          lang === 'ko',
-          'lines' in review,
-        )
-      : undefined,
+    review ? t('lines' in review ? 'maintenance.memoryRequest' : 'maintenance.reviewRequest') : undefined,
   )
   const [text, setText] = useState(preview ?? original)
   if (preview !== undefined)
