@@ -79,9 +79,12 @@ export class CloudflareAccess {
 
   reseal(change: RotateToken) {
     return this.serial(async () => {
+      if (this.closing) throw Error('Tunnel stopped')
       const before = this.stored()
       if (!before || typeof before === 'string') return
-      const next = await rotateToken(this.opts.box, TOKEN_KEY, before, change)
+      const next = await Promise.race([rotateToken(this.opts.box, TOKEN_KEY, before, change), this.shutdown.promise])
+      // Returning success would let the desktop delete the old key.
+      if (this.closing) throw Error('Tunnel stopped')
       const current = this.stored()
       if (!next || !current || typeof current === 'string' || current.sealed !== before.sealed) return
       this.opts.store.setSetting(TOKEN_KEY, next.value)

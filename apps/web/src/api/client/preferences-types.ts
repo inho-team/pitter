@@ -82,6 +82,7 @@ export type BrowserScreenConnection = { send(m: BrowserScreenInput): void; close
 export interface PreferencesClient {
   /** Pitter settings (shared by the local screen and the phone). */
   settings: {
+    slots?(action?: import('@pitter/protocol').SlotAction): Promise<import('@pitter/protocol').SlotStatus>
     terminalShell(id: string): Promise<TerminalShellInfo>
     setTerminalShell(id: string, choice: ShellChoice): Promise<TerminalShellInfo>
     host(id: string): Promise<HostPreferenceState>

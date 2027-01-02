@@ -5,7 +5,7 @@ import { PrWatchService } from '../src/git/pr-watch.js'
 test('polls in the background, publishes changes only and stops checks after merge', async () => {
   vi.useFakeTimers()
   const status: ReviewStatus = {
-    repo: null,
+    repo: { owner: 'me', repo: 'pitter' },
     branch: 'feature',
     base: 'main',
     block: null,
@@ -39,7 +39,11 @@ test('polls in the background, publishes changes only and stops checks after mer
     expect(alert).not.toHaveBeenCalled()
     delete check.stale
     await vi.advanceTimersByTimeAsync(45000)
-    expect(alert).toHaveBeenCalledOnce()
+    expect(alert).toHaveBeenCalledExactlyOnceWith({ hostId: 'h', worktreeId: 'w' }, 'https://example.com/1', 'abc', {
+      project: 'pitter',
+      branch: 'feature',
+      pr: { number: 1, failing: ['build'], failed: 1, total: 1 },
+    })
     status.pr!.state = 'merged'
     const calls = reviews.checks.mock.calls.length
     await vi.advanceTimersByTimeAsync(600000)
@@ -84,6 +88,51 @@ test('never asks for checks without an open PR, backs off and ignores removed wo
     watch.refresh('host', 'w')
     await vi.advanceTimersByTimeAsync(600000)
     expect(status).toHaveBeenCalledTimes(3)
+  } finally {
+    watch.stop()
+    vi.useRealTimers()
+  }
+})
+
+test('counts checks that were not skipped and passes on at most three failed names', async () => {
+  vi.useFakeTimers()
+  const status: ReviewStatus = {
+    repo: null,
+    branch: 'feature',
+    base: 'main',
+    block: null,
+    lookup: 'found',
+    pr: { number: 7, title: 'Test', url: 'https://example.com/7', state: 'open', checks: 'pending', head: 'a' },
+  }
+  const check = (name: string, conclusion: ReviewCheck['conclusion']): ReviewCheck => ({
+    name,
+    url: null,
+    status: conclusion ? 'completed' : 'in_progress',
+    conclusion,
+  })
+  const results = [
+    [check('a', 'success'), check('skipped', 'skipped'), check('b', null)],
+    [check('a', 'success'), check('skipped', 'skipped'), check('b', 'success')],
+    [check('a', 'failure'), check('b', 'timed_out'), check('c', 'failure'), check('d', 'failure'), check('e', null)],
+  ]
+  let at = 0
+  const alert = vi.fn()
+  const watch = new PrWatchService({ status: async () => status, checks: async () => results[at]! }, alert)
+  try {
+    watch.observe('h', [
+      {
+        id: 'r',
+        name: 'repo',
+        worktrees: [{ id: 'w', displayName: 'work', branch: 'feature', isMain: false, terminals: [] }],
+      },
+    ])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(alert).not.toHaveBeenCalled()
+    for (at of [1, 2]) await vi.advanceTimersByTimeAsync(300_000)
+    expect(alert.mock.calls.map(([, , , context]) => context.pr)).toEqual([
+      { number: 7, failing: [], failed: 0, total: 2 },
+      { number: 7, failing: ['a', 'b', 'c'], failed: 4, total: 5 },
+    ])
   } finally {
     watch.stop()
     vi.useRealTimers()

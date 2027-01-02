@@ -1,14 +1,13 @@
 import { reviewKey as checkTarget } from '../shared/review-key.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { EventEmitter } from 'node:events'
-import type { TreeRepo, WatchedReview } from '@pitter/protocol'
+import type { AlertContext, TreeRepo, WatchedReview } from '@pitter/protocol'
 import { ReviewService } from './reviews.js'
 type Notify = (
   ref: Pick<WatchedReview, 'hostId' | 'worktreeId'>,
   url: string,
   head: string,
-  name: string,
-  failed: boolean,
+  context: AlertContext & Required<Pick<AlertContext, 'pr'>>,
 ) => void
 
 export function watchReviews(hosts: HostsService, notify: Notify) {
@@ -170,9 +169,13 @@ export class PrWatchService extends EventEmitter {
       this.emit('change')
       if (!open) return
       // Older providers omit head. Coalesce those alerts per PR until a SHA becomes available.
-      const failed = outcome(current, pending)
-      if (failed !== undefined)
-        this.notify({ hostId, worktreeId }, pr.url, pr.head ?? 'unknown', `${status.branch} #${pr.number}`, failed)
+      const result = outcome(current, pending)
+      if (result)
+        this.notify({ hostId, worktreeId }, pr.url, pr.head ?? 'unknown', {
+          project: (pr.repo ?? status.repo)?.repo,
+          branch: status.branch ?? undefined,
+          pr: { number: pr.number, ...result },
+        })
     } catch {
       j.due = Date.now() + Math.min(900000, running * 2 ** Math.min(j.errors++, 5))
     }
@@ -184,17 +187,13 @@ function checksPending(current: WatchedReview['checks']) {
 }
 
 function outcome(current: WatchedReview['checks'], pending: boolean) {
-  const failed = current.some(
+  const counted = current.filter((c) => c.conclusion !== 'skipped')
+  const failed = counted.filter(
     (c) => c.status === 'completed' && (c.conclusion === 'failure' || c.conclusion === 'timed_out'),
   )
-  if (
-    failed ||
-    (!pending &&
-      current.every((c) => c.conclusion === 'success' || c.conclusion === 'skipped') &&
-      current.some((c) => c.conclusion === 'success'))
-  )
-    return failed
-  return undefined
+  const passed = !pending && counted.length > 0 && counted.every((c) => c.conclusion === 'success')
+  if (!failed.length && !passed) return undefined
+  return { failing: failed.slice(0, 3).map((c) => c.name), failed: failed.length, total: counted.length }
 }
 
 function nextRead(job: Job, status: WatchedReview['status'], pending: boolean) {

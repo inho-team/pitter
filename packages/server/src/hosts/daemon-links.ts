@@ -95,8 +95,10 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   }
 
   private generation = 0
+  private stopped = false
 
   async start() {
+    this.stopped = false
     const generation = ++this.generation
     for (const doc of this.store.daemons.list()) {
       if (generation !== this.generation) return
@@ -128,10 +130,14 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   }
 
   async reseal(change: RotateToken) {
+    const generation = this.generation
+    if (this.stopped) throw Error('Daemon links stopped')
     for (const doc of this.store.daemons.list()) {
       const row = StoredLink.parse(doc)
       if (typeof row.token === 'string') continue
       const next = await rotateToken(this.box, scope(row), row.token, change)
+      // Reject so the desktop keeps the old key for the next launch.
+      if (generation !== this.generation) throw Error('Daemon links stopped')
       if (!next) continue
       const current = this.current(row.hostId)
       if (
@@ -151,6 +157,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   }
 
   stop(): void {
+    this.stopped = true
     this.generation++
     for (const { conn, screens } of this.live.values()) {
       conn.stop()

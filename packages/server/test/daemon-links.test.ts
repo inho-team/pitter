@@ -258,6 +258,25 @@ test('a late keychain reply cannot reconnect a stopped daemon', async () => {
   expect(next.get('h1')).toBeUndefined()
 })
 
+test('stopping during key rotation preserves the saved login and does not reconnect', async () => {
+  const { store, daemon, links } = await setup()
+  const d = links()
+  await d.link('h1', daemon.codeText())
+  const before = store.daemons.list()
+  const wait = Promise.withResolvers<void>()
+  const rotation = d.reseal(async (data) => {
+    await wait.promise
+    return data
+  })
+  d.stop()
+  wait.resolve()
+  await expect(rotation).rejects.toThrow()
+  expect(d.get('h1')).toBeUndefined()
+  expect(store.daemons.list()).toEqual(before)
+  await d.start()
+  await until(() => expect(d.get('h1')?.state).toBe('connected'))
+})
+
 test('new daemon links without secure storage never write a plaintext token', async () => {
   const { store, daemon } = await setup()
   const d = new DaemonLinks(store, vi.fn())

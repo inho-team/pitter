@@ -232,19 +232,17 @@ function useMobileNavigation(store: PitterStore, who: MobileAppProps['who']) {
   useEffect(() => store.start(), [store])
   const rooms = useRooms(store)
   const [thread, visit] = useState<Thread>()
-  useOpenSpace(
-    store,
-    (screen) => {
-      visit(undefined)
-      setSettings(undefined)
-      setSheetFor(undefined)
-      setDeviceFor(undefined)
-      setNewIn(undefined)
-      setRemoving(undefined)
-      setScreen(screen)
-    },
-    { ...rooms, visit },
-  )
+  const showOnly = (screen: 'teams' | 'session') => {
+    visit(undefined)
+    setSettings(undefined)
+    setSheetFor(undefined)
+    setDeviceFor(undefined)
+    setNewIn(undefined)
+    setRemoving(undefined)
+    setScreen(screen)
+  }
+  // The team screen shows the usage on a phone.
+  useOpenSpace(store, showOnly, { ...rooms, visit }, () => showOnly('teams'))
 
   const inSession = screen === 'session' && tabs.length > 0
   const openSheet = () => {

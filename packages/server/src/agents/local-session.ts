@@ -1,3 +1,5 @@
+import { SlotService } from './slot-service.js'
+import { hasSlotHook } from './slot-hooks.js'
 import { codexChatPicks } from './codex-chat-picks.js'
 import * as profiles from './local-profile-provider.js'
 import { profileHome } from '../hosts/local-profile-files.js'
@@ -7,8 +9,8 @@ import { forgetMcp } from '../hosts/mcp-sessions.js'
 import { ActiveTurn, type TurnCheckpoint } from './local-turn.js'
 import { UsageRecovery } from './usage-recovery.js'
 import { disposeMcp } from '../hosts/local-mcp.js'
-import { runWithMcp } from './mcp-bridge.js'
-import { localQuotas, recordQuota, QuotaReached } from '../hosts/local-quota.js'
+import { dispatchTurn } from './local-dispatch.js'
+import { type localQuotas, QuotaReached } from '../hosts/local-quota.js'
 import { savedLaunch } from '../hosts/local-launch.js'
 import { automationInput, automationChat, automationRequest, request, waitForAutomation } from './local-automation.js'
 import type { AutomationChat, AutomationMessage, AutomationWait } from '../hosts/local-session-port.js'
@@ -36,6 +38,9 @@ type Event = Extract<AgentServerMessage, { type: 'agent.items' | 'agent.ended' }
 type Options = {
   dataDir?: string
   providerBusy?: TerminalBusy
+  coordinator?: (host: string, tree: string, session: string) => boolean
+  resources?: (host: string) => import('@pitter/protocol').SlotStatus['resources']
+  monitor?: boolean
   checkpoint?: TurnCheckpoint
   onQuota?: (host: string, readings: ReturnType<typeof localQuotas>) => void
   store: Store
@@ -51,6 +56,7 @@ export class LocalSessions {
   available = (includeDisabled = false) => this.catalog.available(includeDisabled)
   models = (agent: string) => this.catalog.models(agent)
   codexPicks = () => codexChatPicks(this.options.store, () => this.models('codex'))
+  readonly slots: SlotService
   readonly recovery: UsageRecovery
   readonly terminal: LocalTerminalAccess
   providerBusy = (host: string, agent: string, id: string) => this.terminal.providerBusy(host, agent, id)
@@ -61,6 +67,13 @@ export class LocalSessions {
   constructor(private readonly options: Options) {
     this.catalog = new profiles.LocalCatalog(options)
     this.history = new LocalHistory(options.store)
+    this.slots = new SlotService(
+      options.store,
+      this.history.sessions,
+      options.coordinator,
+      options.monitor ? options.dataDir : undefined,
+      options.resources,
+    )
     this.terminal = new LocalTerminalAccess(options, this.history.sessions, this.catalog, (m) => this.idle(m))
     this.recovery = new UsageRecovery({
       store: options.store,
@@ -240,7 +253,10 @@ export class LocalSessions {
     const cwd = await this.options.resolve(choice.hostId, choice.worktreeId)
     if (this.disposed || !isAbsolute(cwd)) throw new Error(profiles.unavailable)
     profiles.confirmProfile(this.options, provider.id, profile, old)
-    return { provider, cwd, profile }
+    const hook = this.options.monitor
+      ? await hasSlotHook(provider.id, profileHome(this.options.dataDir, provider.id, profile)?.().path)
+      : false
+    return { provider, cwd, profile, hook }
   }
 
   private enqueueIfBusy(m: Send, req: ReturnType<typeof request>, text?: () => string, directTurn = false) {
@@ -279,7 +295,7 @@ export class LocalSessions {
   }
 
   private start(
-    { provider, cwd, profile }: Awaited<ReturnType<LocalSessions['ready']>>,
+    { provider, cwd, profile, hook }: Awaited<ReturnType<LocalSessions['ready']>>,
     m: Create | Send,
     old: Session | undefined,
     prompt: string,
@@ -304,7 +320,8 @@ export class LocalSessions {
       files.cleanup()
       throw error
     }
-    void this.run(provider, active, s, prompt, files).catch(() => {
+    const slot = this.slots.enter(s, active, hook)
+    void this.run(provider, active, s, prompt, files, slot).catch(() => {
       // A failed final checkpoint must never allow a second submission.
       console.error('[pitter] Could not finish saving the local chat.')
     })
@@ -341,61 +358,42 @@ export class LocalSessions {
     initial: Session,
     text: string,
     files: ReturnType<typeof prepareFiles>,
+    slot: ReturnType<SlotService['enter']>,
   ) {
-    const { sessionId, model, effort } = initial.summary
+    const { sessionId } = initial.summary
     const { signal } = active.controller
     const current = () => {
       if (this.active.get(sessionId) !== active || signal.aborted) throw new Error(changed)
       return this.get(initial.summary)
     }
-    const running = () => {
-      const s = current()
-      if (s.phase !== 'running') throw new Error(changed)
-      return s
-    }
     let label = 'completed'
     let reason: string | QuotaReached | undefined
     try {
       current()
-      const dispatch = (text: string) => {
-        current()
-        return runWithMcp(this.options.store, initial.summary.worktreeId, provider, {
-          dataDir: this.options.dataDir,
-          profile: profileHome(this.options.dataDir, provider.id, initial.profile),
-          sessionId,
-          model,
-          effort,
-          cwd: initial.cwd,
-          text,
-          files: files.paths,
-          visualDir: files.visuals.path,
-          signal,
-          forceSignal: active.forceController.signal,
-          providerId: initial.providerId,
-          connected: (providerId) => active.connected(current(), providerId, this.history.sessions),
-          started: (turnId) => active.started(current(), turnId),
-          item: (item) => active.item(running(), item),
-          question: (id, questions) => active.question(running(), id, questions),
-          approve: (item) => active.ask(running(), item),
-          quota: (windows) => {
-            const { agent, hostId } = current().summary
-            active.quota = windows
-            recordQuota(this.options.store, agent, windows, initial.profile)
-            this.options.onQuota?.(hostId, localQuotas(this.options.store))
-          },
-          usage: (usage) => this.update({ ...running(), usage }, []),
-        })
+      if (slot.ready) {
+        this.update({ ...initial, awaitingSlot: true }, [])
+        await slot.ready
+        this.update({ ...current(), awaitingSlot: undefined }, [])
       }
-      const { hostId, worktreeId } = initial.summary
-      if (this.options.checkpoint)
-        await this.options.checkpoint({ hostId, worktreeId, sessionId, turnId: initial.userId }, text, dispatch)
-      else await dispatch(text)
+      current()
+      await dispatchTurn(
+        this.options,
+        provider,
+        active,
+        initial,
+        files,
+        slot,
+        text,
+        current,
+        this.history.sessions,
+        (s) => this.update(s, []),
+      )
       active.flush()
       if (this.get(initial.summary).phase !== 'running' || active.pending) throw new Error(changed)
       if (signal.aborted) label = 'interrupted'
       else {
         const visuals = publishVisuals(this.options.store, sessionId, files.visuals, active.items.values())
-        if (visuals.length) this.update(running(), visuals)
+        if (visuals.length) this.update(current(), visuals)
       }
     } catch (error) {
       if (this.active.get(sessionId) !== active) return
@@ -412,6 +410,7 @@ export class LocalSessions {
               : interrupted
       }
     } finally {
+      slot.finish()
       active.cleanup()
     }
     if (this.active.get(sessionId) !== active) return
@@ -454,6 +453,7 @@ export class LocalSessions {
         limit,
         queue: label !== 'completed' && s.queue?.messages.length ? { ...s.queue, paused: true } : s.queue,
         automation: undefined,
+        awaitingSlot: undefined,
         tempId: undefined,
         phase: reason === interrupted ? 'uncertain' : 'idle',
         summary: { ...s.summary, status: 'idle' },
@@ -525,6 +525,7 @@ export class LocalSessions {
 
   dispose() {
     this.disposed = true
+    this.slots.dispose()
     disposeMcp(this.options.store)
     this.history.cancelWaits()
     this.listeners.clear()

@@ -328,6 +328,50 @@ test('the pairing QR address is chosen only from connection paths that are enabl
   expect((await issue('https://example.org')).status).toBe(400)
 })
 
+test('stopping during key rotation does not wait for the tunnel key or complete migration', async () => {
+  const store = openStore(mkdtempSync(join(tmpdir(), 'cf-rotate-')))
+  const cf = new CloudflareAccess({
+    store,
+    box: tokenBox,
+    log: vi.fn(),
+    port: 0,
+    cloudflared: fakeCloudflared().cf,
+    ext: {
+      setAltUrl() {},
+      listen: async () => {
+        throw Error()
+      },
+    },
+  })
+  const asked = Promise.withResolvers<void>()
+  const reply = Promise.withResolvers<Buffer>()
+  const before = { sealed: Buffer.from('old').toString('base64') }
+  store.setSetting('cloudflare.token', before)
+  const result = cf
+    .reseal(async () => {
+      asked.resolve()
+      return reply.promise
+    })
+    .then(
+      () => 'moved',
+      () => 'retry',
+    )
+  try {
+    await asked.promise
+    const closed = vi.fn()
+    void cf.close().then(closed)
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
+    expect(await result).toBe('retry')
+  } finally {
+    reply.resolve(await tokenBox.seal(JSON.stringify(['cloudflare.token', TUNNEL])))
+    await result
+    await cf.close()
+    const saved = store.getSetting('cloudflare.token', undefined)
+    store.close()
+    expect(saved).toEqual(before)
+  }
+})
+
 test('legacy tunnel tokens survive failed verification and retry even when disabled', async () => {
   const store = openStore(mkdtempSync(join(tmpdir(), 'cf-migrate-')))
   const logs: string[] = []
