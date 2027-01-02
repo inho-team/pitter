@@ -72,3 +72,30 @@ test.each(['denied', 'expired', 'stale'] as const)('discards the computer previe
     vi.useRealTimers()
   }
 })
+
+test('a handover ends the pending action review before the viewer returns control', async () => {
+  const { approvals, updates } = inbox()
+  const { c, me, on, signal, allowed, world, mac } = await control({ approvals })
+  await allowed()
+  const app = on('Numbers')
+  await c.read({ ...app, shot: false }, me)
+  const sent = c.act({ ...app, action: { kind: 'paste', text: 'CANARY' } }, me, signal)
+  const rejected = expect(sent).rejects.toMatchObject({ status: 403 })
+  const pending = await vi.waitFor(() => {
+    const id = updates.at(-1)?.id
+    if (!id) throw Error('No pending review')
+    return approvals.preview(id, 'phone')!
+  })
+  expect(pending.impact).toContain('CANARY')
+  await c.handover({ ...app, reason: 'Confirm on screen' }, me)
+  const owner = Symbol()
+  expect(c.control.take(mac, owner)).toBe(true)
+  expect(c.control.give(mac, owner)).toBe(true)
+  const { id, token, digest } = pending
+  const state = approvals.preview(id, 'phone')?.state
+  const accepted = await approvals.decide(id, 'phone', { token: token!, digest, decision: 'approve' })
+  await rejected
+  expect(world.sent).toEqual([])
+  expect({ state, accepted }).toEqual({ state: 'stale', accepted: false })
+  expect(JSON.stringify([approvals.preview(id, 'phone'), updates.at(-1)])).not.toContain('CANARY')
+})

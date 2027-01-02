@@ -47,8 +47,7 @@ import { template, skillDrafts } from './templates.js'
 import { doctor } from './doctor.js'
 import { skillGuide, skillNames } from './skills.js'
 
-import { agentSessionId } from './io.js'
-import type { Io } from './io.js'
+import { agentSessionId, type Io } from './io.js'
 export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
@@ -145,6 +144,7 @@ ${settingsHelp}
   pitter browser handoff <space> --reason "reason" [--json]
   pitter browser wait <space> [--timeout seconds] [--json]
   pitter browser finish <space> [--keep] [--json]
+  pitter computer handover --app app --reason "what the user needs to do" [--host device] [--json]
   pitter computer status [--host device] [--json]
   pitter computer stop|resume (local user confirmation required)
   pitter computer apps [--host device] [--json]

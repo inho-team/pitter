@@ -2,6 +2,7 @@ import { SCREEN_CLOSE } from '@pitter/protocol'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode } from 'react'
 import { expect, test } from 'vitest'
+import { takeFromChat } from '../src/screen/ScreenActivity.js'
 import { App } from '../src/App.js'
 import { createPitterStore, screenHosts, type Tab } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
@@ -411,4 +412,47 @@ test('masked window and secure input indicators preserve the human viewer', asyn
   expect(screen.getByRole('status').textContent).toContain('보안 입력')
   act(() => conn().handlers.status(live))
   expect(screen.queryByRole('status')).toBeNull()
+})
+
+test('the remote viewer waits for ownership before sending input and can return control', async () => {
+  const { conn, close } = await setup()
+  const c = conn()
+  const control = { state: 'ai' as const, app: 'Preview', action: 'click', target: 'button Save', x: 0.25, y: 0.75 }
+  goLive(c, { ...live, control })
+  expect(screen.getByRole('status').textContent).toContain('Preview')
+  expect(screen.getByRole('status').textContent).toContain('button Save')
+  const ring = document.querySelector<HTMLElement>('[data-screen-pointer]')!
+  expect([ring.style.left, ring.style.top, ring.style.display]).toEqual(['25%', '75%', 'block'])
+  fireEvent.click(screen.getByRole('button', { name: '개입하기' }))
+  expect(inputs(c)).toEqual([{ type: 'takeover' }])
+  act(() => c.handlers.status({ ...live, control: { state: 'user' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'AI에게 돌려주기' }))
+  expect(inputs(c).at(-1)).toEqual({ type: 'handover' })
+  act(() => c.handlers.status({ ...live, control: { state: 'other' } }))
+  expect(screen.queryByRole('button', { name: '개입하기' })).toBeNull()
+  act(() => c.handlers.status({ ...live, canControl: false, control: { state: 'waiting' } }))
+  expect(screen.queryByRole('button', { name: '개입하기' })).toBeNull()
+  close()
+})
+
+test('a matching request from chat takes over once, only after a picture is drawn', async () => {
+  const { store, fake, conn, close } = await setup()
+  const item = {
+    state: 'waiting' as const,
+    hostId: 'h2',
+    session: { hostId: 'h1', sessionId: 's1' },
+    reason: 'Confirm sign-in',
+  }
+  const c = conn()
+  const status = { ...live, control: { state: item.state, reason: item.reason } }
+  act(() => {
+    fake.emit({ v: 1, type: 'computer.changed', asks: [], uses: [], controls: [item] })
+    takeFromChat(store, item)
+    c.handlers.status(status)
+  })
+  expect(inputs(c)).toEqual([])
+  picture(c)
+  act(() => c.handlers.status(status))
+  expect(inputs(c)).toEqual([{ type: 'takeover' }])
+  close()
 })

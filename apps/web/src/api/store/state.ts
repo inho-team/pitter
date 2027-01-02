@@ -90,6 +90,7 @@ export function createState(
     browserPrefs: BROWSER_PREFS,
     browserProfiles: [],
     browserSpaces: [],
+    computerControls: [],
     computerPaused: false,
     computerAsks: [],
     computerUses: [],

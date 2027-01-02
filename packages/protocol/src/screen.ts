@@ -27,6 +27,8 @@ export const ScreenInput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string().max(300) }),
   /** Releases all pressed keys and buttons. */
   z.object({ type: z.literal('release') }),
+  z.object({ type: z.literal('takeover') }).strict(),
+  z.object({ type: z.literal('handover') }).strict(),
   /** Total frames received on this connection. The sender uses it to measure lag. */
   z.object({ type: z.literal('ack'), frames: z.number().int().min(0) }),
 ])
@@ -37,7 +39,17 @@ export const ScreenMasks = z
   .min(1)
   .max(128)
 export type ScreenMasks = z.infer<typeof ScreenMasks>
+const Control = z.object({
+  state: z.enum(['idle', 'ai', 'user', 'other', 'waiting']),
+  app: z.string().optional(),
+  action: z.string().optional(),
+  target: z.string().max(200).optional(),
+  reason: z.string().optional(),
+  x: z.number().min(0).max(1).optional(),
+  y: z.number().min(0).max(1).optional(),
+})
 export const ScreenStatus = z.object({
+  control: Control.optional(),
   type: z.literal('status'),
   state: z.enum(['starting', 'live', 'error']),
   code: z.enum(['no_screen_permission', 'helper_failed']).optional(),

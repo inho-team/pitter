@@ -43,28 +43,32 @@ async function windows(conflict = false) {
 }
 
 test.each([primary, escape])(
-  '%s interrupts both active chats before another character and revokes approval',
+  '%s interrupts the active chat and revokes both approvals after a competing action is blocked',
   async (key) => {
     const { c, allowed, world, me, on, signal } = await windows()
     await allowed('Notepad')
     await allowed('Paint', 's2')
     await c.read({ ...on('Notepad'), shot: false }, me)
     await c.read({ ...on('Paint', 's2'), shot: false }, me)
-    const both = Promise.withResolvers<void>()
-    world.act = async () => {
-      if (world.sent.length === 2) {
-        keys.get(key)!()
-        both.resolve()
-      }
-      await both.promise
-    }
     const type = (name: string, who: string) =>
       c.act({ ...on(name, who), action: { kind: 'type', text: 'AB' } }, me, signal)
-    await Promise.all([
-      expect(type('Notepad', 's1')).rejects.toThrow('stopped'),
-      expect(type('Paint', 's2')).rejects.toThrow('stopped'),
-    ])
-    expect(world.sent.map((s) => s.action)).toEqual(Array(2).fill({ kind: 'type', text: 'A' }))
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    world.act = async () => {
+      if (world.sent.length > 1) throw new Error('Unexpected concurrent input')
+      started.resolve()
+      await release.promise
+    }
+    const active = type('Notepad', 's1')
+    await Promise.race([started.promise, active])
+    try {
+      await expect(type('Paint', 's2')).rejects.toThrow('has control')
+    } finally {
+      keys.get(key)!()
+      release.resolve()
+      await expect(active).rejects.toThrow('stopped')
+    }
+    expect(world.sent.map((s) => s.action)).toEqual([{ kind: 'type', text: 'A' }])
     for (const session of ['s1', 's2'])
       expect(await c.status({ me: session }, me)).toMatchObject({
         guard: 'armed',
@@ -79,7 +83,7 @@ test.each([primary, escape])(
     dialog.mockResolvedValueOnce({ response: 1 })
     expect(await c.request('resume', me)).toEqual({ paused: false })
     await expect(type('Notepad', 's1')).rejects.toThrow('permission')
-    expect(world.sent).toHaveLength(2)
+    expect(world.sent).toHaveLength(1)
   },
 )
 

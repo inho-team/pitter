@@ -35,6 +35,7 @@ const IDLE: ScreenDeps = {
 
 export type ScreenControl = {
   view: View
+  transfer(): void
   send(inputs: ScreenInput[]): void
   reopen(): void
   /** Undoes the zoom and shows the whole screen. */
@@ -70,6 +71,7 @@ export function useScreen(hostId: string): ScreenControl {
   const view = useSyncExternalStore(session.subscribe, () => session.view)
   return {
     view,
+    transfer: () => session.transfer(),
     send: (inputs) => session.send(inputs),
     reopen: () => session.reopen(),
     fit: () => toPage({ type: 'fit' }),

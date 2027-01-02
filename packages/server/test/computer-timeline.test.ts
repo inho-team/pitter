@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { TimelineEvent } from '@pitter/protocol'
 import { ComputerTimeline } from '../src/computer/computer-timeline.js'
+import * as syncFs from '../src/diagnostics/sync-fs.js'
 import { mountTimelineAdmin } from '../src/computer/timeline-routes.js'
 import { mountComputerRoutes, mountComputerCliRoutes } from '../src/computer/computer-routes.js'
 import { expect, onTestFinished, test, vi } from 'vitest'
@@ -54,7 +55,10 @@ test('stops, refusals, unanswered requests, handovers, secure input and partial 
   const page = () => c.timeline.page({ hostId: mac, sessionId: 's1' }).events
   await c.open(n, me)
   await c.read({ ...n, shot: false }, me)
-  c.timeline.handOver({ hostId: mac, sessionId: 's1' })
+  await c.handover({ ...n, reason: 'Please confirm' }, me)
+  const viewer = Symbol()
+  expect(c.control.take(mac, viewer)).toBe(true)
+  expect(c.control.give(mac, viewer)).toBe(true)
   world.guard = 'secure'
   await expect(c.act({ ...n, action: { kind: 'key', key: 'cmd+x' } }, me, signal)).rejects.toThrow()
   world.guard = 'armed'
@@ -109,6 +113,12 @@ test('retention survives restart and caps trim the oldest entries across chats',
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
   let now = Date.parse('2026-01-01T00:00:00Z')
   const options = { dir, now: () => now, max: 3, perChat: 2 }
+  const open = vi.spyOn(syncFs, 'openSync')
+  const chmod = vi.spyOn(syncFs, 'chmodSync')
+  onTestFinished(() => {
+    open.mockRestore()
+    chmod.mockRestore()
+  })
   let timeline = new ComputerTimeline(options)
   onTestFinished(() => timeline.close())
   const chat = { hostId: 'h', sessionId: 's1' },
@@ -146,7 +156,11 @@ test('retention survives restart and caps trim the oldest entries across chats',
   expect(() => timeline.retain('h', 31)).toThrow()
   timeline.close()
   const file = join(dir, 'computer-history.db')
-  expect(statSync(file).mode & 0o777).toBe(0o600)
+  expect(open).toHaveBeenCalledWith(file, 'a', 0o600)
+  expect(chmod).toHaveBeenCalledWith(file, 0o600)
+  // Windows reports the read-only attribute through stat, not the file's ACL.
+  const mask = process.platform === 'win32' ? 0o700 : 0o777
+  expect(statSync(file).mode & mask).toBe(0o600)
   expect(readFileSync(file).includes('SECRET')).toBe(false)
   now += 86400000
   timeline = new ComputerTimeline(options)

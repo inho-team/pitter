@@ -1,6 +1,7 @@
 import { screenshotReason } from './computer-policy.js'
 import { ComputerTimeline } from './computer-timeline.js'
 import { auditAction } from './action-audit.js'
+import { ControlLease } from './control-lease.js'
 import { reviewAction, type Grant } from './computer-approval.js'
 import type { RunningApp, WindowState } from './local-computer.js'
 import {
@@ -60,6 +61,31 @@ export class ComputerControl extends ComputerPermissions {
     this.timeline.close()
     super.close()
   }
+  readonly control = new ControlLease(
+    () => this.isPaused(),
+    (host) => {
+      this.emit('control', host)
+      this.changed()
+    },
+    (host) => this.emit('release-input', host),
+    (host) => this.interruptActions(host),
+  )
+  override snapshot() {
+    const controls = this.control?.snapshot()
+    return { ...super.snapshot(), ...(controls?.length ? { controls } : {}) }
+  }
+  override pause() {
+    super.pause()
+    this.control?.pause()
+  }
+  async handover(q: CliComputerTarget & { reason: string }, caller: CliCaller) {
+    const w = await this.work(q, caller)
+    const g = this.granted(w.key)
+    this.execute(g)
+    this.control.request(w.at.hostId, { app: g.app.name, session: w.chat, action: 'handover', reason: q.reason })
+    this.timeline.handOver(g.chat)
+    return { waiting: true }
+  }
   private foreground = false
   private async checkDevice(g: Grant) {
     const info = await this.o.links.inspect(g.at.hostId)
@@ -109,6 +135,8 @@ export class ComputerControl extends ComputerPermissions {
   private async openApp(w: Work): Promise<CliComputerOpened> {
     const g = this.granted(w.key)
     this.execute(g)
+    this.control.available(w.at.hostId)
+    const uninterrupted = this.control.guard(g)
     if (w.found.pids.length) return { ...w.at, app: g.app, opened: false, front: false }
     // Launch only what the card showed. The path received now is not used.
     const { launch } = launchOf(g, w.platform)
@@ -118,12 +146,20 @@ export class ComputerControl extends ComputerPermissions {
         'This app is not running, and its executable was not permitted. Ask the user to start it.',
       )
     await this.checkDevice(g)
+    uninterrupted()
+    const lease = this.control.begin(w.at.hostId, { app: g.app.name, session: w.chat, action: 'open' })
     const ready = () => {
       if (!g.live) throw this.missing(w.key)
       this.execute(g)
+      lease.check()
     }
-    const r = await this.run(w, g, 'open', () => this.o.computer.launch(g.app.id, launch, ready))
-    return { ...w.at, app: g.app, opened: r.launched, front: r.front }
+    try {
+      const r = await this.run(w, g, 'open', () => this.o.computer.launch(g.app.id, launch, ready))
+      lease.check()
+      return { ...w.at, app: g.app, opened: r.launched, front: r.front }
+    } finally {
+      lease.end()
+    }
   }
 
   async windows(q: CliComputerTarget, caller: CliCaller): Promise<CliComputerWindows> {
@@ -181,6 +217,23 @@ export class ComputerControl extends ComputerPermissions {
     }
   }
 
+  private beginAction(w: Work, g: Grant, q: CliComputerAct, window: number | undefined) {
+    const point = 'at' in q.action ? q.action.at : 'fromAt' in q.action ? q.action.fromAt : undefined
+    // Editable elements can include their value in the first line. Only share named controls.
+    const label = q.action.kind === 'click' ? describe(g, q.action, window).on : ''
+    const named = /^(?:button|checkbox|radio button|menu item|tab|switch) /i.test(label)
+    return this.control.begin(w.at.hostId, {
+      app: g.app.name,
+      session: w.chat,
+      action: q.action.kind,
+      point,
+      ...(named ? { target: label } : {}),
+    })
+  }
+  protected override drop(g: Grant) {
+    super.drop(g)
+    this.control?.forget(g.at.hostId, g.chat)
+  }
   async act(q: CliComputerAct, caller: CliCaller, signal: AbortSignal): Promise<CliComputerActed> {
     const w = await this.work(q, caller)
     return auditAction(
@@ -201,6 +254,8 @@ export class ComputerControl extends ComputerPermissions {
   ): Promise<CliComputerActed> {
     const g = this.granted(w.key)
     this.execute(g)
+    this.control.checkStart(w.at.hostId, Boolean(q.front), this.foreground)
+    const uninterrupted = this.control.guard(g)
     const { kind } = q.action
     const window = readWindow(g, q.window)
 
@@ -212,6 +267,7 @@ export class ComputerControl extends ComputerPermissions {
         if (caller.external) throw refuse('Interactive approval required.')
         const p = this.askFront(w, g, q, q.front.reason, made)
         const outcome = await this.answered(p, q.front.timeoutMs, signal)
+        uninterrupted()
         if (outcome === 'waiting') return { state: 'waiting', ...w.at, app: g.app }
         if (outcome === 'denied') throw refuse(DENIED)
         if (!g.live || !this.frontOk(g, print)) throw this.missing(w.key)
@@ -225,12 +281,15 @@ export class ComputerControl extends ComputerPermissions {
     if (!this.autoExec(g)) await reviewAction(this.o.approvals, g, q, window, signal)
     await this.checkDevice(g)
     const t = { ...target(w, window), ...(q.front ? { front: true } : {}) }
+    if (q.front && this.foreground) throw refuse('Another foreground action is in progress.')
+    uninterrupted()
+    const lease = this.beginAction(w, g, q, window)
     const ready = () => {
       signal.throwIfAborted()
       if (!g.live) throw this.missing(w.key)
       this.execute(g)
+      lease.check()
     }
-    if (q.front && this.foreground) throw refuse('Another foreground action is in progress.')
     if (q.front) this.foreground = true
     try {
       const r = await this.run(w, g, kind, () => {
@@ -244,6 +303,7 @@ export class ComputerControl extends ComputerPermissions {
           return this.o.computer.act({ bundle: g.app.id, expected, expectedEnd }, t, action, ready)
         })
       })
+      lease.check()
       if (r.front && !q.front) g.mustFront.add(kind)
       return {
         state: 'sent',
@@ -252,6 +312,7 @@ export class ComputerControl extends ComputerPermissions {
         view: view(w, g, r.state),
       }
     } finally {
+      lease.end()
       if (q.front) this.foreground = false
     }
   }

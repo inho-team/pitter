@@ -14,6 +14,7 @@ export type Grant = {
   /** Value used to launch an app that is not running. */
   launch?: string
   used: number
+  intervention: AbortController
   busy: number
   live: boolean
   /** Elements last read per window (number → kind and name). Used to show on the card what will be pressed. */
@@ -24,6 +25,14 @@ export type Grant = {
   /** Actions allowed to bring the window to the front, and when that ends. */
   fronts: Map<string, number>
   noFronts: Set<string>
+}
+
+/** Invalidate pending reviews and one-time foreground approvals, keeping the app grant. */
+export function interruptGrant(g: Grant) {
+  const previous = g.intervention
+  g.intervention = new AbortController()
+  previous.abort()
+  g.fronts.clear()
 }
 
 export type ReviewAction = Pick<import('../shared/approvals.js').Approvals, 'wait'>
@@ -42,7 +51,7 @@ export async function reviewAction(
     target,
     summary: q.action.kind,
     impact: JSON.stringify(q.action),
-    signal,
+    signal: AbortSignal.any([signal, g.intervention.signal]),
     inspect,
   })
   if (state !== 'approved' || !g.live) throw new LookupError(403, 'Approval required.')

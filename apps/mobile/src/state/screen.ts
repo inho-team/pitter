@@ -19,6 +19,8 @@ export type ScreenView = {
   viewOnly: boolean
   /** Fingers and the keyboard go to that computer. */
   control: boolean
+  activity?: ScreenStatus['control']
+  canTransfer?: boolean
   zoomed: boolean
 }
 
@@ -116,6 +118,13 @@ export class ScreenSession {
     for (const input of inputs) this.socket?.send(JSON.stringify(input))
   }
 
+  transfer(): void {
+    if (!this.view.canTransfer) return
+    const owner = this.view.activity?.state
+    if (owner === 'user' || owner === 'ai' || owner === 'waiting')
+      this.socket?.send(JSON.stringify({ type: owner === 'user' ? 'handover' : 'takeover' } satisfies ScreenInput))
+  }
+
   fromPage(m: FromPage): void {
     switch (m.type) {
       case 'ready':
@@ -126,6 +135,7 @@ export class ScreenSession {
         if (this.running) this.connect()
         return
       case 'send':
+        if (m.input.type === 'takeover' || m.input.type === 'handover') return
         // The received frame count is sent only after this connection has opened (receiving a state means it has), and finger input only when control is possible.
         // A late frame count from the previous connection would otherwise be written to a socket that is not open yet.
         if (m.input.type === 'ack' ? this.status : this.view.control) this.socket?.send(JSON.stringify(m.input))
@@ -184,7 +194,9 @@ export class ScreenSession {
   /** Decided again whenever either the state or the image changes. */
   private update(): void {
     const live = this.drawn && this.status?.state === 'live'
-    const control = live && this.status?.canControl !== false
+    const activity = live ? this.status?.control : undefined
+    const viewOnly = live && this.status?.canControl === false
+    const control = live && !viewOnly && (!activity || activity.state === 'idle' || activity.state === 'user')
     const state: ScreenState = live
       ? 'live'
       : this.status?.state === 'error'
@@ -194,7 +206,7 @@ export class ScreenSession {
           ? 'reconnecting'
           : 'starting'
     this.allow(control)
-    this.set({ state, viewOnly: live && !control, control })
+    this.set({ state, viewOnly, control, activity, canTransfer: live && this.status?.canControl === true })
   }
 
   private lost(why: PageLost | { code: number }): void {
@@ -241,7 +253,7 @@ export class ScreenSession {
       socket.close()
       this.deps.toPage({ type: 'close' })
     }
-    this.set({ viewOnly: false, control: false })
+    this.set({ viewOnly: false, control: false, activity: undefined, canTransfer: false })
   }
 
   private set(next: Partial<ScreenView>): void {

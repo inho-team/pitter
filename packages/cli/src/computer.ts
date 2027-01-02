@@ -256,6 +256,8 @@ export async function computer(command: string | undefined, argv: string[], io: 
       return controlCommand(command, argv, io, me)
     case 'status':
       return statusCommand(argv, io, me)
+    case 'handover':
+      return handoverCommand(argv, io, mine())
     case 'apps': {
       const { values } = args(argv, { host: text, json }, 0)
       const host = filled('host', values.host)
@@ -311,39 +313,39 @@ export async function computer(command: string | undefined, argv: string[], io: 
       print(io, values.json, r, () => shown(r))
       return 0
     }
-    case 'wait': {
-      const { values } = args(argv, { ...target, window: text, text, enabled: text, title: text, timeout: text }, 0)
-      const given = (['text', 'enabled', 'title'] as const).filter((k) => values[k] !== undefined)
-      if (given.length !== 1) throw new UsageError('One of --text, --enabled or --title is required.')
-      const kind = given[0]!
-      const body = {
-        ...on(values, me),
-        ...defined({ window: number('window', values.window) }),
-        until: { kind, value: required(kind, values[kind]) },
-      }
-      const total = integer('timeout', values.timeout, WAIT_DEFAULT_S, WAIT_MAX_S) * 1000
-      mine()
-      const r = await slices(
-        io,
-        total,
-        (timeoutMs) => post(io, 'wait', CliComputerWaited, { ...body, timeoutMs }, timeoutMs),
-        (x) => x.found,
-      )
-      const view = r.view && saved(r.view)
-      print(io, values.json, { ...r, ...(view ? { view } : {}) }, () =>
-        view ? shown(view) : r.windows ? listed(r.windows) : '',
-      )
-      if (!r.found)
-        io.err(
-          `It did not appear within ${total / 1000} seconds. Check the current screen with pitter computer read.\n`,
-        )
-      return r.found ? 0 : 1
-    }
+    case 'wait':
+      return waitCommand(argv, io, mine())
     default:
       if (command === undefined || !Object.hasOwn(ACTIONS, command))
         throw new UsageError(`Unknown app control command: ${command ?? '(none)'}`)
       return await act(command, argv, io, mine())
   }
+}
+
+async function waitCommand(argv: string[], io: Io, me: string): Promise<0 | 1> {
+  const { values } = args(argv, { ...target, window: text, text, enabled: text, title: text, timeout: text }, 0)
+  const given = (['text', 'enabled', 'title'] as const).filter((k) => values[k] !== undefined)
+  if (given.length !== 1) throw new UsageError('One of --text, --enabled or --title is required.')
+  const kind = given[0]!
+  const body = {
+    ...on(values, me),
+    ...defined({ window: number('window', values.window) }),
+    until: { kind, value: required(kind, values[kind]) },
+  }
+  const total = integer('timeout', values.timeout, WAIT_DEFAULT_S, WAIT_MAX_S) * 1000
+  const r = await slices(
+    io,
+    total,
+    (timeoutMs) => post(io, 'wait', CliComputerWaited, { ...body, timeoutMs }, timeoutMs),
+    (x) => x.found,
+  )
+  const view = r.view && saved(r.view)
+  print(io, values.json, { ...r, ...(view ? { view } : {}) }, () =>
+    view ? shown(view) : r.windows ? listed(r.windows) : '',
+  )
+  if (!r.found)
+    io.err(`It did not appear within ${total / 1000} seconds. Check the current screen with pitter computer read.\n`)
+  return r.found ? 0 : 1
 }
 
 async function useCommand(argv: string[], io: Io, me: string): Promise<0 | 3> {
@@ -410,4 +412,14 @@ async function controlCommand(command: 'stop' | 'resume', argv: string[], io: Io
   const r = await post(io, 'request', z.object({ paused: z.boolean() }), { action: command })
   print(io, values.json, r, () => (r.paused ? 'App control stopped.\n' : 'New requests allowed.\n'))
   return 0
+}
+
+async function handoverCommand(argv: string[], io: Io, me: string): Promise<3> {
+  const { values } = args(argv, { ...target, reason: text }, 0)
+  const reason = required('reason', values.reason).trim()
+  if (reason.length > 500) throw new UsageError('Keep the reason within 500 characters.')
+  const result = await post(io, 'handover', z.object({ waiting: z.literal(true) }), { ...on(values, me), reason })
+  if (values.json) print(io, true, result, () => '')
+  io.err('Wait for the user to return control. Do not repeat the request or try another way.\n')
+  return 3
 }

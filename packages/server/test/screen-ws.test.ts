@@ -1,7 +1,7 @@
 import { control } from './computer-fixture.js'
 import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdirSync, mkdtempSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { slowDaemon } from './slow-screen-daemon.js'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -112,11 +112,16 @@ async function watch(url: string, origin: string, opts: WebSocket.ClientOptions 
 }
 
 /** Starts only screenSocket. Attached at `/quick`, it is asked every 50 ms whether it is alive. */
-async function bare(open: () => WebSocket | undefined, computer?: Parameters<typeof screenSocket>[4]) {
+async function bare(
+  open: () => WebSocket | undefined,
+  computer?: Parameters<typeof screenSocket>[4],
+  host = '',
+  check?: Parameters<typeof screenSocket>[6],
+) {
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
   await new Promise((ok) => wss.once('listening', ok))
   wss.on('connection', (ws, req) =>
-    screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined, computer),
+    screenSocket(ws, open, () => false, req.url === '/quick' ? 50 : undefined, computer, host, check),
   )
   onTestFinished(() => {
     for (const c of wss.clients) c.terminate()
@@ -124,33 +129,6 @@ async function bare(open: () => WebSocket | undefined, computer?: Parameters<typ
   })
   const url = `ws://127.0.0.1:${(wss.address() as AddressInfo).port}`
   return { wss, watch: (path = '/', opts?: WebSocket.ClientOptions) => watch(url + path, url, opts) }
-}
-
-/** A daemon that accepts the connection but does not answer until told to. */
-async function slowDaemon() {
-  const http = createServer()
-  const wss = new WebSocketServer({ noServer: true })
-  const tries: { accept(): Promise<WebSocket>; refuse(status: number): void; gone: boolean }[] = []
-  http.on('upgrade', (req, socket, head) => {
-    const entry = {
-      accept: () => new Promise<WebSocket>((ok) => wss.handleUpgrade(req, socket, head, ok)),
-      refuse: (status: number) => void socket.end(`HTTP/1.1 ${status} X\r\nContent-Length: 0\r\n\r\n`),
-      gone: false,
-    }
-    socket.on('error', () => undefined)
-    // A socket of an http server gets only end when the other side disconnects. Without reading, it does not notice that either.
-    for (const end of ['end', 'close']) socket.on(end, () => (entry.gone = true))
-    socket.resume()
-    tries.push(entry)
-  })
-  await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok))
-  onTestFinished(() => {
-    for (const c of wss.clients) c.terminate()
-    http.closeAllConnections()
-    http.close()
-  })
-  const open = () => new WebSocket(`ws://127.0.0.1:${(http.address() as AddressInfo).port}`)
-  return { open, tries }
 }
 
 test('frames and state reach the web, and input and ack reach the app and the daemon', async () => {
@@ -487,4 +465,65 @@ test('emergency stop releases held input, keeps video live and blocks new input 
   await api('/computer/resume', 'POST')
   a.send(CLICK)
   await until(() => launcher.last.count('pointer') === 2)
+})
+
+test('a phone must be unlocked both to take control and to return it', async () => {
+  const { c, mac } = await control()
+  const { open, tries } = await slowDaemon()
+  const { watch } = await bare(open, c, mac, (token) => token === 'valid')
+  const client = await watch()
+  await until(() => tries.length === 1)
+  const daemon = await tries[0]!.accept()
+  const got: ScreenInput[] = []
+  daemon.on('message', (raw) => got.push(JSON.parse(String(raw))))
+  daemon.send(JSON.stringify({ type: 'status', state: 'live', canControl: true }))
+  await client.live()
+  c.control.request(mac, { app: 'Numbers', action: 'handover', session: { hostId: mac, sessionId: 's1' } })
+  const state = () => client.statuses.at(-1)?.control?.state
+  await until(() => state() === 'waiting')
+  client.send({ type: 'takeover' })
+  await until(() => got.length === 1)
+  expect(c.control.status(mac).state).toBe('waiting')
+  client.ws.send(JSON.stringify({ type: 'takeover', unlockToken: 'valid' }))
+  await until(() => state() === 'user' && got.length === 2)
+  client.ws.send(JSON.stringify({ type: 'handover', unlockToken: 'expired' }))
+  await until(() => got.length === 3)
+  expect(c.control.status(mac).state).toBe('user')
+  client.ws.send(JSON.stringify({ type: 'handover', unlockToken: 'valid' }))
+  await until(() => !state() && got.length === 4)
+  expect(got).toEqual(Array(4).fill({ type: 'release' }))
+})
+
+test('viewer input waits for the active segment and only the owner can return the host', async () => {
+  const { c, allowed, world, on, me, signal, mac } = await control()
+  await allowed()
+  const { open, tries } = await slowDaemon()
+  const { watch } = await bare(open, c, mac)
+  const client = await watch()
+  await until(() => tries.length === 1)
+  const daemon = await tries[0]!.accept()
+  const got: ScreenInput[] = []
+  daemon.on('message', (raw) => got.push(JSON.parse(String(raw))))
+  daemon.send(JSON.stringify({ type: 'status', state: 'live', canControl: true, width: 800, height: 600 }))
+  await client.live()
+  const state = () => client.statuses.at(-1)?.control?.state
+  world.act = async () => {
+    await until(() => state() === 'ai')
+    client.send(CLICK)
+    client.send({ type: 'takeover' })
+    client.send(SHIFT)
+    client.send({ type: 'ack', frames: 1 })
+    await until(() => got.some((input) => input.type === 'ack'))
+    expect(got.every((input) => input.type === 'release' || input.type === 'ack')).toBe(true)
+  }
+  await c.read({ ...on('Numbers'), shot: false }, me)
+  await expect(c.act({ ...on('Numbers'), action: { kind: 'type', text: 'abc' } }, me, signal)).rejects.toMatchObject({
+    status: 409,
+  })
+  await until(() => state() === 'user')
+  client.send(CLICK)
+  await until(() => got.some((input) => input.type === 'pointer'))
+  client.send({ type: 'handover' })
+  await until(() => !state() || state() === 'idle')
+  expect(world.sent).toHaveLength(1)
 })

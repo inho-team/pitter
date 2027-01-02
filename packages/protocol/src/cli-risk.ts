@@ -36,6 +36,7 @@ export const CLI_RISK = {
   'computer apps': 'read',
   'computer click': 'irreversible',
   'computer drag': 'irreversible',
+  'computer handover': 'irreversible',
   'computer key': 'irreversible',
   'computer open': 'irreversible',
   'computer paste': 'irreversible',

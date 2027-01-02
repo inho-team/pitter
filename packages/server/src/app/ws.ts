@@ -139,12 +139,13 @@ export function createWsHandler(opts: WsOptions) {
         const files = q.get('files') === '1'
         browserSocket(ws, opts.screens!, q.get('page'), gone, q.get('cursor') === '1', device, files, check)
       } else if (screenPath) {
+        const host = q.get('host') ?? ''
         const open = () => {
-          const daemon = protectedScreen(opts, ws, url.searchParams.get('host') ?? '')
+          const daemon = protectedScreen(opts, ws, host)
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
-        screenSocket(ws, open, gone, undefined, opts.computer, check)
+        screenSocket(ws, open, gone, undefined, opts.computer, host, check)
       } else session(ws, who)
     })
   }

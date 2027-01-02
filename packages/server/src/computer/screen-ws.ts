@@ -1,7 +1,7 @@
 import { phoneFrame, type CheckFrame } from '../shared/phone-frame.js'
 import type { ComputerControl } from './computer-control.js'
 import { CLOSE } from '@pitter/daemon/protocol'
-import { SCREEN_CLOSE, ScreenInput } from '@pitter/protocol'
+import { SCREEN_CLOSE, ScreenInput, ScreenStatus } from '@pitter/protocol'
 import type { RawData, WebSocket } from 'ws'
 
 const PING_MS = 5000
@@ -9,8 +9,8 @@ const PING_MS = 5000
 const MAX_MISSED = 2
 
 /**
- * Joins one /api/v1/screen-ws?host=<id> connection to one screen connection of the daemon. Frames, state and acks are not altered
- * or selectively dropped. For a screen that falls behind, the daemon sees the acks and pauses. ws.ts checks authentication and Origin first.
+ * Joins a viewer to the daemon. The server handles control transfers and strips
+ * phone credentials. Acks and releases still pass through while input is locked.
  */
 export function screenSocket(
   ws: WebSocket,
@@ -18,6 +18,7 @@ export function screenSocket(
   isRevoked: () => boolean,
   pingMs = PING_MS,
   computer?: ComputerControl,
+  host = '',
   check?: CheckFrame,
 ): void {
   // A close follows errors such as an oversized message.
@@ -29,7 +30,28 @@ export function screenSocket(
   const release = () => {
     if (daemon.readyState === daemon.OPEN) daemon.send(JSON.stringify({ type: 'release' }))
   }
+  const viewer = Symbol()
+  let status: ScreenStatus | undefined
+  const sendState = () => {
+    if (!status || !usable()) return
+    const control = computer?.control.status(host, viewer, status.width, status.height)
+    const updated = {
+      ...status,
+      ...(computer?.isPaused() ? { canControl: false } : {}),
+      ...(control && control.state !== 'idle' ? { control } : {}),
+    }
+    ws.send(JSON.stringify(updated))
+  }
+  const changed = (id: string) => {
+    if (id === host) sendState()
+  }
+  const releaseHost = (id: string) => {
+    if (id === host) release()
+  }
+  computer?.on('release-input', releaseHost)
+  computer?.on('control', changed)
   computer?.on('pause', release)
+  computer?.on('computer', sendState)
   let missed = 0
   for (const heard of ['pong', 'message']) ws.on(heard, () => (missed = 0))
   // The daemon measures only as far as this server. A web client that vanished silently must be cut here so that held keys are released.
@@ -40,9 +62,18 @@ export function screenSocket(
   }, pingMs)
   ws.once('close', () => {
     computer?.off('pause', release)
+    computer?.off('computer', sendState)
+    computer?.off('control', changed)
+    computer?.off('release-input', releaseHost)
+    computer?.control.disconnected(host, viewer)
     clearInterval(pings)
     daemon.terminate()
   })
+  function transfer(type: 'takeover' | 'handover') {
+    if (status?.state !== 'live' || !status.canControl || !computer) return
+    if (type === 'takeover') computer.control.take(host, viewer)
+    else computer.control.give(host, viewer)
+  }
   ws.on('message', (raw, binary) => {
     if (binary || !usable() || daemon.readyState !== daemon.OPEN) return
     const frame = screenFrame(raw)
@@ -51,21 +82,30 @@ export function screenSocket(
     if (data.type !== 'release' && data.type !== 'ack') {
       if (computer?.isPaused()) return
       if (check && !check(token)) return release()
+      if (data.type === 'takeover' || data.type === 'handover') return transfer(data.type)
+      if (computer && !computer.control.input(host, viewer)) return
     }
     daemon.send(JSON.stringify(data))
   })
 
   /** The only text the daemon sends is state. */
-  let status: RawData | undefined
   let refused: number | undefined
   daemon.on('message', (data, binary) => {
-    if (!binary) status = data
-    if (usable()) ws.send(data, { binary })
+    if (binary) {
+      if (usable()) ws.send(data, { binary })
+      return
+    }
+    try {
+      status = ScreenStatus.safeParse(JSON.parse(String(data))).data
+      if (status) delete status.control
+    } catch {
+      status = undefined
+    }
+    if (!status || status.state !== 'live' || !status.canControl) computer?.control.disconnected(host, viewer)
+    sendState()
   })
   // Browsers cannot see pings. The web knows from the repeated state that everything up to the daemon is alive.
-  daemon.on('ping', () => {
-    if (status && usable()) ws.send(status, { binary: false })
-  })
+  daemon.on('ping', sendState)
   // When this event is handled, ws does not disconnect by itself. Disconnecting brings a close.
   daemon.on('unexpected-response', (_req, res) => {
     refused = res.statusCode

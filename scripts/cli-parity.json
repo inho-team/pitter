@@ -1417,6 +1417,12 @@
     "Socket › Device (simulator, emulator) screen and input": {
       "todo": "P5"
     },
+    "Chat › Request help on a shared screen": {
+      "command": "computer handover"
+    },
+    "Socket › Take or return computer control": {
+      "user": "Only a person viewing the live screen can take or return control."
+    },
     "Socket › Remote computer screen and input": {
       "screen": "The screen where the user controls another computer. Agents use pitter computer"
     },
