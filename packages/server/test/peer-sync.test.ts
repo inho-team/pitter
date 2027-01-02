@@ -5,6 +5,15 @@ import { tempStore } from './temp-store.js'
 import { TicketsService } from '../src/teams/tickets.js'
 import { TeamsService } from '../src/teams/teams.js'
 
+function shared(tickets: TicketsService) {
+  return tickets.snapshot().tickets.map(({ lastEventId, othersLastEventId, ...ticket }) => {
+    const events = tickets.events(ticket.id).events
+    expect(lastEventId).toBe(events.at(-1)?.id)
+    expect(othersLastEventId).toBe(events.findLast((e) => e.actor.kind !== 'user')?.id)
+    return ticket
+  })
+}
+
 function node() {
   const store = tempStore()
   const teams = new TeamsService(store)
@@ -26,7 +35,8 @@ test('offline edits merge across three independent databases without triggering 
   const ticket = a.tickets.create({ title: 'first', roomId: 'dm:bot', teamId: 't', source: 'channel' }).tickets[0]!
   const initial = a.sync.page(0)
   b.sync.apply(initial.items)
-  expect(b.tickets.find(ticket.id)).toEqual(ticket)
+  expect(shared(b.tickets)).toEqual(shared(a.tickets))
+  expect(b.tickets.events(ticket.id).events).toMatchObject([{ kind: 'made', actor: { kind: 'peer' } }])
   expect(trigger).not.toHaveBeenCalled()
   a.tickets.patch(ticket.id, { title: 'on A' })
   b.tickets.patch(ticket.id, { body: 'on B' })
@@ -34,7 +44,7 @@ test('offline edits merge across three independent databases without triggering 
   c.sync.apply(b.sync.page(0).items)
   a.sync.apply(c.sync.page(0).items)
   expect(a.tickets.find(ticket.id)).toMatchObject({ title: 'on A', body: 'on B' })
-  expect(c.tickets.snapshot()).toEqual(a.tickets.snapshot())
+  expect(shared(c.tickets)).toEqual(shared(a.tickets))
   const cursor = a.sync.page(0).cursor
   a.sync.apply(b.sync.page(0).items)
   expect(a.sync.page(cursor).items).toEqual([])
@@ -50,7 +60,7 @@ test('simultaneous changes preserve both values, and an offline delete beats a s
   const fromA = a.sync.page(0)
   a.sync.apply(b.sync.page(0).items)
   b.sync.apply(fromA.items)
-  expect(a.tickets.snapshot()).toEqual(b.tickets.snapshot())
+  expect(shared(a.tickets)).toEqual(shared(b.tickets))
   expect(
     a.sync
       .conflicts()

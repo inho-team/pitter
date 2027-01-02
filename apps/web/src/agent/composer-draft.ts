@@ -36,6 +36,8 @@ export type ComposerProps = CommandSource & {
   escapeStops?: boolean
   /** The session is being created, so nothing can be sent. */
   busy?: boolean
+  /** A question card above is waiting, so an empty composer steps back and points to it. */
+  answerFirst?: boolean
   contextPercent?: number
   terminalPermissions?: boolean
   fixedModel?: boolean

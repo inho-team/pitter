@@ -1,9 +1,12 @@
 export const settingsAgents = {
+  'usage.signInAgain': 'Sign in again to check usage.',
+  'usage.loadFailed': 'Could not load usage. Try refreshing.',
   'usage.dashboard': 'Usage and cost',
   'usage.pin': 'Keep this engine for this task',
   'usage.ready': 'Ready',
   'usage.near': 'Near limit',
   'usage.spent': 'Exhausted',
+  'usage.unknownHint': 'Some accounts are signed out or have no recent usage. Check the connection on each device.',
   'usage.unknown': 'Unknown',
   'usage.today': 'Today',
   'usage.week': '7 days',
@@ -163,7 +166,6 @@ export const settingsAgents = {
   'settings.ai': 'Connected AI',
   'settings.daemons': 'Devices · remote',
   'settings.notifications': 'Notifications',
-  'settings.footer': 'Pitter v{version}\n{state}',
   'settings.daemonConnected': 'background app connected',
   'settings.daemonOffline': 'no background app connected',
   'settings.theme': 'Theme',
@@ -214,6 +216,7 @@ export const settingsAgents = {
   'settings.pairingQr': 'Show pairing QR',
   'settings.notify.needsYou':
     'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
+  'settings.notify.channelMessages': 'Notify me about other channel replies',
   'settings.notify.workDone': 'Notify when work finishes',
   'settings.notify.inbox': 'Workflow approval requests',
   'settings.notify.prChecks': 'PR checks failed',

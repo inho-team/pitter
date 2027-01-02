@@ -5,9 +5,8 @@ on:
     paths:
       - '.github/actions/ffmpeg/**'
       - '.github/workflows/intel-ffmpeg.yml'
+  # No schedule. Run it on main shortly before a release (docs/desktop-release.md).
   workflow_dispatch:
-  schedule:
-    - cron: '17 19 * * 2,5'
 permissions:
   contents: read
 concurrency:

@@ -167,7 +167,16 @@ test('sends the unlock token only for deleting, sending to AI and renaming', asy
   const calls: { url: string; method: string; unlock: string | null }[] = []
   const doFetch = (async (url: string, init: RequestInit) => {
     calls.push({ url, method: init.method!, unlock: new Headers(init.headers).get('x-pitter-unlock') })
-    return Response.json({ ok: true, topic, source: source('a'), topics: [], answer: answer('q') })
+    return Response.json({
+      ok: true,
+      topic,
+      source: source('a'),
+      available: true,
+      revision: 1,
+      broken: 0,
+      topics: [],
+      answer: answer('q'),
+    })
   }) as unknown as Fetch
   const api = knowledge(doFetch, { origin: 'https://mac', token: 'secret', deviceName: 'phone' })
   await api.snapshot()
@@ -188,14 +197,17 @@ test('sends the unlock token only for deleting, sending to AI and renaming', asy
   expect(calls[0]!.url).toBe('https://mac/api/v1/knowledge/topics/t%2F..')
 })
 
-test('treats a reply that is not in the agreed shape as a refusal', async () => {
-  const api = knowledge((async () => Response.json({ other: 1 })) as unknown as Fetch, {
-    origin: 'https://mac',
-    token: 'x',
-    deviceName: 'phone',
-  })
-  await expect(api.snapshot()).rejects.toMatchObject({ reason: 'refused' })
-})
+test.each([{ other: 1 }, { available: true, revision: 1, broken: 0, topics: [null] }])(
+  'refuses an invalid knowledge snapshot',
+  async (reply) => {
+    const api = knowledge((async () => Response.json(reply)) as unknown as Fetch, {
+      origin: 'https://mac',
+      token: 'x',
+      deviceName: 'phone',
+    })
+    await expect(api.snapshot()).rejects.toMatchObject({ reason: 'refused' })
+  },
+)
 
 test('splits Markdown into paragraphs and highlights only the quoted characters', () => {
   const text = '# Guide\n\nFirst paragraph.\n\n1. One\n2. You can borrow **five books** at a time.\n3. Three\n\nEnd.'

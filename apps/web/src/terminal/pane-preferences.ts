@@ -7,6 +7,7 @@ import { attachTerminalMouseWheelMultiplier } from './wheel.js'
 import { stripTerminalSelectionGutter } from './terminal-quote.js'
 import type { PitterSettings } from '@pitter/protocol'
 import { createRendering } from './rendering.js'
+import { markChangedHere } from './parked-terminal.js'
 type Value<T> = Exclude<T, 'default'>
 const pick = <T>(value: T, fallback: Value<T>) => (value === 'default' ? fallback : value) as Value<T>
 
@@ -148,6 +149,7 @@ export function attachPreferences(
             break
           case 'terminalClear':
             term.clear()
+            markChangedHere(term)
             break
           case 'terminalFind':
             latest.current.find()

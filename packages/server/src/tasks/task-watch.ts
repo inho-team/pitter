@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto'
 import type { CliTask, CliTaskState } from '@pitter/protocol'
 import { ChatHalt } from './chat-halt.js'
 import { LookupError } from '../shared/errors.js'
-import type { Halt, TaskWatchPort } from './cli-tasks.js'
+import type { Halt, TaskWatchPort } from './task-halt.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { isOver, taskView, type TaskStore } from './task-store.js'
+import { chainStatus } from './task-chain.js'
 import { type SavedTask } from '../storage/records.js'
 import { ANSWER_MAX, newsText, verdictOf } from './task-text.js'
 
@@ -75,7 +76,7 @@ export class TaskWatch implements TaskWatchPort {
   view(t: SavedTask): CliTask {
     const host = this.opts.hosts.summaries().find((h) => h.id === t.hostId)
     const now = isOver(t.state) ? 'ok' : host?.state !== 'connected' ? 'unknown' : (this.seen.get(t.id)?.now ?? 'ok')
-    return taskView(t, host?.name ?? t.hostId, now)
+    return taskView(t, host?.name ?? t.hostId, now, chainStatus(this.opts.tasks, t))
   }
 
   /** Returns at once if there is something to tell; otherwise waits up to timeoutMs. A wait whose connection dropped counts as not having received the news. */

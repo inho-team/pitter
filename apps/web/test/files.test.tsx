@@ -120,6 +120,12 @@ test('typing a missing folder keeps the current one and shows the reason', async
   await press(field, 'Enter')
   expect(remote.getByRole('alert').textContent).toContain('찾지 못했어요')
   expect(remote.names()).toContain('app')
+  fireEvent.blur(field)
+  expect(remote.path()).toBe('/none')
+  fireEvent.click(remote.getByRole('button', { name: '현재 폴더로 돌아가기' }))
+  await flush()
+  expect(remote.path()).toBe('/home/dev')
+  expect(remote.queryByRole('alert')).toBeNull()
 })
 
 test('uploads right away when nothing clashes, and rereads the receiving folder', async () => {
@@ -132,20 +138,22 @@ test('uploads right away when nothing clashes, and rereads the receiving folder'
   expect(remote.names()).toContain('photo.jpg')
 })
 
-test('asks about clashing names at once, and skip is the default', async () => {
-  const { files, local, remote } = await shown()
+test('a single conflict defaults to skip and reports the saved name after renaming', async () => {
+  const { files, local, remote, store } = await shown()
   const create = vi.spyOn(files, 'createTransfer')
   fireEvent.click(local.row('notes.txt'))
   fireEvent.click(local.getByRole('button', { name: '올리기' }))
   await flush()
   const ask = within(screen.getByRole('dialog', { name: '같은 이름이 1개 있어요' }))
-  expect(document.activeElement).toBe(ask.getByLabelText('건너뛰기'))
+  expect(ask.queryByRole('radio')).toBeNull()
+  expect(document.activeElement).toBe(ask.getByLabelText('notes.txt'))
+  expect(ask.getByRole('combobox')).toHaveProperty('value', 'skip')
   expect(create).not.toHaveBeenCalled()
-  fireEvent.click(ask.getByLabelText('덮어쓰기'))
   fireEvent.change(ask.getByLabelText('notes.txt'), { target: { value: 'rename' } })
   fireEvent.click(ask.getByRole('button', { name: '올리기' }))
   await flush()
-  expect(create.mock.calls[0]![0]).toMatchObject({ onConflict: 'overwrite', each: { 'notes.txt': 'rename' } })
+  expect(create.mock.calls[0]![0]).toMatchObject({ onConflict: 'skip', each: { 'notes.txt': 'rename' } })
+  expect(store.get().transfers[0]?.name).toBe('notes (2).txt')
   expect(remote.names()).toContain('notes (2).txt')
 })
 
@@ -262,6 +270,7 @@ test('stopping at the prompt leaves only the server side empty, and it can be op
   expect(local.names()).toContain('notes.txt')
   fireEvent.click(remote.getByRole('button', { name: '다시 시도' }))
   await flush()
+  expect(remote.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('dialog', { name: '처음 연결하는 서버예요' })).toBeTruthy()
 })
 

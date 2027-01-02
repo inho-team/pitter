@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { PeerPanel } from './PeerPanel.js'
 import { msg, type RemotePanelProps, useRemotePanel, type RemotePanelModel } from './use-remote-panel.js'
 import { Select } from '../theme/pick.js'
-import type { RemoteSettingsPatch, RemoteStatus } from '@pitter/protocol'
+import { formatDateTime, type RemoteSettingsPatch, type RemoteStatus } from '@pitter/protocol'
 import { AdminLockSection } from '../admin/AdminLockSection.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { CloseIcon } from '../theme/icons.js'
 import { CloudflareSection } from './CloudflareSection.js'
 
 /** 폰 접속 관리: 외부 접속 켜기, 주소, 폰 추가(QR·코드), 등록 폰, 폰 크기. 맥의 대화 상자와 폰 화면이 함께 쓴다. */
-export function RemotePanel(props: RemotePanelProps) {
+export function RemotePanel(props: RemotePanelProps & { compact?: boolean }) {
   const model = useRemotePanel(props)
   const { settingsPage, t, status, error, busy, patch, row } = model
   return (
@@ -27,7 +27,7 @@ export function RemotePanel(props: RemotePanelProps) {
         </div>
       )}
       {props.local && props.computersFirst && <Computers client={props.client} status={status} />}
-      {pairingSection(model)}
+      {pairingSection(model, props.compact)}
       {registeredDevices(model, props.computersFirst)}
       {!settingsPage && (
         <>
@@ -41,8 +41,9 @@ export function RemotePanel(props: RemotePanelProps) {
             <span>{t('remote.keepPhoneSize')}</span>
           </label>
           <label style={{ ...row, opacity: status?.keepPhoneSize ? 0.45 : 1 }}>
-            <span style={{ flex: 1 }}>{t('remote.restoreMinutes')}</span>
+            <span style={{ flex: 1 }}>{t('remote.restoreAfter')}</span>
             <input
+              aria-label={t('remote.restoreMinutes')}
               type="number"
               min={0}
               max={120}
@@ -63,6 +64,7 @@ export function RemotePanel(props: RemotePanelProps) {
                 color: 'var(--text)',
               }}
             />
+            <span>{t('remote.minuteUnit')}</span>
           </label>
         </>
       )}
@@ -75,7 +77,27 @@ export function RemotePanel(props: RemotePanelProps) {
   )
 }
 
-function pairingSection(model: RemotePanelModel) {
+function PhoneAddress({ url, compact }: { url: string; compact: boolean }) {
+  const { t } = useI18n()
+  const address = (
+    <span className="mono" style={{ userSelect: 'all', overflowWrap: 'anywhere' }}>
+      {url}
+    </span>
+  )
+  return compact ? (
+    <details>
+      <summary>{t('remote.address')}</summary>
+      {address}
+    </details>
+  ) : (
+    <span style={{ display: 'flex', gap: 8 }}>
+      <span style={{ color: 'var(--muted)' }}>{t('remote.address')}</span>
+      {address}
+    </span>
+  )
+}
+
+function pairingSection(model: RemotePanelModel, compact = false) {
   const { cloudflarePollMs, settingsPage, remote, t, status, cf, setError, busy, updateCloudflare, patch, row } = model
   const tsText =
     status?.tailscale === 'ok'
@@ -103,14 +125,7 @@ function pairingSection(model: RemotePanelModel) {
       {status?.enabled && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
           <span style={{ color: status.tailscale === 'ok' ? 'var(--green)' : 'var(--redtext)' }}>{tsText}</span>
-          {status.url && (
-            <span style={{ display: 'flex', gap: 8 }}>
-              <span style={{ color: 'var(--muted)' }}>{t('remote.address')}</span>
-              <span className="mono" style={{ userSelect: 'all' }}>
-                {status.url}
-              </span>
-            </span>
-          )}
+          {status.url && <PhoneAddress url={status.url} compact={compact} />}
         </div>
       )}
       <details open={!!cf?.enabled}>
@@ -209,9 +224,7 @@ function pairingCode(model: RemotePanelModel) {
               ]}
             />
           </label>
-        ) : (
-          <span style={label}>{t('remote.qr')}</span>
-        )}
+        ) : null}
         <button
           aria-describedby={canAdd ? undefined : setupHint}
           onClick={addPhone}
@@ -283,13 +296,25 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
         {devices.map((d) => (
           <div key={d.id} data-device style={{ ...row, paddingLeft: 2 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>
+            {local && client.remote.restrict && (
+              <label style={row}>
+                <input
+                  type="checkbox"
+                  checked={!!d.restricted}
+                  disabled={model.busy}
+                  onChange={() => void model.restrict(d)}
+                  aria-label={t('remote.restrictPhone', { name: d.name })}
+                />
+                {t('remote.restricted')}
+              </label>
+            )}
             {d.lastSeenAt ? (
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {t('remote.lastSeen', { time: new Date(d.lastSeenAt).toLocaleString(lang) })}
+                {t('remote.lastSeen', { time: formatDateTime(new Date(d.lastSeenAt).getTime(), lang) })}
               </span>
             ) : (
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {t('remote.added', { time: new Date(d.createdAt).toLocaleString(lang) })}
+                {t('remote.added', { time: formatDateTime(new Date(d.createdAt).getTime(), lang) })}
               </span>
             )}
             <button

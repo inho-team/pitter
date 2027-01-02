@@ -11,6 +11,7 @@ import { newId, originalRecipient, roomTargets } from '../state/rooms'
 import { haptics } from './haptics'
 import { dmPlace } from '../state/dms'
 import { Icon, type IconName } from './icons'
+import { floatingRoom } from './room-surface'
 import { why } from './room'
 import { useSuggest } from './suggest'
 import { Text, useColors } from './theme'
@@ -66,6 +67,7 @@ export function RoomComposer({
   }
   const { teams = [], members = [] } = lists.teams ?? {}
   const receiver = useReceiver(room, root, text)
+  const [tools, setTools] = useState(false)
   const [tall, setTall] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const suggest = useSuggest({
@@ -85,6 +87,7 @@ export function RoomComposer({
     const said = text.trim()
     if (!said || !ready || sending || !gate.tap()) return
     const at = dm ? dmPlace(lists, data, dm, thread) : undefined
+    setTools(false)
     setSending(true)
     haptics.select()
     setProblem(undefined)
@@ -116,29 +119,23 @@ export function RoomComposer({
   return (
     <View
       style={{
-        borderWidth: 1,
-        borderBottomWidth: 0,
-        marginHorizontal: -1,
-        borderColor: focused ? colors.accentText : colors.lineControl,
-        borderTopLeftRadius: SIZES['radius.panel'],
-        borderTopRightRadius: SIZES['radius.panel'],
-        backgroundColor: colors.raised,
-        paddingBottom: Math.max(insets.bottom, SIZES['space.2']),
+        marginBottom: Math.max(insets.bottom, SIZES['space.2']),
         paddingLeft: edge + insets.left,
         paddingRight: edge + insets.right,
       }}
     >
-      <View style={{ width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center', gap: SIZES['space.1'] }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(tall ? 'room.shrink' : 'room.grow')}
-          accessibilityState={{ expanded: tall }}
-          onPress={() => setTall(!tall)}
-          hitSlop={{ top: 14, bottom: 6 }}
-          style={{ height: 28, alignSelf: 'center', width: 96, alignItems: 'center', paddingTop: SIZES['space.2'] }}
-        >
-          <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: colors.lineControl }} />
-        </Pressable>
+      <View
+        style={{
+          ...floatingRoom(colors),
+          borderColor: focused ? colors.accentText : colors.lineControl,
+          padding: SIZES['space.1'],
+          width: '100%',
+          maxWidth: SIZES['size.column'],
+          alignSelf: 'center',
+          gap: SIZES['space.1'],
+        }}
+      >
+        <ReplyPreview root={root} />
         {problem && (
           <Text kind="support" color="need" accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {problem}
@@ -149,56 +146,58 @@ export function RoomComposer({
             {t('room.offline')}
           </Text>
         )}
-        {suggest.list}
-        <TextInput
-          onFocus={() => focus(true)}
-          onBlur={() => focus(false)}
-          cursorColor={colors.accentText}
-          underlineColorAndroid="transparent"
-          ref={input}
-          accessibilityLabel={hint}
-          placeholder={hint}
-          placeholderTextColor={colors.muted}
-          multiline
-          textBreakStrategy="simple"
-          value={text}
-          // Do not lock the field while sending. Locking drops the keyboard and interrupts typing.
-          onChangeText={write}
-          {...suggest.input}
-          style={{
-            minHeight: tall ? 180 : SIZES['size.touch'],
-            maxHeight: tall ? 320 : 160,
-            textAlignVertical: 'top',
-            paddingHorizontal: SIZES['space.1'],
-            paddingVertical: SIZES['space.2'],
-            color: colors.strong,
-            fontSize: 16,
-          }}
-        />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SIZES['space.2'] }}>
-          {!dm && (
-            <Tool
-              icon="at"
-              label={t('room.call')}
-              disabled={!ready}
-              onPress={() => {
-                suggest.insert('@')
-                input.current?.focus()
-              }}
-            />
-          )}
-          <Tool
-            icon="slash"
-            label={t('room.skill')}
-            disabled={!ready}
-            onPress={() => {
-              suggest.insert('/')
+        {tools ? (
+          <RoomTools
+            dm={!!dm}
+            ready={ready}
+            tall={tall}
+            pick={(key) => {
+              setTools(false)
+              if (key === 'resize') setTall(!tall)
+              else suggest.insert(key)
               input.current?.focus()
             }}
           />
-          <Text kind="meta" color="muted" numberOfLines={2} style={{ flex: 1 }}>
-            {receiver}
-          </Text>
+        ) : (
+          suggest.list
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+          <Tool
+            icon={tools ? 'close' : 'plus'}
+            label={t('room.tools')}
+            expanded={tools}
+            disabled={false}
+            onPress={() => setTools(!tools)}
+          />
+          <TextInput
+            onFocus={() => focus(true)}
+            onBlur={() => focus(false)}
+            cursorColor={colors.accentText}
+            underlineColorAndroid="transparent"
+            ref={input}
+            accessibilityLabel={hint}
+            placeholder={hint}
+            placeholderTextColor={colors.muted}
+            multiline
+            textBreakStrategy="simple"
+            value={text}
+            // Do not lock the field while sending. Locking drops the keyboard and interrupts typing.
+            onChangeText={(next) => {
+              setTools(false)
+              write(next)
+            }}
+            {...suggest.input}
+            style={{
+              flex: 1,
+              minHeight: tall ? 180 : SIZES['size.touch'],
+              maxHeight: tall ? 320 : 160,
+              textAlignVertical: 'top',
+              paddingHorizontal: SIZES['space.1'],
+              paddingVertical: SIZES['space.3'],
+              color: colors.strong,
+              fontSize: 16,
+            }}
+          />
           <Tool
             icon="send"
             label={t('talk.send')}
@@ -208,7 +207,64 @@ export function RoomComposer({
             onPress={send}
           />
         </View>
+        {!!receiver && (
+          <Text
+            kind="meta"
+            color="muted"
+            numberOfLines={2}
+            style={{ paddingHorizontal: SIZES['size.touch'], paddingBottom: SIZES['space.1'] }}
+          >
+            {receiver}
+          </Text>
+        )}
       </View>
+    </View>
+  )
+}
+
+function RoomTools({
+  dm,
+  ready,
+  tall,
+  pick,
+}: {
+  dm: boolean
+  ready: boolean
+  tall: boolean
+  pick(key: '@' | '/' | 'resize'): void
+}) {
+  const colors = useColors()
+  const item = (key: '@' | '/' | 'resize', icon: IconName, label: string) => {
+    const disabled = key !== 'resize' && !ready
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        onPress={() => pick(key)}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          minHeight: SIZES['size.touch'],
+          alignItems: 'center',
+          gap: SIZES['space.2'],
+          paddingHorizontal: SIZES['space.3'],
+          borderRadius: SIZES['radius.card'],
+          backgroundColor: pressed ? colors.control : undefined,
+        })}
+      >
+        <Icon name={icon} color={disabled ? colors.muted : colors.accentText} size={20} />
+        <Text color={disabled ? 'muted' : 'strong'} style={{ flexShrink: 1 }}>
+          {label}
+        </Text>
+      </Pressable>
+    )
+  }
+  return (
+    <View>
+      {!dm && item('@', 'at', t('room.call'))}
+      {item('/', 'slash', t('room.skill'))}
+      {item('resize', tall ? 'down' : 'compose', t(tall ? 'room.shrink' : 'room.grow'))}
     </View>
   )
 }
@@ -218,6 +274,7 @@ function Tool({
   icon,
   label,
   disabled,
+  expanded,
   busy = false,
   fill = false,
   onPress,
@@ -225,6 +282,7 @@ function Tool({
   icon: IconName
   label: string
   disabled: boolean
+  expanded?: boolean
   busy?: boolean
   fill?: boolean
   onPress(): void
@@ -235,7 +293,7 @@ function Tool({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled, busy }}
+      accessibilityState={{ disabled, busy, ...(expanded === undefined ? {} : { expanded }) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -259,5 +317,17 @@ function Tool({
         )}
       </View>
     </Pressable>
+  )
+}
+
+function ReplyPreview({ root }: { root: ChannelMessage | undefined }) {
+  const colors = useColors()
+  if (!root) return null
+  return (
+    <View style={{ borderRadius: SIZES['radius.card'], backgroundColor: colors.control, padding: SIZES['space.2'] }}>
+      <Text kind="support" color="strong" numberOfLines={1}>
+        {root.name || t('room.me')} · {root.text.slice(0, 160)}
+      </Text>
+    </View>
   )
 }

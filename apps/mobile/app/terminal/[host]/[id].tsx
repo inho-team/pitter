@@ -5,6 +5,7 @@ import { useRef, useState, type ComponentRef } from 'react'
 import { Alert, Platform, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { connectionIdOf, isSshHost } from '@pitter/app-core/terminal-id'
+import { terminalForegroundText } from '@pitter/app-core/terminal-foreground'
 import { useConnection } from '../../../src/connection/provider'
 import { t } from '../../../src/i18n'
 import { addressOf } from '../../../src/state/connections'
@@ -54,6 +55,7 @@ function Page({ host, id }: { host: string; id: string }) {
     if (keyboard) setTools(false)
   }
   const found = findTerminal(lists, host, id)
+  const foreground = terminalForegroundText(found?.terminal)
   const ssh = isSshHost(host)
   const server = useServerOf(host)
   const { phase, problem } = term.view
@@ -66,6 +68,13 @@ function Page({ host, id }: { host: string; id: string }) {
       wide
       title={server?.name ?? (found?.terminal.title || t('term.name'))}
       subtitle={server ? addressOf(server) : [found?.host, found?.branch].filter(Boolean).join(' · ')}
+      below={
+        foreground ? (
+          <Text kind="caption" color="muted" numberOfLines={1} ellipsizeMode="middle">
+            {foreground}
+          </Text>
+        ) : undefined
+      }
       action={server?.production && <ProductionMark />}
       footer={
         <View

@@ -9,6 +9,7 @@ import {
   TeamInput,
   TeamPatch,
   TicketCommentInput,
+  TicketEventCursor,
   TicketFilter,
   TicketInput,
   TicketPatch,
@@ -85,6 +86,13 @@ export function mountTeamsRoutes(
       return tickets.snapshot(filter.data)
     }),
   )
+  app.get('/api/v1/tickets/:id/events', (c) =>
+    run(c, () => {
+      const cursor = TicketEventCursor.safeParse(c.req.query('after') ?? '0')
+      if (!cursor.success) throw new TeamBadInput('Enter a valid event number.')
+      return tickets.events(id(c), cursor.data)
+    }),
+  )
   app.post('/api/v1/tickets', (c) => run(c, async () => tickets.create(await body(c, TicketInput))))
   app.post('/api/v1/tickets/:id/start', (c) => {
     if (unlocked && !unlocked(c))
@@ -97,7 +105,10 @@ export function mountTeamsRoutes(
   })
   app.patch('/api/v1/tickets/:id', (c) => run(c, async () => tickets.patch(id(c), await body(c, TicketPatch))))
   app.post('/api/v1/tickets/:id/comments', (c) =>
-    run(c, async () => tickets.comment(id(c), (await body(c, TicketCommentInput)).body, 'Pitter')),
+    run(c, async () => {
+      const input = await body(c, TicketCommentInput)
+      return tickets.comment(id(c), input.body, { authorKind: 'user', authorName: 'Pitter' }, input.replyTo)
+    }),
   )
   app.delete('/api/v1/tickets/:id', (c) => run(c, () => tickets.delete(id(c))))
 }

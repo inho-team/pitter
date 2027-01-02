@@ -1,5 +1,7 @@
+import { dismissAfterExit } from './exit.js'
 import type { Layer } from './layers.js'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { trapTab, useReturnFocus } from '../knowledge/use-focus.js'
 import { useI18n } from '../i18n/index.js'
 import { CloseIcon } from './icons.js'
 import { useEscape } from './useEscape.js'
@@ -23,12 +25,19 @@ export function DialogFrame(p: {
   height?: number
 }) {
   const { t } = useI18n()
-  const { onClose } = p
+  const root = useRef<HTMLDivElement>(null)
+  useReturnFocus(root)
+  const onClose = () => dismissAfterExit(root.current, p.onClose)
   useEscape(onClose)
   return (
     <div
+      ref={root}
+      onKeyDown={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) trapTab(event)
+      }}
       role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      // After a double click on what opens the dialog, the second press lands here.
+      onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && onClose()}
       className="ui-backdrop"
       style={{ zIndex: p.zIndex }}
     >

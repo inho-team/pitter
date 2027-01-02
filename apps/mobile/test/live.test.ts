@@ -89,6 +89,10 @@ test('sorts out the results of a reply, without showing an unknown one as failed
   t.live.receive({ v: 1, type: 'error', reqId: t.last().reqId, code: 'request_gone', message: '' })
   expect(await gone).toBe('gone')
 
+  const locked = t.live.answer(ref, approval, [{ questionId: 'q', optionIds: ['a'] }])
+  t.live.receive({ v: 1, type: 'error', reqId: t.last().reqId, code: 'locked', message: '' })
+  expect(await locked).toBe('locked')
+
   const slow = t.live.approve(ref, approval, 'ok')
   await vi.advanceTimersByTimeAsync(30_000)
   expect(await slow).toBe('unknown')

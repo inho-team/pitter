@@ -3,7 +3,15 @@ import { errorMessage } from '../api-failure.js'
 import { serverText, uiText } from '../../i18n/server-text.js'
 import type { AgentTab, AgentSession, NoticeTone, Notice, PaneSession, PitterState } from '../store-types.js'
 import { paneKey } from '../../terminal/pane-layout.js'
-import { type Alert, type AgentSummary, BROWSER_PREFS, type ServerMessage, DEFAULT_ASSISTANT } from '@pitter/protocol'
+import {
+  type Alert,
+  type AgentSummary,
+  BROWSER_PREFS,
+  type ServerMessage,
+  DEFAULT_ASSISTANT,
+  TerminalForegroundEvent,
+} from '@pitter/protocol'
+import { applyTerminalForeground, TerminalForegroundDuringTreeRead } from '@pitter/app-core/terminal-foreground'
 import { sessionLayout } from '../session-layout.js'
 import { savedGroups } from '../saved-groups.js'
 import { oneGroup, settleGroups } from '../../chrome/tab-groups.js'
@@ -13,6 +21,53 @@ import { createTabTools } from '../tab-tools.js'
 import { isSshHost } from '../terminal-id.js'
 import { tabMarks } from '../tab-marks.js'
 import { PaneMemory, appendNotice, noticeOf, newId, syncTitles } from './helpers.js'
+
+function treeUpdates(
+  get: () => PitterState,
+  set: (patch: Partial<PitterState>) => void,
+  client: PitterClient,
+  notify: (error: unknown) => void,
+) {
+  const treeRequests = new Map<string, number>()
+  const foregroundDuringRead = new TerminalForegroundDuringTreeRead()
+  const updateForeground = (event: TerminalForegroundEvent) => {
+    const parsed = TerminalForegroundEvent.safeParse(event)
+    if (!parsed.success) return
+    const { hostId } = parsed.data
+    foregroundDuringRead.record(parsed.data)
+    const repos = get().trees[hostId]
+    if (!repos) return
+    const tree = applyTerminalForeground(repos, parsed.data)
+    if (tree !== repos) set({ trees: { ...get().trees, [hostId]: tree } })
+  }
+  const refreshTree = async (hostId: string) => {
+    // SSH 터미널은 기기가 아니라 저장한 서버에 있다.
+    if (isSshHost(hostId)) return
+    // 화면 전용 데몬은 워크트리나 터미널을 제공하지 않는다.
+    const host = get().hosts.find((h) => h.id === hostId)
+    if (host?.daemon?.terminals === false && host.state !== 'connected') return
+    const generation = (treeRequests.get(hostId) ?? 0) + 1
+    treeRequests.set(hostId, generation)
+    const finish = foregroundDuringRead.begin(hostId)
+    try {
+      const tree = finish(await client.tree(hostId))
+      if (!tree || treeRequests.get(hostId) !== generation || get().disconnected) return
+      const selected = get().selectedWorktree
+      const stale =
+        selected?.hostId === hostId && !tree.some((repo) => repo.worktrees.some((w) => w.id === selected.worktreeId))
+      set({
+        ...(stale ? { selectedWorktree: undefined } : {}),
+        trees: { ...get().trees, [hostId]: tree },
+        tabs: syncTitles(get().tabs, hostId, tree),
+      })
+    } catch (e) {
+      finish()
+      notify(e)
+    }
+  }
+
+  return { treeRequests, refreshTree, updateForeground }
+}
 
 export function createState(
   client: PitterClient,
@@ -145,30 +200,7 @@ export function createState(
     set({ notices: appendNotice(state.notices, { ...n, tone }) })
   }
 
-  const treeRequests = new Map<string, number>()
-  const refreshTree = async (hostId: string) => {
-    // SSH 터미널은 기기가 아니라 저장한 서버에 있다.
-    if (isSshHost(hostId)) return
-    // 화면 전용 데몬은 워크트리나 터미널을 제공하지 않는다.
-    const host = state.hosts.find((h) => h.id === hostId)
-    if (host?.daemon?.terminals === false && host.state !== 'connected') return
-    const generation = (treeRequests.get(hostId) ?? 0) + 1
-    treeRequests.set(hostId, generation)
-    try {
-      const tree = await client.tree(hostId)
-      if (treeRequests.get(hostId) !== generation || state.disconnected) return
-      const selected = state.selectedWorktree
-      const stale =
-        selected?.hostId === hostId && !tree.some((repo) => repo.worktrees.some((w) => w.id === selected.worktreeId))
-      set({
-        ...(stale ? { selectedWorktree: undefined } : {}),
-        trees: { ...state.trees, [hostId]: tree },
-        tabs: syncTitles(state.tabs, hostId, tree),
-      })
-    } catch (e) {
-      notify(e)
-    }
-  }
+  const { treeRequests, refreshTree, updateForeground } = treeUpdates(() => state, set, client, notify)
 
   function clean(before: PitterState) {
     if (before.tabs !== state.tabs && chatDrafts.size) {
@@ -219,6 +251,7 @@ export function createState(
     notify,
     treeRequests,
     refreshTree,
+    updateForeground,
     client,
     storage,
   }

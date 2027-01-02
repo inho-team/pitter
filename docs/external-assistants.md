@@ -9,9 +9,10 @@ Ask an assistant you already use to hand work to a Pitter bot. Connect Pickle, M
 You need [Tailscale](https://tailscale.com/kb/1223/funnel) on the computer that runs Pitter, signed in and with Funnel allowed for that computer.
 
 1. Open **Settings** > **Integrations** > **AI assistants**. Do this on the computer that runs Pitter. Afterwards you can ask from the assistant's own app, on a phone too.
-2. Turn on **Let connected assistants reach this computer**. The address opens when you connect the first assistant.
-3. Choose the assistant and a project, then select **Connect assistant**.
-4. Follow the steps on the screen. Pickle and Muse need the key, which is shown once. ChatGPT signs in on a page that asks for a code from Pitter.
+2. Choose the assistant and select **Connect assistant**. A guide opens and takes you through the steps.
+3. Turn on **Let connected assistants reach this computer**, then choose the project. The address opens once the assistant is connected.
+4. Send Pickle or Muse the message from the guide. When it asks for the key, copy the key from the guide and paste it into the card or form it opens, not into the chat. The key is shown once. If Pickle on the computer does not let you enter it, save it in Pickle on your phone. For Dots, add the address in ChatGPT and enter the code from Pitter.
+5. The last step shows when the assistant first reaches Pitter. To see the guide again, select **Show setup steps**.
 
 Then ask the assistant to start a task, check on it or pass on your answer. Pitter does not notify it, so ask when you want news.
 
@@ -20,7 +21,7 @@ Then ask the assistant to start a task, check on it or pass on your answer. Pitt
 - One task works in a project folder at a time. Later ones show as `queued` until it finishes. Assistants can have four unfinished tasks on a computer, and a fifth one fails to start.
 - **Disconnect** ends access at once. Work that already started stays in Pitter.
 
-The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. If anything else uses Tailscale port 10000, Pitter leaves it alone and says so.
+The address is `https://<computer>.<tailnet>.ts.net`. Anyone on the internet can reach it, but it serves only sign-in and these task routes. After it opens, it can take about a minute before the address works from outside. Pitter opens it while the switch is on, an assistant is connected and Pitter is running. It uses Tailscale port 443, because Pickle can reach no other port. If anything else uses that port, even only inside your tailnet, Pitter leaves it alone and asks you to move it. Versions up to 0.6.8 used port 10000, so an assistant connected with one of them needs the new address.
 
 | Request | Body | Result |
 | --- | --- | --- |
@@ -30,7 +31,7 @@ The address is `https://<computer>.<tailnet>.ts.net:10000`. Anyone on the intern
 | `POST /v1/tasks/<task_id>/answer` | `answer` | Answers the question that was last read. |
 | `POST /mcp` | MCP JSON-RPC | Offers `start_task`, `list_tasks`, `get_task` and `answer_question`. |
 
-Send `Authorization: Bearer <key>` with each request. We have not yet confirmed with real accounts that a Dot can use a custom MCP server, or that each service accepts port 10000.
+Send `Authorization: Bearer <key>` with each request. We have not yet confirmed with real accounts that a Dot can use a custom MCP server.
 
 ## Use a relay
 

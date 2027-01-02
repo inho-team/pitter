@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { DemoShell } from '../src/demo/DemoShell.js'
 
 vi.mock('../src/demo/scenarios.js', () => ({
-  scenarios: ['start', 'review'].map((key, i) => ({
+  scenarios: ['tour', 'review'].map((key, i) => ({
     key,
     group: { en: 'Chats', ko: '대화' },
     title: { en: key, ko: key },
@@ -61,7 +61,7 @@ test('only sends catalog and display settings to the embedded mock', () => {
 test('wraps, restores history and keeps the frame mounted when collapsing', () => {
   history.replaceState(null, '', '?demo=1&lang=en&scenario=unknown&skin=nope')
   render(<DemoShell />)
-  expect(params()).toMatchObject({ scenario: 'start', skin: 'navy' })
+  expect(params()).toMatchObject({ scenario: 'tour', skin: 'navy' })
   click('prev')
   expect(params()).toMatchObject({ scenario: 'review', device: '1' })
   const before = frame()
@@ -69,7 +69,7 @@ test('wraps, restores history and keeps the frame mounted when collapsing', () =
   expect(frame()).toBe(before)
   click('collapse')
   click('next')
-  expect(params().scenario).toBe('start')
+  expect(params().scenario).toBe('tour')
   act(() => {
     history.replaceState(null, '', '?demo=1&scenario=review&viewport=desktop')
     window.dispatchEvent(new PopStateEvent('popstate'))
@@ -107,6 +107,25 @@ test('searches descriptions, selects a scenario and copies a clean share link', 
     if (old) Object.defineProperty(navigator, 'clipboard', old)
     else Reflect.deleteProperty(navigator, 'clipboard')
   }
+})
+
+test.each([true, false])('guest tour follows the frame decision (%s) and resets on reload', (approved) => {
+  history.replaceState(null, '', '?demo=1&lang=en')
+  render(<DemoShell />)
+  expect(screen.getByText(/No sign-in/)).toBeTruthy()
+  const steps = screen.getByRole('status', { name: 'Tour progress' })
+  expect(steps.textContent).toContain('0 / 2')
+  fireEvent.load(frame())
+  expect(steps.textContent).toContain('1 / 2')
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  act(() => {
+    frame().contentWindow!.dispatchEvent(new CustomEvent('demo-decision', { detail: approved }))
+  })
+  expect(steps.textContent).toContain('2 / 2')
+  expect(steps.textContent).toMatch(approved ? /saved as a draft/ : /skipped saving/)
+  fireEvent.load(frame())
+  expect(steps.textContent).toContain('1 / 2')
+  expect(screen.queryByRole('button', { name: /answer questions/ })).toBeNull()
 })
 
 test('keeps the demo and embedded frame inside the Pages project path', () => {

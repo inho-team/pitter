@@ -48,7 +48,8 @@ export function hosts(
     },
     adminLock: {
       status: () => ctx.call('/api/v1/admin-lock'),
-      setPin: (pin) => ctx.call('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin }) }),
+      setPin: (pin, currentPin) =>
+        ctx.call('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin, currentPin }) }),
       clearPin: () => ctx.call('/api/v1/admin-lock/pin', { method: 'DELETE' }),
       reset: (id) => ctx.call(`/api/v1/admin-lock/devices/${encodeURIComponent(id)}/reset`, { method: 'POST' }),
     },
@@ -77,6 +78,9 @@ export function hosts(
     cliDevices: {
       list: async (o) => (await ctx.admin<{ devices: CliDevice[] }>('/api/v1/cli-devices', {}, o)).devices,
       install: (id) => ctx.admin(`${ctx.host(id)}/cli`, { method: 'POST' }),
+      setOtherChats: async (id, otherChats) => {
+        await ctx.admin(`${ctx.host(id)}/cli`, { method: 'PATCH', body: JSON.stringify({ otherChats }) })
+      },
       setEverywhere: async (id, everywhere) => {
         await ctx.admin(`${ctx.host(id)}/cli`, { method: 'PATCH', body: JSON.stringify({ everywhere }) })
       },

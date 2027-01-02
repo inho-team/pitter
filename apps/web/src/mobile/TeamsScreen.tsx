@@ -61,13 +61,20 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 12px' }}>
+      <div className="phone-heading">
         <h1 style={{ margin: 0, flex: 1, fontSize: 22, fontWeight: 600 }}>{t('mobile.teams')}</h1>
-        <IconButton label={t('mobile.settings')} onClick={onSettings}>
+        <IconButton caption label={t('mobile.settings')} onClick={onSettings}>
           <GearIcon size={19} />
         </IconButton>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 96px' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          padding: '0 12px calc(108px + env(safe-area-inset-bottom))',
+        }}
+      >
         <UsageCard usage={usage} connected={connected} onSettings={onSettings} />
         <MenuHost>
           <DefaultBotRow store={store} onOpen={onOpen} onEdit={() => setTarget({ kind: 'assistant' })} large />
@@ -233,39 +240,35 @@ function UsageCard({
       style={{
         width: 'calc(100% - 16px)',
         margin: '0 8px 4px',
-        height: 44,
-        padding: '0 14px',
+        minHeight: 52,
+        flexWrap: 'wrap',
+        padding: '10px 12px',
         borderRadius: 12,
         border: '1px solid var(--line)',
         background: 'var(--surface)',
         display: 'flex',
         alignItems: 'center',
-        gap: 16,
+        gap: 12,
       }}
     >
+      <span style={{ width: '100%', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+        {t('mobile.usageCard')}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--muted)' }}>
+          <PlugIcon size={16} />
+          {t('mobile.remoteCount', { count: connected })}
+        </span>
+      </span>
       {usage?.engines.map((e) => {
         const w = e.status === 'ok' ? e.windows[0] : undefined
         return (
           <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <EngineMark agent={e.engine} size={17} />
+            <span style={{ fontSize: 13 }}>{t(`engine.${e.engine}`)}</span>
             <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
-            {w && <span style={{ fontSize: 12, fontWeight: 500, marginLeft: -5 }}>%</span>}
+            {w && <span style={{ fontSize: 13, fontWeight: 500, marginLeft: -5 }}>%</span>}
           </span>
         )
       })}
-      <span
-        style={{
-          marginLeft: 'auto',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          color: 'var(--muted)',
-          fontSize: 13,
-        }}
-      >
-        <PlugIcon size={16} />
-        {connected}
-      </span>
     </button>
   )
 }
@@ -296,13 +299,23 @@ function TeamHeader({
       style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 8px 6px' }}
     >
       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text3)' }}>{g.name}</span>
-      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{g.count}</span>
+      <span
+        style={{
+          fontSize: 13,
+          borderRadius: 12,
+          padding: '2px 8px',
+          background: 'var(--surface)',
+          color: 'var(--text3)',
+        }}
+      >
+        {g.count}
+      </span>
       {g.id && (
         <button
           onClick={workflow}
           style={{
             marginLeft: 'auto',
-            height: 32,
+            minHeight: 44,
             padding: '0 10px',
             borderRadius: 8,
             display: 'flex',

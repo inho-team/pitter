@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { voiceDefaults } from '@pitter/protocol'
 import { expect, test, vi } from 'vitest'
 import { listenGlobalVoice } from '../../../apps/web/src/voice/global-voice.ts'
+import { admin } from '../../../apps/mobile/src/connection/api.ts'
+import { unlock } from '../../../apps/mobile/src/state/admin.ts'
 import { notificationDecision } from '../../../apps/mobile/src/connection/approvals.ts'
 import { placeOfPush } from '../../../apps/mobile/src/state/push.ts'
 import { proof } from './socket-ticket.js'
@@ -211,6 +213,15 @@ async function runPlan(decision) {
     expect(await tap(false, 'approve')).toBeUndefined()
     expect(turns).toHaveLength(1)
     expect(ensure).not.toHaveBeenCalled()
+    if (decision === 'approve') {
+      await expect(tap(true, decision)).rejects.toMatchObject({ code: 'locked' })
+      const pin = '482913'
+      const setup = await t.local('/api/v1/admin-lock/pin', { method: 'PUT', body: JSON.stringify({ pin }) })
+      expect(setup.ok).toBe(true)
+      unlock.put(await admin(fetch, phone).unlock(pin))
+      expect((await currentRun()).steps.commit).toBe('waiting')
+      expect(ensure).not.toHaveBeenCalled()
+    }
     expect(await tap(true, decision)).toBe(true)
     if (decision === 'deny') {
       await vi.waitFor(async () => expect((await currentRun()).steps.commit).toBe('failed'))
@@ -237,6 +248,7 @@ async function runPlan(decision) {
       expect(sent.some((p) => ['pushPr', 'workDone'].includes(p.body.kind) && p.body.run === runs[0].id)).toBe(true),
     )
   } finally {
+    unlock.clear()
     finish.resolve()
     create.mockRestore()
     ensure.mockRestore()

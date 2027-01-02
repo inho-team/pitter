@@ -57,14 +57,11 @@ async function list(argv: string[], io: Io): Promise<0> {
   const r = await call(io, 'GET', `/terminals${q}`, List, undefined, READ_MS)
   const mark = (t: CliTerminal) =>
     (t.made ? '  (Pitter)' : '') + (t.agent === null ? '  (could not check the agent)' : t.agent ? '  (agent)' : '')
-  print(
-    io,
-    values.json,
-    r,
-    () =>
-      (r.terminals.map((t) => row([t.host, t.repo, t.workspace, t.title, t.id], mark(t))).join('') ||
-        'No terminals.\n') + notes(r.hosts),
-  )
+  const line = (t: CliTerminal) => {
+    const details = t.program || t.cwd ? [t.program, t.cwd] : []
+    return row([t.host, t.repo, t.workspace, t.title, t.id, ...details], mark(t))
+  }
+  print(io, values.json, r, () => (r.terminals.map(line).join('') || 'No terminals.\n') + notes(r.hosts))
   return 0
 }
 
@@ -94,10 +91,12 @@ async function create(argv: string[], io: Io): Promise<0> {
     r = await call(io, 'POST', '/terminals', Made, input, CHANGE_MS)
   } catch (e) {
     const again = `Check first with pitter terminal list. If it is not there, run the same command again with --retry ${input.requestId}.`
-    if (e instanceof OutcomeUnknown) throw new CliError(`${e.message} It is unknown whether it was created. ${again}`)
+    const details = { check: ['pitter terminal list'], retry: input.requestId }
+    if (e instanceof OutcomeUnknown)
+      throw new CliError(`${e.message} It is unknown whether it was created. ${again}`, 'outcome_unknown', details)
     // A device error may also have come after the terminal was started.
     if (e instanceof CliError && (retry || e.code === 'device_error'))
-      throw new CliError(`${e.message} The terminal may have been created. ${again}`)
+      throw new CliError(`${e.message} The terminal may have been created. ${again}`, 'outcome_unknown', details)
     throw e
   }
   const m = r.made
@@ -202,6 +201,8 @@ async function send(argv: string[], io: Io): Promise<0> {
     if (!(e instanceof OutcomeUnknown)) throw e
     throw new CliError(
       `${e.message} It is unknown whether it was typed. Do not send it again. Check with pitter terminal read ${id}.`,
+      'outcome_unknown',
+      { check: [`pitter terminal read ${id}`] },
     )
   }
 }
@@ -219,7 +220,11 @@ async function close(argv: string[], io: Io): Promise<0 | 1> {
     return stopped ? 0 : 1
   } catch (e) {
     if (!(e instanceof OutcomeUnknown)) throw e
-    throw new CliError(`${e.message} It is unknown whether it was closed. Check with pitter terminal list.`)
+    throw new CliError(
+      `${e.message} It is unknown whether it was closed. Check with pitter terminal list.`,
+      'outcome_unknown',
+      { check: ['pitter terminal list'] },
+    )
   }
 }
 

@@ -17,6 +17,7 @@ import './connections.css'
 
 type Menu = (items: MenuItem[], x: number, y: number, keyboard: boolean) => void
 type Props = {
+  mode?: 'db' | 'sftp' | 'ssh' | 'drive' | undefined
   store: PitterStore
   /** Called after opening a tab (closes the drawer). */
   onOpened(): void
@@ -40,8 +41,11 @@ export function ConnectionsPanel(props: Props) {
   const key = 'pitter.connection-tab'
   const [active, pick] = useState<'ssh' | 'db' | 'drive'>(() => (localStorage.getItem(key) === 'db' ? 'db' : 'ssh'))
   useEffect(() => {
-    void store.loadDatabases().catch(store.notify)
-  }, [store])
+    if (!props.mode || props.mode === 'db') void store.loadDatabases().catch(store.notify)
+  }, [store, props.mode])
+  if (props.mode === 'db') return <DbPanel {...props} />
+  if (props.mode === 'drive') return <DrivePanel store={store} />
+  if (props.mode) return <SshPanel {...props} />
   return (
     <>
       <PanelTabs<'ssh' | 'db' | 'drive'>
@@ -66,7 +70,7 @@ export function ConnectionsPanel(props: Props) {
     </>
   )
 }
-function SshPanel({ store, onOpened, onMenu }: Props) {
+function SshPanel({ mode, store, onOpened, onMenu }: Props) {
   const { t } = useI18n()
   const ssh = usePitter(store, (s) => s.ssh)
   const [removing, setRemoving] = useState<Connection>()
@@ -99,7 +103,7 @@ function SshPanel({ store, onOpened, onMenu }: Props) {
     <>
       <div className="workspace-heading cn-heading">
         <h2>
-          {t('ssh.title')} <span>{ssh.connections.length}</span>
+          {mode === 'sftp' ? 'SFTP' : mode === 'ssh' ? 'SSH' : t('ssh.title')} <span>{ssh.connections.length}</span>
         </h2>
         <button
           aria-label={t('ssh.new')}
@@ -133,7 +137,13 @@ function SshPanel({ store, onOpened, onMenu }: Props) {
                 key={c.id}
                 c={c}
                 ssh={ssh}
-                onOpen={() => open(c.id)}
+                files={mode === 'sftp'}
+                onOpen={() => {
+                  if (mode === 'sftp') {
+                    onOpened()
+                    store.openFilesTab(c.id)
+                  } else open(c.id)
+                }}
                 onShow={(x) => show(c, x)}
                 onMenu={(x, y, keyboard) => onMenu(items(c), x, y, keyboard)}
               />
@@ -147,6 +157,7 @@ function SshPanel({ store, onOpened, onMenu }: Props) {
 }
 
 function Row(p: {
+  files: boolean
   c: Connection
   ssh: SshState
   onOpen(): void
@@ -155,7 +166,7 @@ function Row(p: {
 }) {
   const { t } = useI18n()
   const { c, ssh } = p
-  const terminals = ssh.terminals.filter((x) => x.connectionId === c.id)
+  const terminals = p.files ? [] : ssh.terminals.filter((x) => x.connectionId === c.id)
   const state = stateOf(ssh, c.id)
   const press = useLongPress((x, y, el) => {
     const box = el.getBoundingClientRect()
@@ -180,6 +191,7 @@ function Row(p: {
               {c.production && <span className="cn-prod">{t('ssh.productionShort')}</span>}
             </span>
             <span className="cn-sub">
+              <span aria-hidden="true">{t(`ssh.state.${state}`)} · </span>
               {c.user}@{c.host}
               {c.port === 22 ? '' : `:${c.port}`}
             </span>

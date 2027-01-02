@@ -1,15 +1,17 @@
+import { HistoryHeader, Reconnecting } from './HistoryHeader.js'
 import { AssistantVoiceSend } from './AssistantVoiceSend.js'
 import { TodayCard } from './TodayCard.js'
 import { DelegationPanel } from './DelegationPanel.js'
 import { ChatHandoff } from './ChatHandoff.js'
+import { usePreloadMarkdown } from './LazyMarkdown.js'
 import { useViewing } from '../api/use-viewing.js'
+import { ChatPulse, type ControlledPane } from './ChatPulse.js'
 import { useStop } from './use-stop.js'
 import { useState } from 'react'
 import { PreviewScope } from './LinkPreview.js'
 import { ChatFiles } from './ChatFiles.js'
 import { revealMessage } from './reply.js'
 import { PendingPrompts } from './PendingPrompts.js'
-import { TurnActivity } from './ChatProgress.js'
 import { ToolOutputContext } from './ToolLines.js'
 import { Transcript } from './Transcript.js'
 import { handleMemory } from './assistant-entry.js'
@@ -26,46 +28,6 @@ import { canSendHead } from './queue-send.js'
 import { QueueList } from './QueueList.js'
 import { useAgentPane, type PaneProps, type PaneModel } from './use-agent-pane.js'
 
-function HistoryHeader(data: PaneModel) {
-  const { tab, t, sessionId, currentSession, view, ended, offline, earlier, items } = data
-  return (
-    <>
-      {' '}
-      {!data.retired &&
-        !offline &&
-        !ended &&
-        !view.working &&
-        view.items.length === 0 &&
-        tab.pendingText === undefined && (
-          <div style={{ color: 'var(--muted)', textAlign: 'center', paddingTop: 40 }}>
-            {sessionId && !currentSession?.view
-              ? t('agent.connecting')
-              : tab.assistant
-                ? t('assistant.welcome')
-                : t('agent.empty')}
-          </div>
-        )}
-      {!view.history && items[0]?.historical && <div className="history-start">{t('agent.historyStart')}</div>}
-      {view.history && (
-        <button
-          type="button"
-          ref={earlier}
-          className="history-load"
-          onClick={view.history.load}
-          disabled={offline || !!ended || view.history.state === 'loading'}
-        >
-          {t(
-            view.history.state === 'failed'
-              ? 'agent.olderFailed'
-              : view.history.state === 'loading'
-                ? 'agent.olderLoading'
-                : 'agent.older',
-          )}
-        </button>
-      )}
-    </>
-  )
-}
 function retryAction(data: PaneModel) {
   if (data.retired || data.local) return {}
   return { retryLimit: (itemId: string) => data.store.retryLimit(data.tabId, itemId) }
@@ -122,7 +84,7 @@ function VoiceChoice({ tab, active, mobile, offline, ended, store, pending, view
     />
   )
 }
-function History(data: PaneModel) {
+function History(data: ControlledPane) {
   const {
     store,
     tab,
@@ -139,7 +101,6 @@ function History(data: PaneModel) {
     reply,
     log,
     stick,
-    pending,
     transcript,
   } = data
 
@@ -160,15 +121,8 @@ function History(data: PaneModel) {
         >
           <HistoryHeader {...data} />
           <Messages {...data} />
-          {active && !offline && !ended && !pending.length && (
-            <TurnActivity
-              agent={tab.agent}
-              items={transcript}
-              sending={tab.pendingText !== undefined && !view.items.length}
-              working={view.working}
-            />
-          )}
-          {offline && <div role="status">{t('agent.reconnecting')}</div>}
+          {active && !offline && !ended && !data.retired && <ChatPulse {...data} />}
+          {offline && <Reconnecting {...data} />}
           {!offline && ended && (
             <div style={{ fontSize: 12, color: 'var(--redtext)', textAlign: 'center' }}>
               {t('agent.ended', { reason: ended })}
@@ -179,7 +133,7 @@ function History(data: PaneModel) {
     </>
   )
 }
-function Controls(data: PaneModel) {
+function Controls(data: ControlledPane) {
   const {
     store,
     tab,
@@ -280,6 +234,9 @@ function modelLabels({ model, modelId, effort, effortShort }: PaneModel) {
     ...(effortShort ? { effortShort } : {}),
   }
 }
+function questionWaits({ offline, ended, pending }: PaneModel) {
+  return !offline && !ended && pending.some((i) => i.kind === 'question')
+}
 function composerDetails(data: PaneModel) {
   const { tree, wantsSuggestions, menuOpen, transcript, t, sessionId, pending, active, ended, offline, tab, view } =
     data
@@ -294,12 +251,13 @@ function composerDetails(data: PaneModel) {
     agentName: tab.assistant ? assistantName(tab.title, t) : tab.memberId ? tab.title : engineOf(tab.agent).name,
     working: !offline && !ended && !!(view.working || view.sending || view.stopping),
     escapeStops: active && pending.length === 0,
+    answerFirst: questionWaits(data),
     busy: offline || !!ended || tab.pendingText !== undefined,
     ...(view.contextPercent !== undefined ? { contextPercent: view.contextPercent } : {}),
     ...modelLabels(data),
   }
 }
-function Input(data: PaneModel) {
+function Input(data: ControlledPane) {
   if (data.tab.comparison)
     return (
       <div style={{ padding: 12, overflowWrap: 'anywhere' }}>
@@ -324,9 +282,9 @@ function Input(data: PaneModel) {
     )
   return <ChatInput {...data} />
 }
-function ChatInput(data: PaneModel) {
+function ChatInput(data: ControlledPane) {
   const [pinned, setPinned] = useState(false)
-  const control = useStop(data)
+  const { control } = data
   const {
     local,
     store,
@@ -363,7 +321,7 @@ function ChatInput(data: PaneModel) {
       {tab.usageNotice && <div role="status">{tab.usageNotice}</div>}
       <Composer
         key={tab.id}
-        handoff={!mobile && <ChatHandoff data={data} />}
+        handoff={<ChatHandoff data={data} />}
         memory={store.draftMemory(tab.id)}
         compareStore={local || tab.assistant || tab.memberId ? undefined : store}
         {...composerDetails(data)}
@@ -419,6 +377,8 @@ function ChatInput(data: PaneModel) {
 export function AgentPane(props: PaneProps) {
   const data = useAgentPane({ ...props, mobile: props.mobile ?? false })
   const { store, t, offline, tabId, forking, setForking, canFork, mobile, hostId, sessionId } = data
+  usePreloadMarkdown(props.active)
+  const control = useStop(data)
   useViewing(store, hostId, sessionId, props.active && !offline && !data.ended && !!data.currentSession?.view)
   return (
     <div
@@ -455,7 +415,7 @@ export function AgentPane(props: PaneProps) {
             </details>
           ),
       )}
-      {!data.retired && (mobile || data.tab.comparison) && <ChatHandoff data={data} />}
+      {!data.retired && data.tab.comparison && <ChatHandoff data={data} />}
       {canFork && (
         <button
           type="button"
@@ -479,7 +439,7 @@ export function AgentPane(props: PaneProps) {
           {t('agent.forkTerminal')}
         </button>
       )}
-      <History {...data} />
+      <History {...data} control={control} />
       {!data.retired && sessionId && (
         <ChatComputer store={store} hostId={hostId} sessionId={sessionId} mobile={mobile} />
       )}
@@ -488,7 +448,7 @@ export function AgentPane(props: PaneProps) {
           {t('agent.retired')}
         </div>
       ) : (
-        <Controls {...data} />
+        <Controls {...data} control={control} />
       )}
     </div>
   )

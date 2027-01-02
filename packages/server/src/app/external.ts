@@ -5,9 +5,9 @@ import type { ChannelService } from '../channels/channels.js'
 import type { BotTools } from '../channels/bot-tools.js'
 import type { CalendarService } from '../schedule/calendar.js'
 import type { ReadImage } from '../agents/visual-routes.js'
-import { createServer, type IncomingMessage } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { httpTimeouts } from '../shared/http-timeouts.js'
+import { externalServer } from './external-host.js'
 import { getRequestListener } from '@hono/node-server'
 import { mountWebUi } from './web-ui.js'
 import {
@@ -25,7 +25,7 @@ import {
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { studioAccess } from './studio-access.js'
 import { createApi } from './http.js'
-import { cookieValue } from '../shared/http.js'
+import { claimBodyLimit, cookieValue } from '../shared/http.js'
 import type { VideoService } from '../video/video.js'
 import type { KnowledgeService } from '../knowledge/knowledge.js'
 import type { TeamsService } from '../teams/teams.js'
@@ -94,11 +94,6 @@ const noCache: MiddlewareHandler = async (c, next) => {
   c.header('cache-control', 'no-cache')
 }
 
-const htmlNoCache: MiddlewareHandler = async (c, next) => {
-  await next()
-  if (c.res.headers.get('content-type')?.startsWith('text/html')) c.header('cache-control', 'no-cache')
-}
-
 type WsHandler = {
   handleUpgrade(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void
   closeDevice(id: string): void
@@ -109,11 +104,12 @@ type WsHandler = {
 export type OnRoutes = (at: 'local' | 'phone', routes: readonly { method: string; path: string }[]) => void
 
 export type ExternalOptions = {
+  approveLocalProject?: ((path: string) => Promise<boolean>) | undefined
   phoneGroup?: (base: string) => { address: string; code: string; expiresAt: number }[]
   tunnelListener?: (() => import('./execution-tunnels.js').TunnelListener) | undefined
   mountPeers?: (app: Hono) => void
   mountReports?: (app: Hono, deviceOf: (c: Context) => string) => void
-  mountDeviceTools?: ((app: Hono) => void)[]
+  mountDeviceTools?: ((app: Hono, canExecute: (c: Context) => boolean) => void)[]
   calendar?: CalendarService
   drive?: DriveService
   store: Store
@@ -324,11 +320,14 @@ export class ExternalAccess {
       this.proofs.check(c.req.header('dpop') ?? '', c.req.method, new URL(c.req.url).pathname, origins(bound))
     const deviceOf = (c: Context) => this.device(c)!.id
     const unlocked = (c: Context) => this.opts.lock.isUnlocked(deviceOf(c), c.req.header(UNLOCK_HEADER))
+    const canExecute = (c: Context) => !!this.device(c) && this.opts.remote.canExecute(deviceOf(c), unlocked(c))
     const guard = unlockedOnly(this.opts.lock, deviceOf)
     const studio = studioAccess(this.opts.remote)
     const app = createApi(this.opts.hosts, {
       calendar: this.opts.calendar,
       phoneClient: true,
+      canExecute,
+      approveLocalProject: this.opts.approveLocalProject,
       unityStudio: this.opts.unityStudio,
       previewDevice: deviceOf,
       onPreviewRevoker: (revoke) => {
@@ -369,7 +368,7 @@ export class ExternalAccess {
           })
         studio.mount(a, proof)
         if (!gate) this.opts.mountPeers?.(a)
-        a.post('/api/v1/pair', async (c) => {
+        a.post('/api/v1/pair', claimBodyLimit, async (c) => {
           const body = ClaimRequest.safeParse(await c.req.json().catch(() => null))
           if (!body.success)
             return c.json(
@@ -414,7 +413,7 @@ export class ExternalAccess {
     media.mount(app, deviceOf)
     tickets.mount(app, (c) => ({ kind: 'device', id: deviceOf(c) }))
     this.opts.mountReports?.(app, deviceOf)
-    for (const mount of this.opts.mountDeviceTools ?? []) mount(app)
+    for (const mount of this.opts.mountDeviceTools ?? []) mount(app, canExecute)
     app.get('/api/v1/whoami', (c) => c.json(this.who(this.device(c)!.name)))
     // A device can only revoke its own registration. Others are revoked in /devices after opening the admin lock.
     app.delete('/api/v1/pair', (c) => {
@@ -429,11 +428,11 @@ export class ExternalAccess {
       originOf(() => origins(bound)),
     )
     this.mountAdmin(app, gate ? 'cloudflare' : 'tailscale', deviceOf, guard)
-    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '')
+    if (this.opts.approvals) mountApprovals(app, this.opts.approvals, (c) => this.device(c)?.id ?? '', canExecute)
     if (this.opts.push) mountPushRoutes(app, this.opts.push, (c) => this.device(c)!.id)
-    mountReplyRoute(app, this.opts.review.agents)
+    mountReplyRoute(app, this.opts.review.agents, canExecute)
     mountReviewRoutes(app, this.opts.review)
-    mountWorktreeRoutes(app, this.opts.worktrees, unlocked)
+    mountWorktreeRoutes(app, this.opts.worktrees, unlocked, canExecute)
     mountAwakeRoutes(app, this.opts.awake)
     if (this.opts.logs) mountLogRoutes(app, this.opts.logs, { phone: true })
     mountMachineRoutes(app, this.opts.hosts, unlocked)
@@ -450,8 +449,6 @@ export class ExternalAccess {
     }
     if (this.opts.webRoot) {
       // Make the service worker and manifest be checked every time so the installed app (PWA) gets a new build right away.
-      // Keep the app shell (HTML, including the SPA fallback) out of the HTTP cache too.
-      app.use('/*', htmlNoCache)
       app.use('/sw.js', noCache)
       app.use('/manifest.webmanifest', noCache)
       mountWebUi(app, this.opts.webRoot)
@@ -462,8 +459,12 @@ export class ExternalAccess {
       () => origins(bound),
     )
     const upgrades = executionUpgrade(ws.handleUpgrade, gate, this.opts.tunnelListener)
-    const server = createServer(httpTimeouts, getRequestListener(app.fetch))
-    server.on('upgrade', upgrades.handle)
+    const server = externalServer(
+      () => bound,
+      () => origins(bound),
+      getRequestListener(app.fetch),
+      upgrades.handle,
+    )
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(port, '127.0.0.1', () => {

@@ -204,7 +204,7 @@ async function act(kind: string, argv: string[], io: Io, me: string): Promise<0 
       timeoutMs,
     ).catch((e: unknown) => {
       throw e instanceof OutcomeUnknown && !e.message.includes('pitter computer read')
-        ? new CliError(`${e.message} ${UNKNOWN}`)
+        ? new CliError(`${e.message} ${UNKNOWN}`, 'outcome_unknown', { check: ['pitter computer read'] })
         : e
     })
   const r = ask ? await slices(io, ANSWER_MS, send, (x) => x.state !== 'waiting') : await send()

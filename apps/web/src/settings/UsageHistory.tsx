@@ -1,3 +1,4 @@
+import { formatDateTime } from '@pitter/protocol'
 import { Select } from '../theme/pick.js'
 import { UsageCardPreview } from './UsageCardPreview.js'
 import {
@@ -198,7 +199,7 @@ function ReportsPanel({
                         t('settings.historyUnit') +
                         ' · ' +
                         usd(report.snapshot.summary.cost) +
-                        (report.snapshot.summary.partial ? ' *' : '')
+                        (report.snapshot.summary.partial ? ' · ' + t('usage.incomplete') : '')
                       : t(report.enabled ? 'settings.historyOn' : 'settings.historyDisabled')}
                   </span>
                   <label className="quick-check">
@@ -216,7 +217,9 @@ function ReportsPanel({
                       {report.scanning
                         ? t('settings.historyScan')
                         : report.updated
-                          ? t('settings.historyUpdated', { date: new Date(report.updated).toLocaleString(lang) })
+                          ? t('settings.historyUpdated', {
+                              date: formatDateTime(new Date(report.updated).getTime(), lang),
+                            })
                           : t('settings.historyUnscanned')}
                       {report.failed && ' · ' + t('settings.historyScanError')}
                     </small>
@@ -308,7 +311,10 @@ function ReportBody({
     [t('settings.historyTokens'), n(total.total)],
     [t('settings.historySessionCount'), n(total.sessions)],
     [t('settings.historyActive'), n(active)],
-    [t('settings.historyCost'), usd(total.cost) + (total.partial && total.cost !== null ? ' *' : '')],
+    [
+      t('settings.historyCost'),
+      usd(total.cost) + (total.partial && total.cost !== null ? ' · ' + t('usage.incomplete') : ''),
+    ],
     [t('settings.historyInput'), n(total.input)],
     [t('settings.historyOutput'), n(total.output)],
     [t('settings.historyRead'), n(total.read)],
@@ -427,7 +433,8 @@ function ReportBody({
                     {n(row.total)} {t('settings.historyUnit')}
                   </strong>
                   <small>
-                    {new Date(row.at).toLocaleString(lang)} · {t('settings.historyMinutes', { n: row.minutes })} ·{' '}
+                    {formatDateTime(new Date(row.at).getTime(), lang)} ·{' '}
+                    {t('settings.historyMinutes', { n: row.minutes })} ·{' '}
                     {t(provider === 'claude' ? 'settings.historyTurns' : 'settings.historyEvents')} {n(row.actions)} ·{' '}
                     {tokenInfo(t, row, lang)}
                   </small>

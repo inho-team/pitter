@@ -120,7 +120,13 @@ export function WorkPane({ store, owners, onChat, onVideo }: Props) {
               <section key={state} className="work-group">
                 {filter === 'all' && (
                   <h3>
-                    {state === 'done' ? t('work.recent') : t(`work.state.${state}`)} <span>{rows.length}</span>
+                    {state === 'done' ? t('work.recent') : t(`work.state.${state}`)}
+                    {state !== 'attention' && state !== 'working' && (
+                      <>
+                        {' '}
+                        <span>{rows.length}</span>
+                      </>
+                    )}
                   </h3>
                 )}
                 {rows.length ? (
@@ -193,7 +199,7 @@ function Card(p: {
             ) : (
               <span title={p.source.label}>{p.source.label}</span>
             ))}
-          {v.task && <span title={v.task}>{v.task}</span>}
+          {v.task && v.task !== p.approval?.item.approval?.title && <span title={v.task}>{v.task}</span>}
         </div>
         <Status result={p.result} view={v} now={p.now} />
       </div>
@@ -264,11 +270,17 @@ function Status({ view: v, now, result }: { view: WorkView; now: number; result:
 
 /** 1초마다 바뀌는 글은 여기서만 다시 그린다. */
 function Elapsed({ since }: { since: number }) {
+  const { t } = useI18n()
   const s = Math.max(0, Math.floor((useNow(1000) - since) / 1000))
   const two = (n: number) => String(n).padStart(2, '0')
   const h = Math.floor(s / 3600)
   const m = Math.floor(s / 60) % 60
-  return <span className="work-time"> {h ? `${h}h ${two(m)}m` : `${m}:${two(s % 60)}`}</span>
+  return (
+    <span className="work-time">
+      {' '}
+      {h ? t('work.hoursMinutes', { h, m: two(m) }) : t('work.minutesSeconds', { m, s: two(s % 60) })}
+    </span>
+  )
 }
 
 function Body({ body }: { body: WorkBody }) {

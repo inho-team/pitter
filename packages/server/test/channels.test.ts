@@ -13,33 +13,18 @@ afterEach(async () => {
   close = undefined
 })
 async function setup(reply: (text: string) => string, hold?: Promise<void>, foreign = false) {
-  const { t, dataDir, options, sent, opened, hostId } = await startChannelServer(reply, hold, foreign)
+  const { t, ...fixture } = await startChannelServer(reply, hold, foreign)
   close = t.server.close
   const { request, json, channels } = channelRequest(t, hold)
   await json('members', { name: 'Seoha', engine: 'claude', model: 'test-model', instructions: 'lead instruction' })
   const { members } = await json<TeamsSnapshot>('members', { name: 'Taeo', engine: 'codex' })
   const lead = members.find((m) => m.name === 'Seoha')!
   const other = members.find((m) => m.name === 'Taeo')!
-  const ref = { hostId, worktreeId: 'wt-1' }
+  const ref = { hostId: fixture.hostId, worktreeId: 'wt-1' }
   const room = { name: 'test', leadId: lead.id, participants: [lead, other].map((m) => ({ memberId: m.id, ref })) }
   const roomId = (await channels({ kind: 'room', room })).rooms[0]!.id
   const post = (text: string, threadId?: string) => ({ kind: 'post', text, threadId, id: randomUUID(), roomId })
-  return {
-    options,
-    dataDir,
-    request,
-    post,
-    channels,
-    room,
-    ref,
-    lead,
-    other,
-    sent,
-    opened,
-    roomId,
-    json,
-    url: t.server.url,
-  }
+  return { ...fixture, request, post, channels, room, ref, lead, other, roomId, json, url: t.server.url }
 }
 test('checks authentication and channel boundaries, and keeps the first request, mentions, replies and direct messages apart', async () => {
   const t = await setup(() => 'Checked.')
@@ -54,10 +39,15 @@ test('checks authentication and channel boundaries, and keeps the first request,
   await t.channels(t.post('@all please review', first.id))
   expect(t.opened).toHaveLength(2)
   await t.channels(t.post('@Seoha @Taeo new work'))
-  expect(t.opened).toHaveLength(4)
+  expect(t.opened).toHaveLength(2)
+  expect(t.sent.get(t.opened[0]!)).toContain('First request')
+  const room = await t.channels()
+  for (const answer of room.messages.filter((m) => m.author))
+    expect(messageSession(room, answer)?.sessionId).toBe(answer.sessionId)
   const dm = { ...t.post('Personal text'), roomId: 'dm:' + t.other.id, dmRef: t.ref }
   await t.channels(dm)
-  expect(t.opened).toHaveLength(5)
+  expect(t.opened).toHaveLength(3)
+  expect(t.sent.get(t.opened[2]!)).not.toContain('First request')
   expect((await t.request('channels', t.post('leak', dm.id))).status).toBe(400)
   const s = await t.channels()
   expect(s.runs.every((r) => r.state === 'done')).toBe(true)
@@ -77,6 +67,8 @@ test('passes on a collaboration request from the assignee and blocks circular me
   expect((await t.channels()).runs.map((r) => r.memberId)).toEqual([t.lead.id, t.other.id])
 })
 test('manual ticket dispatch waits for the channel lease and rejects duplicate starts', async () => {
+  const { usePlainTicketFolder } = await import('./worktree-folder-fixture.js')
+  usePlainTicketFolder()
   const hold = Promise.withResolvers<void>()
   const t = await setup(() => 'Ready.', hold.promise)
   await t.channels(t.post('First'))
@@ -290,9 +282,14 @@ test('hands over a chat request once and collects the results in the same thread
   await t.channels(pick)
   expect((await t.request('channels', pick)).status).toBe(400)
   await vi.waitFor(async () => expect((await t.channels()).runs.at(-1)?.state).toBe('done'))
-  mock.mockResolvedValueOnce('[]').mockResolvedValueOnce('Hello there')
-  await t.channels(dm('hello'))
-  await vi.waitFor(async () => expect((await t.channels()).messages.at(-1)?.text).toBe('Hello there'))
+  for (const selection of ['[]', 'invalid selection']) {
+    mock.mockResolvedValueOnce(selection).mockResolvedValueOnce('Answer for ' + selection)
+    await t.channels(dm('hello'))
+    await vi.waitFor(async () => expect((await t.channels()).messages.at(-1)?.text).toBe('Answer for ' + selection))
+  }
+  mock.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce('Fallback answer')
+  await t.channels(dm('status?'))
+  await vi.waitFor(async () => expect((await t.channels()).messages.at(-1)?.text).toBe('Fallback answer'))
   const workId = await make('Worktree change', false)
   const input = {
     name: 'Review',

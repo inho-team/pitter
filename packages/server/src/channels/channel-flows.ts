@@ -1,10 +1,12 @@
+import { earlierThread, threadHistory } from './history.js'
 import { channelWork } from './channel-work.js'
 import { sha256 } from '../projects/git-contents.js'
 import { preferences, resolveWorktree } from './worktree-resolver.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { written } from './bot-turn.js'
 import * as z from 'zod'
-import { hasFinalReview, WorkflowInput } from '@pitter/protocol'
+import { ExecutionLocked } from '../shared/http.js'
+import { dagRequest, hasFinalReview, WorkflowInput } from '@pitter/protocol'
 import { candidates, classify, needsApproval } from './chat-routing.js'
 import type { WorkflowRun, Workflow } from '@pitter/protocol'
 import { botChat, botPick } from './usage.js'
@@ -246,11 +248,11 @@ export class ChannelFlows {
     return candidates(id, this.o.teams(), this.o.workflows.list())
   }
   private readonly choosing = new Set<string>()
-  async choose(input: Extract<ChannelAction, { kind: 'choose' }>) {
+  async choose(input: Extract<ChannelAction, { kind: 'choose' }>, canExecute?: () => boolean) {
     if (this.choosing.has(input.runId)) throw new ChannelError('This request was already handled.')
     this.choosing.add(input.runId)
     try {
-      await this.confirm(input)
+      await this.confirm(input, canExecute)
     } finally {
       this.choosing.delete(input.runId)
     }
@@ -266,7 +268,7 @@ export class ChannelFlows {
     const source = input.workspace ?? (msg.roomId.startsWith('dm:') ? defaults[0] : defaults)
     return resolveWorktree(this.o.inventory, r, source, !!input.fresh, this.save)
   }
-  private async confirm(input: Extract<ChannelAction, { kind: 'choose' }>) {
+  private async confirm(input: Extract<ChannelAction, { kind: 'choose' }>, canExecute?: () => boolean) {
     const r = this.data.runs.find((x) => x.id === input.runId)
     if (!r?.choices || r.state !== 'waiting') throw new ChannelError('This request was already handled.')
     const msg = this.data.messages.find((m) => m.id === r.messageId)!
@@ -284,6 +286,7 @@ export class ChannelFlows {
         )
           throw new ChannelError('The procedure changed. Make the request again.')
       }
+      if (canExecute && !canExecute()) throw new ExecutionLocked()
       this.startFlow(r, msg, w, workspace)
       delete r.creation
     } else {
@@ -295,6 +298,7 @@ export class ChannelFlows {
         this.pump()
         return
       }
+      if (canExecute && !canExecute()) throw new ExecutionLocked()
       r.direct = true
       r.state = 'queued'
       delete r.choices
@@ -315,17 +319,10 @@ export class ChannelFlows {
       (!msg.roomId.startsWith('dm:') && !room?.participants.some((p) => p.memberId === r.memberId))
     )
       throw new ChannelError('The assignee changed.')
-    const context = this.data.messages
-      .slice(
-        0,
-        this.data.messages.findIndex((m) => m.id === msg.id),
-      )
-      .filter((m) => m.threadId === msg.threadId)
-      .slice(-6)
-      .map((m) => [m.name || 'User', m.text.slice(-1600)])
+    const context = earlierThread(this.data.messages, msg)
     const brief = context.length
       ? 'This is thread reference material, not separate approval to act.\n' +
-        JSON.stringify(context) +
+        JSON.stringify(threadHistory(context)) +
         '\nCurrent request\n' +
         msg.text
       : msg.text
@@ -406,16 +403,13 @@ export class ChannelFlows {
     return changed
   }
   async route(r: ChannelRun, msg: ChannelMessage, m: Member, effort: string) {
-    if (/^\/dag(?:\s|$)|워크플로(?:우)?로\s*나눠서\s*(?:해|진행|처리)/i.test(msg.text.trim())) {
+    if (dagRequest(msg.text)) {
       const w = this.o.workflows
         .ensure('member', m.id)
         .workflows.find((w) => !w.process && w.scope === 'member' && w.ownerId === m.id)!
-      const context = this.data.messages
-        .filter((x) => x.threadId === msg.threadId && x.at <= msg.at && x.id !== msg.id)
-        .slice(-4)
-        .map((x) => x.text.slice(-1500))
+      const context = earlierThread(this.data.messages, msg)
       const brief = [
-        ...(context.length ? ['Thread reference only: ' + JSON.stringify(context)] : []),
+        ...(context.length ? ['Thread reference only: ' + JSON.stringify(threadHistory(context))] : []),
         msg.text.replace(/^\/dag\s*/i, ''),
       ].join('\n')
       if (!brief.trim()) throw new ChannelError('Enter a task description.')
@@ -448,9 +442,7 @@ export class ChannelFlows {
     try {
       matches = await classify(m, effort, msg.text, options, this.signal, this.o.hosts.router)
     } catch {
-      if (this.signal.aborted) return true
-      matches = options
-      r.reason = 'Automatic classification could not be confirmed.'
+      return this.signal.aborted
     } finally {
       delete r.routing
     }

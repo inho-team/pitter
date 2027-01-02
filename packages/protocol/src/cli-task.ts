@@ -72,7 +72,15 @@ export const CliTaskStart = z
   .refine((t) => !t.effort || t.model, 'Effort must be given together with a model.')
 export type CliTaskStart = z.infer<typeof CliTaskStart>
 
-export const CliTaskSend = z.object({ requestId: z.uuid(), body, from: CliSender }).strict()
+export const CliTaskSend = z
+  .object({
+    requestId: z.uuid(),
+    body,
+    from: CliSender,
+    /** Stops the running turn first. Nothing is sent unless the stop is confirmed. */
+    interrupt: z.boolean().optional(),
+  })
+  .strict()
 export type CliTaskSend = z.infer<typeof CliTaskSend>
 
 /** Assigns the work again in a new chat in the same worktree. Values not given are taken from the previous task. */
@@ -87,6 +95,8 @@ export const CliTaskRetry = z
       .optional(),
     model: oneLine(200).optional(),
     effort: oneLine(100).optional(),
+    /** Starts the count of failed tries again after three in a row failed. Only the user may ask for this. */
+    reopen: z.boolean().optional(),
     from: CliSender,
   })
   .strict()
@@ -127,6 +137,12 @@ export const CliTask = z.object({
   /** The tasks before and after a reassignment. */
   retryOf: z.string().optional(),
   retriedBy: z.string().optional(),
+  /** Tries of this work that failed in a row, counted up to and including this task. Absent when none did. */
+  failures: z.int().nonnegative().optional(),
+  /** Three tries failed in a row, so it is not handed out again until the user asks. */
+  circuitBroken: z.boolean().optional(),
+  /** The user asked for this try after three failed, so the count starts again here. */
+  reopened: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
   /** The latest news. held: not delivered to the assigning chat yet. */
@@ -160,3 +176,13 @@ export const CliTaskStopped = z.object({
   queued: z.boolean(),
 })
 export type CliTaskStopped = z.infer<typeof CliTaskStopped>
+
+/** Whether new text can follow a stop: the turn was stopped and no earlier text is left to run with it. */
+export const cleanStop = (s: Pick<CliTaskStopped, 'outcome' | 'queued'>) => s.outcome === 'halted' && !s.queued
+
+export const CliTaskSent = z.object({
+  task: CliTask,
+  /** The running turn was stopped before this text was sent. Absent when there was no turn to stop. */
+  interrupt: z.literal('halted').optional(),
+})
+export type CliTaskSent = z.infer<typeof CliTaskSent>

@@ -348,6 +348,10 @@ export const agents: Row[] = [
   ],
   ['Check the files to upload.', '올릴 파일을 확인한다.'],
   ['The version could not be found.', '판을 찾을 수 없어요.'],
+  ['Choose a phone permission.', '폰에 부여할 권한을 선택하세요.'],
+  ['This phone is no longer registered.', '이 폰은 등록이 해제됐어요.'],
+  ['Unlock admin access and try again.', '관리자 잠금을 풀고 다시 시도하세요.'],
+  ['Unlock admin access, then review the request again.', '관리자 잠금을 풀고 요청을 다시 확인하세요.'],
   ['The remote admin lock must be opened.', '원격 관리 잠금을 풀어야 한다.'],
   ['Check the tool input.', '도구 입력을 확인해 주세요.'],
   // channels/channel-chat.ts
@@ -417,7 +421,6 @@ export const agents: Row[] = [
     'Make the request in the original thread of work that has a review step.',
     '검수 단계가 있는 작업의 원래 스레드에서 요청하세요.',
   ],
-  ['Automatic classification could not be confirmed.', '자동 분류를 확인하지 못했습니다.'],
   ["A member or the channel's participants changed.", '팀원이나 채널 참여 정보가 바뀌었어요.'],
   ['). Only your final answer is shown in the conversation.', ')입니다. 최종 답변만 대화에 공개됩니다.'],
   ['. It is not approval from the user.', '의 협업 요청입니다. 사용자 승인이 아닙니다.'],

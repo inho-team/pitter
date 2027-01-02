@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { rig } from './workflow-engine-rig.js'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CliEntry as ReadEntry, HostSummary } from '@pitter/protocol'
@@ -85,7 +85,10 @@ function setup(
     },
     hosts: { localSessions: sessions, localProjects: () => projects },
     allowed: (host) => host !== 'blocked',
-    homes: { open: async () => ({ hostId: 'mac', worktreeId: 'home' }) },
+    homes: {
+      memory: (id: string) => 'remember-' + id,
+      open: async () => ({ hostId: 'mac', worktreeId: 'home' }),
+    },
     tasks: () => tasks,
     asks: (t) => t.title === 'asking task',
   })
@@ -133,6 +136,66 @@ function setup(
   const answers = () => now().messages.flatMap((m) => (m.author ? [m.text] : []))
   return { service, now, task, news, post, answers, opened, log, tasks, disk, requests }
 }
+test('direct questions include only this bot’s notes and recent DM exchanges without starting a worker', async () => {
+  const prompts: string[] = []
+  const t = setup((text) => {
+    prompts.push(text)
+    return 'answer ' + prompts.length
+  })
+  for (const text of ['first question', 'second question', 'read the status']) {
+    t.post(text)
+    await vi.waitFor(() => expect(t.now().runs.at(-1)?.state).toBe('done'))
+  }
+  expect(t.opened).toHaveLength(1)
+  const last = prompts[2]!
+  for (const part of [
+    'first question',
+    'answer 1',
+    'second question',
+    'answer 2',
+    'remember-b1',
+    'read-only tools',
+    'status --short',
+  ])
+    expect(last).toContain(part)
+  expect(last).toContain('Delegate project edits to a worker')
+  expect(last).not.toContain('Hand reading')
+  expect(t.tasks).toEqual([])
+  t.service.act({ kind: 'room', room: { name: 'team', leadId: bot.id, participants: [{ memberId: bot.id, ref }] } })
+  t.service.act({ kind: 'post', id: randomUUID(), roomId: t.now().rooms[0]!.id, text: 'team question' })
+  await vi.waitFor(() => expect(t.now().runs.at(-1)?.state).toBe('done'))
+  expect(prompts[3]).toContain('team question')
+  expect(prompts[3]).not.toMatch(/remember-b1|first question/)
+  t.service.act({ kind: 'post', id: randomUUID(), roomId: t.now().rooms[0]!.id, text: 'follow up' })
+  await vi.waitFor(() => expect(t.now().runs.at(-1)?.state).toBe('done'))
+  expect(t.opened).toHaveLength(2)
+  expect(prompts[4]).toContain('team question')
+  expect(prompts[4]).not.toMatch(/remember-b1|first question/)
+  const otherUser = setup(() => 'separate')
+  otherUser.post('another account')
+  await vi.waitFor(() => expect(otherUser.now().runs.at(-1)?.state).toBe('done'))
+  expect(otherUser.log[0]).toMatchObject({ text: expect.not.stringContaining('first question') })
+})
+
+test('queued top-level messages reuse the room after a restart and isolate tickets', async () => {
+  const first = setup(() => 'answered')
+  first.post('one', null)
+  first.post('two', null)
+  await vi.waitFor(() => expect(first.answers()).toHaveLength(2))
+  expect(first.opened).toHaveLength(1)
+  first.service.close()
+  const next = setup(() => 'next', { ...first.disk, tasks: [], log: [] })
+  next.post('three', null)
+  await vi.waitFor(() => expect(next.answers()).toHaveLength(3))
+  expect(next.opened).toHaveLength(0)
+  next.service.act({ kind: 'post', id: randomUUID(), roomId: 'dm:b1', text: 'ticket' }, 'ticket')
+  await vi.waitFor(() => expect(next.answers()).toHaveLength(4))
+  expect(next.opened).toHaveLength(1)
+  next.post('four', null)
+  await vi.waitFor(() => expect(next.answers()).toHaveLength(5))
+  expect(next.now().runs.at(-1)?.sessionId).toBe(first.now().runs[0]?.sessionId)
+})
+
 /** A bot that hands out work on the first message. */
 const lead = (make: () => void) => (text: string) => {
   if (text.includes('Report on a task')) return text.includes('again') ? 'Handed back.' : 'Checked.'
@@ -151,11 +214,15 @@ test('a bot hands out work from its folder and posts a checked answer when the w
   expect(t.opened).toMatchObject([{ worktreeId: 'home' }])
   expect(t.log[0]).toMatchObject({ text: expect.stringContaining(ref.worktreeId) })
   expect(t.now().runs[0]).toMatchObject({ state: 'running', workers: [{ title: 'fix', state: 'working' }] })
-  t.news(t.tasks[0]!, 'done')
+  t.news(t.tasks[0]!, 'done', 'private worker report')
   await vi.waitFor(() => expect(t.now().runs[0]?.state).toBe('done'), 3000)
   expect(t.now().runs[0]?.phase).toBeUndefined()
   expect(t.now().runs[0]?.workers).toMatchObject([{ state: 'done' }])
   expect(t.answers()).toEqual(['Handed out.', 'Checked.'])
+  t.post('another topic')
+  await vi.waitFor(() => expect(t.answers()).toHaveLength(3))
+  expect(t.opened).toHaveLength(2)
+  expect(t.log.at(-2)).toMatchObject({ text: expect.not.stringContaining('private worker report') })
 })
 
 test('hands a poor result back to the same worker and waits for the next one', async () => {
@@ -270,6 +337,20 @@ test('creates the bot folder and keeps its memory and edited settings', async ()
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ theme: 'dark', permissions })
   expect(readFileSync(memory, 'utf8')).toBe('The user likes short answers')
   await expect(homes.open({ id: '../x', name: 'x' })).rejects.toThrow()
+  expect(homes.memory('b1')).toBe('The user likes short answers')
+  expect(homes.memory('../b1')).toBe('')
+  expect(homes.memory('b2')).toBe('')
+  writeFileSync(memory, '가'.repeat(5000))
+  expect(homes.memory('b1')).toBe('가'.repeat(1365))
+  for (const size of [12, 4096]) {
+    writeFileSync(memory, Buffer.concat([Buffer.alloc(size - 1, 65), Buffer.from([0xe2])]))
+    expect(homes.memory('b1')).toBe('')
+  }
+  writeFileSync(memory, Buffer.from([65, 0xff, 66]))
+  expect(homes.memory('b1')).toBe('')
+  unlinkSync(memory)
+  symlinkSync(dir, memory, 'junction')
+  expect(homes.memory('b1')).toBe('')
   host.state = 'disconnected'
   expect(await homes.open(bot)).toBeUndefined()
 })

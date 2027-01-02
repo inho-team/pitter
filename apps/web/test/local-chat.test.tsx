@@ -9,6 +9,7 @@ import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
 
 afterEach(() => {
+  localStorage.removeItem('pitter.workspace-list.v1')
   delete window.pitter
   localStorage.removeItem('pitter.advancedMode')
   localStorage.removeItem('pitter.shortcuts.v1')
@@ -31,7 +32,10 @@ async function project(localChat?: true, advanced = false) {
   )
   await act(() => new Promise((r) => setTimeout(r, 0)))
   act(() => fake.emit({ v: 1, type: 'agents.changed', hostId: 'h1', sessions: [], available: ['codex'] }))
-  if (!advanced) fireEvent.click(await screen.findByRole('button', { name: /krill \/ main/ }))
+  if (!advanced) {
+    fireEvent.click(screen.getByRole('button', { name: 'Workspaces' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^krill \/ main/ }))
+  }
   fireEvent.click(screen.getByRole('button', { name: 'New tab', ...(advanced ? {} : { expanded: false }) }))
   return { store, fake }
 }
@@ -99,6 +103,8 @@ test('local chat offers delegation and handoff while preserving drafts during a 
   expect(fake.client.tickets.delegation).toHaveBeenCalledWith('h1', 's1', undefined, true)
   for (const label of ['Fork in terminal', 'Automatic delegation', 'Hand off to agent'])
     expect(screen.getByText(label)).toBeTruthy()
+  const handoff = screen.getByRole('button', { name: 'Hand off to agent' })
+  expect(handoff.closest('[data-composer]')).toBeTruthy()
   snapshot(true)
   const box = screen.getByRole('textbox')
   fireEvent.change(box, { target: { value: 'Next' } })

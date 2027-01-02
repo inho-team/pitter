@@ -4,12 +4,28 @@ import { CLI_VERSION_HEADER, CliConnection } from '@pitter/protocol'
 import * as z from 'zod'
 import type { Io } from './io.js'
 
+type ErrorDetails = {
+  /** HTTP status of the server's answer. */
+  status?: number
+  /** Extra facts from the server. */
+  data?: unknown
+  /** What to do next, given by the server. */
+  nextSteps?: string[] | undefined
+  /** Request ID that makes it safe to run the same command again. The message already says so. */
+  retry?: string
+  /** Commands that show the current state. The message already names them. */
+  check?: string[]
+}
+
 /** The command could not do its work (exit code 1). The message is shown as is. */
 export class CliError extends Error {
+  /** The command already printed its own JSON for this failure. */
+  printed = false
   constructor(
     message: string,
     /** Error code given by the server. */
     readonly code?: string,
+    readonly details: ErrorDetails = {},
   ) {
     super(message)
   }
@@ -45,7 +61,13 @@ const NOT_SENT = new Set([
   'UND_ERR_CONNECT_TIMEOUT',
 ])
 /** Shape of errors from the Pitter server (ApiError). */
-const Failure = z.object({ code: z.string(), message: z.string() })
+const Failure = z.object({
+  code: z.string(),
+  message: z.string(),
+  // Extra fields never hide the error itself.
+  nextSteps: z.array(z.string()).optional().catch(undefined),
+  data: z.unknown().optional(),
+})
 const TIMEOUT_MS = 10_000
 /** If the local Mac is asleep, fetch gives up connecting after about 10 seconds. Waits long enough to hear that answer. */
 const AWAY_TIMEOUT_MS = 15_000
@@ -214,6 +236,17 @@ export async function hold<T>(
   }
 }
 
+/** The error in a failed answer. undefined when Pitter did not write it. The token is never repeated. */
+function failureOf(status: number, text: string, token: string | undefined) {
+  const parsed = Failure.safeParse(json(token ? text.replaceAll(token, '<token>') : text))
+  if (!parsed.success) return undefined
+  const { code, message, nextSteps, data } = parsed.data
+  const details = { status, nextSteps, ...(data === undefined ? {} : { data }) }
+  return code === 'outcome_unknown'
+    ? new OutcomeUnknown(message, undefined, details)
+    : new CliError(message, code, details)
+}
+
 async function exchange<T>(
   io: Io,
   { url, token, away, version }: Target,
@@ -269,14 +302,7 @@ async function exchange<T>(
   const data = json(text)
   const stranger = away ? AWAY : STRANGER
   if (data === undefined) throw new CliError(stranger)
-  if (status >= 400) {
-    const failure = Failure.safeParse(data)
-    if (!failure.success) throw new CliError(stranger)
-    const message = token ? failure.data.message.replaceAll(token, '<token>') : failure.data.message
-    throw failure.data.code === 'outcome_unknown'
-      ? new OutcomeUnknown(message)
-      : new CliError(message, failure.data.code)
-  }
+  if (status >= 400) throw failureOf(status, text, token) ?? new CliError(stranger)
   const parsed = schema.safeParse(data)
   if (!parsed.success) throw new OutcomeUnknown(`${method} ${path}: the Pitter server sent an unknown response.`)
   return parsed.data

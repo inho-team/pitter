@@ -36,6 +36,8 @@ type Row = {
   suggested?: boolean
   result?: string
   done?: boolean
+  pending?: boolean
+  closedTabs?: number
 }
 
 const readLater = (): string[] => {
@@ -186,7 +188,12 @@ function TidyDialog(p: {
   /** Preselects only those with nothing to lose. Files that exist only in this folder are for the user to review and select. */
   const checked = (w: Item, check: RemovalCheck): Row => ({
     check,
-    suggested: !p.archive.has(keyOf(w)) && !blocked(check) && !hasDraft(w) && !needsForce(check, true, true),
+    suggested:
+      !p.archive.has(keyOf(w)) &&
+      !blocked(check) &&
+      !store.worktreeTabs(w).some((id) => id === store.get().activeTabId) &&
+      !hasDraft(w) &&
+      !needsForce(check, true, true),
   })
 
   useEffect(() => {
@@ -211,6 +218,12 @@ function TidyDialog(p: {
     return row?.picked ?? (!!row?.suggested && !p.archive.has(keyOf(w)))
   }
   const chosen = items.filter((w) => picked(w) && !rows[keyOf(w)]?.done)
+
+  const finished = items.filter((w) => rows[keyOf(w)]?.done)
+  const removed = finished.filter((w) => !rows[keyOf(w)]?.pending)
+  const pending = finished.length - removed.length
+  const closedTabs = finished.reduce((n, w) => n + (rows[keyOf(w)]?.closedTabs ?? 0), 0)
+  const bytes = removed.every((w) => w.bytes !== undefined) ? removed.reduce((n, w) => n + (w.bytes ?? 0), 0) : 0
 
   /** Removes one. false means the user gave up unlocking, so the rest stop too. */
   const removeOne = async (w: Item, check: RemovalCheck): Promise<boolean> => {
@@ -245,7 +258,7 @@ function TidyDialog(p: {
         ...(r.scriptSkipped ? [t('wt.archiveSkipped')] : []),
         ...(r.warning ? [serverText(r.warning)] : []),
       ]
-      put(w, { done: true, result: notes.join(' · ') })
+      put(w, { done: true, pending: r.state === 'removing', closedTabs: tabs.length, result: notes.join(' · ') })
     } catch (e) {
       reselect()
       if (isDeclined(e)) return false
@@ -269,12 +282,14 @@ function TidyDialog(p: {
       footer={
         <>
           <Button phone={false} autoFocus onClick={p.onClose}>
-            {t(items.some((w) => rows[keyOf(w)]?.done) ? 'pick.close' : 'add.cancel')}
+            {t(finished.length ? 'pick.close' : 'add.cancel')}
           </Button>
           {items.length > 0 ? (
-            <Button phone={false} kind="danger" disabled={busy || !chosen.length} onClick={() => void run()}>
-              {busy ? t('wt.deleting') : t('tidy.run', { n: chosen.length })}
-            </Button>
+            (!finished.length || chosen.length > 0) && (
+              <Button phone={false} kind="danger" disabled={busy || !chosen.length} onClick={() => void run()}>
+                {busy ? t('wt.deleting') : t('tidy.run', { n: chosen.length })}
+              </Button>
+            )
           ) : (
             <Button phone={false} onClick={p.onAgain}>
               {t('tidy.refresh')}
@@ -283,6 +298,14 @@ function TidyDialog(p: {
         </>
       }
     >
+      {!busy && finished.length > 0 && (
+        <div aria-live="polite" style={{ display: 'grid', gap: 4 }}>
+          {!!removed.length && <strong>{t('tidy.removedCount', { n: removed.length })}</strong>}
+          {bytes > 0 && <span>{t('tidy.estimatedSpace', { size: sizeText(bytes) })}</span>}
+          {pending > 0 && <span>{t('tidy.pendingCount', { n: pending })}</span>}
+          {closedTabs > 0 && <span>{t('tidy.closedTabs', { n: closedTabs })}</span>}
+        </div>
+      )}
       {p.archive.size > 0 && (
         <section style={{ ...line, overflowWrap: 'anywhere' }}>
           <strong>{t('tidy.archive', { n: p.archive.size })}</strong>

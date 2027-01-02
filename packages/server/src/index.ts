@@ -10,6 +10,7 @@ import { createCliWork } from './app/cli-work.js'
 import { assistants } from './external-assistants/runtime.js'
 import { assistantAccess } from './external-assistants/access.js'
 import { installProcessErrorLogging } from './shared/process-errors.js'
+import { startEventLoopStall } from './diagnostics/event-loop-stall.js'
 import { knowledgeCliRoutes } from './knowledge/knowledge-cli-routes.js'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -44,6 +45,7 @@ export type { ReaderSpawn } from './knowledge/reader-process.js'
 export { GoogleCalendar, type GoogleAuth } from './schedule/google-calendar.js'
 export { CalendarAuthError } from './schedule/calendar.js'
 
+export { terminalsHeld } from './app/server-busy.js'
 export { QuarantinedDatabase } from './storage/recovery.js'
 export { GameRegistry } from './game/registry.js'
 export { GameService } from './game/service.js'
@@ -56,10 +58,12 @@ export type { BrowserService } from './browser/browser.js'
 export { siteOf } from './browser/browser-site.js'
 
 import type { PitterServerOptions } from './app/server-options.js'
-import { createServerServices } from './app/server-services.js'
+import { createServerLogging, createServerServices, type ServerServices } from './app/server-services.js'
 import { createServerWorkflows } from './app/server-workflows.js'
 import { createServerTools, isChat, type ServerTools } from './app/server-tools.js'
 import { createServerRoutes } from './app/server-routes.js'
+import { serverBusy } from './app/server-busy.js'
+import { runDaemons } from './app/run-daemons.js'
 export { type PitterServerOptions, phoneSettings } from './app/server-options.js'
 export type PitterServer = {
   url: string
@@ -72,28 +76,42 @@ export type PitterServer = {
   resealSecrets(reseal: (data: Buffer) => Promise<Buffer | undefined>): Promise<void>
   /** The computer woke up from sleep. */
   wake(): void
+  /** Whether closing the server now would interrupt an agent, a task, a transfer or an SSH terminal. */
+  busy(): Promise<boolean>
   close(): Promise<void>
 }
 
 export async function startPitterServer(opts: PitterServerOptions): Promise<PitterServer> {
   const release = await ownProfile(opts.dataDir, true)
+  let stopStalls: (() => void) | undefined
+  let logging: ReturnType<typeof createServerLogging> | undefined
   try {
-    const owner = await startOwner(opts)
+    logging = createServerLogging(opts.log)
+    stopStalls = startEventLoopStall({ dataDir: opts.dataDir, log: logging.log, sleepEvents: opts.sleepEvents })
+    const owner = await startOwner(opts, createServerServices(opts, logging))
     return {
       ...owner,
       close: async () => {
-        await owner.close()
-        release()
+        try {
+          await owner.close()
+          release()
+        } finally {
+          stopStalls?.()
+        }
       },
     }
   } catch (error) {
-    release()
+    try {
+      stopStalls?.()
+      logging?.logs.close()
+    } finally {
+      release()
+    }
     throw error
   }
 }
-async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
+async function startOwner(opts: PitterServerOptions, services: ServerServices): Promise<PitterServer> {
   let port = 0
-  const services = createServerServices(opts)
   const flows = createServerWorkflows(opts, services, () => tools)
   const tools: ServerTools = createServerTools(
     opts,
@@ -205,7 +223,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
     mountRemoteRoutes(a, external, remote)
     mountComputerSettingRoutes(a, computerLinks, computer, a === app)
     mountDaemonRoutes(a, hosts, daemons)
-    mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote)
+    mountCliDeviceRoutes(a, hosts, cliDevices, cliRemote, a === app)
     mountCloudflareRoutes(a, cloudflare)
     access.mount(a)
   }
@@ -219,14 +237,16 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
   const ws = createWsHandler({ ...wsDeps, authorize: (_req, url) => localTickets.take(url), allowedOrigins: origins })
   const server = localListener(origins, getRequestListener(app.fetch), ws.handleUpgrade)
   port = await listen(server, opts.port ?? 47800)
-  publishCommand(opts.dataDir, port, cliToken, !!agentTeams.request, log)
+  const published = publishCommand(opts.dataDir, port, cliToken, !!agentTeams.request, log)
   live.start()
   hosts.start()
   mail?.start()
   taskWatch.start()
   agentTeams.start()
-  daemons.start()
+  const stopDaemons = runDaemons({ links: daemons, store, watcher, log })
   cliDevices.start()
+  // The first window does not need the command, which takes a while to publish on Windows.
+  if (!opts.firstPaint) await published
   await external.resume()
   peers.start()
   await cloudflare.resume()
@@ -246,6 +266,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
       await flows.push.reseal(reseal)
     },
     wake: () => mail?.wake(),
+    busy: () => serverBusy({ ...services, video }),
     close: async () => {
       stopTicker()
       closeDebug()
@@ -272,7 +293,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
       await browserAgents.close()
       await browser.close()
       await browserRoutes.close()
-      removeCliConnection(opts.dataDir, cliToken)
+      await published.then(() => removeCliConnection(opts.dataDir, cliToken))
       devices.closeAll()
       logs.close()
       stopUsageWorker()
@@ -286,7 +307,7 @@ async function startOwner(opts: PitterServerOptions): Promise<PitterServer> {
       prWatch.stop()
       await terminals.detach()
       await hosts.stop()
-      daemons.stop()
+      stopDaemons()
       ws.close()
       await closeHttp(server)
       store.close()
@@ -341,7 +362,7 @@ async function listen(server: ReturnType<typeof createServer>, first: number): P
   }
 }
 
-function publishCommand(
+async function publishCommand(
   dataDir: string,
   port: number,
   cliToken: string,
@@ -349,7 +370,7 @@ function publishCommand(
   log: (message: string) => void,
 ) {
   try {
-    writeCliConnection(dataDir, {
+    await writeCliConnection(dataDir, {
       v: 1,
       url: `http://127.0.0.1:${port}`,
       token: cliToken,

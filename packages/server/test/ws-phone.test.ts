@@ -1,10 +1,10 @@
 import { PROGRAM_STATUS_REPLY } from '@pitter/protocol'
 import { ticketUrl } from './socket-ticket.js'
-import { terminalDevice } from './external-fixture.js'
+import { pair, setPhoneRestriction, start, terminalDevice } from './external-fixture.js'
 import type { ServerMessage } from '@pitter/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
-import { startTestServer } from './helpers.js'
+import { screen as pairedScreen, startTestServer } from './helpers.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -39,6 +39,33 @@ async function open() {
 type Rig = Awaited<ReturnType<typeof open>>
 const resizes = (t: Rig) => t.daemon.got.filter((m) => m.type === 'resize').map((m) => [m.cols, m.rows])
 const inputs = (t: Rig) => t.daemon.got.filter((m) => m.type === 'input').map((m) => m.data)
+test('a paired phone can request only the selected project root when opening a terminal', async () => {
+  const t = await start('ok', undefined, { localProviders: [] })
+  const { id: hostId, daemon } = await terminalDevice(t.server.url)
+  const cwd = 'C:\\p\\krill'
+  const worktreeId = 'krill:' + cwd
+  const ext = 'http://127.0.0.1:' + (await t.enable()).port
+  const { cookie } = await pair(t, ext)
+  await setPhoneRestriction(t, false)
+  const phone = await pairedScreen(ext, cookie)
+  const open = { type: 'terminal.open', hostId, worktreeId } as const
+  for (const [reqId, path] of [
+    ['sibling', cwd + '-other'],
+    ['parent', cwd + '\\..\\other'],
+    ['child', cwd + '\\sub'],
+  ] as const) {
+    phone.send({ ...open, reqId, cwd: path })
+    await vi.waitFor(() => expect(phone.ofType('error').at(-1)).toMatchObject({ reqId, code: 'forbidden' }))
+  }
+  phone.send({ ...open, reqId: 'unknown', worktreeId: 'missing', cwd })
+  await vi.waitFor(() => expect(phone.ofType('error').at(-1)).toMatchObject({ reqId: 'unknown', code: 'forbidden' }))
+  expect(daemon.got.filter((m) => m.type === 'create')).toEqual([])
+  phone.send({ ...open, reqId: 'root', cwd })
+  phone.send({ ...open, reqId: 'default' })
+  await vi.waitFor(() => expect(phone.ofType('terminal.opened')).toHaveLength(2))
+  expect(daemon.got.filter((m) => m.type === 'create').map((m) => m.cwd)).toEqual([cwd, cwd])
+})
+
 test('phone attach fits and desktop viewer gets terminal.fit', async () => {
   const t = await open()
   const desk = await t.screen()

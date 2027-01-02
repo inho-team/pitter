@@ -1,5 +1,5 @@
 // Takes pictures of Pitter screens. It opens sample data in a browser space, so the user's window is never touched.
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import { join } from 'node:path'
 import { ActionError } from '@pitter/browser'
 import {

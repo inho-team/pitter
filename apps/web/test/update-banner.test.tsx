@@ -83,10 +83,10 @@ test('reports progress and disables actions', async () => {
   expect(screen.getByRole('status').textContent).toContain('Downloading 42%')
   for (const b of screen.getAllByRole('button')) expect(b.hasAttribute('disabled')).toBe(true)
 })
-test('an idle Mac opens the verified installer directly and explains the DMG', async () => {
+test('an idle Mac installs directly and says that Pitter reopens', async () => {
   const { run } = await rig(verified, undefined, 'ko')
   expect(screen.getByRole('status').textContent).toContain('Pitter v1.2.0이 준비됐어요.')
-  screen.getByText(/응용 프로그램 폴더/)
+  screen.getByText(/설치한 뒤 다시 열려요/)
   fireEvent.click(button('업데이트'))
   expect(run).toHaveBeenCalledWith('install', '1.2.0')
   expect(screen.queryByRole('alertdialog')).toBeNull()

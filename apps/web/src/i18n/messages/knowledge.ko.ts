@@ -53,7 +53,7 @@ export const knowledge = {
   'knowledge.reason.locked': '암호가 걸려 있어요',
   'knowledge.reason.broken': '파일이 깨졌거나 알 수 없는 형식이에요',
   'knowledge.reason.too_big': '너무 커요. 파일은 50MB, 웹 글은 10MB까지 돼요',
-  'knowledge.reason.blocked': '이 컴퓨터나 내부망의 주소라서 받지 않았어요',
+  'knowledge.reason.blocked': '공개된 웹 주소를 입력해 주세요',
   'knowledge.reason.timeout': '시간이 너무 오래 걸렸어요',
   'knowledge.reason.network': '주소에 연결하지 못했어요',
   'knowledge.add': '자료 넣기',

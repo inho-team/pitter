@@ -7,7 +7,7 @@ import { ChannelService } from '../channels/channels.js'
 import { chat } from '../channels/channel-chat.js'
 import { KnowledgeService, type KnowledgeFiles } from '../knowledge/knowledge.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import { videoFile } from '../video/project-path.js'
 import { join } from 'node:path'
 import { ExecutionGrants } from '../remote/execution-grants.js'
@@ -177,6 +177,10 @@ export function createServerTools(
   void knowledge?.start()
   const homes = opts.botsDir ? new BotHomes({ dir: opts.botsDir, hosts, teams }) : undefined
   const channels = new ChannelService({
+    tickets,
+    log,
+    channelMessages: () => readSettings(store).notify.channelMessages === true,
+    onReply: (reply, session) => alerter.onChat(reply, session),
     outcomes: {
       video,
       approvals,

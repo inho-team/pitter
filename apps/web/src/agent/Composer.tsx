@@ -18,6 +18,15 @@ function pickerHint(p: ComposerProps) {
   return commands ? 'agent.fileCommandPlaceholder' : 'agent.fileSkillPlaceholder'
 }
 
+function placeholder({ p, t, dragging }: ComposerModel) {
+  if (dragging) return t('attach.drop')
+  if (p.answerFirst) return t('question.answerFirst')
+  if (p.compact) return t('agent.placeholder', { agent: p.agentName })
+  if (p.starterStore) return t('starter.placeholder')
+  const picks = p.files && (p.commands || (p.skills && (p.agent === 'claude' || p.agent === 'codex')))
+  return picks ? t(pickerHint(p)) : t('agent.placeholder', { agent: p.agentName })
+}
+
 /** The composer (01-design-mockup section 4.2). The send shortcut does not apply while committing Hangul composition. */
 export function Composer(props: ComposerProps) {
   const model = useComposer(props)
@@ -35,6 +44,7 @@ export function Composer(props: ComposerProps) {
       <div
         data-composer
         data-desktop={p.compact ? undefined : true}
+        data-answer-first={(p.answerFirst && !model.text) || undefined}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes('Files')) return
           e.preventDefault()
@@ -77,7 +87,6 @@ export function Composer(props: ComposerProps) {
             }}
           />
         )}
-        {p.compact && <DraftTools model={model} />}
         {promptField(model)}
         {composerControls(model)}
       </div>
@@ -94,7 +103,6 @@ function promptField(model: ComposerModel) {
     settings,
     numbers,
     sending,
-    dragging,
     box,
     commands,
     markdown,
@@ -131,16 +139,7 @@ function promptField(model: ComposerModel) {
         aria-label={p.terminalDraft ? t('agent.placeholder', { agent: p.agentName }) : undefined}
         value={text}
         readOnly={sending}
-        placeholder={
-          suggestion?.text ??
-          (dragging
-            ? t('attach.drop')
-            : p.starterStore
-              ? t('starter.placeholder')
-              : p.files && (p.commands || (p.skills && (p.agent === 'claude' || p.agent === 'codex')))
-                ? t(pickerHint(p))
-                : t('agent.placeholder', { agent: p.agentName }))
-        }
+        placeholder={suggestion?.text ?? placeholder(model)}
         onCopy={copySelection}
         onCut={copySelection}
         onPaste={input.paste}
@@ -312,7 +311,7 @@ function composerControls(model: ComposerModel) {
         }}
       />
       <ComposerActions
-        tools={!p.compact && <DraftTools model={model} />}
+        tools={<DraftTools model={model} />}
         p={p}
         hasDraft={hasDraft}
         ready={ready}

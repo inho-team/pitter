@@ -22,6 +22,11 @@ pnpm build
 
 To test the local desktop build, run `pnpm --filter @pitter/desktop exec electron .`. For a [first chat](../README.md#start-your-first-chat), sign in to your agent and choose a project folder.
 
+### Optional environment variables
+
+- Set `PITTER_TOOL_CACHE` to a dedicated writable folder to keep CLI tool files outside the default `~/.pitter/tools` directory. The CLI stores each tool under its content hash. It replaces that subfolder if files are missing, changed or added. Keep your own files elsewhere.
+- The desktop app supports Google Drive sign-in only on macOS. Use the installed app with encrypted storage available. Set `PITTER_GOOGLE_DRIVE_CLIENT_FILE` to the path of a Google desktop OAuth client JSON file to skip the file picker. If you leave it unset, Pitter asks you to choose a file. [Calendar](google-calendar.md#credentials-on-each-computer) uses `PITTER_GOOGLE_CLIENT_FILE` separately. Keep both files outside the repository.
+
 ## Run checks
 
 Install the Chromium headless shell before the desktop tests.
@@ -62,10 +67,13 @@ The local Mac build produces `apps/desktop/dist/mac-arm64/Pitter.app`. The Windo
 | [packages/core-runtime](../packages/core-runtime) | Shared runtime utilities and historical attribution |
 | [packages/cli](../packages/cli) | Pitter commands and agent skills |
 | [packages/daemon](../packages/daemon), [packages/screen-mac](../packages/screen-mac) | Local terminal sessions, screen sharing, and the macOS capture and input helper |
+| [packages/control-windows](../packages/control-windows) | Windows screen capture, input, and accessibility tree inspection |
 | [packages/browser](../packages/browser), [packages/connections](../packages/connections), [packages/mail](../packages/mail) | Browser control, SSH, SFTP, and mail |
 | [packages/video-engine](../packages/video-engine), [packages/scene](../packages/scene), [packages/game-unity](../packages/game-unity) | Video rendering, Three.js scenes, and Unity integration |
 | [packages/design](../packages/design) | UI checks for layout, text, and contrast |
+| [packages/qa-engine](../packages/qa-engine) | [Automated screen checks](qa-engine.md) and the evidence bundles they write |
 | [engine](../engine/ARCHITECTURE.md) | Rust workspace for the trading engine |
+| [scripts](../scripts) | Build, test, and release scripts |
 | [docs](README.md), [spikes](../spikes) | Guides, design records, and experiments |
 
 Reference source checkouts in `docs/references/` stay outside version control.
@@ -75,6 +83,8 @@ Reference source checkouts in `docs/references/` stay outside version control.
 Link each new feature guide from the [documentation index](README.md). Link back to its section from the guide. Use the same button names as the locale files. Update both languages in the [first chat guide](../README.md#english) when the entry steps change.
 
 For a new [design record](superpowers/specs/README.md), use a dated filename and record the title, date, status, and scope. Distinguish approved decisions from completed stages and link to verification when available. Preserve historical names in recorded commands and examples. Run `node --test docs/*.test.mjs` from the repository root after editing.
+
+The project rules live in [AGENTS.md](../AGENTS.md), and Claude Code reads them through [CLAUDE.md](../CLAUDE.md). Shared repo skills live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/<name>/SKILL.md` is a generated mirror. Edit the canonical file, run `node scripts/lint-agent-skills.mjs --write`, and run `pnpm lint` (which checks the skills and mirrors) after editing rules or skills.
 
 ## Try the static demo
 

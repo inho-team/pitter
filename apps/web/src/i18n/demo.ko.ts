@@ -1,5 +1,19 @@
 export const ko = {
   demo: 'Pitter 체험',
+  guest: '로그인 없이 예시로 체험해 보세요.',
+  progress: '체험 진행 상황',
+  opening: '대화를 여는 중…',
+  opened: '대화 열기',
+  decide: '초안 승인 또는 건너뛰기',
+  bots: [
+    '서하예요. 영상 소개와 업데이트 소식을 써 드려요.',
+    '태오예요. 앱을 설치할 수 있게 만들어 드려요.',
+    '하린이에요. 새 기능이 잘 작동하는지 확인해요.',
+    '민재예요. 서버에서 생긴 문제를 찾아 고쳐요.',
+    '도윤이에요. Windows에서 앱 설치를 도와드려요.',
+    '지안이에요. 안내문을 읽고 어려운 표현을 다듬어요.',
+  ],
+  team: '다른 봇 소개',
   intro: 'Pitter에서 개발과 영상 제작에 필요한 일을 AI에게 채팅으로 맡겨 보세요.',
   complete: '영상 소개 초안을 저장했어요.',
   skipped: '초안 저장을 건너뛰었어요.',
@@ -43,6 +57,9 @@ export const labels = {
   'First connection': '첫 연결',
   'Read the installation tips and register with a sample name.':
     '홈 화면에 추가하는 방법을 읽고 예시 이름으로 등록해 보세요.',
+  'Project settings': '프로젝트 설정',
+  'Choose a lead bot for one project, then switch to the other.':
+    '한 프로젝트에서 리드 봇을 선택하고 다른 프로젝트로 전환해 보세요.',
   'New chat': '새 대화',
   'Send your first message.': '첫 메시지를 보내 보세요.',
   'Empty bot list': '빈 봇 목록',

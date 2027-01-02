@@ -51,15 +51,47 @@ export const TicketPatch = z
   .strict()
 export type TicketPatch = z.infer<typeof TicketPatch>
 
-export const TicketCommentInput = z.object({ body: z.string().trim().min(1).max(2000) }).strict()
+export const TicketCommentInput = z
+  .object({ body: z.string().trim().min(1).max(2000), replyTo: contextId.optional() })
+  .strict()
 export const TicketComment = TicketCommentInput.extend({
   id: z.string().min(1).max(256),
   createdAt: z.number(),
+  authorId: contextId.optional(),
+  authorKind: z.enum(['user', 'member', 'system', 'external']).optional(),
+  mentions: z.array(contextId).max(128).optional(),
   authorName: z.string().min(1).max(128).optional(),
 })
 export type TicketComment = z.infer<typeof TicketComment>
 export const TicketComments = z.array(TicketComment).max(100)
+export const TicketActivityEvent = z.object({
+  id: z.int().positive(),
+  createdAt: z.number(),
+  actor: z.object({
+    kind: z.enum(['user', 'member', 'external', 'cli', 'workflow', 'system', 'peer', 'unknown']),
+    id: z.string().optional(),
+    name: z.string().optional(),
+  }),
+  kind: z.enum(['made', 'edited', 'status', 'commented', 'linked', 'reassigned', 'dispatch']),
+  data: z.record(z.string(), z.unknown()),
+})
+export type TicketActivityEvent = z.infer<typeof TicketActivityEvent>
+export const TicketEventPage = z.object({
+  events: z.array(TicketActivityEvent).max(50),
+  nextAfter: z.int().nonnegative(),
+  hasMore: z.boolean(),
+})
+export type TicketEventPage = z.infer<typeof TicketEventPage>
+export const TicketEventCursor = z
+  .string()
+  .regex(/^e?\d+$/)
+  .transform((s) => Number(s.replace(/^e/, '')))
+  .pipe(z.int().nonnegative())
+
 export type Ticket = {
+  /** Local to the host serving the activity feed. */
+  lastEventId?: number
+  othersLastEventId?: number
   workspace?: z.infer<typeof Fields.workspace> | undefined
   thread?: { roomId: string; threadId: string }
   session?: import('./team.js').SessionBinding

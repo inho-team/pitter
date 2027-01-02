@@ -133,7 +133,28 @@ test('only an explicitly approved matching setup revision can run in a new check
   expect(readFileSync(join(await projects.root(created.worktreeId), 'ready.txt'), 'utf8').trim()).toBe('ready')
 })
 
-test('only the local CLI with desktop approval can register a folder and edit a sibling through the screen API', async () => {
+test('screen registration needs host approval and removal leaves the folder and its files alone', async () => {
+  const { path, dir } = fixture()
+  const approveLocalProject = vi.fn(async () => false)
+  const { server, auth } = await startTestServer({ dataDir: join(dir, 'app'), approveLocalProject })
+  onTestFinished(() => server.close())
+  const hosts = (await (await fetch(server.url + '/api/v1/hosts', { headers: auth })).json()) as { id: string }[]
+  const url = server.url + '/api/v1/hosts/' + hosts[0]!.id + '/project-hub'
+  const headers = { ...auth, 'content-type': 'application/json' }
+  const add = () => fetch(url, { headers, method: 'POST', body: JSON.stringify({ path }) })
+  expect((await add()).ok).toBe(false)
+  expect(approveLocalProject).toHaveBeenCalledWith(path)
+  approveLocalProject.mockResolvedValue(true)
+  const { id } = (await (await add()).json()) as { id: string }
+  const list = async () => (await fetch(url, { headers })).json()
+  expect(await list()).toMatchObject({ projects: [{ id, name: 'new project' }] })
+  writeFileSync(join(path, 'note'), 'keep')
+  expect((await fetch(url + '/' + id, { headers, method: 'DELETE' })).ok).toBe(true)
+  expect(await list()).toMatchObject({ projects: [] })
+  expect(readFileSync(join(path, 'note'), 'utf8')).toBe('keep')
+})
+
+test('the local CLI requires desktop approval to register a folder and edit a sibling through the screen API', async () => {
   const { path, dir, input } = await repo()
   const dataDir = join(dir, 'app')
   const approveLocalProject = vi.fn(async () => false)

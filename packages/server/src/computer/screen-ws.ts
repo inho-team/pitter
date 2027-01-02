@@ -1,15 +1,16 @@
+import { phoneFrame, type CheckFrame } from '../shared/phone-frame.js'
 import type { ComputerControl } from './computer-control.js'
 import { CLOSE } from '@pitter/daemon/protocol'
 import { SCREEN_CLOSE, ScreenInput, ScreenStatus } from '@pitter/protocol'
-import type { WebSocket } from 'ws'
+import type { RawData, WebSocket } from 'ws'
 
 const PING_MS = 5000
 /** After this many missed answers in a row, treat it as disconnected. */
 const MAX_MISSED = 2
 
 /**
- * Joins one /api/v1/screen-ws?host=<id> connection to one screen connection of the daemon. Frames, state and acks are not altered
- * or selectively dropped. For a screen that falls behind, the daemon sees the acks and pauses. ws.ts checks authentication and Origin first.
+ * Joins a viewer to the daemon. The server handles control transfers and strips
+ * phone credentials. Acks and releases still pass through while input is locked.
  */
 export function screenSocket(
   ws: WebSocket,
@@ -18,6 +19,7 @@ export function screenSocket(
   pingMs = PING_MS,
   computer?: ComputerControl,
   host = '',
+  check?: CheckFrame,
 ): void {
   // A close follows errors such as an oversized message.
   ws.on('error', () => undefined)
@@ -67,19 +69,23 @@ export function screenSocket(
     clearInterval(pings)
     daemon.terminate()
   })
+  function transfer(type: 'takeover' | 'handover') {
+    if (status?.state !== 'live' || !status.canControl || !computer) return
+    if (type === 'takeover') computer.control.take(host, viewer)
+    else computer.control.give(host, viewer)
+  }
   ws.on('message', (raw, binary) => {
     if (binary || !usable() || daemon.readyState !== daemon.OPEN) return
-    const text = String(raw)
-    // Drop input of the wrong shape. It may contain typed characters, so it is not logged.
-    const type = inputType(text)
-    if (type === 'takeover' || type === 'handover') {
-      if (status?.state !== 'live' || !status.canControl || !computer) return
-      if (type === 'takeover') computer.control.take(host, viewer)
-      else computer.control.give(host, viewer)
-      return
+    const frame = screenFrame(raw)
+    if (!frame) return
+    const { data, token } = frame
+    if (data.type !== 'release' && data.type !== 'ack') {
+      if (computer?.isPaused()) return
+      if (check && !check(token)) return release()
+      if (data.type === 'takeover' || data.type === 'handover') return transfer(data.type)
+      if (computer && !computer.control.input(host, viewer)) return
     }
-    if (type && (type === 'release' || type === 'ack' || !computer || computer.control.input(host, viewer)))
-      daemon.send(text)
+    daemon.send(JSON.stringify(data))
   })
 
   /** The only text the daemon sends is state. */
@@ -118,9 +124,11 @@ function closeCode(why: number): number {
   return SCREEN_CLOSE.retry
 }
 
-function inputType(text: string) {
+function screenFrame(raw: RawData) {
   try {
-    return ScreenInput.safeParse(JSON.parse(text)).data?.type
+    const frame = phoneFrame(raw)
+    const data = ScreenInput.safeParse(frame.data).data
+    return data && { data, token: frame.token }
   } catch {
     return undefined
   }

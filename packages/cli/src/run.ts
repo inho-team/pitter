@@ -1,6 +1,6 @@
 import { trends } from './trends.js'
 import { archive } from './archive.js'
-import { reportUsage, withCorrection } from './correction.js'
+import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
 import { agentUsage } from './agent-usage.js'
@@ -10,6 +10,8 @@ import {
   CLI_SESSION_STATUSES,
   optionFix,
   CliTicket,
+  TicketEventCursor,
+  TicketEventPage,
   TICKET_STATUSES,
   type CliTicketCreate,
   type CliTicketUpdate,
@@ -18,7 +20,7 @@ import {
 import * as z from 'zod'
 import { args, key, bodyText, flat, HelpAsked, json, text, UsageError } from './args.js'
 import { browser } from './browser.js'
-import { call, CliError, teamEnabled, connectionFile, isWaiting } from './client.js'
+import { call, CliError, teamEnabled, connectionFile } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
 import { drive } from './drive.js'
@@ -44,12 +46,14 @@ import { template, skillDrafts } from './templates.js'
 import { doctor } from './doctor.js'
 import { skillGuide, skillNames } from './skills.js'
 
+import { agentSessionId } from './io.js'
 import type { Io } from './io.js'
 export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
 
 export const USAGE = `Usage:
   Use --error json or PITTER_ERROR_JSON=1 for structured usage errors.
+  With --json, a command that fails prints {"ok":false,"error":{"code","message","nextSteps"}}.
   pitter archive import <file>
   pitter archive list
   pitter archive read <source-host> <source-session>
@@ -58,10 +62,11 @@ export const USAGE = `Usage:
   pitter export verify <file>
   pitter batch --json [--file plan.json|-]
   pitter ticket list [--room id] [--team id] [--status ${TICKET_STATUSES.join('|')}] [--json]
-  pitter ticket show PIT-12 [--json]
+  pitter ticket show PIT-12 [--after e41] [--json]
+  pitter ticket events PIT-12 [--after e41] [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
   pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
-  pitter ticket comment PIT-12 --body-file file|- [--json]
+  pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
   pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id] [--json]
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
@@ -117,12 +122,13 @@ export const USAGE = `Usage:
   pitter task list [--all] [--json]
   pitter task show <task ID> [--json]
   pitter task wait <task ID> [--timeout seconds] [--json]
-  pitter task send <task ID> --body-file file|- [--retry requestID] [--json]
+  pitter task send <task ID> --body-file file|- [--interrupt] [--retry requestID] [--json]
   pitter task drop <task ID> [--json]
   pitter task stop <task ID> [--json]
   pitter task close <task ID> [--json]
   pitter task retry <task ID> [--agent agent] [--model model [--effort effort]] [--body-file file|-]
-                   [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+                   [--reopen] [--retry requestID] [--json]   (--retry continues the same request when its result is unknown)
+                   (--reopen counts failed tries from zero again, only when the user asks for another try)
   pitter terminal report <claude|codex> <session ID>
   pitter terminal list [--host device] [--worktree ID] [--json]
   pitter terminal create --worktree ID [--title title] [--command command] [--host device] [--retry requestID] [--json]
@@ -312,15 +318,43 @@ async function listTickets(argv: string[], io: Io) {
   return
 }
 
+async function activity(io: Io, id: string, after = '0', asJson = false) {
+  const cursor = TicketEventCursor.safeParse(after)
+  if (!cursor.success) throw new UsageError('Use an event number such as e41 with --after.')
+  const page = await call(io, 'GET', '/tickets/' + id + '/events?after=' + cursor.data, TicketEventPage)
+  if (asJson) return io.out(JSON.stringify(page) + '\n')
+  for (const e of page.events) {
+    const actor = flat(e.actor.name ?? (e.actor.kind === 'user' ? 'You' : 'Contributor'))
+    const label = {
+      made: 'Created ticket',
+      edited: 'Edited ticket',
+      status: 'Changed status',
+      commented: 'Commented',
+      linked: 'Changed link',
+      reassigned: 'Changed assignee',
+      dispatch: 'Updated bot assignment',
+    }[e.kind]
+    const value = e.data.body ?? e.data.title ?? (e.kind === 'status' || e.kind === 'linked' ? e.data.to : '')
+    const detail = typeof value === 'string' && value ? '  ' + flat(value) : ''
+    io.out(`e${e.id}  ${new Date(e.createdAt).toISOString()}  ${actor}  ${label}${detail}\n`)
+  }
+  if (!page.events.length) io.out('No new activity.\n')
+  io.out(`${page.hasMore ? 'More events' : 'Check for updates'}: --after e${page.nextAfter}\n`)
+}
+
 async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
+  const me = agentSessionId(io.env)
   const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
     io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
   switch (command) {
     case 'list':
       return listTickets(argv, io)
+    case 'events':
     case 'show': {
-      const { values, positionals } = args(argv, { json }, 1)
-      const r = await call(io, 'GET', `/tickets/${key(positionals[0]!)}`, One)
+      const { values, positionals } = args(argv, { after: text, json }, 1)
+      const id = key(positionals[0]!)
+      if (command === 'events' || values.after !== undefined) return activity(io, id, values.after, values.json)
+      const r = await call(io, 'GET', `/tickets/${id}`, One)
       return show(values.json, r.ticket, detail)
     }
     case 'import': {
@@ -332,12 +366,16 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       )
     }
     case 'comment': {
-      const { values, positionals } = args(argv, { 'body-file': text, json }, 1)
+      const { values, positionals } = args(argv, { 'body-file': text, 'reply-to': text, json }, 1)
       const path = values['body-file']
       if (!path) throw new UsageError('--body-file is required.')
       const url = '/tickets/' + key(positionals[0]!) + '/comments'
       const body = await bodyText(path, io, 'The comment is empty.')
-      return show(values.json, (await call(io, 'POST', url, One, { body })).ticket, line)
+      return show(
+        values.json,
+        (await call(io, 'POST', url, One, { body, me, replyTo: values['reply-to'] })).ticket,
+        line,
+      )
     }
     case 'create': {
       const { values } = args(
@@ -348,6 +386,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       if (!values.title?.trim()) throw new UsageError('--title is required.')
       const path = values['body-file']
       const input: CliTicketCreate = {
+        me,
         title: values.title,
         tag: values.tag,
         assignee: values.assignee,
@@ -366,6 +405,7 @@ async function ticket(command: string | undefined, argv: string[], io: Io): Prom
       if ([to, values.link, values.tag, values.assignee].every((x) => x === undefined))
         throw new UsageError('A ticket change is required.')
       const patch: CliTicketUpdate = {
+        me,
         tag: values.tag,
         assignee: values.assignee,
         ...(to === undefined ? {} : { status: to }),
@@ -469,8 +509,7 @@ function handleError(e: unknown, io: Io, group?: string) {
     return 2
   }
   if (e instanceof CliError) {
-    io.err(`${flat(e.message)}\n`)
-    return isWaiting(e.code) ? 3 : 1
+    return reportFailure(e, io)
   }
   throw e
 }

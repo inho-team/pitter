@@ -9,7 +9,7 @@ To restore an installation, go to [Recover a previous version](#recover-a-previo
 1. Edit `version.json` at the repository root. Set `version` to the next stable version, `versionCode` to an integer higher than both the last stable tag and any Android build already distributed, and `releaseDate` to the planned publication date. Mobile store submission is tracked separately in #289.
 2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, Expo version and Android version code. Run `node scripts/release-version.mjs check` to check them against the source file.
 3. Fetch the release tags and run `node scripts/release-version.mjs check vX.Y.Z` with the proposed tag. Both the version and the Android version code must increase. Run `pnpm check` and the platform tests, then commit the changes together for review.
-4. After approval, start a full run on the reviewed main commit with `gh workflow run ci.yml --ref main`. Wait for it to succeed, then create and push the new tag at that commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
+4. After approval, start a full run on the reviewed main commit with `gh workflow run ci.yml --ref main`. Start the [stress runs](qa-engine.md#stress-runs) on the same commit with `gh workflow run qa-stress.yml --ref main`. Wait for both to succeed, then create and push the new tag at that commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
 5. Check the release notes and the four assets on GitHub Releases in both repositories (see [Public release repository](#public-release-repository)). Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
 
 The README points to [the latest stable release](https://github.com/inho-team/pitter-releases/releases/latest). Preparing a version leaves that link unchanged. After publication, open it signed out, confirm the tag and compare the available files with the list above. Check the [website downloads](https://pitter.iknow.run/#get) against the same assets. Drafts and nightly prereleases must leave the stable download page unchanged.
@@ -18,7 +18,7 @@ The README points to [the latest stable release](https://github.com/inho-team/pi
 
 The stable and nightly jobs compare all four uploaded asset names and SHA-256 digests with the local files. An empty, missing or extra upload, an absent digest or a draft fails the job. A failed check after publication does not withdraw the release. Inspect the tag before taking recovery action. Never overwrite published installers.
 
-The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Both tracks check the latest full run of `ci.yml` on main for the exact release SHA before building. A full run is the daily one or one started by hand. The run and all seven jobs (`check`, `mac`, `secrets`, `smoke`, `cargo-audit`, `video-engine` and `windows`) must succeed. Missing, skipped, pending and failed checks or an API error stop the build. Resolve the failure and rerun the release workflow against the same commit. A PR or push run cannot qualify a tag, because it skips macOS and Windows.
+The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Both tracks check the latest full run of `ci.yml` on main for the exact release SHA before building. A full run is one from the Monday, Wednesday and Friday schedule or one started by hand. The run and all seven jobs (`check`, `mac`, `secrets`, `smoke`, `cargo-audit`, `video-engine` and `windows`) must succeed. Missing, skipped, pending and failed checks or an API error stop the build. Resolve the failure and rerun the release workflow against the same commit. A PR or push run cannot qualify a tag, because it skips macOS and Windows.
 
 As of 2026-12-28 the main ruleset requires only `smoke`. The proposed ruleset change in #613 adds `check` and `secrets` from GitHub Actions. Repository administrators must apply that change separately. See [CI measurements and operations](ci.md).
 
@@ -58,6 +58,28 @@ GitHub Releases still distributes the unsigned NSIS installer. ZIP and NSIS reta
 
 **Stage 2 is deferred pending the owner's decision.** Revisit direct EXE signing if account, policy or certification blocks the Store route, or if rising direct downloads and reported SmartScreen blocks justify the expense. No provider, purchase or signing change is approved. Record the date, evidence, eligibility, cost and owner decision here before closing #430.
 
+## macOS self-update
+
+Choosing **Update** on macOS checks the downloaded disk image again and copies the app next to the installed one. The copy must have a valid signature from the same team as the running app, Apple notarization, the Pitter app identifier and the offered version. Pitter then quits, replaces itself and opens again. The previous app is kept in a hidden `.pitter-update-*` folder beside it until the new version has loaded its first window. If macOS cannot open the new app, the previous one is put back. Going back from the unsaved changes question cancels the installation.
+
+Pitter opens the disk image instead, as earlier versions did, when it cannot write to its own folder, runs from a disk image or a quarantined location, has no Developer ID signature, or already failed to install that version. Versions without this change also need one manual installation.
+
+Before a release, upgrade from the previous signed build on Apple Silicon and Intel, and from the Intel build under Rosetta. Confirm that the new version opens and that macOS does not ask for keychain access.
+
+## Unattended updates
+
+Both options are off by default and are on the update page of the settings.
+
+- **Install when idle** installs a downloaded update after 10 minutes without keyboard or mouse input. It waits while an agent, task, workflow, SSH terminal, file transfer, video job or browser download is active, while audio plays, and while a page or an editor holds unsaved text. On Windows, open local terminals also delay it because the installer replaces the program that runs them. Pitter checks again after preparing the new version. It tries each version once and shows no window if that fails, so the update stays available to install by hand. If macOS cannot replace the app, it does not open the disk image.
+  With the same option, Pitter also looks for a new version each time it starts and installs it before the window opens. The start window shows the download and has a button to open Pitter without waiting. Pitter opens normally if no answer arrives within 2.5 seconds, if the download stands still for 15 seconds, or if that version was already tried. On Windows it does not install at startup while terminals from an earlier run are still open.
+- **Update linked computers** sends the daemon inside the app to a linked computer whose daemon is older, one computer at a time. It skips a computer while its agents work, while its screen is open in Pitter, and when either build number is unknown. After a failure it does not try the same daemon again. The update button in the settings still works.
+
+## Startup
+
+The start window (`apps/desktop/assets/splash.html`) opens before the server starts and closes when the main window is ready. Its picture is `splash.webp` in the same folder, 1200×675. Replace that file to change the picture for a release. Nothing is loaded from the network.
+
+Pitter keeps the times of the last 20 starts in `startup-times.json` in the data folder, in milliseconds since the process was created. `splash` is when the start window appeared, `server` when the local server was ready and `painted` when the main window appeared. The file holds no paths or names, so it can be attached to a report about a slow start.
+
 ## Recover a previous version
 
 Save your work and back up the app data before reinstalling. An older version may not understand a newer database. Restoring the executable does not restore the database. If startup reports an unsupported database version, quit and use a compatible build. Keep the original data and any quarantined database intact.
@@ -76,8 +98,22 @@ After verifying a download, Pitter retains at most two records, prioritizing the
 
 ## Intel FFmpeg cache
 
-The Intel FFmpeg cache workflow runs on main when its setup changes and twice a week.
-Run it manually on main before cutting a tag if Homebrew or Xcode recently changed.
+The Intel FFmpeg cache workflow runs on main when its setup changes, or by hand. It has no schedule.
+Start it on the day of a release and wait for both jobs before pushing the tag:
+
+```bash
+gh workflow run intel-ffmpeg.yml --ref main
+```
+
+GitHub removes a cache that has not been used for seven days, and a Homebrew, macOS
+or Xcode update changes the key. An earlier run may therefore no longer help. With a
+valid cache the workflow takes about two minutes, otherwise about 80. If you skip it,
+the release still builds, but its Intel job may prepare FFmpeg from scratch.
+
+The former schedule ran twice a week for about 78 minutes. At $0.062 a minute that
+was about $4.85 a run, or $39 to $45 a month on a private repository. Now a cold build
+costs about the same once per release, and only when no valid cache exists.
+
 The first job builds the SDK on a miss. A second Intel runner must restore and
 validate it without installing anything. Check the preparation step for elapsed
 seconds. The previous uncached Intel install took 95 minutes in

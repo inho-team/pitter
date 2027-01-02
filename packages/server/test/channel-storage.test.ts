@@ -16,7 +16,7 @@ function fixture() {
     rmSync(dir, { recursive: true, force: true })
   })
   db.exec(
-    'DROP TABLE IF EXISTS computer_app_policies; DROP TABLE IF EXISTS channel_messages; DROP TABLE IF EXISTS replica_deletions; PRAGMA user_version=11',
+    'DROP TABLE ticket_events; DROP TABLE IF EXISTS computer_app_policies; DROP TABLE IF EXISTS channel_messages; DROP TABLE IF EXISTS replica_deletions; PRAGMA user_version=11',
   )
   return { db, dir }
 }
@@ -46,7 +46,7 @@ test.each([channelKey, 'krill.channels.v1'])('splits %s once and only writes cha
       backup.close()
     }
     expect(store.getSetting(channelKey, null)).toEqual(snapshot)
-    expect(store.channelContext(message(998))).toEqual(snapshot.messages.slice(988, 998))
+    expect(store.channelContext(message(998))).toEqual(snapshot.messages.slice(958, 998))
     expect(Number(db.prepare('SELECT length(value) AS n FROM settings WHERE key=?').get(channelKey)?.n)).toBeLessThan(
       200,
     )
@@ -176,12 +176,12 @@ test('adding local app rules keeps version 12 messages, deletion clocks and the 
   }
   const db = new DatabaseSync(join(dir, 'pitter.db'))
   onTestFinished(() => db.close())
-  db.exec('DROP TABLE IF EXISTS computer_app_policies; PRAGMA user_version=12')
+  db.exec('DROP TABLE ticket_events; DROP TABLE IF EXISTS computer_app_policies; PRAGMA user_version=12')
   db.prepare('INSERT INTO replica_deletions(seq,kind,id,clock) VALUES(?,?,?,?)').run(7, 'tickets', 'gone', '{"r":1}')
   const rule = { hostId: 'local', rules: [{ appId: 'example.editor', mode: 'read' as const }] }
   const upgraded = openStore(dir)
   try {
-    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(13)
+    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
     expect(upgraded.computerPolicies.list()).toEqual([])
     upgraded.computerPolicies.save('local', rule, 1)
   } finally {

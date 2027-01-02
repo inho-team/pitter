@@ -1,12 +1,13 @@
 .kr .move-back {
   z-index: var(--z-dialog);
   align-items: flex-start;
-  padding-top: min(10vh, 80px);
+  box-sizing: border-box;
+  padding-block: min(10dvh, 80px) max(16px, env(safe-area-inset-bottom));
 }
 .kr .move-box {
   width: 100%;
   max-width: 640px;
-  max-height: min(100%, 560px);
+  max-height: min(100%, 560px, calc(90dvh - max(16px, env(safe-area-inset-bottom))));
   display: flex;
   flex-direction: column;
   overflow: hidden;

@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import electron from 'electron'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -11,6 +11,8 @@ import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest'
 // The server is in the app's main process. Checks in real Electron that it answers while an update dialog is open.
 type State = {
   asked: number
+  completed: number
+  external: number
   answers: number[]
   told: string[]
   opened: number
@@ -52,7 +54,7 @@ async function start() {
   })
   const get = async (path = '/') =>
     (await (await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(5000) })).json()) as State
-  return { get, exited }
+  return { get, exited, finalState: () => JSON.parse(readFileSync(join(data, 'exit.json'), 'utf8')) as State }
 }
 
 /** Waits until the dialog appears, then checks that the server keeps answering while it is open. */
@@ -78,7 +80,12 @@ test.for([
   await answersWhileAsking(get)
   // Closing the window ends it as if Close was chosen.
   await get('/close')
-  await expect.poll(async () => (await get()).answers).toEqual([1])
+  // Windows can destroy the parent without resolving Electron's native dialog promise.
+  await expect.poll(() => get()).toMatchObject({ visible: false, completed: 1, external: 0 })
+  if (process.platform !== 'win32') await expect.poll(async () => (await get()).answers).toEqual([1])
+  await get('/recover')
+  await get('/manual')
+  await expect.poll(() => get()).toMatchObject({ completed: 2, asked: 1, news: { phase: 'available' } })
 })
 
 test('an automatic check shows no dialog and notifies once; clicking the notification shows the banner', async () => {
@@ -151,7 +158,7 @@ test('a visible automatic download only updates the banner', async () => {
 })
 
 test('a verified installer is reused and opened only after explicit consent', async () => {
-  const { get } = await start()
+  const { get, exited, finalState } = await start()
   await get('/mode-auto')
   await get('/auto')
   await expect
@@ -160,7 +167,12 @@ test('a verified installer is reused and opened only after explicit consent', as
   await get('/manual')
   await expect.poll(() => get()).toMatchObject({ visible: true, received: 1, opened: 0 })
   await get('/install')
-  await expect.poll(() => get()).toMatchObject({ asked: 0, opened: 1, received: 1 })
+  if (process.platform === 'win32') {
+    await exited
+    expect(finalState()).toMatchObject({ asked: 0, opened: 1, received: 1 })
+  } else {
+    await expect.poll(() => get()).toMatchObject({ asked: 1, opened: 1, received: 1 })
+  }
 })
 
 test('a changed download returns to available and reports the failure without blocking the server', async () => {

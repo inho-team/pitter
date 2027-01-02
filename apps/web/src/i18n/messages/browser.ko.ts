@@ -192,7 +192,7 @@ export const browser = {
   'extensions.toggle': '{name} 켜기',
   'extensions.reload': '폴더에서 다시 읽기',
   'extensions.review': '권한 살펴보기',
-  'extensions.held': '{version} 버전이 권한을 더 달라고 해서 기다리고 있어요.',
+  'extensions.held': '{version} 버전에 필요한 추가 권한을 확인하세요.',
   'extensions.loadError': '시작하지 못했어요: {error}',
   'extensions.unsupported': '확장 프로그램으로 로그인하는 기능은 아직 쓸 수 없어요.',
   'extensions.source.webstore': '웹 스토어',

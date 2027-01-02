@@ -1,3 +1,4 @@
+import { ticketTeam as chosen } from '../teams/ticket-delivery.js'
 import { ticketPrompt, type Member, type Ticket, type Team } from '@pitter/protocol'
 import type { AgentPort, WorkflowEngine, TicketEvent } from '../workflows/workflow-engine.js'
 import type { TeamsService } from '../teams/teams.js'
@@ -6,6 +7,8 @@ import type { TicketsService } from '../teams/tickets.js'
 import { TeamBadInput } from '../teams/teams.js'
 import type { SessionLeases } from './session-leases.js'
 type Options = {
+  stopped(): boolean
+  worktree(id: string, source: NonNullable<Team['defaultSpace']>): Promise<NonNullable<Team['defaultSpace']>>
   leases: SessionLeases
   running: (id: string) => boolean
   tickets: TicketsService
@@ -15,19 +18,6 @@ type Options = {
   port: AgentPort
   allowed(hostId: string, engine: Member['engine']): boolean
   log(line: string): void
-}
-
-function chosen(teams: Team[], t: Ticket) {
-  if (t.teamId) return teams.find((team) => team.id === t.teamId)
-  const candidates = teams.filter(
-    (team) =>
-      team.autoStartTickets &&
-      (team.pickUp === 'assigned'
-        ? t.assigneeId && team.memberIds.includes(t.assigneeId)
-        : team.name.trim().toLowerCase() === t.tag.trim().toLowerCase()),
-  )
-  // Never guess between two workspaces.
-  return candidates.length === 1 ? candidates[0] : undefined
 }
 
 export function ticketPickup(o: Options) {
@@ -43,6 +33,7 @@ export function ticketPickup(o: Options) {
   }
   return (ev: TicketEvent) => {
     const t = ev.ticket
+    if (ev.silent) return
     const runId = runner.onTicket(ev)
     // Matching procedures failed to start. Do not fall through to a direct agent.
     if (runId === null) return
@@ -50,7 +41,7 @@ export function ticketPickup(o: Options) {
       tickets.dispatchState(t.id, { runId })
       return
     }
-    if (ev.by || ev.kind === 'status' || t.status !== 'todo' || t.source === 'external') return
+    if (ev.by || ev.kind === 'comment' || ev.kind === 'status' || t.status !== 'todo' || t.source === 'external') return
     // Insert emits created and then assigned on the same stack.
     if (ev.kind === 'created' && t.assigneeId) return
     const current = tickets.find(t.id)
@@ -72,13 +63,13 @@ function pickup(o: Options, current: Ticket, manual = false, delegate = false) {
   if (!member) return tickets.dispatchState(t.id, { dispatch: 'missingMember' })
   if (!o.allowed(ref.hostId, member.engine)) return tickets.dispatchState(t.id, { dispatch: 'blocked' })
   if (t.status === 'todo' && runner.matchesProgress(current)) {
-    tickets.patch(t.id, { status: 'progress' })
+    tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
     return
   }
   if (delegate) {
     const thread = o.delegate(t, member, ref)
     tickets.dispatchState(t.id, { thread })
-    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' })
+    if (t.status === 'todo') tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
     return
   }
   void send(o, current, member, ref, manual)
@@ -123,37 +114,48 @@ function recheck(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['d
   )
     throw new Error('Ticket assignment changed.')
   if (latest.dispatch === 'waiting') o.tickets.dispatchState(t.id, { dispatch: 'starting' })
-  return o.port.dispatch(
-    current,
-    ref,
-    ticketPrompt(latest),
-    undefined,
-    JSON.stringify(['ticket', latest.id, latest.runId]),
-  )
+  return { current, latest }
 }
 async function send(o: Options, t: Ticket, member: Member, ref: NonNullable<Team['defaultSpace']>, manual: boolean) {
   let lease
   try {
+    // Block removal while reading the source. Plain folders keep their place in this queue.
     lease = o.leases.acquire(ref)
-    o.tickets.dispatchState(t.id, { dispatch: lease.held ? 'starting' : 'waiting' })
-    if (!lease.held) await lease.ready
-    if (!lease.held) {
-      const current = o.tickets.find(t.id)
-      if (current?.dispatch === 'waiting' && !current.session && current.runId === t.runId)
-        o.tickets.dispatchState(t.id, { dispatch: 'failed' })
-      return
+    o.tickets.dispatchState(t.id, { dispatch: 'waiting' })
+    const place = await o.worktree(t.id, ref)
+    if (o.stopped()) return lease.release()
+    if (place.worktreeId !== ref.worktreeId) {
+      lease.release()
+      lease = o.leases.acquire(place)
     }
-    const session = await recheck(o, t, member, ref, manual)
+    if (!lease.held) await lease.ready
+    if (o.stopped()) return lease.release()
+    if (!lease.held) return failPickup(o, t, 'waiting')
+    const { current: worker, latest } = recheck(o, t, member, ref, manual)
+    const session = await o.port.dispatch(
+      worker,
+      place,
+      ticketPrompt(latest),
+      undefined,
+      JSON.stringify(['ticket', latest.id, latest.runId]),
+    )
     o.leases.track(lease, session)
     lease = undefined
     const current = o.tickets.find(t.id)
     if (!current) return
     o.tickets.dispatchState(t.id, { session })
-    if (current.status === 'todo' && current.assigneeId === t.assigneeId) o.tickets.patch(t.id, { status: 'progress' })
+    if (current.status === 'todo' && current.assigneeId === t.assigneeId)
+      o.tickets.patch(t.id, { status: 'progress' }, undefined, false, 'pickup')
   } catch {
     lease?.release()
+    if (o.stopped()) return
     o.log('Ticket pickup failed for ' + t.id)
-    const current = o.tickets.find(t.id)
-    if (current && !current.session && current.runId === t.runId) o.tickets.dispatchState(t.id, { dispatch: 'failed' })
+    failPickup(o, t)
   }
+}
+
+function failPickup(o: Options, t: Ticket, expected?: 'waiting') {
+  const current = o.tickets.find(t.id)
+  if (!current || current.session || current.runId !== t.runId) return
+  if (expected ? current.dispatch === expected : busy(current)) o.tickets.dispatchState(t.id, { dispatch: 'failed' })
 }

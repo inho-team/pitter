@@ -354,14 +354,12 @@ function MemberRow(p: {
             <span
               title={label}
               style={{
-                flex: '1 1 4em',
+                flex: '1 1 auto',
                 fontSize: 'var(--app-size, 13px)',
                 fontWeight: 600,
                 color: 'var(--text)',
-                whiteSpace: 'nowrap',
+                overflowWrap: 'anywhere',
                 minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
               }}
             >
               <span>{m.name}</span>

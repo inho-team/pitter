@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { ChannelSnapshot, TeamsSnapshot, TicketsSnapshot, WorkflowsSnapshot } from '@pitter/protocol'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { startChannelServer } from './channel-server-fixture.js'
+import { usePlainTicketFolder } from './worktree-folder-fixture.js'
 vi.mock('../src/channels/channel-chat.js', () => ({ chat: async () => '[1]' }))
 
 async function fixture(place: 'missing' | 'stale' | 'linked', hold?: Promise<void>) {
@@ -90,6 +91,7 @@ test.each(['missing', 'stale'] as const)(
 test.each(['cancel', 'receipt failure'])(
   'chat workflow %s keeps the ticket queued until the agent stops',
   async (mode) => {
+    usePlainTicketFolder()
     const gate = Promise.withResolvers<void>()
     onTestFinished(() => gate.resolve())
     const f = await fixture('linked', gate.promise)

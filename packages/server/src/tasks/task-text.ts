@@ -34,6 +34,12 @@ export function verdictOf(answer: string): Verdict | undefined {
   )
 }
 
+/** The answer for readers outside Pitter, who do not know the mark. */
+export function withoutVerdict(answer: string): string {
+  const text = answer.trimEnd()
+  return verdictOf(text) ? text.slice(0, text.lastIndexOf('\n') + 1).trimEnd() : answer
+}
+
 type Work = {
   profile?: Pick<import('@pitter/protocol').PromptProfile, 'id' | 'version'> | undefined
   sender: string

@@ -60,6 +60,16 @@
     "required": ["pin"],
     "additionalProperties": false
   },
+  "AdminPinUpdate": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "pin": { "type": "string", "pattern": "^\\d{6,12}$" },
+      "currentPin": { "type": "string", "pattern": "^\\d{6,12}$" }
+    },
+    "required": ["pin"],
+    "additionalProperties": false
+  },
   "AgentAnswer": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -3710,7 +3720,8 @@
       "hostId": { "type": "string" },
       "createdAt": { "type": "number" },
       "lastUsedAt": { "type": ["number", "null"] },
-      "everywhere": { "type": "boolean" }
+      "everywhere": { "type": "boolean" },
+      "otherChats": { "type": "boolean" }
     },
     "required": ["hostId", "createdAt", "lastUsedAt", "everywhere"]
   },
@@ -4357,6 +4368,9 @@
       "chatClosed": { "type": "boolean" },
       "retryOf": { "type": "string" },
       "retriedBy": { "type": "string" },
+      "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "circuitBroken": { "type": "boolean" },
+      "reopened": { "type": "boolean" },
       "createdAt": { "type": "number" },
       "updatedAt": { "type": "number" },
       "news": {
@@ -4421,6 +4435,7 @@
       "agent": { "type": "string", "minLength": 1 },
       "model": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\P{Cc}*$" },
       "effort": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^\\P{Cc}*$" },
+      "reopen": { "type": "boolean" },
       "from": {
         "type": "object",
         "properties": {
@@ -4470,10 +4485,143 @@
         },
         "required": ["here"],
         "additionalProperties": false
-      }
+      },
+      "interrupt": { "type": "boolean" }
     },
     "required": ["requestId", "body", "from"],
     "additionalProperties": false
+  },
+  "CliTaskSent": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "task": {
+        "type": "object",
+        "properties": {
+          "delegationMax": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "depth": {
+            "anyOf": [
+              { "type": "number", "const": 1 },
+              { "type": "number", "const": 2 }
+            ]
+          },
+          "profileHash": { "type": "string" },
+          "group": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^\\P{Cc}*$" },
+          "after": { "type": "string", "pattern": "^tk_[\\w-]+$" },
+          "ticket": { "type": "string", "pattern": "^PIT-[1-9]\\d*$" },
+          "gate": {
+            "type": "object",
+            "properties": {
+              "question": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^\\P{Cc}*$" },
+              "options": {
+                "minItems": 2,
+                "maxItems": 8,
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\P{Cc}*$" }
+              },
+              "answer": { "type": "string" }
+            },
+            "required": ["question", "options"],
+            "additionalProperties": false
+          },
+          "terminal": { "type": "string" },
+          "parent": { "type": "string" },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "at": { "type": "number" }, "text": { "type": "string" } },
+              "required": ["at", "text"]
+            }
+          },
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "agent": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "blocked",
+              "starting",
+              "working",
+              "done",
+              "not_done",
+              "question",
+              "stopped",
+              "failed",
+              "closed",
+              "dropped",
+              "halted",
+              "retried"
+            ]
+          },
+          "now": { "type": "string", "enum": ["ok", "attention", "unknown"] },
+          "hostId": { "type": "string" },
+          "host": { "type": "string" },
+          "worktreeId": { "type": ["string", "null"] },
+          "made": { "type": "boolean" },
+          "sessionId": { "type": "string" },
+          "effort": { "type": "string" },
+          "chatClosed": { "type": "boolean" },
+          "retryOf": { "type": "string" },
+          "retriedBy": { "type": "string" },
+          "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "circuitBroken": { "type": "boolean" },
+          "reopened": { "type": "boolean" },
+          "createdAt": { "type": "number" },
+          "updatedAt": { "type": "number" },
+          "news": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "blocked",
+                      "starting",
+                      "working",
+                      "done",
+                      "not_done",
+                      "question",
+                      "stopped",
+                      "failed",
+                      "closed",
+                      "dropped",
+                      "halted",
+                      "retried"
+                    ]
+                  },
+                  "answer": { "type": ["string", "null"] },
+                  "cut": { "type": "boolean" },
+                  "held": { "type": "boolean" }
+                },
+                "required": ["state", "answer", "cut", "held"]
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "agent",
+          "state",
+          "now",
+          "hostId",
+          "host",
+          "worktreeId",
+          "made",
+          "sessionId",
+          "createdAt",
+          "updatedAt",
+          "news"
+        ]
+      },
+      "interrupt": { "type": "string", "const": "halted" }
+    },
+    "required": ["task"]
   },
   "CliTaskStart": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4617,6 +4765,9 @@
           "chatClosed": { "type": "boolean" },
           "retryOf": { "type": "string" },
           "retriedBy": { "type": "string" },
+          "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "circuitBroken": { "type": "boolean" },
+          "reopened": { "type": "boolean" },
           "createdAt": { "type": "number" },
           "updatedAt": { "type": "number" },
           "news": {
@@ -4749,6 +4900,9 @@
           "chatClosed": { "type": "boolean" },
           "retryOf": { "type": "string" },
           "retriedBy": { "type": "string" },
+          "failures": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "circuitBroken": { "type": "boolean" },
+          "reopened": { "type": "boolean" },
           "createdAt": { "type": "number" },
           "updatedAt": { "type": "number" },
           "news": {
@@ -4809,6 +4963,8 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "program": { "type": "string" },
+      "cwd": { "type": "string" },
       "hostId": { "type": "string" },
       "host": { "type": "string" },
       "id": { "type": "string" },
@@ -4928,8 +5084,16 @@
           "type": "object",
           "properties": {
             "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 },
             "id": { "type": "string", "minLength": 1, "maxLength": 256 },
             "createdAt": { "type": "number" },
+            "authorId": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "authorKind": { "type": "string", "enum": ["user", "member", "system", "external"] },
+            "mentions": {
+              "maxItems": 128,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+            },
             "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
           },
           "required": ["body", "id", "createdAt"],
@@ -4970,7 +5134,8 @@
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
-      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "me": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "required": ["title"],
     "additionalProperties": false
@@ -4982,7 +5147,8 @@
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "link": { "type": "string", "maxLength": 200 },
       "tag": { "type": "string", "maxLength": 24 },
-      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 }
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "me": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "additionalProperties": false
   },
@@ -5436,6 +5602,7 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "terminal.input" },
+          "unlockToken": { "type": "string", "maxLength": 256 },
           "automatic": { "type": "boolean", "const": true },
           "hostId": { "type": "string" },
           "terminalId": { "type": "string" },
@@ -5758,6 +5925,7 @@
         "properties": {
           "v": { "type": "number", "const": 1 },
           "type": { "type": "string", "const": "agent.approve" },
+          "unlockToken": { "type": "string", "maxLength": 256 },
           "reqId": { "type": "string" },
           "hostId": { "type": "string" },
           "sessionId": { "type": "string" },
@@ -5991,6 +6159,164 @@
       "token": { "type": "string", "pattern": "^[A-Za-z0-9+/=_-]{20,4096}$" }
     },
     "additionalProperties": false
+  },
+  "ClusterId": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128
+  },
+  "ClusterMove": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "to": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "required": ["id", "to"],
+    "additionalProperties": false
+  },
+  "ClusterReport": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "tags": { "maxItems": 128, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+      "ai": {
+        "type": "object",
+        "properties": {
+          "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["used", "limit"],
+        "additionalProperties": false
+      },
+      "build": {
+        "type": "object",
+        "properties": {
+          "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["used", "limit"],
+        "additionalProperties": false
+      },
+      "device": {
+        "type": "object",
+        "properties": {
+          "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["used", "limit"],
+        "additionalProperties": false
+      },
+      "ramGB": { "type": "number", "minimum": 0 },
+      "diskGB": { "type": "number", "minimum": 0 },
+      "sleeping": { "type": "boolean" },
+      "battery": { "anyOf": [{ "type": "number", "minimum": 0, "maximum": 100 }, { "type": "null" }] }
+    },
+    "required": ["tags", "ai", "build", "device", "ramGB", "diskGB", "sleeping", "battery"],
+    "additionalProperties": false
+  },
+  "ClusterRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "host": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "placement": { "type": "string", "enum": ["pinned", "portable"] },
+      "requires": { "maxItems": 128, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+      "kind": { "type": "string", "enum": ["ai", "build", "render", "device"] }
+    },
+    "required": ["id", "host", "placement", "requires", "kind"],
+    "additionalProperties": false
+  },
+  "ClusterSummary": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "hosts": {
+        "type": "array",
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "state": { "type": "string", "enum": ["offline", "missing"] }
+              },
+              "required": ["id", "state"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "state": { "type": "string", "const": "online" },
+                "ai": {
+                  "type": "object",
+                  "properties": {
+                    "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["used", "limit"],
+                  "additionalProperties": false
+                },
+                "build": {
+                  "type": "object",
+                  "properties": {
+                    "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["used", "limit"],
+                  "additionalProperties": false
+                },
+                "device": {
+                  "type": "object",
+                  "properties": {
+                    "used": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "limit": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["used", "limit"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "state", "ai", "build", "device"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "waiting": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "host": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "placement": { "type": "string", "enum": ["pinned", "portable"] },
+            "requires": {
+              "maxItems": 128,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            "kind": { "type": "string", "enum": ["ai", "build", "render", "device"] },
+            "reason": {
+              "type": "string",
+              "enum": ["offline", "missing", "capability", "power", "disk", "memory", "full"]
+            },
+            "destinations": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } }
+          },
+          "required": ["id", "host", "placement", "requires", "kind", "reason", "destinations"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["hosts", "waiting"],
+    "additionalProperties": false
+  },
+  "ClusterWaitReason": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": ["offline", "missing", "capability", "power", "disk", "memory", "full"]
   },
   "CommitDraftRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7706,7 +8032,7 @@
     "properties": {
       "showMenuBarIcon": { "type": "boolean" },
       "minimizeToTrayOnClose": { "type": "boolean" },
-      "automaticUpdateMode": { "type": "string", "enum": ["off", "notify", "auto"] },
+      "automaticUpdateMode": { "type": "string", "enum": ["off", "notify", "auto", "install"] },
       "updateTrack": { "type": "string", "enum": ["stable", "nightly"] },
       "updateDelayDays": { "type": "number", "enum": [0, 1, 3, 7, 14, 30] }
     },
@@ -10228,6 +10554,39 @@
     },
     "required": ["text", "quotes", "checked"]
   },
+  "KnowledgeSnapshot": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "available": { "type": "boolean" },
+      "revision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "topics": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9]{8,32}$" },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "allOf": [{ "pattern": "^[^/\\\\:\\p{Cc}]+$" }, { "pattern": "^[^.]" }, { "pattern": "[^.]$" }]
+            },
+            "kind": { "type": "string", "enum": ["dev", "study", "work"] },
+            "ai": { "type": "boolean" },
+            "createdAt": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            "sources": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            "reading": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            "running": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+          },
+          "required": ["id", "name", "kind", "ai", "createdAt", "sources", "reading", "running"]
+        }
+      },
+      "broken": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "dir": { "type": "string" }
+    },
+    "required": ["available", "revision", "topics", "broken"]
+  },
   "KnowledgeSource": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -12031,6 +12390,7 @@
       "showTitlebarAppName": { "type": "boolean" },
       "reduceVisualEffects": { "type": "boolean" },
       "checkAgentCliUpdates": { "type": "boolean" },
+      "updateLinkedComputers": { "default": false, "type": "boolean" },
       "terminalShortcutPolicy": { "type": "string", "enum": ["pitter-first", "terminal-first"] },
       "agentDefaultSurface": { "type": "string", "enum": ["chat", "terminal"] },
       "nativeChatProviders": {
@@ -12139,6 +12499,7 @@
           "failed": { "default": true, "type": "boolean" },
           "needsYou": { "type": "boolean" },
           "workDone": { "type": "boolean" },
+          "channelMessages": { "type": "boolean" },
           "inbox": { "type": "boolean" },
           "pushPr": { "type": "boolean" },
           "prChecks": { "default": true, "type": "boolean" },
@@ -14251,6 +14612,7 @@
       "showTitlebarAppName": { "type": "boolean" },
       "reduceVisualEffects": { "type": "boolean" },
       "checkAgentCliUpdates": { "type": "boolean" },
+      "updateLinkedComputers": { "type": "boolean" },
       "terminalShortcutPolicy": { "type": "string", "enum": ["pitter-first", "terminal-first"] },
       "agentDefaultSurface": { "type": "string", "enum": ["chat", "terminal"] },
       "nativeChatProviders": {
@@ -14359,6 +14721,7 @@
           "failed": { "type": "boolean" },
           "needsYou": { "type": "boolean" },
           "workDone": { "type": "boolean" },
+          "channelMessages": { "type": "boolean" },
           "inbox": { "type": "boolean" },
           "pushPr": { "type": "boolean" },
           "prChecks": { "type": "boolean" },
@@ -14688,6 +15051,7 @@
       "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
       "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
       "canUndo": { "type": "boolean" },
+      "canRedo": { "type": "boolean" },
       "cursors": {
         "type": "array",
         "items": {
@@ -15004,9 +15368,31 @@
         "properties": {
           "action": { "type": "string", "const": "undo" },
           "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
-          "revision": { "type": "string", "minLength": 1, "maxLength": 128 }
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "lockId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
         },
         "required": ["action", "episode", "revision"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "const": "history" },
+          "episode": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "operation": { "type": "string", "enum": ["lock", "release", "checkpoint", "restore", "redo"] },
+          "lockId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "required": ["action", "episode", "revision", "operation"],
         "additionalProperties": false
       }
     ]
@@ -15016,6 +15402,11 @@
     "type": "object",
     "properties": {
       "recent": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 1024 } },
+      "lockId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
       "project": {
         "type": "object",
         "properties": {
@@ -15062,6 +15453,7 @@
           "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
           "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "canUndo": { "type": "boolean" },
+          "canRedo": { "type": "boolean" },
           "cursors": {
             "type": "array",
             "items": {
@@ -15999,6 +16391,56 @@
       }
     ]
   },
+  "TerminalForeground": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+      "name": { "type": "string", "maxLength": 256, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+      "argv": { "type": "array", "items": { "type": "string" } },
+      "cwd": {
+        "default": null,
+        "anyOf": [
+          { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+          { "type": "null" }
+        ]
+      }
+    },
+    "required": ["pid", "name", "argv", "cwd"]
+  },
+  "TerminalForegroundEvent": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "v": { "type": "number", "const": 1 },
+      "type": { "type": "string", "const": "terminal.foreground" },
+      "hostId": { "type": "string" },
+      "terminalId": { "type": "string" },
+      "foreground": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              "name": { "type": "string", "maxLength": 256, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+              "argv": { "type": "array", "items": { "type": "string" } },
+              "cwd": {
+                "default": null,
+                "anyOf": [
+                  { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["pid", "name", "argv", "cwd"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "lastCwd": { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" }
+    },
+    "required": ["v", "type", "hostId", "terminalId", "foreground"]
+  },
   "TerminalQuickCommand": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -16059,13 +16501,43 @@
     },
     "additionalProperties": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
   },
+  "TicketActivityEvent": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+      "createdAt": { "type": "number" },
+      "actor": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["user", "member", "external", "cli", "workflow", "system", "peer", "unknown"]
+          },
+          "id": { "type": "string" },
+          "name": { "type": "string" }
+        },
+        "required": ["kind"]
+      },
+      "kind": {
+        "type": "string",
+        "enum": ["made", "edited", "status", "commented", "linked", "reassigned", "dispatch"]
+      },
+      "data": { "type": "object", "propertyNames": { "type": "string" }, "additionalProperties": {} }
+    },
+    "required": ["id", "createdAt", "actor", "kind", "data"]
+  },
   "TicketComment": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
       "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 },
       "id": { "type": "string", "minLength": 1, "maxLength": 256 },
       "createdAt": { "type": "number" },
+      "authorId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "authorKind": { "type": "string", "enum": ["user", "member", "system", "external"] },
+      "mentions": { "maxItems": 128, "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 256 } },
       "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
     },
     "required": ["body", "id", "createdAt"],
@@ -16074,7 +16546,10 @@
   "TicketCommentInput": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
-    "properties": { "body": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+    "properties": {
+      "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 }
+    },
     "required": ["body"],
     "additionalProperties": false
   },
@@ -16086,13 +16561,64 @@
       "type": "object",
       "properties": {
         "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "replyTo": { "type": "string", "minLength": 1, "maxLength": 256 },
         "id": { "type": "string", "minLength": 1, "maxLength": 256 },
         "createdAt": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "authorKind": { "type": "string", "enum": ["user", "member", "system", "external"] },
+        "mentions": {
+          "maxItems": 128,
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        },
         "authorName": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
       "required": ["body", "id", "createdAt"],
       "additionalProperties": false
     }
+  },
+  "TicketEventCursor": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "pattern": "^e?\\d+$"
+  },
+  "TicketEventPage": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "events": {
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+            "createdAt": { "type": "number" },
+            "actor": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["user", "member", "external", "cli", "workflow", "system", "peer", "unknown"]
+                },
+                "id": { "type": "string" },
+                "name": { "type": "string" }
+              },
+              "required": ["kind"]
+            },
+            "kind": {
+              "type": "string",
+              "enum": ["made", "edited", "status", "commented", "linked", "reassigned", "dispatch"]
+            },
+            "data": { "type": "object", "propertyNames": { "type": "string" }, "additionalProperties": {} }
+          },
+          "required": ["id", "createdAt", "actor", "kind", "data"]
+        }
+      },
+      "nextAfter": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "hasMore": { "type": "boolean" }
+    },
+    "required": ["events", "nextAfter", "hasMore"]
   },
   "TicketFilter": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -17673,6 +18199,40 @@
                   "keep": { "type": "boolean" },
                   "detectTitle": { "type": "boolean" },
                   "recoveryError": { "type": "string" },
+                  "foreground": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                          },
+                          "argv": { "type": "array", "items": { "type": "string" } },
+                          "cwd": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 4096,
+                                "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                              },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": ["pid", "name", "argv", "cwd"]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "lastCwd": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                  },
                   "ended": { "type": "boolean", "const": true }
                 },
                 "required": ["id", "title"]
@@ -17696,6 +18256,28 @@
       "keep": { "type": "boolean" },
       "detectTitle": { "type": "boolean" },
       "recoveryError": { "type": "string" },
+      "foreground": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              "name": { "type": "string", "maxLength": 256, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+              "argv": { "type": "array", "items": { "type": "string" } },
+              "cwd": {
+                "default": null,
+                "anyOf": [
+                  { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["pid", "name", "argv", "cwd"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "lastCwd": { "type": "string", "maxLength": 4096, "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$" },
       "ended": { "type": "boolean", "const": true }
     },
     "required": ["id", "title"]
@@ -17746,6 +18328,40 @@
             "keep": { "type": "boolean" },
             "detectTitle": { "type": "boolean" },
             "recoveryError": { "type": "string" },
+            "foreground": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "pid": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                    },
+                    "argv": { "type": "array", "items": { "type": "string" } },
+                    "cwd": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4096,
+                          "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["pid", "name", "argv", "cwd"]
+                },
+                { "type": "null" }
+              ]
+            },
+            "lastCwd": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[^\\p{Cc}\\u2028-\\u202e\\u2066-\\u2069]+$"
+            },
             "ended": { "type": "boolean", "const": true }
           },
           "required": ["id", "title"]

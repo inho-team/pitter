@@ -10,8 +10,11 @@ test('work floor shows live cards and opens the chat that needs an answer', asyn
   const files = pane.locator('.work-card[data-state=working] .work-files').first()
   await expect(files).toContainText('src/Header.tsx')
   await expect(files).toContainText('2 more files')
+  const paths = files.locator('li > span[title]')
+  const order = await paths.allTextContents()
   const before = await files.textContent()
   await expect.poll(() => files.textContent()).not.toBe(before)
+  expect(await paths.allTextContents()).toEqual(order)
   await pane.getByRole('button', { name: 'Needs you 1' }).click()
   await expect(pane.locator('.work-card')).toHaveCount(1)
   const card = pane.locator('.work-card')
@@ -103,6 +106,7 @@ test('answer opens the originating thread even when two devices share a session 
 })
 
 test('rail cards show a delegated ticket and Answer returns to the assigned thread', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pitter.rail.tools.v1', JSON.stringify({ work: true })))
   await page.goto('/?mock=1&lang=en&workThread=1&workTicket=1')
   await page.getByRole('navigation', { name: 'App rail' }).getByRole('button', { name: 'Work floor' }).click()
   const card = page.locator('.work-card[data-state=attention]')

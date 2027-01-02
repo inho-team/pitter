@@ -1,3 +1,4 @@
+import { clientFrame } from '../shared/phone-frame.js'
 import { TerminalChat } from './terminal-chat.js'
 import { watchDevices } from '../remote/remote.js'
 import { screenAttention } from './attention-ws.js'
@@ -13,6 +14,7 @@ import {
   type NotesSnapshot,
   type ServerMessage,
   type TeamsSnapshot,
+  type TerminalForegroundEvent,
   type TicketsSnapshot,
   type SceneSnapshot,
   type VideoSnapshot,
@@ -27,7 +29,8 @@ import { toApiError } from '../shared/http.js'
 import { Leaders, ViewerControl } from './viewer-control.js'
 import { type FitEvent } from '../terminals/phone-fit.js'
 import type { Viewer } from '../terminals/terminal-relay.js'
-import { isSshTerminal } from '../shared/terminal-id.js'
+import { ProjectAccessDenied } from '../shared/errors.js'
+import { isSshTerminal, TERMINAL_PREFIX } from '../shared/terminal-id.js'
 import { screenSocket } from '../computer/screen-ws.js'
 export type { WsOptions, WsIdentity } from './ws-options.js'
 
@@ -125,29 +128,24 @@ export function createWsHandler(opts: WsOptions) {
     wss.handleUpgrade(req, socket, head, (ws) => {
       // An oversized message or broken frame closes only this connection (ws closes it). Without a listener it would raise an exception for the whole server.
       ws.on('error', () => undefined)
-      if (who.kind === 'device') {
-        const set = deviceSockets.get(who.id) ?? new Set()
-        set.add(ws)
-        deviceSockets.set(who.id, set)
-        ws.once('close', () => {
-          set.delete(ws)
-          if (set.size === 0 && deviceSockets.get(who.id) === set) deviceSockets.delete(who.id)
-        })
-      }
-      const { searchParams: q } = url
+      if (who.kind === 'device') trackDevice(deviceSockets, who.id, ws)
+      const q = url.searchParams
       const gone = () => revoked.has(ws)
+      const check = (token?: string) => who.kind === 'local' || opts.canExecute?.(who.id, token) === true
       if (devicePath)
-        deviceSocket(ws, opts.devices!, q.get('session'), gone, who.kind === 'device', q.get('h264') === '1')
+        deviceSocket(ws, opts.devices!, q.get('session'), gone, who.kind === 'device', q.get('h264') === '1', check)
       else if (browserPath) {
         const device = who.kind === 'device' ? who.id : undefined
-        browserSocket(ws, opts.screens!, q.get('page'), gone, q.get('cursor') === '1', device, q.get('files') === '1')
+        const files = q.get('files') === '1'
+        browserSocket(ws, opts.screens!, q.get('page'), gone, q.get('cursor') === '1', device, files, check)
       } else if (screenPath) {
+        const host = q.get('host') ?? ''
         const open = () => {
-          const daemon = protectedScreen(opts, ws, url.searchParams.get('host') ?? '')
+          const daemon = protectedScreen(opts, ws, host)
           if (daemon) daemonScreens.set(ws, daemon)
           return daemon
         }
-        screenSocket(ws, open, gone, undefined, opts.computer, url.searchParams.get('host') ?? '')
+        screenSocket(ws, open, gone, undefined, opts.computer, host, check)
       } else session(ws, who)
     })
   }
@@ -169,6 +167,7 @@ export function createWsHandler(opts: WsOptions) {
     let stopWork: (() => void) | undefined
     const onHosts = (hosts: HostSummary[]) => send({ v: 1, type: 'hosts.changed', hosts })
     const onTree = (hostId: string) => send({ v: 1, type: 'tree.changed', hostId })
+    const onForeground = (event: TerminalForegroundEvent) => send(event)
     const attention = screenAttention(opts, who, send)
     const { onAgents } = attention
     const onTickets = (snap: TicketsSnapshot) => send({ v: 1, type: 'tickets.changed', ...snap })
@@ -205,6 +204,7 @@ export function createWsHandler(opts: WsOptions) {
     // Send the device's connection state before the empty session list caused by unsubscribing.
     opts.hosts.prependListener('hosts', onHosts)
     opts.hosts.on('tree', onTree)
+    opts.hosts.on('terminal.foreground', onForeground)
     const stopScreen = opts.watcher.watchScreen(onAgents)
     onHosts(opts.hosts.summaries())
     // A reattached screen also gets the teams and members that changed while it was disconnected.
@@ -231,22 +231,22 @@ export function createWsHandler(opts: WsOptions) {
     heartbeatFor(ws)
     ws.on('message', (raw) => {
       if (revoked.has(ws) || ws.readyState !== ws.OPEN) return
-      let parsed: ClientMessage
+      let frame: ReturnType<typeof clientFrame>
       try {
-        const r = ClientMessage.safeParse(JSON.parse(String(raw)))
-        if (!r.success) throw new Error(r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '))
-        parsed = r.data
+        frame = clientFrame(raw, (token) => deviceId === null || opts.canExecute?.(deviceId, token) === true)
       } catch (e) {
         send({ v: 1, type: 'error', code: 'bad_request', message: `Unknown message: ${(e as Error).message}` })
         return
       }
+      const { message: parsed, guard } = frame
       if (parsed.type === 'connection.probe') return send({ v: 1, type: 'connection.alive' })
-      void handle(parsed).catch((e) => terminal.fail(e, 'reqId' in parsed ? parsed.reqId : undefined))
+      void handle(parsed, guard).catch((e) => terminal.fail(e, 'reqId' in parsed ? parsed.reqId : undefined))
     })
 
-    const handle = async (m: ClientMessage) => {
+    const handle = async (m: ClientMessage, guard: () => void) => {
       if (!terminal.allows(m)) return
-      if (m.type.startsWith('terminal.')) return terminal.handle(m)
+      guard()
+      if (m.type.startsWith('terminal.')) return terminal.handle(m, guard)
       switch (m.type) {
         case 'maintenance.action':
           opts.teams.maintenance.act(m)
@@ -261,7 +261,12 @@ export function createWsHandler(opts: WsOptions) {
             m.on && !closed ? opts.work.watch((cards) => send({ v: 1, type: 'work.changed', cards })) : undefined
           return
         default:
-          await attention.handle(m, () => handleAgent(opts, viewer, m, deviceId, connected))
+          await attention.handle(m, () =>
+            handleAgent(opts, viewer, m, deviceId, () => {
+              guard()
+              return connected()
+            }),
+          )
       }
     }
 
@@ -284,6 +289,7 @@ export function createWsHandler(opts: WsOptions) {
       computer?.off('computer', onComputer)
       opts.hosts.off('hosts', onHosts)
       opts.hosts.off('tree', onTree)
+      opts.hosts.off('terminal.foreground', onForeground)
       stopScreen()
       terminal.close()
       opts.agents.detachAll(viewer)
@@ -361,6 +367,14 @@ function socketViewer(ws: WebSocket, connected: () => boolean): Viewer {
   }
 }
 
+async function checkPhoneRoot(opts: WsOptions, hostId: string, worktreeId: string, cwd: string) {
+  const projects = opts.hosts.localProjects(hostId)
+  const root = projects
+    ? await projects.root(worktreeId)
+    : (await opts.terminals.sessions(hostId)).find((s) => TERMINAL_PREFIX + s.cwd === worktreeId)?.cwd
+  if (root !== cwd) throw new ProjectAccessDenied('Choose the project folder again.')
+}
+
 function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leaders: Leaders, connected: () => boolean) {
   const device = who.kind === 'device'
   const { send } = viewer
@@ -370,6 +384,14 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
   }
 
   const control = new ViewerControl(opts, viewer, leaders, fail)
+  const inputGuard = ({ hostId, terminalId }: { hostId: string; terminalId: string }) => {
+    if (who.kind !== 'device') return
+    return (token?: string) =>
+      connected() &&
+      !control.observer({ hostId, terminalId }) &&
+      opts.canExecute?.(who.id, token) === true &&
+      (!isSshTerminal(terminalId) || opts.connections?.allows(terminalId, who.id) === true)
+  }
   const onFit = (e: FitEvent) => send({ v: 1, type: 'terminal.fit', ...e })
   opts.phoneFit.on('fit', onFit)
   const conversations = new TerminalChat(opts, viewer, who.kind === 'device' ? who.id : null, connected)
@@ -384,14 +406,14 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
       code: 'bad_request',
       message: 'This action is unavailable for this terminal.',
     })
-  const handle = async (m: ClientMessage) => {
+  const handle = async (m: ClientMessage, guard: () => void) => {
     switch (m.type) {
       case 'terminal.resume':
-        return send(await opts.terminals.resume.handle(m))
+        return send(await opts.terminals.resume.handle(m, guard))
       case 'terminal.quick':
         return quick(opts, m, send)
       case 'terminal.chat':
-        return conversations.handle(m)
+        return conversations.handle(m, guard)
       case 'terminal.watchChat':
         return conversations.watch(m)
       case 'terminal.unwatchChat':
@@ -406,12 +428,17 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
         // History and input modes belong to each viewer.
         return unavailable(m.reqId)
       default:
-        return stream(m)
+        return stream(m, guard)
     }
   }
-  const stream = async (m: ClientMessage) => {
+  const stream = async (m: ClientMessage, guard: () => void) => {
     switch (m.type) {
       case 'terminal.open': {
+        if (device && m.cwd !== undefined) {
+          await checkPhoneRoot(opts, m.hostId, m.worktreeId, m.cwd)
+          if (!connected()) return
+        }
+        guard()
         const terminalId = await opts.terminals.open(m.hostId, m.worktreeId)
         send({ v: 1, type: 'terminal.opened', reqId: m.reqId, hostId: m.hostId, terminalId })
         return
@@ -428,7 +455,7 @@ function terminalHandler(opts: WsOptions, viewer: Viewer, who: WsIdentity, leade
       case 'terminal.restore':
         return opts.phoneFit.restore(m.hostId, m.terminalId)
       case 'terminal.input':
-        return control.input(m)
+        return control.input(m, inputGuard(m))
       case 'terminal.focus':
         return control.activate(m)
       case 'terminal.resize':
@@ -474,4 +501,14 @@ function protectedScreen(opts: WsOptions, ws: WebSocket, host: string) {
   opts.computer?.on('mask', refresh)
   ws.once('close', () => opts.computer?.off('mask', refresh))
   return daemon
+}
+
+function trackDevice(deviceSockets: Map<string, Set<WebSocket>>, id: string, ws: WebSocket) {
+  const set = deviceSockets.get(id) ?? new Set()
+  set.add(ws)
+  deviceSockets.set(id, set)
+  ws.once('close', () => {
+    set.delete(ws)
+    if (set.size === 0 && deviceSockets.get(id) === set) deviceSockets.delete(id)
+  })
 }

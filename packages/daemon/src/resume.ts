@@ -79,11 +79,18 @@ export function sessionInfo(saved: SavedSession) {
     hostPid: _hostPid,
     ptyId: _ptyId,
     status: _status,
+    reportedCwd: _reportedCwd,
+    agentResetAt: _agentResetAt,
     resumeKey: _key,
     resumeAt: _at,
+    foreground,
     resume,
     ...rest
   } = saved
   const valid = ResumeArgv.safeParse(resume).data
-  return valid ? { ...rest, resume: valid } : rest
+  return {
+    ...rest,
+    ...(foreground === undefined ? {} : { foreground: foreground && { ...foreground, argv: [...foreground.argv] } }),
+    ...(valid ? { resume: valid } : {}),
+  }
 }

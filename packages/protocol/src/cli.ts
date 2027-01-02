@@ -20,6 +20,8 @@ export const CliDevice = z.object({
   createdAt: z.number(),
   lastUsedAt: z.number().nullable(),
   everywhere: z.boolean(),
+  /** Absent on older registrations, which have no separate chat grant. */
+  otherChats: z.boolean().optional(),
 })
 export type CliDevice = z.infer<typeof CliDevice>
 
@@ -53,14 +55,14 @@ export const CliTicketCreate = TicketInput.pick({
   roomId: true,
   teamId: true,
 })
-  .extend({ assignee })
+  .extend({ assignee, me: z.string().min(1).max(256).optional() })
   .strict()
 export type CliTicketCreate = z.infer<typeof CliTicketCreate>
 
 export const CliTicketUpdate = TicketInput.pick({ status: true, link: true, tag: true })
-  .extend({ assignee })
+  .extend({ assignee, me: z.string().min(1).max(256).optional() })
   .strict()
-  .refine((p) => Object.values(p).some((v) => v !== undefined), 'A ticket change is required.')
+  .refine((p) => Object.values({ ...p, me: undefined }).some((v) => v !== undefined), 'A ticket change is required.')
 export type CliTicketUpdate = z.infer<typeof CliTicketUpdate>
 
 /** A ticket as shown in the CLI. The assignee is given as the member's name. */
@@ -284,6 +286,8 @@ export const CLI_TERMINAL_READ_MAX = 2000
 
 export { oneLine } from './cli-input.js'
 export const CliTerminal = z.object({
+  program: z.string().optional(),
+  cwd: z.string().optional(),
   hostId: z.string(),
   host: z.string(),
   id: z.string(),

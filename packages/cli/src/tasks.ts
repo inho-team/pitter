@@ -1,4 +1,12 @@
-import { CLI_WAIT_SLICE_MS, CliTask, CliTaskStarted, CliTaskStopped, type CliTaskState } from '@pitter/protocol'
+import {
+  cleanStop,
+  CLI_WAIT_SLICE_MS,
+  CliTask,
+  CliTaskSent,
+  CliTaskStarted,
+  CliTaskStopped,
+  type CliTaskState,
+} from '@pitter/protocol'
 import * as z from 'zod'
 import {
   agentId,
@@ -96,6 +104,13 @@ function sequenceFields(t: CliTask): [string, string][] {
   if (t.gate) out.push([t.gate.question, t.gate.answer ?? t.gate.options.join(' / ')])
   return out
 }
+/** How the earlier tries of this work went. Nothing is printed while none of them failed. */
+function failedTries(t: CliTask): [string, string][] {
+  if (!t.failures) return []
+  const since = t.reopened ? ' since the user asked to try again' : ''
+  const stop = t.circuitBroken ? ' Pitter stopped here. Only the user can ask for another try.' : ''
+  return [['Failed tries', `${t.failures} in a row${since}.${stop}`]]
+}
 function detail(t: CliTask): string {
   const head = fields([
     ['Title', t.title],
@@ -108,6 +123,7 @@ function detail(t: CliTask): string {
     ['Session', `${t.sessionId}${t.chatClosed ? ' (chat closed)' : ''}`],
     ...(t.retryOf ? ([['Previous task', t.retryOf]] as [string, string][]) : []),
     ...(t.retriedBy ? ([['Handed out again as', t.retriedBy]] as [string, string][]) : []),
+    ...failedTries(t),
   ])
   if (!t.news) return head + resume(t)
   const { state, answer, cut, held } = t.news
@@ -280,15 +296,17 @@ const late = (t: CliTask) =>
 
 async function send(argv: string[], io: Io): Promise<0> {
   const { 'body-file': bodyFile, retry } = common
-  const { values, positionals } = args(argv, { 'body-file': bodyFile, retry, json }, 1)
+  const { values, positionals } = args(argv, { 'body-file': bodyFile, interrupt: flag, retry, json }, 1)
   const path = taskPath(positionals[0]!, '/messages')
-  const r = await post(io, path, One, await message(values, io), {
-    timeoutMs: SEND_MS,
+  const input = { ...(await message(values, io)), ...(values.interrupt ? { interrupt: true } : {}) }
+  const r = await post(io, path, CliTaskSent, input, {
+    timeoutMs: values.interrupt ? STOP_MS + SEND_MS : SEND_MS,
     again: values.retry !== undefined,
     check: 'the assigned session',
   })
   const t = r.task
-  print(io, values.json, r, () => `Sent more: ${flat(t.title)}\nTask: ${t.id}\nState: ${stateOf(t)}\n`)
+  const how = r.interrupt ? 'Stopped the turn and sent' : 'Sent more'
+  print(io, values.json, r, () => `${how}: ${flat(t.title)}\nTask: ${t.id}\nState: ${stateOf(t)}\n`)
   return 0
 }
 
@@ -350,7 +368,7 @@ async function close(argv: string[], io: Io): Promise<0> {
 async function retry(argv: string[], io: Io): Promise<0> {
   const { values, positionals } = args(
     argv,
-    { agent: text, model: text, effort: text, 'body-file': text, retry: text, json },
+    { agent: text, model: text, effort: text, 'body-file': text, reopen: flag, retry: text, json },
     1,
   )
   const path = taskPath(positionals[0]!, '/retry')
@@ -365,6 +383,7 @@ async function retry(argv: string[], io: Io): Promise<0> {
     ...(agent === undefined ? {} : { agent: agentId(agent) }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
+    ...(values.reopen ? { reopen: true } : {}),
     from: { ...(session ? { me: session } : {}), here: await here(io.cwd) },
   }
   const r = await reporting(io, values.json, () =>
@@ -428,7 +447,7 @@ async function group(argv: string[], io: Io): Promise<0 | 1> {
     try {
       if (values.interrupt && t.state === 'working') {
         const r = await call(io, 'POST', taskPath(t.id, '/stop'), Stopped, me(io), STOP_MS)
-        if (r.outcome !== 'halted' || r.queued) throw new Error('Interrupt unconfirmed.')
+        if (!cleanStop(r)) throw new Error('Interrupt unconfirmed.')
       }
       await call(io, 'POST', taskPath(t.id, '/messages'), One, { ...msg, requestId }, SEND_MS)
       results.push({ id: t.id, requestId, sent: true })

@@ -1,4 +1,5 @@
 import release from '../../../../version.json'
+import { openLink } from '../open-link.js'
 import { createContext, useContext, useReducer, useState } from 'react'
 import { GitHubAccount } from '../settings/GitHubAccount.js'
 import type { HostSummary, ReportClient } from '@pitter/protocol'
@@ -155,7 +156,7 @@ export function BugReport({
             className="ui-btn small"
             disabled={!canOpen(form)}
             onClick={() => {
-              if (canOpen(form)) window.open(preview.url, '_blank', 'noopener,noreferrer')
+              if (canOpen(form)) openLink(preview.url)
             }}
           >
             {t('report.open')}

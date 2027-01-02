@@ -1,7 +1,7 @@
 import type { ScreenMasks } from '@pitter/protocol'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import { appId, buildOf, decodeCode, type DaemonCode } from '@pitter/daemon/protocol'
 import { CacheSize, type CacheRequest, type HostSummary } from '@pitter/protocol'
 import WebSocket from 'ws'
@@ -25,6 +25,8 @@ const Link = z.object({
   port: z.number(),
   token: z.string(),
   terminals: z.boolean().optional(),
+  /** The daemon (app) that failed to update automatically. Not tried again by itself. */
+  skipped: z.string().optional(),
 })
 type Link = z.infer<typeof Link>
 /** screens are the screen connections open on this daemon. */
@@ -139,6 +141,33 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     if (!conn.app || !conn.signedUpdates) return 'manual'
     // Without a number, it is a version from before the number was added. If the versions are equal, which is newer is unknown, so allow the change.
     return (this.ours.build ?? 0) < (conn.build ?? 0) ? 'app_older' : 'available'
+  }
+
+  /**
+   * Devices whose daemon can be replaced without asking: certainly older, and nobody is watching their screen.
+   * Without both numbers the order is unknown, and two apps linked to one device could keep replacing each other's daemon.
+   */
+  outdated(): string[] {
+    const { ours } = this
+    if (ours?.build === undefined) return []
+    const { app, build } = ours
+    return [...this.live].flatMap(([id, { link, conn, screens }]) =>
+      this.updateState(id) === 'available' &&
+      conn.build !== undefined &&
+      conn.build < build &&
+      !screens.size &&
+      link.skipped !== app
+        ? [id]
+        : [],
+    )
+  }
+
+  /** Does not update this device automatically to the daemon inside this app again. */
+  skip(hostId: string): void {
+    const link = this.live.get(hostId)?.link
+    if (!link || !this.ours) return
+    link.skipped = this.ours.app
+    this.store.daemons.save(hostId, link, Date.now())
   }
 
   /** Sends the daemon inside this app and waits until it reattaches with that version. */

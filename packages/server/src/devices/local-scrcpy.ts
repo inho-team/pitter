@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../diagnostics/sync-fs.js'
 import { SCRCPY_JAR_SHA256 } from './scrcpy-asset.js'
 import { createHash, randomInt } from 'node:crypto'
 import type { Duplex } from 'node:stream'

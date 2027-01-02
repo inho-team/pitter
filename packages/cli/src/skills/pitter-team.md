@@ -114,6 +114,8 @@ pitter task send tk_7d0e1c2a-0000-4000-8000-000000000001 --body-file /path/to/bo
 
 Use this to answer a question or to ask for a correction. The same agent continues with its context, and you get news again when it ends. This also works after `done` and after you stopped the task.
 
+Text sent to a running task waits for the turn to end. When it cannot wait, add `--interrupt` to stop the turn first and send the text in one command. The rules under "Stop a task" apply. If the stop is not confirmed, or the turn ended on its own, the text is not sent and the exit code is 1. Follow the message before you send again.
+
 When you pass on a decision of the user, quote the user's words unchanged, and say which action and which target they cover. Keep your own reading apart from the quote. Never present your own judgment as the user's approval.
 
 When a decision, finding or question changes a premise, identify every active and waiting task that relies on it. Pause affected work within your authority and revise the common brief in each task file. Notify active owners with `pitter task send` when they can receive it. Replace stale queued instructions before work resumes. Replan dependent steps as needed and pass along the exact user decision with its action and target.
@@ -169,7 +171,7 @@ pitter task show tk_7d0e1c2a-0000-4000-8000-000000000001
 - `starting`: the start was interrupted if this stays. The line below it has the `--retry` option that continues it.
 - `could not check`: Pitter cannot reach that device now. This does not mean that the task failed. Do not hand it out again.
 
-`show` prints the last answer. Read the whole conversation with `pitter session read` and the session ID.
+`show` prints the last answer. If you have access to the chat, read the conversation with `pitter session read` and the session ID. On a registered remote computer this is limited to local chats unless the user grants access in Pitter Settings on the server computer.
 
 ## Wait or stop waiting
 
@@ -217,6 +219,10 @@ pitter task retry tk_7d0e1c2a-0000-4000-8000-000000000001 --agent claude --body-
 `retry` starts a new chat in the same worktree with a new task ID. The old task ends as `handed out again`, and its chat stays open until you close it. Without `--body-file` the new agent gets the text of the first hand-out. `--agent`, `--model` and `--effort` change the agent. The new agent cannot see the old chat, so put what the first attempt got wrong in the task file. It is told to look at `git status` and `git log` first.
 
 Read why the task failed before you hand it out again. If it fails twice for the same reason, tell the user and do not try a third time. Stop a working task before you retry it.
+
+After three tries of the same work failed in a row, `retry` stops with `circuit_broken` and hands nothing out. A failed turn and a turn that went quiet count. A `not done` or `question` line the worker wrote itself, and work that you or the user stopped, do not count. Finished work clears the count. `show` prints `Failed tries`, and `list --json` carries `failures` and `circuitBroken`.
+
+When it stops, tell the user what failed three times and wait. Do not start the same work again under a new task, in another worktree or by hand. Only when the user asks for another try, add `--reopen`, which counts from zero again and keeps the link to the earlier tries. Never use `--reopen` on your own judgment.
 
 `--effort` sets the reasoning effort for `start` and `retry`. It needs `--model`. If that model does not take the value, nothing is sent, and the error lists the values that it takes.
 

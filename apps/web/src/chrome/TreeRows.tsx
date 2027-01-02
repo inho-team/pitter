@@ -2,6 +2,7 @@ import { QuietHost } from './QuietHost.js'
 import { Unread, useSessionMenu } from './Attention.js'
 import { PromptCacheTimer } from './PromptCacheTimer.js'
 import type { AgentSummary, HostSummary, TreeTerminal } from '@pitter/protocol'
+import { terminalForegroundText } from '@pitter/app-core/terminal-foreground'
 import { EngineMark } from '../agent/EngineMark.js'
 import { useI18n, serverText } from '../i18n/index.js'
 import { TerminalIcon } from '../theme/icons.js'
@@ -63,6 +64,12 @@ export function TerminalRow(p: {
 }) {
   const { term, onOpen } = p
   const { t } = useI18n()
+  const foreground = terminalForegroundText(term)
+  const title = term.recoveryError
+    ? t('term.recoverFailed')
+    : term.ended
+      ? t('term.endedTip')
+      : p.agent && agentTip(p.agent)
   return (
     <button
       className="row"
@@ -71,9 +78,7 @@ export function TerminalRow(p: {
       {...useSessionMenu(p.agent)}
       data-terminal-id={term.id}
       data-ended={term.ended}
-      title={
-        term.recoveryError ? t('term.recoverFailed') : term.ended ? t('term.endedTip') : p.agent && agentTip(p.agent)
-      }
+      title={[title, foreground].filter(Boolean).join('\n') || undefined}
       onClick={onOpen}
       style={{
         width: '100%',
@@ -92,20 +97,37 @@ export function TerminalRow(p: {
       ) : (
         <TerminalIcon size={13} style={{ color: 'var(--muted)' }} />
       )}
-      <span
-        className="mono"
-        style={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: 'calc(var(--app-size, 13px) - 0.5px)',
-          color: 'var(--text3)',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
-        {term.title}
-        {term.parentTerminalId && ' → ' + term.parentTerminalId}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span
+          className="mono"
+          style={{
+            display: 'block',
+            fontSize: 'calc(var(--app-size, 13px) - 0.5px)',
+            color: 'var(--text3)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            lineHeight: foreground ? 1.1 : undefined,
+          }}
+        >
+          {term.title}
+          {term.parentTerminalId && ' → ' + term.parentTerminalId}
+        </span>
+        {foreground && (
+          <bdi
+            style={{
+              display: 'block',
+              color: 'var(--muted)',
+              fontSize: 'calc(var(--app-size, 13px) - 2px)',
+              lineHeight: 1.1,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {terminalForegroundText(term, true)}
+          </bdi>
+        )}
       </span>
       {p.agent && !term.ended && <PromptCacheTimer sessions={[p.agent]} />}
       {p.agent?.progress !== undefined && <small>{p.agent.progress}%</small>}
@@ -142,7 +164,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
     <span style={right}>
       {host.verified === false && (
         <span
-          title={t('host.unverifiedTip', { version: host.appVersion ?? '?' })}
+          title={t('host.unverifiedTip')}
           style={{
             padding: '1px 6px',
             borderRadius: 4,
@@ -156,10 +178,7 @@ export function HostState({ host, now }: { host: HostSummary; now: number }) {
           {t('host.unverified')}
         </span>
       )}
-      <span
-        title={host.appVersion}
-        style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--done-dot, var(--green))' }}
-      />
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--done-dot, var(--green))' }} />
     </span>
   )
 }

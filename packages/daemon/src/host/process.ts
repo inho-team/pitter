@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs'
 import { createConnection, type Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
+import { runtimeEnv } from './runtime-env.js'
 
 const READY_TIMEOUT_MS = 30_000
 /** Errors seen while the host is not up yet or is switching pipe instances. Just retry. */
@@ -24,7 +25,8 @@ export function hostAddress(dir: string): HostAddress {
   return { endpoint, tokenPath: join(full, 'host.token') }
 }
 
-function connectOnce(endpoint: string): Promise<Socket> {
+/** Connects without waiting for a host that is still starting. */
+export function connectOnce(endpoint: string): Promise<Socket> {
   return new Promise((ok, fail) => {
     const socket = createConnection(endpoint)
     socket.once('error', fail)
@@ -54,11 +56,11 @@ export async function connectHost(
   }
 }
 
-function ensureToken(path: string): void {
+async function ensureToken(path: string): Promise<void> {
   try {
     if (process.platform === 'win32' && existsSync(path)) {
       if (!lstatSync(path).isFile()) throw new Error('Expected a host token file.')
-      restrictExistingToken(path)
+      await restrictExistingToken(path)
       return
     }
     createPrivateToken(path, randomBytes(32).toString('hex'))
@@ -78,7 +80,7 @@ export async function startHost(opts: {
 }): Promise<HostAddress> {
   const { endpoint, tokenPath } = hostAddress(opts.dir)
   mkdirSync(opts.dir, { recursive: true, mode: 0o700 })
-  ensureToken(tokenPath)
+  await ensureToken(tokenPath)
 
   const running = await connectOnce(endpoint).catch((error: NodeJS.ErrnoException) => {
     // A hard crash can leave the socket inode behind. Never replace a file or a busy listener.
@@ -100,7 +102,7 @@ export async function startHost(opts: {
     const child = spawn(
       opts.runtime?.daemonNode ?? process.execPath,
       [script, '--pitter-holder', resolve(opts.dir), resolve(opts.binary), String(opts.idleTimeoutMs)],
-      { cwd: opts.dir, detached: true, stdio: 'ignore', windowsHide: true },
+      { cwd: opts.dir, detached: true, stdio: 'ignore', windowsHide: true, env: runtimeEnv() },
     )
     child.once('error', (e) => (failed = e))
     child.once('exit', (code) => {

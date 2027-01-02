@@ -2,58 +2,19 @@ import { isStoreBuild } from './store-build.js'
 import { updateSnooze } from './update-snooze.js'
 import type { DesktopUpdateAction, DesktopOptions, DesktopUpdate, ReleaseNote } from '@pitter/protocol'
 import { releaseAction, verifiedRelease } from './desktop-options.js'
-import { app, dialog, Notification, session, shell, type BrowserWindow, type DownloadItem } from 'electron'
+import { app, dialog, Notification, shell, type BrowserWindow } from 'electron'
+import { openExternalLink } from './open-external.js'
 import { readReceipt, writeReceipt } from './verified-release.js'
 import { unlinkSync } from 'node:fs'
 import { mkdtemp, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { unattendedUpdate, unused } from './unattended-update.js'
+import { updateAtStart, type StartView } from './startup-update.js'
 import { UPDATE_NEWS } from './commands.js'
+import { download } from './update-download.js'
 import { authenticUpdate } from './update-signature.js'
+import { macInstaller, type MacInstaller } from './mac-install.js'
 import { releaseHistory, rosetta, releases, updateFor, verifyDownload } from './release.js'
-
-// Downloads only in a memory session that does not mix with ordinary browser downloads.
-function download(url: string, path: string, progress: (n: number) => void) {
-  const ses = session.fromPartition('pitter-release')
-  return new Promise<void>((resolve, reject) => {
-    let item: DownloadItem | undefined
-    const failed = () => {
-      clearTimeout(timer)
-      ses.off('will-download', start)
-      reject(Error('Download failed'))
-    }
-    const start = (_e: Electron.Event, d: DownloadItem) => {
-      if (d.getURLChain()[0] !== url) {
-        d.cancel()
-        failed()
-        return
-      }
-      item = d
-      d.setSavePath(path)
-      let last = 0
-      d.on('updated', () => {
-        const total = d.getTotalBytes()
-        if (total <= 0) return
-        const percent = Math.min(100, Math.floor((100 * d.getReceivedBytes()) / total))
-        if (percent !== last) progress((last = percent))
-      })
-      d.once('done', (_, state) => {
-        clearTimeout(timer)
-        if (state === 'completed') resolve()
-        else failed()
-      })
-    }
-    const timer = setTimeout(() => {
-      item?.cancel()
-      failed()
-    }, 600000)
-    ses.once('will-download', start)
-    try {
-      ses.downloadURL(url)
-    } catch {
-      failed()
-    }
-  })
-}
 
 type Update = NonNullable<ReturnType<typeof updateFor>> & {
   notes: ReleaseNote[]
@@ -76,11 +37,13 @@ export type UpdateDeps = {
   current: () => BrowserWindow | undefined
   /** Shows an OS notification. */
   tell: (title: string, body: string, onClick: () => void) => void
+  /** Replaces the app on macOS. Without it, the disk image opens and the user moves the app. */
+  installer?: MacInstaller | undefined
   /** A new version was found or downloaded. undefined if up to date. Shown in the app's status bar even with OS notifications off. */
   changed: (news: UpdateNews | undefined) => void
 }
 
-type UpdateDialogs = Pick<UpdateDeps, 'window' | 'tell'> & {
+type UpdateDialogs = Pick<UpdateDeps, 'window' | 'tell' | 'installer'> & {
   t: (ko: string, en: string) => string
   platform: string
   arch: string
@@ -89,7 +52,18 @@ type UpdateDialogs = Pick<UpdateDeps, 'window' | 'tell'> & {
   active: (u: Update) => boolean
   report: (u: Update, phase: UpdateNews['phase'], progress?: number) => void
 }
-function updateDialogs({ t, window, tell, platform, arch, translated, verified, active, report }: UpdateDialogs) {
+function updateDialogs({
+  t,
+  window,
+  tell,
+  installer,
+  platform,
+  arch,
+  translated,
+  verified,
+  active,
+  report,
+}: UpdateDialogs) {
   const receipt = join(app.getPath('userData'), 'pending-update.txt')
   const failed = t(
     '업데이트를 확인하거나 설치본을 저장하고 여는 중에 오류가 발생했습니다.',
@@ -112,7 +86,20 @@ function updateDialogs({ t, window, tell, platform, arch, translated, verified, 
       if (!w.isDestroyed()) w.off('closed', closed)
     }
   }
-  async function install(update: Update, file: string | undefined) {
+  async function openImage(update: Update, file: string) {
+    if (await shell.openPath(file)) throw Error('Cannot open image')
+    report(update, 'verified')
+    // Not awaited, so that the answer does not hold up later checks.
+    void ask({
+      message: t('설치 화면을 열었습니다.', 'The installer is open.'),
+      detail: t(
+        'Pitter를 종료하고 응용 프로그램 폴더로 옮긴 뒤 다시 여세요.',
+        'Quit Pitter, move it to Applications and open it again.',
+      ),
+    }).catch(() => {})
+  }
+  /** still: nobody is there to answer, so it shows nothing, and asks again after the slow part whether it may go on. */
+  async function install(update: Update, file: string | undefined, still?: () => Promise<boolean>) {
     if (!active(update)) return
     const mac = platform === 'darwin'
     let pending = false
@@ -121,20 +108,35 @@ function updateDialogs({ t, window, tell, platform, arch, translated, verified, 
       await verifyDownload(file, update.digest)
       if (!active(update)) return
       report(update, 'installing')
+      const replaces = mac && (await installer?.prepare(file, update.next))
+      // Otherwise the copy that is ready would be installed at some later quit.
+      if (!active(update)) return installer?.forget()
+      if (still && ((mac && !replaces) || !(await still()))) {
+        installer?.forget()
+        report(update, 'verified')
+        return
+      }
       writeReceipt(receipt, update.next)
       pending = true
-      if (mac) {
-        if (await shell.openPath(file)) throw Error('Cannot open image')
-        report(update, 'verified')
+      if (replaces) {
+        // The app is replaced on the quit event. If the user stays to save something, offer the update again.
+        installer?.onStay(() => {
+          void rm(receipt, { force: true }).catch(() => {})
+          report(update, 'verified')
+        })
+        app.quit()
+      } else if (mac) {
+        await openImage(update, file)
       } else {
         // Relaunch the installer after Pitter exits. NSIS starts the new executable only after installation.
         app.relaunch({ execPath: file, args: ['/S', '--updated', '--force-run'] })
         app.quit()
       }
     } catch {
+      installer?.forget()
       if (pending) await rm(receipt, { force: true }).catch(() => {})
       report(update, 'available')
-      await offerReleases()
+      if (!still) await offerReleases()
     }
   }
   async function offerReleases(w?: BrowserWindow) {
@@ -144,7 +146,7 @@ function updateDialogs({ t, window, tell, platform, arch, translated, verified, 
       buttons: [t('GitHub 릴리스 보기', 'View releases'), t('닫기', 'Close')],
       cancelId: 1,
     }
-    if ((await ask(o, w)) === 0) await shell.openExternal(releases).catch(() => {})
+    if ((await ask(o, w)) === 0) await openExternalLink(releases)
   }
   async function offerRollback() {
     try {
@@ -174,7 +176,8 @@ function updateDialogs({ t, window, tell, platform, arch, translated, verified, 
         cancelId: entry ? 2 : 1,
       })
       if (choice === (entry ? 1 : 0)) {
-        await shell.openExternal(releases)
+        // A browser that will not take the releases page leaves the warning below as the way out.
+        if (!(await openExternalLink(releases))) throw Error('Could not open the releases page')
         return
       }
       if (!entry || choice !== 0) return
@@ -187,6 +190,7 @@ function updateDialogs({ t, window, tell, platform, arch, translated, verified, 
     }
   }
   function confirm(onClick: () => void) {
+    void installer?.finish(app.getVersion()).catch(() => {})
     try {
       const expected = readReceipt(receipt)
       if (!expected) return
@@ -264,6 +268,7 @@ export function createUpdates({
   current,
   tell,
   changed,
+  installer,
   platform = process.platform,
   arch = process.arch,
 }: UpdateDeps) {
@@ -298,6 +303,7 @@ export function createUpdates({
     t,
     window,
     tell,
+    installer,
     platform,
     arch,
     translated,
@@ -407,13 +413,10 @@ export function createUpdates({
       busy = false
     }
   }
-  async function act(action: DesktopUpdateAction, version: string) {
+  async function act(action: DesktopUpdateAction, version: string, still?: () => Promise<boolean>) {
     const update = candidate
     if (!update || !active(update) || update.next !== version || !last) return false
-    if (action === 'openRelease') {
-      await shell.openExternal(releases)
-      return true
-    }
+    if (action === 'openRelease') return openExternalLink(releases)
     if (last.snoozedUntil && Date.parse(last.snoozedUntil) > Date.now()) return false
     if (busy || !['available', 'verified'].includes(last.phase)) return false
     if (action === 'later' && !last.mandatory) {
@@ -427,7 +430,7 @@ export function createUpdates({
         await receive(update)
         if (active(update)) announce(...received)
       } else if (action === 'install' && last.phase === 'verified') {
-        await install(update, verified.saved(update.digest))
+        await install(update, verified.saved(update.digest), still)
       } else return false
       return true
     } catch {
@@ -450,6 +453,7 @@ export function createUpdates({
     reset: () => {
       told = ''
       candidate = undefined
+      installer?.forget()
       snooze.clear()
       publish()
     },
@@ -464,6 +468,8 @@ export function startUpdates(
   show: () => void,
   get: UpdateDeps['window'],
   origin?: () => string,
+  /** Quitting now would interrupt work on this computer. */
+  busy: () => Promise<boolean> = async () => false,
 ) {
   // Desktop Bridge owns updates. Do not create a release client, timers, news or installer callbacks.
   if (isStoreBuild()) return undefined
@@ -474,26 +480,53 @@ export function startUpdates(
   // Unless a reference is kept, the notification disappears when memory is cleaned up. It may be clicked much later.
   const held: { note?: Notification } = {}
   const tell: UpdateDeps['tell'] = (title, body, onClick) => {
-    if (!Notification.isSupported()) return
+    // The start window already says it.
+    if (watcher || !Notification.isSupported()) return
     held.note = new Notification({ title, body })
     held.note.on('click', onClick)
     held.note.show()
   }
   let news: UpdateNews | undefined
+  let watcher: ((news: UpdateNews | undefined) => void) | undefined
   const changed: UpdateDeps['changed'] = (next) => {
     news = next
+    watcher?.(next)
     const contents = get()?.webContents
     if (contents && (!origin || URL.parse(contents.getURL())?.origin === origin())) contents.send(UPDATE_NEWS, next)
   }
-  const check = createUpdates({ ko, options, window, current: get, tell, changed })
+  const installer =
+    process.platform === 'darwin'
+      ? macInstaller({ file: join(app.getPath('userData'), 'update-install.json') })
+      : undefined
+  // First of the quit listeners, because a later one may end the process at once.
+  if (installer) app.prependListener('quit', installer.swap)
+  const check = createUpdates({ ko, options, window, current: get, tell, changed, installer })
   setTimeout(() => void check(false), 15000).unref()
   setInterval(() => void check(false), CHECK_INTERVAL).unref()
-  return Object.assign(() => void check(true), {
+  const unattended = unattendedUpdate({
+    options,
     news: () => news,
-    act: check.act,
+    free: () => unused(get, busy),
+    install: (version, still) => check.act('install', version, still),
+  })
+  setInterval(() => void unattended(), 60_000).unref()
+  return Object.assign(() => void check(true), {
+    /** Call before opening the window. Installs a new version first if the user chose that. */
+    atStart: (view: StartView, held: () => Promise<boolean>) =>
+      updateAtStart({
+        options,
+        view,
+        held,
+        check: () => check(false),
+        install: unattended,
+        watch: (tell) => (watcher = tell),
+      }),
+    news: () => news,
+    act: (action: DesktopUpdateAction, version: string) => check.act(action, version),
     refresh: check.refresh,
     reset: check.reset,
     confirm: check.confirm,
     rollback: () => void check.rollback(),
+    stay: () => installer?.stay(),
   })
 }

@@ -213,6 +213,7 @@ export const devices: Row[] = [
   ],
   ['Invalid worktree status.', '워크트리 상태가 올바르지 않습니다.'],
   ['This worktree is not in the list.', '이 워크트리는 목록에 없다.'],
+  ['Check the project settings and try again.', '프로젝트 설정을 확인한 후 다시 시도하세요.'],
   ['Choose the project folder again.', '프로젝트 폴더를 다시 선택하세요.'],
   ['Check the project folder and branch and try again.', '프로젝트 폴더와 브랜치를 확인하고 다시 시도하세요.'],
   ['Review the local setup commands again.', '이 컴퓨터에 저장한 준비 명령을 다시 검토하세요.'],
@@ -382,6 +383,7 @@ export const devices: Row[] = [
   ['The web page is too large.', '웹 글이 너무 크다.'],
   // remote/admin-lock-routes.ts
   ['The PIN must be 6 to 12 digits.', 'PIN은 숫자 6~12자리다.'],
+  ['Check your current PIN and try again.', '현재 PIN을 확인하고 다시 시도하세요.'],
   ['Passkeys cannot be used at this address.', '이 주소에서는 패스키를 쓸 수 없다.'],
   ['This origin is not allowed.', '허용하지 않은 출처다.'],
   ['The passkey value is not valid.', '패스키 값이 맞지 않다.'],

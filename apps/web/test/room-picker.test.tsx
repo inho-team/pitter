@@ -238,3 +238,104 @@ test('the first step offers a bot before asking for a channel lead', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Create channel' }))
   expect(edit).toHaveBeenCalledWith({})
 })
+
+test('room messages keep the reply context separate from the draft and preview only trusted GitHub links', () => {
+  const data = emptyChannels()
+  const root = {
+    id: 'post',
+    threadId: 'post',
+    roomId: 'r',
+    name: 'User',
+    author: null,
+    text: 'Review this',
+    at: 1,
+    targets: ['a'],
+  }
+  data.messages.push(
+    root,
+    {
+      ...root,
+      id: 'answer',
+      name: members[0]!.name,
+      author: 'a',
+      text: 'https://github.com/example/repo/pull/42',
+      at: 2,
+    },
+    {
+      ...root,
+      id: 'other',
+      name: members[0]!.name,
+      author: 'a',
+      text: 'https://github.com.example.com/example/repo/issues/43',
+      at: 3,
+    },
+  )
+  const fake = fakeClient()
+  const store = createPitterStore(fake.client)
+  store.start()
+  const props = {
+    rooms: { data, room, roomId: 'r', thread: 'post', draft: 'Keep this', write: vi.fn() },
+    members,
+    teams: [team],
+    spaces: [],
+    workflows: [],
+    reader: {},
+    store,
+  } as unknown as Props
+  render(
+    <I18nProvider lang="ko">
+      <RoomView {...props} />
+    </I18nProvider>,
+  )
+  expect(document.querySelector('.room-compose blockquote')?.textContent).toContain('Review this')
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Keep this')
+  expect(document.querySelectorAll('.room-reference')).toHaveLength(1)
+  expect(document.querySelector('.room-reference a')?.getAttribute('href')).toBe(
+    'https://github.com/example/repo/pull/42/files',
+  )
+  expect(document.querySelectorAll('.room-role')).toHaveLength(1)
+  const trigger = screen.getByRole('button', { name: '링크 상세 보기' })
+  fireEvent.click(trigger)
+  const panel = screen.getByRole('complementary', { name: 'example/repo · PR #42' })
+  expect(panel.textContent).toContain('Review this')
+  expect(panel.textContent).toContain(members[0]!.name)
+  const update = (repo: string, title: string, counts = {}) => {
+    const pr = {
+      number: 42,
+      url: 'https://github.com/' + repo + '/repo/pull/42',
+      state: 'open' as const,
+      title,
+      checks: 'success' as const,
+      ...counts,
+    }
+    act(() => {
+      fake.emit({
+        v: 1,
+        type: 'reviews.changed',
+        reviews: [
+          {
+            hostId: 'h1',
+            worktreeId: 'wt-main',
+            target: 'a'.repeat(64),
+            status: { ...fake.pr.status, lookup: 'found', pr },
+            checks: [],
+          },
+        ],
+      })
+    })
+  }
+  update('another', 'Unrelated pull request')
+  expect(screen.queryByText('Unrelated pull request')).toBeNull()
+  update('example', 'Keep the draft', { additions: 42, deletions: 0 })
+  expect(screen.getAllByText('Keep the draft')).toHaveLength(2)
+  expect(screen.getAllByText('+42')).toHaveLength(2)
+  expect(screen.getAllByText('−0')).toHaveLength(2)
+  update('example', 'Updated title')
+  expect(screen.queryByText('+42')).toBeNull()
+  expect(screen.getAllByText('Updated title')).toHaveLength(2)
+  expect(panel.contains(document.activeElement)).toBe(true)
+  fireEvent.keyDown(panel, { key: 'Escape' })
+  expect(document.activeElement).toBe(trigger)
+  expect(panel.isConnected).toBe(false)
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Keep this')
+})

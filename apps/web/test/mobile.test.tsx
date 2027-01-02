@@ -85,6 +85,14 @@ test('session screen tab strip switches tabs', async () => {
   const tabs = screen.getAllByRole('tab')
   expect(tabs).toHaveLength(2)
   expect(tabs[1]!.getAttribute('aria-selected')).toBe('true')
+  const more = screen.getByRole('button', { name: 'More' })
+  fireEvent.click(more)
+  expect(screen.getByRole('menuitem', { name: 'Close session' })).toBeTruthy()
+  expect(screen.getByRole('menuitem', { name: 'Close tab' })).toBeTruthy()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(store.get().tabs).toHaveLength(2)
+  expect(onBack).not.toHaveBeenCalled()
   // The subtitle is device / worktree.
   expect(screen.getByText('MacBook / main')).toBeTruthy()
   fireEvent.click(tabs[0]!)
@@ -92,6 +100,25 @@ test('session screen tab strip switches tabs', async () => {
   expect(screen.getAllByRole('tab')[0]!.getAttribute('aria-selected')).toBe('true')
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(onBack).toHaveBeenCalled()
+})
+
+test('the header names the only tab once and keeps the new tab button', async () => {
+  const { store } = await setup()
+  act(() => store.attachTerminal('h1', 'term-1', 'zsh'))
+  const onNewTab = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <SessionScreen store={store} onBack={() => {}} renderTab={() => <div />} onNewTab={onNewTab} />
+    </I18nProvider>,
+  )
+  expect(screen.getAllByText('zsh')).toHaveLength(1)
+  expect(screen.queryByRole('tablist')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
+  expect(onNewTab).toHaveBeenCalledOnce()
+  // A second tab brings the strip back, with one new tab button.
+  act(() => store.attachAgent('h1', 's1'))
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'New tab' })).toHaveLength(1)
 })
 
 test('shortcut keys send escape and ctrl sequences', () => {
@@ -220,16 +247,18 @@ test('changes screen does not commit over an unresolved conflict', async () => {
   expect(screen.getByText(/Resolve the conflicts in Pitter on your computer/)).toBeTruthy()
 })
 
-test('mobile settings: usage cards and connected hosts', async () => {
+test('mobile settings limits the index to phone controls and still shows the connected count', async () => {
   await showSettings()
-  expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
-  expect(screen.getByRole('region', { name: 'MacBook' }).textContent).toContain('Claude Code')
-  expect(screen.getByText('62%')).toBeTruthy()
+  const dialog = screen.getByRole('dialog', { name: 'Settings' })
+  expect(dialog.querySelectorAll('.phone-links button')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   expect(screen.getByText('1 connected')).toBeTruthy()
 })
 
 test('mobile settings: attention and usage alerts', async () => {
   const { fake } = await showSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
   fireEvent.click(
     screen.getByLabelText(
       'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
@@ -242,9 +271,11 @@ test('mobile settings: attention and usage alerts', async () => {
 
 test('mobile settings: language and back', async () => {
   const { onLang, onBack } = await showSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   fireEvent.click(screen.getByRole('button', { name: '한국어' }))
   await flush()
   expect(onLang).toHaveBeenCalledWith('ko')
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(onBack).toHaveBeenCalled()
 })
@@ -272,6 +303,7 @@ test('mobile settings: screen viewing shows only the state, without a button', a
     </I18nProvider>,
   )
   await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   const region = screen.getByRole('region', { name: 'Mac mini · Screen viewing' })
   expect(region.textContent).toContain('Screen viewing · on')
   expect(region.textContent).toContain('Accessibility')
@@ -314,6 +346,7 @@ test('mobile settings: phone notifications turn on, send a test and turn off', a
       </SettingsProvider>
     </I18nProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
   await flush()
   fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
   await flush()
@@ -357,6 +390,7 @@ test('mobile settings: iPhone browser tab asks to add krill to the Home Screen',
       </SettingsProvider>
     </I18nProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
   await flush()
   expect(screen.getByText('Add Pitter to the Home Screen first')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
@@ -396,6 +430,7 @@ test('mobile settings: the daemon screen status row shows even without orca, and
     </I18nProvider>,
   )
   await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'General' }))
   const region = screen.getByRole('region', { name: 'Mac mini · Screen viewing' })
   expect(region.textContent).not.toContain('· on')
   expect(region.textContent).toContain('not reachable')
@@ -414,7 +449,14 @@ test('the phone saves the first visibility edit, reorders the list and restores 
   render(
     <I18nProvider lang="en">
       <SettingsProvider client={fake.client} hosts={store.get().hosts} notify={vi.fn()}>
-        <SettingsScreen store={store} hosts={store.get().hosts} lang="en" onLang={vi.fn()} onBack={vi.fn()} />
+        <SettingsScreen
+          focusAgentMenu
+          store={store}
+          hosts={store.get().hosts}
+          lang="en"
+          onLang={vi.fn()}
+          onBack={vi.fn()}
+        />
       </SettingsProvider>
     </I18nProvider>,
   )

@@ -18,7 +18,6 @@ export async function loadLanguage(lang: Lang) {
       'settings.pinHint': ko
         ? '프로젝트를 오른쪽 클릭해 고정하면 하위 항목도 함께 표시돼요.'
         : 'Right-click a project to pin it with its children.',
-      'settings.footer': 'Pitter ' + import.meta.env.VITE_DEMO_SHA?.slice(0, 9),
       ...(ko
         ? {
             'limit.reset': '다시 사용할 수 있는 시간은 {when}',

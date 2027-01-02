@@ -1,6 +1,6 @@
 // The index (knowledge.db). Can be deleted at any time and rebuilt from the knowledge folder. Opened only in the worker thread.
-import { chmodSync, closeSync, openSync, rmSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { chmodSync, closeSync, openSync, rmSync } from '../diagnostics/sync-fs.js'
+import { DatabaseSync } from '../diagnostics/sync-sqlite.js'
 import { chunksOf, type Chunk } from './chunks.js'
 import type { MarkKind } from './marks.js'
 import { allOf, anyOf, askWords, indexWords } from './words.js'

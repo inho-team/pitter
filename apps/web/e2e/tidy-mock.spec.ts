@@ -7,9 +7,14 @@ for (const width of [820, 1440])
     const view = page.getByRole('button', { name: '살펴보기' })
     await expect(view).toBeVisible()
     const card = (await page.locator('.tidy-card').boundingBox())!
-    expect(card.x).toBeGreaterThanOrEqual(0)
-    // 알림은 오른쪽에서 16만큼 떨어져 폭 360으로 뜬다.
-    expect(card.x + card.width).toBeLessThanOrEqual(width - 16 - 360)
+    // The bar reaches both edges of the window. An empty strip beside it looks cut off.
+    expect(card.x).toBe(0)
+    expect(card.x + card.width).toBe(width)
+    // Notices are 360 wide and 16 from the right edge. They must not cover the text or the buttons.
+    for (const part of [page.locator('.tidy-card p'), view]) {
+      const box = (await part.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width - 16 - 360)
+    }
 
     await view.click()
     const dialog = page.getByRole('dialog', { name: '병합된 작업 정리' })

@@ -1,4 +1,4 @@
-<!-- UI copy rules: AGENTS.md and .claude/skills/ui-copy/SKILL.md. English first, Korean after the slash. / 사용자 문구 규칙은 AGENTS.md를 따릅니다. -->
+<!-- UI copy rules: AGENTS.md and .agents/skills/ui-copy/SKILL.md. English first, Korean after the slash. / 사용자 문구 규칙은 AGENTS.md를 따릅니다. -->
 
 ## Summary / 요약
 
@@ -35,4 +35,4 @@ Closes #
 
 <!-- Affected screens, follow-ups, known limits. / 영향받는 화면, 후속 작업, 남은 제한을 적습니다. -->
 
-<!-- After merge, follow AGENTS.md to verify the merged commit, retire the worktree and delete the unused remote branch. Report anything retained and why. -->
+<!-- After merge, follow AGENTS.md and .agents/skills/dev-verify-pr/SKILL.md to verify the merged commit, retire the worktree and delete the unused remote branch. Report anything retained and why. -->

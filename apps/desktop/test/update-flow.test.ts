@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { defaultDesktopOptions } from '@pitter/protocol'
+import type { MacInstaller } from '../src/mac-install.js'
 import { createUpdates, startUpdates, type UpdateNews } from '../src/updates.js'
 import { signedRelease, signingPublicKey } from './signed-release.js'
 import { releases } from '../src/release.js'
@@ -13,7 +14,9 @@ const fake = vi.hoisted(() => ({
   getVersion: vi.fn(() => '1.0.0'),
   relaunch: vi.fn(),
   quit: vi.fn(),
+  prependListener: vi.fn(),
   openPath: vi.fn(async () => ''),
+  openExternal: vi.fn(async () => {}),
   showMessageBox: vi.fn(),
   fromPartition: vi.fn(),
   runningUnderARM64Translation: true,
@@ -34,7 +37,7 @@ afterEach(() => {
   fake.showMessageBox.mockReset()
   rmSync(dir, { recursive: true, force: true })
 })
-function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
+function setup(platform = 'darwin', payload = 'abc', result = 'completed', installer?: MacInstaller) {
   dir = mkdtempSync(join(tmpdir(), 'pitter-update-flow-'))
   fake.getPath.mockReturnValue(dir)
   const name = platform === 'win32' ? 'pitter-win-x64.exe' : 'pitter-mac-arm64.dmg'
@@ -76,6 +79,7 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed') {
       window: () => w,
       current: () => w,
       tell,
+      installer,
       changed: (n) => news.push(n),
     })
   return {
@@ -229,10 +233,19 @@ test('rollback is offline, needs confirmation and rejects a changed installer', 
 
 test('a pending receipt cannot overwrite a symlink target', async () => {
   const { check } = setup()
-  const { symlinkSync, readFileSync } = await import('node:fs')
-  const target = join(dir, 'other')
+  const { symlinkSync, readFileSync, mkdirSync } = await import('node:fs')
+  const folder = join(dir, 'other')
+  mkdirSync(folder)
+  const target = join(folder, 'data')
   writeFileSync(target, 'private data')
-  symlinkSync(target, join(dir, 'pending-update.txt'))
+  const receipt = join(dir, 'pending-update.txt')
+  try {
+    symlinkSync(target, receipt)
+  } catch (error) {
+    if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+    // A junction is a real redirect even without Developer Mode or elevation.
+    symlinkSync(folder, receipt, 'junction')
+  }
   fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
   await check(true)
   await check.act('download', '1.1.0')
@@ -324,4 +337,135 @@ test('a missing signature invalidates the previous offer before another download
   await check(false)
   expect(await check.act('download', '1.1.0')).toBe(false)
   expect(downloadURL).not.toHaveBeenCalled()
+})
+
+function fakeInstaller(prepare: MacInstaller['prepare']) {
+  return {
+    prepare: vi.fn(prepare),
+    swap: vi.fn(),
+    finish: vi.fn(async () => {}),
+    forget: vi.fn(),
+    onStay: vi.fn(),
+    stay: vi.fn(),
+  }
+}
+test('macOS quits to replace itself, and offers the update again if the user stays', async () => {
+  const installer = fakeInstaller(async () => true)
+  const { check, news } = setup('darwin', 'abc', 'completed', installer)
+  await check(true)
+  await check.act('download', '1.1.0')
+  await check.act('install', '1.1.0')
+  expect(installer.prepare).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('pitter-mac-arm64.dmg'), '1.1.0')
+  expect(fake.quit).toHaveBeenCalledOnce()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(news.at(-1)?.phase).toBe('installing')
+  installer.onStay.mock.calls[0]![0]()
+  expect(news.at(-1)?.phase).toBe('verified')
+  await expect.poll(() => readdirSync(dir)).not.toContain('pending-update.txt')
+  check.confirm()
+  expect(installer.finish).toHaveBeenCalledOnce()
+})
+test('macOS opens the image if it cannot replace itself', async () => {
+  const { check } = setup(
+    'darwin',
+    'abc',
+    'completed',
+    fakeInstaller(async () => false),
+  )
+  await check(true)
+  await check.act('download', '1.1.0')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 0 })
+  await check.act('install', '1.1.0')
+  expect(fake.openPath).toHaveBeenCalledOnce()
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.showMessageBox.mock.calls[0]![1].message).toBe('The installer is open.')
+})
+test('macOS neither quits nor opens an image whose app is not genuine', async () => {
+  const { check, news } = setup(
+    'darwin',
+    'abc',
+    'completed',
+    fakeInstaller(async () => Promise.reject(Error('Bad signature'))),
+  )
+  await check(true)
+  await check.act('download', '1.1.0')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
+  await check.act('install', '1.1.0')
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(news.at(-1)?.phase).toBe('available')
+  expect(readdirSync(dir)).not.toContain('pending-update.txt')
+})
+test('macOS does not install at a later quit if the update could not be recorded', async () => {
+  const installer = fakeInstaller(async () => true)
+  const { check } = setup('darwin', 'abc', 'completed', installer)
+  const { mkdirSync } = await import('node:fs')
+  mkdirSync(join(dir, 'pending-update.txt'))
+  await check(true)
+  await check.act('download', '1.1.0')
+  fake.showMessageBox.mockResolvedValueOnce({ response: 1 })
+  await check.act('install', '1.1.0')
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(installer.forget).toHaveBeenCalledOnce()
+})
+test('macOS drops the prepared copy if the track changes meanwhile', async () => {
+  const installer = fakeInstaller(async () => {
+    options.updateTrack = 'nightly'
+    return true
+  })
+  const { check, options } = setup('darwin', 'abc', 'completed', installer)
+  await check(true)
+  await check.act('download', '1.1.0')
+  await check.act('install', '1.1.0')
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(installer.forget).toHaveBeenCalledOnce()
+})
+
+async function unattended(platform: string, prepare: MacInstaller['prepare'], still: boolean) {
+  const installer = fakeInstaller(prepare)
+  const all = setup(platform, 'abc', 'completed', installer)
+  all.options.automaticUpdateMode = 'install'
+  await all.check(false)
+  expect(all.news.at(-1)?.phase).toBe('verified')
+  await all.check.act('install', '1.1.0', async () => still)
+  return { ...all, installer }
+}
+test.each(['darwin', 'win32'])('installs unattended on %s', async (platform) => {
+  await unattended(platform, async () => true, true)
+  expect(fake.quit).toHaveBeenCalledOnce()
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+})
+test.each<[string, string, MacInstaller['prepare'], boolean]>([
+  ['the user came back', 'darwin', async () => true, false],
+  ['the user came back on Windows', 'win32', async () => true, false],
+  ['the app cannot replace itself', 'darwin', async () => false, true],
+  ['the new app is not genuine', 'darwin', async () => Promise.reject(Error('Bad signature')), true],
+])('an unattended installation shows nothing and does not quit if %s', async (_, platform, prepare, still) => {
+  const { news, installer } = await unattended(platform, prepare, still)
+  expect(fake.quit).not.toHaveBeenCalled()
+  expect(fake.relaunch).not.toHaveBeenCalled()
+  expect(fake.openPath).not.toHaveBeenCalled()
+  expect(fake.showMessageBox).not.toHaveBeenCalled()
+  expect(installer.forget).toHaveBeenCalled()
+  expect(['available', 'verified']).toContain(news.at(-1)?.phase)
+  expect(readdirSync(dir)).not.toContain('pending-update.txt')
+})
+
+test('a releases page that will not open is reported, and rollback falls back to the warning', async () => {
+  const { check } = setup()
+  await check(true)
+  expect(await check.act('openRelease', '1.1.0')).toBe(true)
+  expect(fake.openExternal).toHaveBeenCalledWith(releases)
+  fake.openExternal.mockRejectedValueOnce(new Error('no browser'))
+  expect(await check.act('openRelease', '1.1.0')).toBe(false)
+  fake.getVersion.mockReturnValue('1.2.0')
+  try {
+    fake.showMessageBox.mockResolvedValue({ response: 0 })
+    fake.openExternal.mockRejectedValueOnce(new Error('no browser'))
+    await check.rollback()
+    // The first dialog offered the releases page. It did not open, so the warning came next.
+    expect(fake.showMessageBox).toHaveBeenCalledTimes(2)
+  } finally {
+    fake.getVersion.mockReturnValue('1.0.0')
+  }
 })

@@ -1,5 +1,5 @@
 // Hands the reading of each source to a newly started child process. Reads only one at a time.
-import { existsSync } from 'node:fs'
+import { existsSync } from '../diagnostics/sync-fs.js'
 import { KnowledgeError } from './errors.js'
 import type { ReadJob, ReadResult } from './reader/types.js'
 

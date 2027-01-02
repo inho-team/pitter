@@ -9,7 +9,10 @@ export function edits(): AgentItem[] {
     revision: 1,
     kind: 'diff',
     label,
-    text: '@@ -1 +1 @@\n-Open the app.\n+Open Pitter and select New chat.',
+    text:
+      label === 'guide.md'
+        ? '@@ -1 +1 @@\n-Open the app.\n+Open Pitter and select New chat.'
+        : '@@ -1 +1 @@\n-Send a message.\n+Type your first message and select Send.',
     activity: { edits: [{ path: label, added: 1, removed: 1 }] },
   }))
 }
@@ -54,6 +57,18 @@ const task = (name: string, input: string, state: 'running' | 'failed' | 'comple
   tool: { name, input, state, ...(output ? { output } : {}) },
 })
 
+function failedCheck(t: ReturnType<typeof localize>) {
+  return task(
+    'Bash',
+    'pnpm check:links',
+    'failed',
+    t(
+      'guide.md → intro.md · 대상 파일을 찾을 수 없습니다. 종료 코드 1',
+      'guide.md → intro.md · Target file not found. Exit code 1',
+    ),
+  )
+}
+
 export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): MockChat | undefined {
   const t = localize(lang)
   const user = (text: string): AgentItem => ({ kind: 'user', id: 'prompt', revision: 1, text })
@@ -64,6 +79,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
   )
   const check = user(t('안내 문서의 링크를 검사해 주세요.', 'Check the links in the guides.'))
   switch (key) {
+    case 'projects':
     case 'empty':
     case 'empty-list':
     case 'loading':
@@ -84,6 +100,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
             kind: 'approval',
             id: 'review',
             revision: 1,
+            ...(!sensitive && { activity: { edits: edits().flatMap((change) => change.activity?.edits ?? []) } }),
             approval: {
               state: 'pending',
               title,
@@ -100,6 +117,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
                 {
                   id: 'yes',
                   intent: 'allow_once',
+                  destructive: sensitive,
                   label: sensitive ? t('영구 삭제', 'Delete permanently') : t('수정 승인', 'Approve edits'),
                 },
                 { id: 'no', intent: 'reject_once', label: t('거절', 'Decline') },
@@ -200,7 +218,7 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
       case 'error':
         return chat([
           check,
-          task('Bash', 'pnpm check:links', 'failed', 'guide.md → intro.md'),
+          failedCheck(t),
           answer(
             t(
               '소개 문서로 가는 링크가 끊어졌습니다. 파일 이름을 확인하세요.',
@@ -232,20 +250,28 @@ export function demoChat(key: string, lang: 'ko' | 'en', queue: AgentQueue): Moc
           ),
         ])
       case 'resources':
-        return chat(
-          [
-            check,
-            answer(
-              t(
-                '메모리 16GB 중 15.6GB를 사용하고 있습니다. 링크 검사를 중지하면 2GB를 확보할 수 있습니다.',
-                'Memory usage is 15.6 of 16 GB. Stop the link check to free 2 GB.',
-              ),
-            ),
-            task('Bash', 'pnpm check:links', 'running'),
-          ],
-          true,
-        )
+        return chat([check, task('Bash', 'pnpm check:links', 'running'), lowMemory(t)], true)
     }
+  }
+}
+
+function lowMemory(t: ReturnType<typeof localize>): AgentItem {
+  return {
+    kind: 'approval',
+    id: 'review',
+    revision: 1,
+    approval: {
+      state: 'pending',
+      title: t('메모리가 부족합니다. 링크 검사를 중지할까요?', 'Memory is low. Stop the link check?'),
+      description: t(
+        '16GB 중 15.6GB를 사용하고 있습니다. 중지하면 2GB를 확보할 수 있습니다.',
+        '15.6 of 16 GB is in use. Stopping frees 2 GB.',
+      ),
+      options: [
+        { id: 'yes', intent: 'allow_once', label: t('중지하고 2GB 확보', 'Stop and free 2 GB') },
+        { id: 'no', intent: 'reject_once', label: t('계속 검사', 'Keep checking') },
+      ],
+    },
   }
 }
 
@@ -260,7 +286,7 @@ function tourItems(t: ReturnType<typeof localize>, user: (text: string) => Agent
       revision: 1,
       approval: {
         state: 'pending',
-        title: t('이 문구를 초안에 담을까요?', 'Save this caption as a draft?'),
+        title: t('이 대화에 영상 소개 초안을 남길까요?', 'Keep this video caption draft in the chat?'),
         detail: t('해가 지고 파도 소리만 남는 시간', 'After sunset, only the waves remain.'),
         options: [
           { id: 'yes', intent: 'allow_once', label: t('초안 승인', 'Approve draft') },

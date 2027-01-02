@@ -1,0 +1,70 @@
+.project-defaults,
+.project-defaults form,
+.project-defaults label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.project-defaults {
+  margin-block: 16px;
+}
+.project-defaults form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+}
+.project-defaults :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: inherit;
+}
+.project-defaults button {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+.project-hub {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 4px;
+}
+.project-hub h3 {
+  margin: 8px 0;
+  font-size: inherit;
+  color: var(--muted);
+}
+.project-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+.project-cards button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  text-align: start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.project-cards button:hover {
+  background: var(--hover);
+}
+.project-cards button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.project-cards small {
+  display: block;
+  color: var(--muted);
+}
+.project-advanced > summary {
+  cursor: pointer;
+  padding-block: 12px;
+}

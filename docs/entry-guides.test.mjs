@@ -4,6 +4,23 @@ import test from 'node:test'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
+test('the repository layout links every app and package, including native helpers', () => {
+  const layout = read('development.md').split('\n## Repository layout\n')[1].split('\n## ')[0]
+  const links = [...layout.matchAll(/^\| .*?\|/gm)].map(([row]) => row).join('\n')
+  const paths = ['scripts']
+  for (const root of ['apps', 'packages']) {
+    const dir = new URL('../' + root + '/', import.meta.url)
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('.'))
+        paths.push(root + '/' + entry.name)
+    }
+  }
+  for (const path of paths) assert.ok(links.includes('[' + path + '](../' + path + ')'), path)
+  const anchor = 'docs/development.md#repository-layout'
+  for (const guide of [read('../CLAUDE.md'), ...read('../README.md').split('\n## English\n')])
+    assert.ok(guide.includes(anchor))
+})
+
 test('both README entry points link to the approved mobile design', () => {
   const [korean, english] = read('../README.md').split('\n## English\n')
   const design = 'superpowers/specs/2026-12-23-pitter-mobile-app-design.md'

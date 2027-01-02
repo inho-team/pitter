@@ -21,7 +21,7 @@ export function Editor(p: {
       <textarea
         autoFocus
         rows={2}
-        aria-label={t('queue.edit')}
+        aria-label={t('queue.editMessage')}
         className="question-text"
         value={p.edit.text}
         readOnly={p.edit.saving}

@@ -61,3 +61,21 @@ test('failed matches are distinct from no match so automatic pickup cannot bypas
   expect(r.fire({ ...r.event, kind: 'status' })).toBeUndefined()
   expect(r.runs()).toEqual([])
 })
+
+test('comment triggers reject self, closed, external and suppressed events', () => {
+  const r = rig()
+  r.add([n('start', 'trigger.ticket', { event: 'comment', autoTransition: false })], [])
+  const ticket = r.ticket({ assigneeId: 'm1' })
+  const event = {
+    kind: 'comment' as const,
+    ticket,
+    comment: { id: 'c', body: 'Please check', authorId: 'm2', createdAt: 1 },
+  }
+  r.fire({ ...event, comment: { ...event.comment, authorId: 'm1' } })
+  r.fire({ ...event, ticket: { ...ticket, status: 'done' } })
+  r.fire({ ...event, ticket: { ...ticket, source: 'external' } })
+  r.fire({ ...event, silent: true })
+  expect(r.runs()).toHaveLength(0)
+  r.fire(event)
+  expect(r.runs()).toHaveLength(1)
+})

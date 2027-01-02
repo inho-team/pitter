@@ -1,5 +1,6 @@
 import { UsageLimit } from './UsageLimit.js'
 import { TurnActivity } from './TurnActivity.js'
+import { DiffCard } from './DiffCard.js'
 import type { PullRequest } from '@pitter/protocol'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { MessageTime, MessageCalendar } from './MessageTime.js'
@@ -8,11 +9,12 @@ import { ApprovalCard } from './ApprovalCard.js'
 import { TurnClock, NewMessages } from './ChatProgress.js'
 import { Byline } from '../chrome/Channels.js'
 import { turnActivity, type AgentAnswer, type AgentItem } from '@pitter/protocol'
-import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { AgentView, AnswerOutcome } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { ArrowUp, Copy, Reply } from 'lucide-react'
 import { TranscriptContext, VirtualRows, type Row } from './VirtualRows.js'
+import { DisclosureScope } from './disclosures.js'
 import { Markdown } from './LazyMarkdown.js'
 import { QuestionCard } from './QuestionCard.js'
 import { badTurn, groupTools, Reasoning, ToolLine, ToolRun } from './ToolLines.js'
@@ -67,6 +69,7 @@ export function AgentItems({
 }: Props) {
   const summaries = useMemo(() => turnActivity(items), [items])
   const viewport = useContext(TranscriptContext)
+  const ownScope = useId()
   const { grouped, controls } = useMemo(() => {
     const controls = new Map<Row, NonNullable<AgentView['gaps']>[number]>()
     const visible = (i: AgentItem) => i.kind !== 'status' || i.reason !== 'usage_limit'
@@ -137,18 +140,20 @@ export function AgentItems({
     <MessageCalendar>
       <Mobile.Provider value={mobile}>
         <Visuals.Provider value={visuals}>
-          {viewport && (paged || rows.length > 120) && typeof ResizeObserver === 'function' ? (
-            <VirtualRows
-              checkpoint={!!checkpoint}
-              hasGap={controls.size > 0}
-              rows={rows}
-              viewport={viewport}
-              mobile={mobile}
-              render={render}
-            />
-          ) : (
-            rows.map(render)
-          )}
+          <DisclosureScope.Provider value={visuals?.chat ?? ownScope}>
+            {viewport && (paged || rows.length > 120) && typeof ResizeObserver === 'function' ? (
+              <VirtualRows
+                checkpoint={!!checkpoint}
+                hasGap={controls.size > 0}
+                rows={rows}
+                viewport={viewport}
+                mobile={mobile}
+                render={render}
+              />
+            ) : (
+              rows.map(render)
+            )}
+          </DisclosureScope.Provider>
         </Visuals.Provider>
       </Mobile.Provider>
     </MessageCalendar>
@@ -200,7 +205,7 @@ const Item = memo(function Item({
     case 'assistant':
       return <AssistantMessage item={item} beforeTool={beforeTool} latestResponse={latestResponse} writing={writing} />
     case 'reasoning':
-      return <Reasoning text={item.text} live={writing} />
+      return <Reasoning id={item.id} text={item.text} live={writing} />
     case 'tool':
       return item.tool ? <ToolLine tool={item.tool} item={item} /> : <Muted>{t('agent.tool')}</Muted>
     case 'approval':
@@ -234,7 +239,7 @@ const Item = memo(function Item({
         <Muted>{t('agent.unknown', { kind: 'question' })}</Muted>
       )
     case 'diff':
-      return <Muted mono>{t('agent.diff', { path: item.label ?? '' })}</Muted>
+      return <DiffCard item={item} />
     case 'status':
       return <Muted>{item.text ?? item.label}</Muted>
     case 'turn':
@@ -463,13 +468,9 @@ function Answer({
   )
 }
 
-function Muted({ children, mono }: { children: ReactNode; mono?: boolean }) {
+function Muted({ children }: { children: ReactNode }) {
   return (
-    <div
-      data-item="muted"
-      className={mono ? 'mono' : undefined}
-      style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap' }}
-    >
+    <div data-item="muted" style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap' }}>
       {children}
     </div>
   )

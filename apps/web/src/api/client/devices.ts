@@ -34,6 +34,11 @@ export function devices(
       code: (route) => ctx.admin('/api/v1/remote/code' + (route ? '?route=' + route : ''), { method: 'POST' }),
       cloudflare: (o) => ctx.admin('/api/v1/remote/cloudflare', {}, o),
       patchCloudflare: (p) => ctx.admin('/api/v1/remote/cloudflare', { method: 'PATCH', body: JSON.stringify(p) }),
+      restrict: (id, restricted) =>
+        ctx.call<void>(`/api/v1/admin-lock/devices/${encodeURIComponent(id)}/restriction`, {
+          method: 'PUT',
+          body: JSON.stringify({ restricted }),
+        }),
       devices: () => ctx.admin('/api/v1/devices'),
       revoke: async (id) => {
         await ctx.admin(`/api/v1/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })

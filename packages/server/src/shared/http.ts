@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
+import { bodyLimit } from 'hono/body-limit'
 import {
   UnsupportedAnswer,
   AutoPermissionUnavailable,
@@ -12,6 +13,12 @@ import {
 } from '@pitter/core-runtime/errors'
 import type { ApiError } from '@pitter/protocol'
 import { DaemonRequestFailed, HostNotFound, ProjectAccessDenied } from './errors.js'
+
+export const claimBodyLimit = bodyLimit({
+  maxSize: 4096,
+  onError: (c) =>
+    c.json({ code: 'bad_request', message: 'Registration data is too large. Try again.' } satisfies ApiError, 413),
+})
 
 export function sameToken(given: string | undefined, expected: string): boolean {
   if (!given) return false
@@ -32,8 +39,14 @@ export function missingGitTarget(e: unknown) {
   return e instanceof RpcFailure && e.method.startsWith('git.') && e.code === 'selector_not_found'
 }
 
+export class ExecutionLocked extends Error {
+  constructor() {
+    super('Unlock admin access and try again.')
+  }
+}
 /** Turns an error into an ApiError for the screen. Input values such as pairing codes are left out. */
 export function toApiError(e: unknown): { status: 400 | 403 | 404 | 502 | 500; body: ApiError } {
+  if (e instanceof ExecutionLocked) return { status: 403, body: { code: 'locked', message: e.message } }
   if (e instanceof ProjectAccessDenied) return { status: 403, body: { code: 'forbidden', message: e.message } }
   if (e instanceof HostNotFound) return { status: 404, body: { code: 'host_not_found', message: e.message } }
   if (e instanceof InvalidReply)

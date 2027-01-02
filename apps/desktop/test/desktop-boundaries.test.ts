@@ -69,8 +69,10 @@ test('only local desktop settings can change the release track and invalidate up
     act: vi.fn(),
     refresh: vi.fn(),
     reset: vi.fn(),
+    atStart: vi.fn(),
     confirm: vi.fn(),
     rollback: vi.fn(),
+    stay: vi.fn(),
   })
   const sync = vi.fn()
   listenDesktop(options, update, allowed, sync)

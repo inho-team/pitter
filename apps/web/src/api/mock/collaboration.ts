@@ -1,9 +1,11 @@
+import { translator } from '../../i18n/tables.js'
 import { mockPersonal } from '../mock-personal.js'
 import { applyChannelAction, memoryCommand, type ConversationSummary, DEFAULT_ASSISTANT } from '@pitter/protocol'
 import { createMockBotTools } from '../mock-bot-tools.js'
 import { type PitterClient } from '../client.js'
 import { DEFAULT_PERSONALITY, type ChannelMessage } from '@pitter/protocol'
 import { type MockContext } from './context.js'
+import { demoReply } from './demo-send.js'
 
 export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools' | 'channels' | 'teams'> {
   const summaries: ConversationSummary[] = []
@@ -11,14 +13,17 @@ export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools
   return {
     botTools: createMockBotTools(ctx.teams.members[0]?.id),
     channels: {
-      skills: async () => [
-        { name: 'agent-browser', description: 'Opens and reads web pages, fills in forms and takes screenshots.' },
-        { name: 'code-review', description: 'Finds bugs and missing tests in changed code.' },
-        { name: 'hangul', description: 'Fixes Korean spelling, spacing and translated phrasing.' },
-        { name: 'release-notes', description: 'Reads commits and PRs and writes release notes for users.' },
-        { name: 'video-pipeline', description: 'Guides a video from planning to final review.' },
-        { name: 'video-qa', description: 'Checks video quality.' },
-      ],
+      skills: async () => {
+        const t = translator(typeof document !== 'undefined' && document.documentElement.lang === 'ko' ? 'ko' : 'en')
+        return [
+          { name: 'agent-browser', description: t('demo.skill.agent-browser') },
+          { name: 'code-review', description: t('demo.skill.code-review') },
+          { name: 'hangul', description: t('demo.skill.hangul') },
+          { name: 'release-notes', description: t('demo.skill.release-notes') },
+          { name: 'video-pipeline', description: t('demo.skill.video-pipeline') },
+          { name: 'video-qa', description: t('demo.skill.video-qa') },
+        ]
+      },
       list: async (revision) => (revision === ctx.channels.revision ? null : structuredClone(ctx.channels)),
       act: async (action) => {
         if (action.kind === 'post' && action.roomId.startsWith('dm:')) {
@@ -55,7 +60,7 @@ export function collaborationApi(ctx: MockContext): Pick<PitterClient, 'botTools
             name: m.name,
             threadId: msg.threadId,
             roomId: msg.roomId,
-            text: '[Mock] ' + m.name + ' · ' + msg.text,
+            text: ctx.chat?.demo ? demoReply(ctx.chat.demo.lang, msg.text) : '[Mock] ' + m.name + ' · ' + msg.text,
             ...(r.sessionId ? { sessionId: r.sessionId } : {}),
             // 화면 시험이 넣어 둔 답(e2e/channels-mock.spec.ts).
             ...(window as { pitterMockAnswer?: Pick<ChannelMessage, 'text' | 'parts'> }).pitterMockAnswer,

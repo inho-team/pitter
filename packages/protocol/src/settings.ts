@@ -14,6 +14,7 @@ const Notify = z.object({
   failed: z.boolean(),
   needsYou: z.boolean(),
   workDone: z.boolean(),
+  channelMessages: z.boolean().optional(),
   inbox: z.boolean(),
   pushPr: z.boolean(),
   prChecks: z.boolean(),
@@ -115,6 +116,7 @@ const Fields = {
   showTitlebarAppName: z.boolean(),
   reduceVisualEffects: z.boolean(),
   checkAgentCliUpdates: z.boolean(),
+  updateLinkedComputers: z.boolean(),
   terminalShortcutPolicy: z.enum(['pitter-first', 'terminal-first']),
   agentDefaultSurface: z.enum(['chat', 'terminal']),
   nativeChatProviders: z
@@ -159,6 +161,7 @@ export const PitterSettings = z.object({
   ...Fields,
   startAgentLayout: Fields.startAgentLayout.default(() => ({ order: [], hidden: [] })),
   fileIconTheme: Fields.fileIconTheme.default('material'),
+  updateLinkedComputers: Fields.updateLinkedComputers.default(false),
   notify: SnapshotNotify,
   usage: Usage,
 })
@@ -177,6 +180,7 @@ export const DEFAULT_SETTINGS: PitterSettings = {
   showTitlebarAppName: true,
   reduceVisualEffects: false,
   checkAgentCliUpdates: true,
+  updateLinkedComputers: false,
   terminalShortcutPolicy: 'pitter-first',
   agentDefaultSurface: 'chat',
   nativeChatProviders: {},

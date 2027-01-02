@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { LOCAL_PREFERENCES } from '@pitter/protocol'
 import { HostsService } from '../src/hosts/hosts-service.js'
 import { expect, test, vi, onTestFinished } from 'vitest'
-import { connect, pair, pushed, start, terminalDevice } from './external-fixture.js'
+import { connect, pair, pushed, setPhoneRestriction, start, terminalDevice } from './external-fixture.js'
 import { TOKEN } from './helpers.js'
 
 test('enable runs tailscale serve on 47843 only and reports url', async () => {
@@ -96,6 +96,17 @@ test('claim sets httpOnly secure cookie and device can use api', async () => {
   expect(visual.status).toBe(200)
   expect(await visual.json()).toEqual({ ok: false, reason: 'missing' })
   // Remote settings and device management need the extra lock to be opened (remote-admin.test.ts).
+  const hub = ext + '/api/v1/hosts/none/project-hub'
+  for (const [method, url] of [
+    ['GET', hub],
+    ['POST', hub],
+    ['PUT', hub + '/sample'],
+    ['DELETE', hub + '/sample'],
+  ] as const) {
+    const denied = await phoneFetch(url, { method, headers: { cookie, 'content-type': 'application/json' } })
+    expect(denied.status).toBe(403)
+    expect(await denied.json()).toMatchObject({ code: 'locked' })
+  }
   expect((await phoneFetch(`${ext}/api/v1/devices`, { headers: { cookie } })).status).toBe(403)
 })
 
@@ -218,11 +229,16 @@ test('device can commit from the phone changes screen', async () => {
   onTestFinished(() => {
     portSpy.mockRestore()
   })
-  const r = await phoneFetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
-    method: 'POST',
-    headers: { cookie, 'content-type': 'application/json' },
-    body: JSON.stringify({ worktree: 'wt-1', action: { op: 'commit', message: 'm' } }),
-  })
+  const commit = () =>
+    phoneFetch(`${ext}/api/v1/hosts/${host.id}/git/action`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ worktree: 'wt-1', action: { op: 'commit', message: 'm' } }),
+    })
+  expect((await commit()).status).toBe(403)
+  expect(act).not.toHaveBeenCalled()
+  await setPhoneRestriction(t, false)
+  const r = await commit()
   expect(r.status).toBe(200)
   expect(act).toHaveBeenCalledWith('wt-1', { op: 'commit', message: 'm' })
 })
@@ -300,7 +316,7 @@ test('a phone has no device settings route and cannot change settings meant only
   const startAgentLayout = { order: ['codex', 'claude'], hidden: ['antigravity'] }
   expect((await phone('/api/v1/settings', 'PATCH', { startAgentLayout })).status).toBe(200)
   expect(await (await t.local('/api/v1/settings')).json()).toMatchObject({ startAgentLayout })
-  for (const key of LOCAL_PREFERENCES) {
+  for (const key of [...LOCAL_PREFERENCES, 'updateLinkedComputers']) {
     const before = await (await t.local('/api/v1/settings')).json()
     const next = { [key]: !before[key], theme: 'light' }
     expect((await phone('/api/v1/settings', 'PATCH', next)).status, key).toBe(400)
@@ -324,6 +340,8 @@ test('phone can create teams, members and tickets and move tickets', async () =>
       headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
+  expect((await post('/api/v1/teams', { name: 'QA', color: 'green' })).status).toBe(403)
+  await setPhoneRestriction(t, false)
   expect((await post('/api/v1/teams', { name: 'QA', color: 'green' })).status).toBe(200)
   const m = (await (await post('/api/v1/members', { name: 'Harin', engine: 'antigravity' })).json()) as {
     members: { id: string }[]
@@ -333,7 +351,11 @@ test('phone can create teams, members and tickets and move tickets', async () =>
   const id = ((await r.json()) as { tickets: { id: string }[] }).tickets[0]!.id
   const moved = await post(`/api/v1/tickets/${id}`, { status: 'review' }, 'PATCH')
   expect(((await moved.json()) as { tickets: { status: string }[] }).tickets[0]!.status).toBe('review')
-  const wf = await post('/api/v1/workflows/ensure', { scope: 'member', ownerId: m.members[0]!.id })
+  const ensure = () => post('/api/v1/workflows/ensure', { scope: 'member', ownerId: m.members[0]!.id })
+  await setPhoneRestriction(t, true)
+  expect((await ensure()).status).toBe(403)
+  await setPhoneRestriction(t, false)
+  const wf = await ensure()
   expect(((await wf.json()) as { workflows: { name: string }[] }).workflows[0]!.name).toBe('Personal routine')
 })
 

@@ -1,72 +1,11 @@
-# Pitter project rules
+# Claude Code adapter
 
-Pitter is a local-first app for working with AI bots in chat. Start with the [first chat](README.md#start-your-first-chat) and [documentation index](docs/README.md). Keep planned [trading workflows](docs/superpowers/specs/2026-12-25-pitter-trading-engine-design.md) separate from [implemented crates](engine/ARCHITECTURE.md).
-
-Each desktop can [run a server or connect to one](docs/desktop.md). A phone uses one registered server at a time. Each server has its own SQLite database. Optional [computer sync](docs/peer-sync.md) shares selected records. Processes, permissions, and credentials stay local.
-
-## Shared agent rules
-
-Follow the [issue and pull request rules](AGENTS.md#issues-and-pull-requests) below when choosing work, preparing PRs, and merging changes.
-
-Text the user sees follows the rules in [AGENTS.md](AGENTS.md), shared with Codex. The checklist and before/after examples are in [.claude/skills/ui-copy/SKILL.md](.claude/skills/ui-copy/SKILL.md).
+The project rules live once in [AGENTS.md](AGENTS.md) and are shared with Codex. This file adds only what is specific to Claude Code.
 
 @AGENTS.md
 
-## Language
+## Claude Code only
 
-- Keep the [Korean guide](README.md) and [English quick start](README.md#english) in the same README. Update both in the same change when setup, chat, or contribution instructions change. Share the installer table and link to GitHub Releases for current builds. Check both sets of links and match translated actions to the locale tables.
-- Outside those localized sections, use English for code, comments, tests, error messages, docs, commit messages, and pull requests.
-- Outside the README, Korean is allowed only in the Korean locale tables (such as `apps/web/src/i18n/ko.ts`) and in code, data, or tests that must handle Korean input. Keep those strings as small as the case needs.
-- A message that the server words for the screen also needs its Korean line in `packages/protocol/src/i18n`. The web and phone apps look it up when their language is Korean. The CLI and logs stay in English.
-- Older files still contain Korean and are being translated package by package. Keep new Korean text within the exceptions above. When you change a Korean comment or message, translate it.
-
-## Secrets and personal data
-
-This repository is public. Treat every pushed commit as permanently published.
-
-- Never commit API keys, tokens, passwords, pairing codes, private keys, signing files, `.env` files, or user databases.
-- Never put real names, emails, usernames, home directory paths, device names, private hosts, or private IP addresses in code, tests, docs, logs, screenshots, commit messages, or pull requests. Do not commit original screenshots.
-- Use obvious placeholders: `me@example.com`, `/Users/me`, `192.0.2.1`, `example.ts.net`.
-- Read secrets from environment variables, the OS keychain, or the user data folder. Never log them or include them in error messages.
-- Before you commit, review the staged diff and run `gitleaks git --staged --redact`. CI scans the whole history. Add an exception to `.gitleaks.toml` only for a value you have confirmed is not a secret.
-- If a secret is exposed, tell the maintainer at once so it can be revoked. Deleting it in a later commit is not enough. Do not repeat the value in an issue, a pull request, or a chat.
-
-## Names
-
-- Use `Pitter` in UI text, the app name, and icons.
-- Names in code (`@pitter/*` packages, types, functions) are `pitter` too. On a branch that split off before this change, run `node scripts/rename-internal.mjs`, commit, and then merge main.
-- The command is `pitter`, skills are `pitter-*`, environment variables are `PITTER_*`, and the message marker is `[pitter]`. Keep accepting the `krill` command, `KRILL_*`, `krill: 끝냄`, and the old cookies so that existing installations keep working. Do not rename `krill.mjs` inside the bundle sent to other devices.
-- The app identifier is `dev.pitter.desktop`, the data folder is `Pitter`, the keychain name is `Pitter 2` (never shown on screen), and the database is `pitter.db`. The first launch copies the `krill` folder. Files locked with the keys of the old names (`Pitter`, `krill`) are resealed with the new key, and then the old keychain items are deleted. Do not delete the old folder.
-- The daemon (`dev.krill.daemon`), `krill Screen`, the folders of both daemons, and the command folders on other devices (`krill-cli`, `krill\cli`) are still `krill`. Installations and permissions depend on these names, so change them only by passing the [upgrade and rollback checks](docs/identifier-compatibility.md) for the stages in the [internal rename design](docs/superpowers/specs/2026-12-24-pitter-internal-rename-design.md).
-
-## Repository layout
-
-Use the [repository layout](docs/development.md#repository-layout) to locate packages. Update that table when a package moves or changes responsibility.
-
-## Code
-
-- TypeScript `strict`. Lint with oxlint, format with prettier, test with vitest.
-- [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
-- Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
-- When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
-
-## Commits
-
-- Commit format: `type(scope): summary`, in English.
-
-## Independent operation
-
-- Keep source references and MIT notices in `packages/core-runtime/PORTS.md` and the relevant package notices.
-- Test with isolated Pitter profiles. Never touch live Pitter or Orca sessions. Create disposable repositories, worktrees and terminals for conformance tests and clean them up afterward.
-- Cleanup scripts print their targets before deleting. Delete only when the id ends with the test path and it is not the main worktree.
-
-## Processes
-
-- To stop a local server or process, check the listening port, PID, and command, then send SIGTERM to that PID only. Do not use `pkill -f`, `killall`, or `lsof -ti:<port> | xargs kill`.
-- Build the app you install on a Mac with `pnpm --filter @pitter/desktop dist`. It must be signed with a Developer ID so that reinstalling does not bring back the keychain prompt. Do not re-sign it ad hoc.
-
-## Lint limits
-
-`pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.
-
-If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and enforces the production and combined test and script caps in [the lint rules](scripts/lint-limit-rules.mjs). Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.
+- Hooks: `.claude/settings.json` runs `node scripts/agent-guard.mjs --claude-pre` before Edit/Write/MultiEdit/NotebookEdit/Bash and `--claude-post` after edits (oxlint and prettier on the edited file). The git hooks (`.githooks`) still apply to commits and pushes; run `git config core.hooksPath .githooks` once per clone as AGENTS.md says.
+- Skills: Claude Code loads `.claude/skills/<name>/SKILL.md`. Those files are generated mirrors of `.agents/skills/<name>/SKILL.md`; edit the canonical file and run `node scripts/lint-agent-skills.mjs --write`. Never edit a mirror directly.
+- Repository layout anchor (checked by `docs/entry-guides.test.mjs`): [docs/development.md#repository-layout](docs/development.md#repository-layout).

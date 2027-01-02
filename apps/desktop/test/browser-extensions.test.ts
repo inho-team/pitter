@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
@@ -185,6 +185,18 @@ test('toolbar badge and popup, a tab opened by the extension, and its options pa
   expect((await bar(tab))?.actions).toMatchObject([
     { extensionId: id, title: 'Test button', hasPopup: true, badgeText: '' },
   ])
+  // Loading another extension makes Chromium set up chrome.action again in the workers that already run.
+  const other = join(made, '..', `${basename(made)}-other`)
+  mkdirSync(other)
+  writeFileSync(join(other, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Other', version: '1.0' }))
+  await app.evaluate(
+    async ({ webContents }, a) => {
+      const { extensions } = webContents.getAllWebContents().find((w) => w.getURL() === a.b)!.session
+      extensions.removeExtension((await extensions.loadExtension(a.other)).id)
+    },
+    { b, other },
+  )
+  rmSync(other, { recursive: true })
   expect(await ask(b, 'badge')).toBe('ok')
   expect((await bar(tab))?.actions[0]?.badgeText).toBe('7')
 
