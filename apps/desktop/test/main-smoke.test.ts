@@ -84,11 +84,7 @@ test('both the displayed name and the name that picks the keychain item are Pitt
 
 test('the top of the window is the Pitter screen, not a title bar', async () => {
   const win = await app.firstWindow()
-  // The ticket panel starts closed without advanced mode.
-  await expectNoTitleBar(win, ['.titlebar-left .brand-mark', '.rail button', '[data-opener="right"]'])
-  await win.locator('[data-opener="right"]').click()
-  await win.locator('[data-region="right"] [role="tab"]').first().waitFor()
-  await expectNoTitleBar(win, ['[data-region="right"] [role="tab"]'])
+  await expectNoTitleBar(win, ['.titlebar-left .brand-mark', '.rail button', '[data-new-tab]'])
 })
 
 test('the version stays fully visible and clear of the window buttons with the narrowest left panel', async () => {

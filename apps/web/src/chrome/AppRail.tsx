@@ -14,6 +14,7 @@ import {
   LayersIcon,
   SearchIcon,
   ServerIcon,
+  TicketsIcon,
   WorkIcon,
 } from '../theme/icons.js'
 
@@ -21,7 +22,8 @@ import {
 export const RAIL_WIDTH = 48
 
 const icons = { db: DatabaseIcon, sftp: FolderIcon, ssh: TerminalIcon, drive: ServerIcon, work: WorkIcon }
-export type LeftPanel = 'workspaces' | Exclude<RailTool, 'work'> | 'spaces' | 'agents' | 'connections' | 'notifications'
+export type LeftPanel =
+  'workspaces' | Exclude<RailTool, 'work'> | 'spaces' | 'agents' | 'tickets' | 'connections' | 'notifications'
 
 type Props = {
   /** 지금 왼쪽에 보이는 패널. 서랍이 닫혀 있으면 없다. */
@@ -70,6 +72,14 @@ export function AppRail(p: Props) {
         </RailButton>
         <RailButton screen="bots" label={t('rail.team')} on={p.panel === 'agents'} onClick={() => p.onPanel('agents')}>
           <TeamIcon size={20} stroke={1.75} />
+        </RailButton>
+        <RailButton
+          screen="tickets"
+          label={t('right.tickets')}
+          on={p.panel === 'tickets'}
+          onClick={() => p.onPanel('tickets')}
+        >
+          <TicketsIcon size={20} stroke={1.75} />
         </RailButton>
         {!!p.tools?.length && (
           <span role="separator" style={{ width: 22, flex: '0 0 1px', background: 'var(--muted)', opacity: 0.38 }} />

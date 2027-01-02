@@ -26,17 +26,18 @@ test('workspace tools follow the active tab without changing the selected worktr
   expect(panelTarget({ ...state, selectedWorktree: ref }, true, 'room')).toBeUndefined()
   expect(panelTarget({ ...state, selectedWorktree: ref }, true, 'threads')).toEqual(ref)
 })
-test('tickets in a room do not replace the worktree preference', () => {
+test('a room without a worktree closes the right panel and keeps the worktree preference', () => {
   const owner = {}
   const { result, rerender } = renderHook((room: boolean) => usePanelState(owner, room ? undefined : ref), {
     initialProps: false,
   })
   act(() => result.current.pick('git'))
+  expect(result.current.collapsed.right).toBe(false)
   rerender(true)
-  expect(result.current.rightTab).toBe('tickets')
-  act(() => result.current.pick('tickets'))
+  expect(result.current.collapsed.right).toBe(true)
   rerender(false)
   expect(result.current.rightTab).toBe('git')
+  expect(result.current.collapsed.right).toBe(false)
 })
 
 test('a linked channel and DM stop all Git reads without losing the previous workspace', async ({ onTestFinished }) => {
@@ -59,7 +60,7 @@ test('a linked channel and DM stop all Git reads without losing the previous wor
   for (const room of rooms) {
     act(() => store.openRoom(room.id))
     await act(() => vi.advanceTimersByTimeAsync(15000))
-    expect(result.current.rightTab).toBe('tickets')
+    expect(result.current.hasRight).toBe(false)
     expect(result.current.panelRef).toBeUndefined()
     expect(store.get().selectedWorktree).toEqual(ref)
     for (const read of reads) expect(read).toHaveBeenCalledTimes(1)
@@ -67,14 +68,10 @@ test('a linked channel and DM stop all Git reads without losing the previous wor
   expect(panelWorkspace({ h1: [] }, ref).supportsGit).toBe(false)
 })
 
-test('without advanced mode the ticket panel starts closed and keeps the choice made here', () => {
+test('a right panel left open by an earlier version stays closed while there is nothing to show', () => {
+  localStorage.setItem('pitter.panels.v1', JSON.stringify({ left: false, right: false }))
+  const view = (at?: typeof ref) => renderHook(() => usePanelState({}, at)).result.current
+  expect(view().collapsed.right).toBe(true)
+  expect(view(ref)).toMatchObject({ rightTab: 'files', collapsed: { right: false } })
   localStorage.removeItem('pitter.panels.v1')
-  const view = () => renderHook(() => usePanelState({}, undefined, true, false)).result
-  const first = view()
-  expect(first.current.collapsed.right).toBe(true)
-  act(() => first.current.fold('right', false))
-  expect(first.current.collapsed.right).toBe(false)
-  expect(view().current.collapsed.right).toBe(false)
-  localStorage.removeItem('pitter.panels.v1')
-  expect(renderHook(() => usePanelState({}, undefined, true, true)).result.current.collapsed.right).toBe(false)
 })

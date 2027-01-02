@@ -41,7 +41,7 @@ test('places a search result from another repository under its parent only once'
   expect(repos[0]?.worktrees[0]?.id).toBe('p')
 })
 test('counts active tools and collapsed columns when computing the display width', () => {
-  expect(visibleTools(150, ['files', 'git', 'checks', 'tickets'], 'tickets')).toEqual(['tickets'])
+  expect(visibleTools(150, ['files', 'git', 'checks', 'history'], 'history')).toEqual(['history'])
   expect(fitWidths({ left: 480, right: 720 }, 1160, { left: true, right: false })).toEqual({ left: 480, right: 551 })
   expect(fitWidths({ left: 480, right: 720 }, 1160, { left: false, right: true })).toEqual({ left: 480, right: 720 })
   expect(workspaceKey({ hostId: 'a:b', worktreeId: 'c' })).not.toBe(workspaceKey({ hostId: 'a', worktreeId: 'b:c' }))

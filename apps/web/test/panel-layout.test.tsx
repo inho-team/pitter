@@ -2,8 +2,8 @@ import { emptyChannels } from '@pitter/protocol'
 import userEvent from '@testing-library/user-event'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useRef } from 'react'
-import { afterEach, expect, test, vi } from 'vitest'
-import { App } from '../src/App.js'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
+import { App, DesktopApp } from '../src/App.js'
 import { createPitterStore } from '../src/api/store.js'
 import { mockTeams, mockWorkflows } from '../src/api/mock/teams.js'
 import { useCovered } from '../src/browser/cover.js'
@@ -20,6 +20,8 @@ const setWidth = (w: number) =>
 afterEach(() => {
   localStorage.removeItem('pitter.rail.tools.v1')
   localStorage.removeItem('pitter.activity.read.v1')
+  localStorage.removeItem('pitter.advancedMode')
+  localStorage.removeItem('pitter.panels.v1')
   window.innerWidth = initial
   localStorage.removeItem('pitter.sharedWorktreesOpen')
 })
@@ -55,11 +57,13 @@ async function rig(width = 820, lang: 'ko' | 'en' = 'en') {
   await act(() => new Promise((r) => setTimeout(r, 0)))
   return { store, fake }
 }
+const mainTree = { hostId: 'h1', worktreeId: 'wt-main' }
 const openLeft = () => fireEvent.click(screen.getByRole('button', { name: 'Open left panel' }))
 const settle = () => act(() => new Promise((r) => setTimeout(r, 0)))
 
 test('the drawer starts closed and opens with the header button', async () => {
-  await rig()
+  const { store } = await rig()
+  act(() => store.selectWorktree(mainTree))
   expect(screen.queryByRole('dialog')).toBeNull()
   openLeft()
   expect(screen.getByRole('dialog', { name: 'Left panel' })).toBeTruthy()
@@ -122,7 +126,8 @@ test('closes on an outside press and Escape', async () => {
 })
 
 test('widening while open removes the scrim and shows the panel in place', async () => {
-  await rig()
+  const { store } = await rig()
+  act(() => store.selectWorktree(mainTree))
   openLeft()
   setWidth(1440)
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -223,24 +228,79 @@ test('a confirmation (alertdialog) detaches the page even without overlapping', 
   await vi.waitFor(() => expect(screen.getByTestId('cover').textContent).toBe('true'))
 })
 
-test.each([
-  ['ko', '오른쪽 패널 열기', ['파일', 'Git', 'PR 검사'], '스페이스에서 워크트리를 고르면 변경 사항이 보여요.'],
-  ['en', 'Open right panel', ['Files', 'Git', 'Checks'], 'Pick a worktree in Spaces to see its changes.'],
-] as const)('shows the worktree hint only in the panel body in %s', async (lang, open, tabs, hint) => {
-  await rig(820, lang)
-  fireEvent.click(screen.getByRole('button', { name: open }))
-  for (const name of tabs) {
-    fireEvent.click(screen.getByRole('tab', { name }))
-    expect(await screen.findByText(hint)).toBeTruthy()
-    expect(screen.getByText(name, { selector: 'strong' })).toBeTruthy()
+const rail = () => within(screen.getByRole('navigation', { name: 'App rail' }))
+const region = (side: 'left' | 'right') => document.querySelector<HTMLElement>(`aside[data-region="${side}"]`)
+const ticketsShown = () =>
+  !!region('left') && !!within(region('left')!).queryByRole('heading', { name: /^Tickets/ }) && !region('right')
+
+test('the rail opens tickets on the left, and the list leads to the board', async () => {
+  const { store } = await rig(1440)
+  const button = rail().getByRole('button', { name: 'Tickets' })
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(button)
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  expect(ticketsShown()).toBe(true)
+  fireEvent.click(rail().getByRole('button', { name: 'Channels' }))
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  expect(ticketsShown()).toBe(false)
+  fireEvent.click(button)
+  fireEvent.click(screen.getByRole('button', { name: 'Kanban board' }))
+  expect(store.get().tabs).toMatchObject([{ kind: 'view', view: 'board' }])
+})
+
+test('in a narrow window the rail opens tickets in the drawer, and the board closes it', async () => {
+  await rig(820)
+  fireEvent.click(rail().getByRole('button', { name: 'Tickets' }))
+  const drawer = within(screen.getByRole('dialog', { name: 'Left panel' }))
+  expect(drawer.getByRole('heading', { name: /^Tickets/ })).toBeTruthy()
+  fireEvent.click(drawer.getByRole('button', { name: 'Kanban board' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('the shortcut and quick move open the ticket list on the left', async () => {
+  localStorage.setItem('pitter.shortcuts.v1', JSON.stringify({ tickets: 'Control+Shift+KeyY' }))
+  onTestFinished(() => localStorage.removeItem('pitter.shortcuts.v1'))
+  await rig(1440)
+  fireEvent.keyDown(window, { code: 'KeyY', key: 'Y', ctrlKey: true, shiftKey: true })
+  expect(ticketsShown()).toBe(true)
+  fireEvent.click(rail().getByRole('button', { name: 'Channels' }))
+  fireEvent.click(rail().getByRole('button', { name: 'Go to' }))
+  fireEvent.click(screen.getByRole('option', { name: /^Tickets/ }))
+  expect(ticketsShown()).toBe(true)
+})
+
+test('the right panel has workspace tools only, and none without a workspace or in basic mode', async () => {
+  const { store } = await rig(1440)
+  const noPanel = () => {
+    expect(region('right')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open right panel' })).toBeNull()
+    expect(screen.queryByRole('separator', { name: 'Resize right panel' })).toBeNull()
+    // The toggle shortcut has nothing to open either.
+    fireEvent.keyDown(window, { code: 'KeyL', key: 'l', ctrlKey: true })
+    expect(region('right')).toBeNull()
   }
+  noPanel()
+  act(() => store.selectWorktree(mainTree))
+  const tabs = within(region('right')!).getAllByRole('tab')
+  expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Files', 'Git', 'Checks', 'Past sessions'])
+  cleanup()
+  localStorage.setItem('pitter.advancedMode', 'false')
+  render(
+    <I18nProvider lang="en">
+      <DesktopApp store={store} version="0" renderTab={() => null} />
+    </I18nProvider>,
+  )
+  await settle()
+  expect(store.get().selectedWorktree).toEqual(mainTree)
+  noPanel()
 })
 
 test.each([
   ['ko', '오른쪽 패널 열기', '지난 세션', '기기와 워크트리를 선택하세요.'],
   ['en', 'Open right panel', 'Past sessions', 'Choose a device and worktree'],
 ] as const)('opens history from the right toolbar in %s', async (lang, open, label, scope) => {
-  await rig(820, lang)
+  const { store } = await rig(820, lang)
+  act(() => store.selectWorktree(mainTree))
   fireEvent.click(screen.getByRole('button', { name: open }))
   fireEvent.click(screen.getByRole('tab', { name: label }))
   expect(screen.getByRole('combobox', { name: scope })).toBeTruthy()
@@ -324,9 +384,8 @@ test('the worktree tree starts folded and daily actions remain accessible', asyn
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   expect(document.querySelector('.workspace-tree')).toBeNull()
   const sidebar = within(toggle.closest('aside')!)
-  for (const name of ['Tickets', 'Activity', 'Add device']) expect(sidebar.getByRole('button', { name })).toBeTruthy()
-  const rail = within(screen.getByRole('navigation', { name: 'App rail' }))
-  expect(rail.queryByRole('button', { name: 'Work floor' })).toBeNull()
+  for (const name of ['Activity', 'Add device']) expect(sidebar.getByRole('button', { name })).toBeTruthy()
+  expect(rail().queryByRole('button', { name: 'Work floor' })).toBeNull()
   fireEvent.click(toggle)
   expect(document.querySelector('.workspace-tree')).toBeTruthy()
   fireEvent.click(toggle)
@@ -335,13 +394,12 @@ test('the worktree tree starts folded and daily actions remain accessible', asyn
 
 test('optional tools appear immediately and survive reopening the app', async () => {
   await rig(1440)
-  const rail = () => within(screen.getByRole('navigation', { name: 'App rail' }))
   expect(
     rail()
       .getAllByRole('button')
-      .slice(0, 4)
+      .slice(0, 5)
       .map((el) => el.getAttribute('aria-label')),
-  ).toEqual(['Open notifications', 'Workspaces', 'Channels', 'Team'])
+  ).toEqual(['Open notifications', 'Workspaces', 'Channels', 'Team', 'Tickets'])
   expect(rail().queryByRole('separator')).toBeNull()
   fireEvent.click(rail().getByRole('button', { name: 'Settings' }))
   fireEvent.click(await screen.findByRole('checkbox', { name: 'SFTP' }))

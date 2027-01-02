@@ -132,17 +132,19 @@ export function ChannelTop({ model }: { model: AppModel }) {
       </label>
       {model.advanced && workspace && channel && (
         <div className="ch-actions">
-          <button
-            onClick={() => {
-              setRightTab('files')
-              showPanel('right')
-            }}
-            title={t('right.files')}
-            aria-label={t('right.files')}
-          >
-            <FileIcon size={16} />
-            <span>{t('right.files')}</span>
-          </button>
+          {model.panelRef && (
+            <button
+              onClick={() => {
+                setRightTab('files')
+                showPanel('right')
+              }}
+              title={t('right.files')}
+              aria-label={t('right.files')}
+            >
+              <FileIcon size={16} />
+              <span>{t('right.files')}</span>
+            </button>
+          )}
           {supportsGit && (
             <button
               onClick={() => {
