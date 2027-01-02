@@ -104,14 +104,21 @@ const official = 'inho-team/pitter-releases'
 const formerOfficial = 'inho-team/pitter'
 const catalogId = (repo: string, ref: string) => sha256(JSON.stringify([repo, ref]))
 const repositoryUrl = (repo: string) => 'https://github.com/' + repo
-const catalogs = (store: Store) =>
-  store
-    .getSetting<Catalog[]>(catalogKey, [])
+function catalogs(store: Store): Catalog[] {
+  const saved = store.getSetting<Catalog[]>(catalogKey, [])
+  const main = (repo: string) => saved.find((c) => c.page.url === repositoryUrl(repo) && c.page.ref === 'main')
+  const current = main(official)
+  const former = main(formerOfficial)
+  // Earlier versions could save both addresses, and did not mark the current one as official.
+  const kept = current ?? former
+  return saved
+    .filter((c) => c === kept || c !== former)
     .map((c) =>
-      c.page.url === repositoryUrl(formerOfficial) && c.page.ref === 'main'
-        ? { ...c, page: { ...c.page, id: catalogId(official, 'main'), url: repositoryUrl(official) } }
+      c === kept
+        ? { ...c, page: { ...c.page, id: catalogId(official, 'main'), url: repositoryUrl(official), official: true } }
         : c,
     )
+}
 export function catalogPage(store: Store) {
   return catalogs(store).map((c) => c.page)
 }

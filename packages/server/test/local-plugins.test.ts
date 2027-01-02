@@ -199,6 +199,21 @@ test('only the Pitter main catalog can supply official suggestions', async () =>
     expect((await f.change({ kind: 'pluginCatalogAdd', input, ref })).catalogs.at(-1)?.official).toBe(official)
   }
 })
+/** A catalog as v0.6.9 saved it. Only the former repository was official then. */
+const savedCatalog = (repo: string, ref: string) => ({
+  entries: [],
+  revision: 'b'.repeat(40),
+  page: {
+    id: sha256(JSON.stringify([repo, ref])),
+    name: 'Pitter',
+    owner: 'inho-team',
+    url: 'https://github.com/' + repo,
+    ref,
+    official: repo === 'inho-team/pitter' && ref === 'main',
+    stale: false,
+    fetchedAt: repo === 'inho-team/pitter' ? 1 : 2,
+  },
+})
 test('an official catalog added from its former repository moves to the public one', async () => {
   const f = fixture()
   const now = 'inho-team/pitter-releases'
@@ -207,20 +222,7 @@ test('an official catalog added from its former repository moves to the public o
     raw + now + '/' + sha + '/pitter-catalog.json',
     JSON.stringify({ name: 'Pitter', owner: 'inho-team', catalogVersion: 2, plugins: [] }),
   )
-  const saved = (ref: string) => ({
-    entries: [],
-    revision: 'b'.repeat(40),
-    page: {
-      id: sha256(JSON.stringify(['inho-team/pitter', ref])),
-      name: 'Pitter',
-      owner: 'inho-team',
-      url: 'https://github.com/inho-team/pitter',
-      ref,
-      official: ref === 'main',
-      stale: false,
-      fetchedAt: 1,
-    },
-  })
+  const saved = (ref: string) => savedCatalog('inho-team/pitter', ref)
   f.save('localPlugins.catalogs', [saved('main'), saved('fork')])
   const [main, fork] = (await f.change()).catalogs
   expect(main).toMatchObject({ url: 'https://github.com/' + now, official: true })
@@ -237,4 +239,18 @@ test('an official catalog added from its former repository moves to the public o
   expect(f.requests.filter((url) => /inho-team\/pitter\//.test(url))).toEqual([])
   const left = await f.change({ kind: 'pluginCatalogRemove', id: main!.id })
   expect(left.catalogs.map((c) => c.id)).toEqual([fork!.id])
+})
+test('catalogs saved from the current address, or from both, show one official catalog', async () => {
+  const now = savedCatalog('inho-team/pitter-releases', 'main')
+  const former = savedCatalog('inho-team/pitter', 'main')
+  const other = savedCatalog('another/pitter', 'main')
+  for (const saved of [[now], [former, other, now], [now, other, former]]) {
+    const f = fixture()
+    f.save('localPlugins.catalogs', saved)
+    const { catalogs } = await f.change()
+    expect(catalogs.filter((c) => c.id !== other.page.id)).toEqual([{ ...now.page, official: true }])
+    expect(catalogs).toHaveLength(saved.includes(other) ? 2 : 1)
+    const left = await f.change({ kind: 'pluginCatalogRemove', id: now.page.id })
+    expect(left.catalogs).toEqual(saved.includes(other) ? [other.page] : [])
+  }
 })
