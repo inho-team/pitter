@@ -43,6 +43,7 @@ import type { BrowserService } from '../browser/browser.js'
 import type { DeviceService } from '../devices/devices.js'
 import type { HostsService } from '../hosts/hosts-service.js'
 import { ClaimRefused, type RemoteAccess } from '../remote/remote.js'
+import { isOn } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import type { Tailscale } from '../remote/tailscale.js'
 import { DeviceProofs } from '../remote/proofs.js'
@@ -205,12 +206,12 @@ export class ExternalAccess {
 
   /** Opens again if the setting is on at startup. */
   async resume(): Promise<void> {
-    if (this.opts.store.getSetting('remoteEnabled', false))
+    if (isOn(this.opts.store, 'remoteEnabled'))
       await this.open().catch((e: unknown) => this.opts.log(`could not open external access: ${(e as Error).message}`))
   }
 
   async status(): Promise<RemoteStatus> {
-    const enabled = this.opts.store.getSetting('remoteEnabled', false)
+    const enabled = isOn(this.opts.store, 'remoteEnabled')
     return {
       enabled,
       ...(this.url ? { url: this.url } : {}),
