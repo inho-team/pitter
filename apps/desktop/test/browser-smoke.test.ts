@@ -301,6 +301,7 @@ test('asks for each kind of permission over the page, and remembers opening othe
   const lines: string[] = []
   app.process().stderr?.on('data', (b: Buffer) => lines.push(...b.toString().split('\n').filter((l) => l.includes('[1420]'))))
   const bad: string[] = []
+  const nested: string[] = []
   const end = Date.now() + Number(process.env['PROBE_MS'] ?? 60000)
   let n = 0
   while (Date.now() < end) {
@@ -313,7 +314,15 @@ test('asks for each kind of permission over the page, and remembers opening othe
       try {
         await expect.poll(asked).toMatchObject({ kind: 'app', from, scheme })
         sent = (await asked())!.id
-        await app.evaluate((_e, x) => globalThis.pitterBrowser.act(x.id, { do: 'answer', id: x.ask, ok: false }), { id, ask: sent })
+        if (process.env['FIX'] === '1')
+          await app.evaluate(
+            (_e, x) =>
+              new Promise<void>((r) =>
+                setImmediate(() => (void globalThis.pitterBrowser.act(x.id, { do: 'answer', id: x.ask, ok: false }), r())),
+              ),
+            { id, ask: sent },
+          )
+        else await app.evaluate((_e, x) => globalThis.pitterBrowser.act(x.id, { do: 'answer', id: x.ask, ok: false }), { id, ask: sent })
         await expect.poll(asked).toBeUndefined()
       } catch (e) {
         await new Promise((r) => setTimeout(r, 300))
@@ -321,11 +330,13 @@ test('asks for each kind of permission over the page, and remembers opening othe
         bad.push(`#${n} sent ${sent.slice(0, 4)} left ${left?.id.slice(0, 4)} ${String(e).split('\n')[0]}\n${lines.join('\n')}`)
         if (left) await app.evaluate((_e, x) => globalThis.pitterBrowser.act(x.id, { do: 'answer', id: x.ask, ok: false }), { id, ask: left.id })
       }
+      if (lines.some((l) => l.includes('NESTED'))) nested.push(`#${n} ` + lines.filter((l) => l.includes('NESTED')).join('\n'))
       const asks = lines.filter((l) => l.includes('askApp')).length
       if (asks !== 1 && !bad.at(-1)?.startsWith(`#${n} `)) bad.push(`#${n} passed with ${asks} requests\n${lines.join('\n')}`)
     }
   }
-  console.log(`PROBE rounds=${n} bad=${bad.length}\n` + bad.slice(0, 12).join('\n---\n'))
+  console.log(`PROBE rounds=${n} bad=${bad.length} nested=${nested.length} fix=${process.env['FIX']}\n` + bad.slice(0, 12).join('\n---\n'))
+  console.log('NESTINGS\n' + nested.slice(0, 8).join('\n'))
   expect(bad.length).toBe(0)
 }, 900_000)
 

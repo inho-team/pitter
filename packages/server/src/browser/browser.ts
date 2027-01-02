@@ -532,9 +532,15 @@ export class BrowserService extends BrowserSettings {
     const space = this.spaceOf(pageId)
     const page = space?.pages.get(pageId)
     if (!space || !page) return
+    const g = globalThis as unknown as { in1420?: string }
+    const outer = g.in1420
+    if (outer)
+      console.error('[1420]', Date.now(), 'NESTED', JSON.stringify(patch).slice(0, 80), 'inside', outer, (new Error().stack ?? '').split('\n').slice(1, 14).map((l) => l.trim().replace(/file:.*main/, 'main')).join(' < '))
+    g.in1420 = JSON.stringify(patch).slice(0, 80)
     const next = patched(page, patch)
     if (space === this.me) this.record(next, patch)
     space.pages.set(pageId, space === this.me ? this.displayed(next) : next)
+    g.in1420 = outer
     this.changed(space)
   }
 

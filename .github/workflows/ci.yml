@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [0, 6]
+        fix: ['0', '1']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -26,7 +26,8 @@ jobs:
       - name: Repeat the prompt
         working-directory: apps/desktop
         env:
-          LOAD: ${{ matrix.load }}
+          LOAD: '6'
+          FIX: ${{ matrix.fix }}
           PROBE_MS: '420000'
         run: |
           for ((i = 0; i < LOAD; i++)); do node -e "const e=Date.now()+600000;while(Date.now()<e);" & done
