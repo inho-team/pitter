@@ -7,7 +7,7 @@ use vengine_text::Run;
 use crate::MIN_PX;
 use crate::{receipt, search};
 
-pub const TYPES: &str = "text, lower_third, slate, tag, callout, box, circle, strike, cross, arrow, image, count, band, receipt, search";
+pub const TYPES: &str = "text, lower_third, headline, slate, tag, callout, box, circle, strike, cross, arrow, image, count, band, receipt, search";
 
 #[derive(Deserialize, Clone, Copy, Default, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -409,6 +409,7 @@ pub(crate) struct BandSpec {
 pub(crate) enum Spec {
     Text(TextSpec),
     LowerThird(LowerThirdSpec),
+    Headline(crate::headline::Spec),
     Slate(SlateSpec),
     Tag(TagSpec),
     Callout(CalloutSpec),
@@ -434,6 +435,7 @@ impl Spec {
         match self {
             Spec::Text(s) => t!(s),
             Spec::LowerThird(s) => t!(s),
+            Spec::Headline(s) => t!(s),
             Spec::Slate(s) => t!(s),
             Spec::Tag(s) => t!(s),
             Spec::Callout(s) => t!(s),
@@ -514,6 +516,7 @@ pub(crate) fn parse(v: &Value) -> std::result::Result<(String, Spec), String> {
     let spec = match ty {
         "text" => Spec::Text(de(rest)?),
         "lower_third" => Spec::LowerThird(de(rest)?),
+        "headline" => Spec::Headline(de(rest)?),
         "slate" => Spec::Slate(de(rest)?),
         "tag" => Spec::Tag(de(rest)?),
         "callout" => Spec::Callout(de(rest)?),
@@ -572,6 +575,7 @@ pub(crate) fn spec_errors(spec: &Spec) -> Vec<String> {
     }
     let blank = |s: &str| s.trim().is_empty();
     match spec {
+        Spec::Headline(s) => out.extend(s.validate().err()),
         Spec::Text(s) if blank(&s.text) => out.push("text is empty".into()),
         Spec::Tag(s) if blank(&s.text) => out.push("text is empty".into()),
         Spec::Band(s) if blank(&s.text) => out.push("text is empty".into()),

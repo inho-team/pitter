@@ -149,6 +149,53 @@ pub const DEFS: &[OverlayDef] = &[
         example: r#"{"type":"lower_third","name":"홍길동","role":"연구원","at":"n01.start"}"#,
     },
     OverlayDef {
+        name: "headline",
+        desc: "Layered title over a scene. For a full-screen title, use it in the title scene's overlays with empty title text.",
+        fields: &[
+            f(
+                "variant",
+                "hook | chapter | quote | teaser | closing",
+                true,
+                "Title style",
+            ),
+            f(
+                "main",
+                "string[]",
+                true,
+                "One or two lines, one for chapter",
+            ),
+            f("eyebrow", "string", false, "Small line above the title"),
+            f("ribbon", "string", false, "Rounded badge above the title"),
+            f("sub", "string", false, "Supporting line or attribution"),
+            f(
+                "placement",
+                "top | center | lower",
+                false,
+                "Position within safe margins",
+            ),
+            f(
+                "scrim",
+                "boolean",
+                false,
+                "Tint the background with the theme background color",
+            ),
+            f("shadow", "boolean", false, "Shadow behind the main title"),
+            f(
+                "enter",
+                "{fx?,dur?,stagger?}",
+                false,
+                "rise_mask or pop. Duration defaults to dur or 0.35 seconds, stagger to 0.08 seconds",
+            ),
+            f(
+                "exit",
+                "{fx?,dur?}",
+                false,
+                "fade or lift from until, default 0.25 seconds",
+            ),
+        ],
+        example: r#"{"type":"headline","variant":"teaser","ribbon":"Next","main":["The long route"],"sub":"Where does it end?","at":0,"until":3}"#,
+    },
+    OverlayDef {
         name: "slate",
         desc: "Large text on several lines, such as a time and place",
         fields: &[

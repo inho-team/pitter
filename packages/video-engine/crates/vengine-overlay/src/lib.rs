@@ -1,5 +1,6 @@
 mod caption;
 mod geo;
+mod headline;
 mod layer;
 mod page;
 mod prep;
@@ -10,6 +11,7 @@ mod spec;
 mod wrap;
 
 pub use caption::Caption;
+pub use headline::warnings as headline_warnings;
 pub use layer::OverlayLayer;
 pub use page::PageNumber;
 pub use spec::{TYPES, format_count, validate};
