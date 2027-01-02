@@ -1,5 +1,5 @@
 import { free } from './computer-reservation.js'
-import { type Grant } from './computer-approval.js'
+import { interruptGrant, type Grant } from './computer-approval.js'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { RunningApp } from './local-computer.js'
@@ -344,13 +344,7 @@ export abstract class ComputerPermissions extends EventEmitter {
   }
 
   protected interruptActions(host: string) {
-    for (const g of this.grants.values()) {
-      if (g.at.hostId !== host) continue
-      const previous = g.intervention
-      g.intervention = new AbortController()
-      previous.abort()
-      g.fronts.clear()
-    }
+    for (const g of this.grants.values()) if (g.at.hostId === host) interruptGrant(g)
     for (const p of this.asks.values()) if (p.front && p.ask.hostId === host) this.settle(p, 'gone')
   }
 

@@ -27,6 +27,14 @@ export type Grant = {
   noFronts: Set<string>
 }
 
+/** Invalidate pending reviews and one-time foreground approvals, keeping the app grant. */
+export function interruptGrant(g: Grant) {
+  const previous = g.intervention
+  g.intervention = new AbortController()
+  previous.abort()
+  g.fronts.clear()
+}
+
 export type ReviewAction = Pick<import('../shared/approvals.js').Approvals, 'wait'>
 
 export async function reviewAction(
