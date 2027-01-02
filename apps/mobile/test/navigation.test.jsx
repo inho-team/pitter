@@ -72,13 +72,14 @@ vi.mock('../src/ui/columns', () => ({
   ColumnsProvider: ({ value, children }) => <div data-columns={value}>{children}</div>,
   SidePane: Box,
   WorkPane: Box,
-  usePlace: () => ({ tab }),
+  usePlace: () => ({ list: tab }),
 }))
 vi.mock('../src/ui/rail', () => ({ Rail: () => <span>rail</span> }))
 vi.mock('../app/(tabs)/index', () => ({ default: () => <input aria-label="home search" /> }))
 vi.mock('../app/(tabs)/activity', () => ({ default: () => <span>activity list</span> }))
 vi.mock('../app/(tabs)/dms', () => ({ default: () => <span>dm list</span> }))
 vi.mock('../app/(tabs)/more', () => ({ default: Empty }))
+vi.mock('../app/tickets', () => ({ default: Empty }))
 const paired = { kind: 'paired', credentials: { deviceName: 'Test phone', origin: 'https://host.invalid' } }
 beforeEach(async () => {
   vi.resetModules()

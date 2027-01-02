@@ -36,8 +36,8 @@ const root = (...routes: object[]) => ({
 })
 
 test('finds the chosen tab and the first screen opened', () => {
-  expect(placeOf(undefined)).toEqual({ tab: 'index' })
-  expect(placeOf(root(tabs(1)))).toEqual({ tab: 'dms', tabsKey: 'tabs-1', open: undefined })
+  expect(placeOf(undefined)).toMatchObject({ list: 'index', depth: 0 })
+  expect(placeOf(root(tabs(1)))).toMatchObject({ list: 'dms', tabsKey: 'tabs-1', open: undefined })
   const wt = { name: 'worktree/[host]/[id]', params: { host: 'h', id: 'w' } }
   const place = placeOf(root(tabs(0), wt, { name: 'session/[host]/[id]', params: { host: 'h', id: 's' } }))
   // Even after going from a worktree into a chat, the worktree is the selected row in the list.
@@ -45,6 +45,27 @@ test('finds the chosen tab and the first screen opened', () => {
   expect(isOpen(place.open, 'worktree/[host]/[id]', { host: 'h2', id: 'w' })).toBe(false)
   expect(isOpen(place.open, 'session/[host]/[id]', { host: 'h', id: 's' })).toBe(false)
   expect(isOpen(undefined, 'settings')).toBe(false)
+})
+
+test('Tickets above the tabs is the list, and what follows it is the open screen', () => {
+  const ticket = { name: 'ticket/[id]', params: { id: 't' } }
+  expect(placeOf(root(tabs(3), { key: 'k', name: 'tickets' }))).toMatchObject({
+    list: 'tickets',
+    ticketsKey: 'k',
+    open: undefined,
+    depth: 0,
+  })
+  const place = placeOf(root(tabs(3), { key: 'k', name: 'tickets' }, ticket))
+  expect(place).toMatchObject({ list: 'tickets', depth: 1 })
+  expect(isOpen(place.open, 'ticket/[id]', { id: 't' })).toBe(true)
+  // A link can open the app on a screen with no tabs under it.
+  expect(placeOf(root({ key: 'k', name: 'tickets' }))).toMatchObject({ list: 'tickets', depth: 0 })
+  expect(placeOf(root(ticket))).toMatchObject({ list: 'index', depth: 1 })
+  // One room's tickets stay in the work area.
+  expect(placeOf(root(tabs(0), { name: 'tickets', params: { roomId: 'r' } }))).toMatchObject({
+    list: 'index',
+    depth: 1,
+  })
 })
 
 test('conversation dimensions follow DESIGN.md and share the same text column', () => {

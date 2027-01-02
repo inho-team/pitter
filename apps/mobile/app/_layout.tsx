@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { useHinge, splitAtHinge } from '../src/state/fold'
-import { columnsOf, listWidth, TABS, type Tab } from '../src/state/layout'
+import { columnsOf, listWidth } from '../src/state/layout'
+import { LISTS, type List } from '../src/state/menu'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
@@ -27,6 +28,7 @@ import Activity from './(tabs)/activity'
 import Dms from './(tabs)/dms'
 import Home from './(tabs)/index'
 import More from './(tabs)/more'
+import Tickets from './tickets'
 
 export default function Layout() {
   const colors = useColors()
@@ -186,15 +188,21 @@ function Pages() {
   )
 }
 
-const LISTS: Record<Tab, () => React.JSX.Element> = { index: Home, dms: Dms, activity: Activity, more: More }
+const PAGES: Record<List, () => React.JSX.Element> = {
+  index: Home,
+  dms: Dms,
+  activity: Activity,
+  tickets: Tickets,
+  more: More,
+}
 
-function TabList({ name, active }: { name: Tab; active: boolean }) {
-  const List = LISTS[name]
+function PaneList({ name, active }: { name: List; active: boolean }) {
+  const Page = PAGES[name]
   const { opacity } = useFade(active, MOTION.change, 0, false)
   return (
     <Animated.View style={{ flex: 1, display: active ? 'flex' : 'none', opacity }}>
       <NativeRecovery>
-        <List />
+        <Page />
       </NativeRecovery>
     </Animated.View>
   )
@@ -203,9 +211,9 @@ function TabList({ name, active }: { name: Tab; active: boolean }) {
 /** The list column. Lists stay mounted once opened, so they keep their scroll position and search text. */
 function ListPane({ width }: { width: number | undefined }) {
   const colors = useColors()
-  const { tab } = usePlace()
-  const [seen, setSeen] = useState<Tab[]>([tab])
-  if (!seen.includes(tab)) setSeen([...seen, tab])
+  const { list } = usePlace()
+  const [seen, setSeen] = useState<List[]>([list])
+  if (!seen.includes(list)) setSeen([...seen, list])
   return (
     <View
       style={{
@@ -215,8 +223,8 @@ function ListPane({ width }: { width: number | undefined }) {
       }}
     >
       <SidePane>
-        {TABS.filter((x) => seen.includes(x)).map((x) => (
-          <TabList key={x} name={x} active={x === tab} />
+        {LISTS.filter((x) => seen.includes(x.name)).map(({ name }) => (
+          <PaneList key={name} name={name} active={name === list} />
         ))}
       </SidePane>
     </View>
