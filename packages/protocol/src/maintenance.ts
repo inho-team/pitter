@@ -24,6 +24,7 @@ export const bundledSkills = [
   'pitter-terminals',
   'pitter-tickets',
   'pitter-tools',
+  'pitter-trading',
   'pitter-trends',
   'pitter-ux-review',
   'pitter-video-production',
