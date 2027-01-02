@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod beats;
 pub mod draw;
 pub use vengine_encode as encode;
 pub mod fx;

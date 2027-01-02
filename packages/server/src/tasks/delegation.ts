@@ -22,12 +22,12 @@ export function mountDelegation(app: Hono, saved: TaskStore, isChat: (host: stri
       return c.json({ code: 'forbidden', message: 'Select an open owner chat.' }, 403)
     const owner = { hostId, sessionId, chat: true }
     if (change) saved.setDelegation(hostId, sessionId, change.data.setting)
-    return c.json({ setting: saved.delegation(owner), open: saved.open(owner).length })
+    return c.json({ setting: saved.savedDelegation(owner) ?? null, open: saved.open(owner).length })
   })
 }
 
 export function removeDelegation(saved: TaskStore) {
   return (host: string, ids: string[]) => {
-    for (const id of ids) saved.setDelegation(host, id, null)
+    for (const id of ids) saved.forgetDelegation(host, id)
   }
 }

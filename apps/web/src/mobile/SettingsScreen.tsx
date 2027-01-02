@@ -4,17 +4,12 @@ import { sendKeys } from '../agent/send-shortcut.js'
 import type { HostSummary, PitterSettings } from '@pitter/protocol'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useI18n, type Lang } from '../i18n/index.js'
-import { PreferencePanel } from '../settings/PreferencePanel.js'
-import { RemoteProjects } from '../settings/ProjectDefaultsPanel.js'
-import { isComputerPage, SettingsIndex, titles, type PhonePage } from './SettingsIndex.js'
+import { SettingsIndex, titles, type PhonePage } from './SettingsIndex.js'
 import './mobile-settings.css'
-import { MenuEditor, StartAgentEditor } from '../settings/MenuEditor.js'
-import { FontPanel } from '../settings/FontPanel.js'
+import { StartAgentEditor } from '../settings/MenuEditor.js'
 import { Segment } from '../settings/SettingsControls.js'
 import { ScreenSwitch } from '../settings/ScreenSwitch.js'
-import { usePitterSettings, usePitterUsage } from '../settings/SettingsProvider.js'
-import { UsageOverview } from '../settings/UsageOverview.js'
-import { DeviceCards } from '../settings/UsageBars.js'
+import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { BackIcon } from '../theme/icons.js'
 import type { AdminKind } from './AdminScreen.js'
 import { IconButton } from './parts.js'
@@ -29,7 +24,6 @@ type Props = {
   lang: Lang
   onLang(l: Lang): void
   onBack(): void
-  note?: string
   /** Only on a phone (device): turns web push on or off and tests it. */
   push?: PushControl
   onError?: (e: unknown) => void
@@ -50,14 +44,8 @@ const screenStyle = {
   display: 'flex',
   flexDirection: 'column',
 } as const
-function projectPanel(store: Props['store'], live: HostSummary[]) {
-  const host = live.find((h) => h.isLocal)
-  if (!store || !host) return null
-  return <RemoteProjects key={host.id} client={store.client.settings} id={host.id} />
-}
-
 export function SettingsScreen(props: Props) {
-  const { hosts, lang, onLang, onBack, note, onAdmin } = props
+  const { hosts, lang, onLang, onBack, onAdmin } = props
   const { store, focusAgentMenu = false } = props
   const { t } = useI18n()
   const { settings, patch } = usePitterSettings()
@@ -66,7 +54,6 @@ export function SettingsScreen(props: Props) {
   const title = page ? t(titles[page]) : t('settings.title')
   const keys = sendKeys()
   const live = hosts.filter((h) => h.state === 'connected')
-  const projects = projectPanel(store, live)
   const remote = live.filter((h) => !h.isLocal).length
   function goBack() {
     if (page && !focusAgentMenu) setPage(undefined)
@@ -82,17 +69,8 @@ export function SettingsScreen(props: Props) {
       </div>
       <div className="phone-page" key={page ?? 'index'}>
         {!page && (
-          <SettingsIndex
-            query={query}
-            change={setQuery}
-            open={setPage}
-            agent={!!store}
-            projects={!!projects}
-            {...(onAdmin ? { admin: onAdmin } : {})}
-          />
+          <SettingsIndex query={query} change={setQuery} open={setPage} {...(onAdmin ? { admin: onAdmin } : {})} />
         )}
-        {page === 'ai' && <PhoneUsage live={live} />}
-        {page === 'projects' && (projects ?? <p role="status">{t('projectHub.load')}</p>)}
         {page === 'basics' && (
           <>
             <div style={card}>
@@ -141,39 +119,26 @@ export function SettingsScreen(props: Props) {
                   ))}
                 </select>
               </Row>
-              <Row toggle label={t('settings.chatQueueFollowUps')}>
+              <Row toggle last={!!onAdmin} label={t('settings.chatQueueFollowUps')}>
                 <Box
                   label={t('settings.chatQueueFollowUps')}
                   checked={settings.chatQueueFollowUps}
                   onChange={(chatQueueFollowUps) => void patch({ chatQueueFollowUps })}
                 />
               </Row>
-              <Row label={t('mobile.remoteDaemons')}>
-                <span className="mono" style={{ fontSize: 12, color: remote ? 'var(--green)' : 'var(--muted)' }}>
-                  {t('mobile.remoteCount', { count: remote })}
-                </span>
-              </Row>
+              {!onAdmin && (
+                <Row label={t('mobile.remoteDaemons')}>
+                  <span className="mono" style={{ fontSize: 12, color: remote ? 'var(--green)' : 'var(--muted)' }}>
+                    {t('mobile.remoteCount', { count: remote })}
+                  </span>
+                </Row>
+              )}
             </div>
-            <ScreenStatus hosts={hosts} />
+            {!onAdmin && <ScreenStatus hosts={hosts} />}
           </>
         )}
         {page === 'notifications' && <PhoneNotifications {...props} />}
-        {page === 'newTab' && (
-          <MenuEditor
-            layout={settings.newTabMenuLayout}
-            save={(newTabMenuLayout) => void patch({ newTabMenuLayout })}
-          />
-        )}
         {page === 'agent' && store && <StartAgentEditor store={store} focus={focusAgentMenu} />}
-        {page === 'fonts' && <FontPanel compact />}
-        {page && isComputerPage(page) && (
-          <div className="mobile-prefs" style={card}>
-            <PreferencePanel compact page={page} local={false} />
-          </div>
-        )}
-        {note && (
-          <div style={{ padding: '4px 4px 0', fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>{note}</div>
-        )}
       </div>
     </div>
   )
@@ -326,34 +291,6 @@ function PushRow({ push, lang, onError }: { push: PushControl; lang: Lang; onErr
         </span>
       )}
     </Row>
-  )
-}
-
-function PhoneUsage({ live }: { live: HostSummary[] }) {
-  const { t } = useI18n()
-  const { usage, refreshUsage, refreshing } = usePitterUsage()
-  return (
-    <>
-      <UsageOverview hosts={live} />
-      <button type="button" className="ui-btn" disabled={refreshing} onClick={refreshUsage}>
-        {t('usage.refresh')}
-      </button>
-      {live.map((h) => {
-        const u = usage[h.id]
-        return (
-          <details className="phone-usage" key={h.id} name="usage-host" aria-label={h.name} role="region">
-            <summary>{h.name}</summary>
-            {u instanceof Error && (
-              <div style={{ ...card, padding: 14, fontSize: 13, color: 'var(--redtext)' }}>{t('usage.loadFailed')}</div>
-            )}
-            {u === undefined && (
-              <div style={{ ...card, padding: 14, fontSize: 13, color: 'var(--muted)' }}>{t('usage.loading')}</div>
-            )}
-            {u && !(u instanceof Error) && <DeviceCards compact engines={u.engines} />}
-          </details>
-        )
-      })}
-    </>
   )
 }
 

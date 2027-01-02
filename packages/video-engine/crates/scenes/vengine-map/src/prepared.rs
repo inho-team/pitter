@@ -143,6 +143,7 @@ pub(crate) struct Prepared {
     pub(crate) pins: Vec<PinR>,
     pub(crate) labels: Vec<LabelR>,
     pub(crate) routes: Vec<RouteR>,
+    pub(crate) fronts: crate::fronts::Fronts,
     pub(crate) markers: Vec<MarkerR>,
     pub(crate) callouts: Vec<CalloutR>,
     pub(crate) links: Vec<LinkR>,

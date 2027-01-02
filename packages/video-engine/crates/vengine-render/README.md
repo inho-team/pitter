@@ -22,8 +22,10 @@ When the scene cache is open, continuous and segmented encoding can use the same
 
 ## Reusing H.264 segments for review
 
-With `VENGINE_SEGMENT_CACHE=on` together with the frame cache path, a default libx264 render is encoded in 5-second pieces. The last 1–2 frames join the segment before them. It is not used with hardware encoders or auto mode. When omitted or set to `off`, the existing continuous encoding is used.
+With `VENGINE_SEGMENT_CACHE=on` together with the frame cache path, a default libx264 render starts a segment at every scene cut. Long scenes split every five seconds. A trailing one or two frames stay with the preceding piece of the same scene. It is not used with hardware encoders or auto mode. When omitted or set to `off`, the existing continuous encoding is used.
 
+- Resume by rendering again with the same cache directory. Each finished segment is saved before drawing the next one. The render log lists `segments` in order, with a zero-based `scene`, inclusive `start` frame, exclusive `end` frame and `reused` flag. A transition can invalidate both adjacent segments.
+- The join uses the original frame boundaries and one continuous audio track. Segment durations are differences of absolute timestamps, so rounding does not accumulate across long projects.
 - If even one frame key differs, that segment is encoded again. On reuse, the silent video and the text boxes are verified together. A damaged segment is restored from the frame cache or drawn again. Without a stored AAC, loudness correction and AAC encoding are applied once to the whole audio.
 - `segment_cache` on standard error shows how many frames were reused and encoded. `scene_cache` counts only the frames left after segment reuse. Segment files are stored in the same folder as frames.
 - Each segment resets the key frame and compression state, so the first render can be slower and the pixels and file size can differ from continuous encoding. Turn this option off for publish renders that need the existing compression result.

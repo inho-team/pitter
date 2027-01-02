@@ -26,6 +26,10 @@ import { composeJamo, composeMacJamo } from './jamo-input.js'
 import { attachTools, type TerminalTools } from './terminal-tools.js'
 import { muteReplies } from './mute-replies.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
+import { paneKey } from './pane-layout.js'
+import { createOutput, paneSink } from './pane-output.js'
+import { keepListening, registerPane } from './parked-panes.js'
+import { leavesText, listenParked, watchRestorable } from './parked-terminal.js'
 
 export type TerminalPaneProps = {
   store: PitterStore
@@ -141,12 +145,14 @@ function usePaneState(props: TerminalPaneProps) {
     () => void paste(),
   )
   const { palette } = prefs
-  const prefsRef = useRef({ prefs, pane })
+  const [ended, setEnded] = useState<'end' | 'lost'>()
+  /** Something only this mounted pane remembers. */
+  const held = !!(searchOpen || search.query || bigger || images.length || ended || chat.sending)
+  const prefsRef = useRef({ prefs, pane, held })
   useEffect(() => {
-    prefsRef.current = { prefs, pane }
+    prefsRef.current = { prefs, pane, held }
   })
   const background = palette.colors.background ?? xtermTheme(light).background
-  const [ended, setEnded] = useState<'end' | 'lost'>()
   const clickBehavior = useRef(settings.terminalLinkClickBehavior)
   const fontRef = useRef(font)
   useEffect(() => {
@@ -297,22 +303,21 @@ function attachTerminal({
     theme: renderTheme(el, optionsRef.current.palette),
   })
   termRef.current = term
-  let answered = false
-  muteReplies(term, () => answered)
+  const restorable = watchRestorable(term)
+  const output = createOutput(term)
+  muteReplies(term, () => output.answered)
   const fit = new FitAddon()
   term.loadAddon(fit)
   term.loadAddon(new Unicode11Addon())
   measureWideEmoji(term)
-  let cwd: string | undefined
-  let snapshotCwd: string | undefined
   term.parser.registerOscHandler(7, (data) => {
-    cwd = data
+    output.cwd = data
     return false
   })
   term.open(el)
   if (term.element) {
     const s = optionsRef.current.settings
-    rendering.current = createRendering(term, el, () => answered, s.terminalInlineImages)
+    rendering.current = createRendering(term, el, () => output.answered, s.terminalInlineImages)
     rendering.current.update(
       s.terminalLigatures,
       fontRef.current.fontFamily,
@@ -328,7 +333,7 @@ function attachTerminal({
     hostId,
     terminalId,
     worktreeId,
-    cwd: () => cwd,
+    cwd: () => output.cwd,
     behavior: () => (mobile || phone ? 'none' : clickBehavior.current),
     show: setLink,
     hover: (uri) => void (hovered.current = uri && browserUrl(uri)),
@@ -337,38 +342,17 @@ function attachTerminal({
     unavailable: () => store.notify(endedLabel.current('agent.fileUnavailable')),
   })
   fit.fit()
-  const size = (cols: number, rows: number) => term.write('', () => term.resize(cols, rows))
-  // Keeps requests inside replayed output from changing the clipboard now.
-  let replaying = false
   const session = store.connectPane(
     { hostId, terminalId },
     { cols: Math.max(2, term.cols), rows: Math.max(1, term.rows) },
-    {
-      // reset() runs at once while write() goes through a queue, so the clear is queued too (ESC c) to keep the order.
-      reset: () => {
-        const saved = snapshotCwd
-        term.write('\x1bc', () => {
-          cwd = saved
-        })
-      },
-      write: (d) => term.write(d, replaying ? () => (replaying = false) : undefined),
-      snapshot: (s) => {
-        replaying = true
-        setEnded(undefined)
-        snapshotCwd = s.cwd
-        answered = s.answered
-        size(s.cols, s.rows)
-      },
-      size,
-      ended: (reason) => {
-        if (reason === 'end') return setEnded('end')
-        if (reason === 'ssh_lost') return setEnded('lost')
-        term.write(`\r\n\x1b[2m${endedLabel.current('term.ended', { reason })}\x1b[0m\r\n`)
-      },
-    },
+    paneSink(output, setEnded, endedLabel),
     phone ? { phone: true } : {},
   )
-  const batcher = createInputBatcher(session.input)
+  let typing = false
+  const batcher = createInputBatcher((d) => {
+    typing = leavesText(d)
+    session.input(d)
+  })
   // If ctrl or alt is latched in the phone's shortcut row, applies it to the next character.
   const typed = inputLine.track((d) => batcher.push(applyLatch(d)))
   const onData = term.onData((d) => (terminalReply(d) ? session.input(d, true) : typed(d)))
@@ -396,7 +380,7 @@ function attachTerminal({
     el,
     store,
     pane: { hostId, terminalId, title: '', ...(worktreeId ? { worktreeId } : {}) },
-    replaying: () => replaying,
+    replaying: () => output.replaying,
     send: (d) => batcher.push(d),
     onFont: (step) => setBigger((n) => (step ? Math.max(-24, Math.min(24, n + step)) : 0)),
     noFiles: () => endedLabel.current('ssh.noFiles'),
@@ -419,7 +403,24 @@ function attachTerminal({
     if (cols >= 2 && rows >= 1) session.resize(cols, rows)
   }
   el.addEventListener('krill-refit', refit)
+  const key = paneKey({ hostId, terminalId })
+  // A phone holds the terminal at its own size, and leaving releases it.
+  const unregister = registerPane(
+    store,
+    key,
+    () =>
+      !mobile &&
+      !phone &&
+      output.answered &&
+      !output.writing &&
+      !typing &&
+      !prefsRef.current.held &&
+      !attached.busy() &&
+      !rendering.current?.hasImages() &&
+      restorable(),
+  )
   return () => {
+    unregister()
     el.removeEventListener('krill-refit', refit)
     clearTimeout(timer)
     ro.disconnect()
@@ -429,7 +430,8 @@ function attachTerminal({
     batcher.flush()
     el.removeEventListener('focusin', focused)
     onData.dispose()
-    session.dispose()
+    if (!keepListening(store, key, () => listenParked(store, { hostId, terminalId, worktreeId }, session, output)))
+      session.dispose()
     disposePrefs()
     rendering.current?.dispose()
     rendering.current = null

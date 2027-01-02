@@ -1,4 +1,6 @@
 import { ActionButton } from '../theme/ActionButton.js'
+import { openLink } from '../open-link.js'
+import { externalUrl } from '@pitter/protocol/external-url'
 import { layers } from '../theme/layers.js'
 import { useState } from 'react'
 import { useReturnFocus } from '../connections/use-return-focus.js'
@@ -11,6 +13,8 @@ export function LinkDialog({ url, onClose }: { url: string; onClose(): void }) {
   const [copied, setCopied] = useState(false)
   useReturnFocus()
   const web = /^https?:/i.test(url)
+  // Only a link this would really open gets the button. The address and Copy stay either way.
+  const open = externalUrl(url)
   const copy = () => navigator.clipboard.writeText(web ? url : url.replace(/^mailto:/i, '')).then(() => setCopied(true))
   return (
     <DialogFrame
@@ -26,11 +30,11 @@ export function LinkDialog({ url, onClose }: { url: string; onClose(): void }) {
           <ActionButton onClick={() => void copy().catch(() => {})}>
             {t(copied ? 'mail.link.copied' : 'mail.link.copy')}
           </ActionButton>
-          {web && (
+          {open && (
             <ActionButton
               variant="primary"
               onClick={() => {
-                window.open(url, '_blank', 'noopener,noreferrer')
+                openLink(open)
                 onClose()
               }}
             >

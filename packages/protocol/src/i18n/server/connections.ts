@@ -26,8 +26,8 @@ export const connections: Row[] = [
     'Tailscale이 공개 주소를 열지 못했습니다. Tailscale 설정에서 이 컴퓨터의 Funnel을 허용하세요.',
   ],
   [
-    'Another program on this computer already uses Tailscale port 10000. Remove it from Tailscale, then try again.',
-    '이 컴퓨터의 다른 프로그램이 이미 Tailscale 포트 10000을 쓰고 있습니다. Tailscale에서 그 연결을 제거한 후 다시 시도하세요.',
+    'Another program on this computer already uses Tailscale port 443, which assistants need. Move it to another port, then try again.',
+    '이 컴퓨터의 다른 프로그램이 어시스턴트 연결에 필요한 Tailscale 포트 443을 이미 쓰고 있습니다. 그 프로그램을 다른 포트로 옮긴 후 다시 시도하세요.',
   ],
   [
     'Another program is using port {0}. Close it, then try again.',

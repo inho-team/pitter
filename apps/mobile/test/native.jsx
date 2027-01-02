@@ -16,6 +16,22 @@ export const transition = (state) =>
     appState.currentState = state
     for (const notify of listeners) notify(state)
   })
+const focused = new Set()
+function useFocusEffect(effect) {
+  useEffect(() => {
+    const leave = effect()
+    focused.add(effect)
+    return () => {
+      focused.delete(effect)
+      leave?.()
+    }
+  }, [effect])
+}
+/** The person comes back to the screen from another one. */
+export const focusScreen = () =>
+  act(async () => {
+    for (const effect of focused) effect()
+  })
 export const alert = vi.fn()
 export const settings = vi.fn()
 export const openURL = vi.fn()
@@ -258,7 +274,7 @@ vi.mock('expo-router', () => ({
   useRootNavigationState: () => ({ key: route.ready === false ? undefined : 'root' }),
   useNavigation: () => ({ isFocused: () => true }),
   useLocalSearchParams: () => route.params,
-  useFocusEffect: (cb) => useEffect(cb, [cb]),
+  useFocusEffect,
 }))
 vi.mock('../src/ui/theme', () => ({ Text, mono: 'monospace', useColors: () => ({}), useLargeText: () => false }))
 vi.mock('../src/ui/field', () => ({ Mark: Empty, Check: Button, Choice: Button, Field, Picker, Swatches: Empty }))

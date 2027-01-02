@@ -231,3 +231,49 @@ process.stdin.on('data', chunk => fs.appendFileSync('input', chunk))
   },
   60000,
 )
+
+test.runIf(process.platform === 'darwin')(
+  'a first message waits for the agent to start, and is never typed while the agent waits for a person',
+  async () => {
+    if (!existsSync(daemonFile)) execFileSync(process.execPath, ['scripts/bundle.mjs'], { cwd: daemon })
+    const { host, worktree, path, terminals, reconnect } = await setup()
+    const bin = join(path, 'bin')
+    mkdirSync(bin)
+    writeFileSync(
+      join(bin, 'codex'),
+      `#!${process.execPath}
+const fs = require('node:fs')
+const mode = process.argv[3]
+const say = (state) => process.stdout.write('\\x1b]7501;state=' + state + '\\x07')
+fs.writeFileSync(mode, '')
+process.stdin.setRawMode(true)
+say(mode === 'asks' ? 'blocked' : 'idle')
+process.stdout.write('\\x1b[?2004h› ')
+process.stdin.on('data', (chunk) => {
+  fs.appendFileSync(mode, chunk)
+  if (mode !== 'works' || !String(chunk).endsWith('\\r')) return
+  say('working')
+  say('idle')
+})
+`,
+      { mode: 0o700 },
+    )
+    vi.stubEnv('PATH', bin)
+    const launch = (model: string) => terminals.launchAgent(host, worktree, { agent: 'codex', model, text: 'hello' })
+    const typed = (mode: string) => readFileSync(join(path, mode), 'utf8')
+    const message = '\x1b[200~hello\x1b[201~\r'
+
+    expect(await launch('asks')).toMatchObject({ delivered: false, reason: 'agent_blocked' })
+    expect(typed('asks')).toBe('')
+    expect(await launch('silent')).toMatchObject({ delivered: false, reason: 'agent_prompt_stalled' })
+    expect(typed('silent')).toBe(message)
+    const works = await launch('works')
+    expect(works.delivered).toBe(true)
+    expect(typed('works')).toBe(message)
+
+    const counts = async (from: Terminals) => (await from.sessions(host)).map((s) => s.completionSeq)
+    await vi.waitFor(async () => expect(await counts(terminals)).toEqual([0, 0, 1]))
+    expect(await counts(await reconnect())).toEqual([0, 0, 1])
+  },
+  60000,
+)

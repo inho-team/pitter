@@ -13,5 +13,8 @@ name: Tabs
 - scrollUntilVisible:
     element: Settings, .*
 - tapOn: Settings, .*
-- assertVisible: Privacy policy
+- assertVisible: Notifications
 - takeScreenshot: settings
+- tapOn: About Pitter
+- scrollUntilVisible:
+    element: Privacy policy

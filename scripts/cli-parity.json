@@ -1,5 +1,5 @@
 {
-  "todo": 207,
+  "todo": 201,
   "calls": {
     "GET /api/v1/assistant-connections": { "user": "Only the user connects assistants and opens the address they use" },
     "PATCH /api/v1/assistant-connections": {
@@ -154,7 +154,7 @@
       "user": "Setting and releasing the admin lock"
     },
     "GET /api/v1/awake": {
-      "todo": "P5"
+      "command": "settings show"
     },
     "GET /api/v1/bot-tools": {
       "command": "tool list"
@@ -310,7 +310,7 @@
       "todo": "P5"
     },
     "GET /api/v1/hosts/:id/project-hub/:project": {
-      "todo": "P5"
+      "command": "settings show"
     },
     "GET /api/v1/hosts/:id/project-preferences": {
       "todo": "P5"
@@ -544,7 +544,7 @@
       "user": "Connecting and removing mail accounts"
     },
     "PATCH /api/v1/members/:id": {
-      "todo": "P3"
+      "command": "settings update"
     },
     "PATCH /api/v1/notes/:id": {
       "todo": "P4"
@@ -562,7 +562,7 @@
       "todo": "P5"
     },
     "PATCH /api/v1/teams/:id": {
-      "todo": "P3"
+      "command": "settings update"
     },
     "PATCH /api/v1/tickets/:id": {
       "command": "ticket update"
@@ -1116,11 +1116,14 @@
     "POST /api/v1/ws-ticket": {
       "screen": "Exchanges screen credentials for a single WebSocket upgrade"
     },
+    "PUT /api/v1/admin-lock/devices/:id/restriction": {
+      "user": "Only the person at the server computer can change a phone's execution permissions."
+    },
     "PUT /api/v1/admin-lock/pin": {
       "user": "Setting and releasing the admin lock"
     },
     "PUT /api/v1/awake": {
-      "todo": "P5"
+      "command": "settings update"
     },
     "PUT /api/v1/browser/pages/:id/marks": {
       "screen": "The user picks an element on a page"
@@ -1155,7 +1158,7 @@
       "grade": "ask"
     },
     "PUT /api/v1/hosts/:id/project-hub/:project": {
-      "todo": "P5"
+      "command": "settings update"
     },
     "PUT /api/v1/knowledge/folder": {
       "todo": "P5",

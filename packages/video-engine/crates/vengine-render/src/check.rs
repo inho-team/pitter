@@ -48,6 +48,8 @@ struct Report {
     /// Video length when the timeline was built (seconds)
     #[serde(skip_serializing_if = "Option::is_none")]
     total_secs: Option<f32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    beat_offsets: Vec<vengine_core::beats::Offset>,
     #[serde(skip_serializing_if = "Option::is_none")]
     scene_spans: Option<Vec<(f32, f32)>>,
     /// Check stages actually run
@@ -84,6 +86,7 @@ pub fn run(
         audio: None,
         audio_dir: None,
         total_secs: None,
+        beat_offsets: Vec::new(),
         scene_spans: None,
         checked: vec!["schema"],
         errors: Vec::new(),
@@ -113,6 +116,14 @@ pub fn run(
         } else {
             Err(Failure::Reported(2))
         };
+    }
+    for offset in &r.beat_offsets {
+        eprintln!(
+            "{}: {:+} ms{}",
+            offset.path,
+            offset.ms,
+            if offset.off_beat { " (off beat)" } else { "" }
+        );
     }
     for w in &r.warnings {
         eprintln!("note: {}", w.message);
@@ -175,6 +186,20 @@ fn check_episode(
 
     r.checked.push("build");
     for (i, s) in ep.scenes.iter().enumerate() {
+        if s.kind == "map"
+            && s.body["fronts"].as_array().is_some_and(|a| !a.is_empty())
+            && s.body["credit"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+        {
+            r.warnings.push(
+                Issue::new(
+                    "front_credit",
+                    "Add a source credit for the map boundaries.",
+                )
+                .scene(i),
+            );
+        }
         if bad_scenes.contains(&i) {
             continue;
         }
@@ -219,9 +244,17 @@ fn check_episode(
     r.checked.push("timeline");
     match Timeline::build(ep, &audio_dir) {
         Ok(tl) => {
+            if deep {
+                r.beat_offsets = tl.beat_offsets(ep);
+            }
             r.total_secs = Some(tl.total);
             r.scene_spans = Some(tl.scene_spans());
             for (index, scene) in ep.scenes.iter().enumerate() {
+                if scene.kind == "map" && !bad_scenes.contains(&index) {
+                    for msg in vengine_map::front_timing_errors(&scene.body, &tl) {
+                        r.errors.push(Issue::new("front_time", msg).scene(index));
+                    }
+                }
                 if scene.kind != "footage" || scene.body.get("cuts").is_some() {
                     continue;
                 }

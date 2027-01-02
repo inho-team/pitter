@@ -24,6 +24,10 @@ export const common = {
   'live.profile': '프로필 {name}을 반영했어요.',
   'live.template': '템플릿 {name}을 반영했어요.',
   'live.bot-file': '봇 파일 {name}을 반영했어요.',
+  'maintenance.memoryRequest': '중복되거나 오래된 기억을 찾아 정리할 내용을 제안해 주세요. 아직 수정하지 마세요.',
+  'maintenance.reviewRequest':
+    '봇 지침과 초안을 점검하고 반복되는 실수를 줄일 방법을 제안해 주세요. 변경은 제가 승인한 뒤에만 적용해 주세요.',
+  'maintenance.reviewTitle': '봇 지침 점검',
   'maintenance.title': '새 모델이 나왔어요 · {model}',
   'maintenance.body': '봇이 새 모델에 맞게 일하도록 지침을 점검할 수 있어요. 확인하기 전에는 아무것도 바뀌지 않아요.',
   'maintenance.open': '지침 점검하기',
@@ -212,7 +216,7 @@ export const common = {
   'floor.details': '작업 정보 보기',
   'floor.hide': '작업 정보 접기',
   'more.tickets': '할 일과 진행 상황',
-  'more.settings': '연결, 버전, 업데이트',
+  'more.settings': '알림, 화면, 앱 잠금, 컴퓨터 연결',
   'more.knowledge': '자료를 모으고 출처 있는 답 받기',
   'more.connections': 'SSH로 붙을 서버와 열린 터미널',
 } as const

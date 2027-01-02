@@ -4,9 +4,48 @@ import * as z from 'zod'
 import type { ConnectionsStore } from './connections-store.js'
 import type { SshOpener } from './ssh-opener.js'
 import { objectDetail, objectPage, schemaPage } from './db-catalog.js'
-import { DbQueries } from './db-queries.js'
+import { DbQueries, QueryRejected } from './db-queries.js'
 
 export type ConnectionPhone = { unlocked(c: Context): boolean; deviceOf(c: Context): string }
+
+const errorCodes = new Map([
+  ['28P01', 'auth_failed'],
+  ['28000', 'auth_failed'],
+  ['ETIMEDOUT', 'timeout'],
+  ['57014', 'timeout'],
+  ['42601', 'syntax_error'],
+  ['25006', 'read_only_violation'],
+  ['ECONNREFUSED', 'connection_refused'],
+  ['CERT_HAS_EXPIRED', 'tls_error'],
+  ['CERT_NOT_YET_VALID', 'tls_error'],
+  ['DEPTH_ZERO_SELF_SIGNED_CERT', 'tls_error'],
+  ['SELF_SIGNED_CERT_IN_CHAIN', 'tls_error'],
+  ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'tls_error'],
+  ['UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'tls_error'],
+])
+
+// Only allowlisted categories cross the HTTP boundary. Never pass through
+// driver messages, even after redaction, since they can include a whole query.
+export function dbErrorCode(error: unknown) {
+  if (error instanceof QueryRejected) return error.code
+  if (!error || typeof error !== 'object') return 'bad_request'
+  const code = 'code' in error ? error.code : undefined
+  if (typeof code === 'string') {
+    if (/^(ERR_TLS_|ERR_SSL_)/.test(code)) return 'tls_error'
+    const category = errorCodes.get(code)
+    if (category) return category
+  }
+  if (error instanceof Error) {
+    if (
+      error.name === 'TimeoutError' ||
+      error.message === 'timeout expired' ||
+      error.message === 'Connection terminated due to connection timeout'
+    )
+      return 'timeout'
+    if (error.message === 'The server does not support SSL connections') return 'tls_error'
+  }
+  return 'bad_request'
+}
 
 const AT = '/api/v1/db-connections'
 const ONE = `${AT}/:id` as const
@@ -70,9 +109,9 @@ export function mountDbRoutes(
   ) => {
     try {
       return await fn()
-    } catch {
+    } catch (error) {
       // Neither input validation nor driver errors may echo credentials or SQL.
-      return c.json({ code: 'bad_request', message }, 400)
+      return c.json({ code: dbErrorCode(error), message }, 400)
     }
   }
   app.get(AT, (c) => c.json(store.listDatabases()))

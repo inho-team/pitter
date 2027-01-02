@@ -1,4 +1,4 @@
-import type { DbConnection, DbObject, DbResult } from '@pitter/protocol'
+import { classifySqlRisk, type DbConnection, type DbObject, type DbResult } from '@pitter/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { usePitter, type PitterStore, type Tab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -20,6 +20,10 @@ export function DbPane({ store, tab }: Props) {
   ) : (
     <p>{t('db.missing')}</p>
   )
+}
+
+function allowsWrite(text: string, confirmed: boolean, approved: boolean) {
+  return confirmed || (approved && classifySqlRisk(text).level === 'low')
 }
 
 function Console({ store, tab, db }: Props & { db: DbConnection }) {
@@ -73,14 +77,14 @@ function Console({ store, tab, db }: Props & { db: DbConnection }) {
     editor.current?.focus()
   }
 
-  async function run(text: string) {
+  async function run(text: string, confirmed = false) {
     if (running.current) return
     const write = !/^(select|show|explain)\b/i.test(text.trim())
     if (write && db.readOnly) {
       setError(t('db.readOnly'))
       return
     }
-    if (write && !approved.current) {
+    if (write && !allowsWrite(text, confirmed, approved.current)) {
       ask(text)
       return
     }
@@ -98,7 +102,7 @@ function Console({ store, tab, db }: Props & { db: DbConnection }) {
           id,
           sql: text,
           revision: db.revision,
-          confirmed: write && approved.current,
+          confirmed: write,
         },
         controller.signal,
       )
@@ -192,9 +196,9 @@ function Console({ store, tab, db }: Props & { db: DbConnection }) {
           confirm={confirm}
           close={() => ask(undefined)}
           execute={() => {
-            approved.current = true
+            if (classifySqlRisk(confirm).level === 'low') approved.current = true
             ask(undefined)
-            void run(confirm)
+            void run(confirm, true)
           }}
         />
       )}
@@ -246,10 +250,12 @@ function WriteConfirmation({
   execute(): void
 }) {
   const { t } = useI18n()
+  const { level, missingWhere } = classifySqlRisk(confirm)
+  const high = level === 'high'
   return (
     <Frame
       phone={false}
-      title={t('db.confirm')}
+      title={level === 'low' ? t('db.confirm') : t('db.confirmOnce')}
       onClose={() => close()}
       footer={
         <>
@@ -261,7 +267,7 @@ function WriteConfirmation({
               execute()
             }}
           >
-            {t('db.run')}
+            {high ? t('db.deleteData') : t('db.run')}
           </Button>
         </>
       }
@@ -269,6 +275,17 @@ function WriteConfirmation({
       <strong>
         {db.name} · {db.user}@{db.host}:{db.port}/{db.database}
       </strong>
+      {high && (
+        <p role="alert">
+          <strong className="db-risk">{t('db.highRisk')}</strong> {t('db.destructive')}
+        </p>
+      )}
+      {level === 'moderate' && (
+        <p>
+          <strong>{t('db.reviewChange')}</strong>
+        </p>
+      )}
+      {missingWhere && <p role="alert">{t('db.allRows')}</p>}
       <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{confirm}</pre>
     </Frame>
   )

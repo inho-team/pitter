@@ -40,14 +40,12 @@
   overflow-wrap: anywhere;
 }
 .kr .tidy-card {
-  /* Stay in the layout above the footer and leave room for notices on the right. */
-  margin-right: clamp(0px, 100vw - 420px, 392px);
+  /* Stay in the layout above the footer and keep the text and buttons clear of notices on the right. */
+  padding: 4px calc(12px + clamp(0px, 100vw - 420px, 392px)) 4px 12px;
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 12px;
-  padding: 4px 12px;
   border: 1px solid var(--line3);
   border-radius: var(--status-pop-radius);
   background: var(--menu);
@@ -115,6 +113,14 @@
 }
 .kr .status-pop .status-act[data-danger] {
   color: var(--redtext);
+}
+.kr .status-pop .resource-task {
+  display: block;
+  max-width: 100%;
+  margin: 3px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .kr .status-confirm {
   margin: 4px 0 8px;

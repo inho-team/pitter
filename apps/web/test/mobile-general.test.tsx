@@ -26,7 +26,7 @@ test('settings search opens one page and preserves the query on return', async (
   expect(screen.queryByText('MacBook')).toBeNull()
   const search = screen.getByRole('searchbox', { name: 'Search settings' })
   fireEvent.change(search, { target: { value: 'language' } })
-  expect(screen.queryByRole('button', { name: 'Fonts' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'General' }))
   expect(screen.getByText('Language')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
@@ -34,12 +34,12 @@ test('settings search opens one page and preserves the query on return', async (
   expect(screen.getByDisplayValue('language')).toBeTruthy()
 })
 
-test('usage errors give a recovery step without showing the service response', async () => {
+test('desktop editors are not exposed by phone search', async () => {
   await showSettings()
-  fireEvent.click(screen.getByRole('button', { name: 'Connected AI' }))
-  fireEvent.click(screen.getByText('Mac mini'))
-  expect(screen.getByText('Sign in again to check usage.')).toBeTruthy()
-  expect(screen.queryByText(/401|Unauthorized/)).toBeNull()
-  expect(screen.queryByText(/Ready 0|Near limit 0|Exhausted 0/)).toBeNull()
-  expect(screen.getByRole('button', { name: 'Refresh usage' })).toBeTruthy()
+  const search = screen.getByRole('searchbox')
+  for (const value of ['terminal', 'Lead bot', 'Editor', 'Connected AI']) {
+    fireEvent.change(search, { target: { value } })
+    expect(document.querySelector('.phone-links')).toBeNull()
+    expect(screen.getByRole('status')).toBeTruthy()
+  }
 })

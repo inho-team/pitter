@@ -61,9 +61,9 @@ function measure(name: string, scenario: string, budget: Metrics, run: (page: Pa
   })
 }
 
-measure('load', 'queue', { lcp: 4000, cls: 0.05, longestTask: 500, blocked: 750 }, (_page, frame) => readVitals(frame))
+measure('load', 'queue', { lcp: 2500, cls: 0.05, longestTask: 400, blocked: 600 }, (_page, frame) => readVitals(frame))
 
-measure('tabs', 'queue', { inp: 200, longestTask: 200, dropped: 10, longestFrame: 150 }, async (_page, frame) => {
+measure('tabs', 'queue', { inp: 200, longestTask: 150, dropped: 30, longestFrame: 120 }, async (_page, frame) => {
   await readVitals(frame)
   const tabs = frame.locator(TAB)
   const frames = await measureFrames(frame, async () => {

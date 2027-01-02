@@ -21,6 +21,22 @@ fn load(dir: &Path, file: &Path, field: &str) -> Result<Vec<f32>> {
     Ok(s)
 }
 
+fn credit(stats: &mut MixStats, file: &str, author: &str, source: &str, rights: &str) {
+    let name = file
+        .rsplit(['/', char::from(92)])
+        .next()
+        .unwrap_or_default();
+    let line = [name, author, source, rights]
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" — ");
+    if !line.is_empty() && !stats.credits.contains(&line) {
+        stats.credits.push(line);
+    }
+}
+
 /// Builds the final mix from the episode's audio settings and the theme's signature sound.
 /// The signature sound is added only when theme.signature.sound is set, as a 0 dB effect at the start of the signature section (before the first scene, at 0 seconds).
 pub fn build_mix(
@@ -46,20 +62,44 @@ pub fn build_mix_with(
     m.add_narration(narration);
     let mut stats = MixStats::default();
 
-    if let Some(b) = &ep.audio.bgm {
-        let s = load(dir, Path::new(&b.file), "audio.bgm.file")?;
-        m.add_bgm(
-            &s,
-            tl.resolve(&b.from),
-            tl.resolve(&b.to),
-            b.gain_db,
-            b.duck_db,
-        );
-        stats.bgm_count += 1;
+    for (field, b) in ep.audio.beds() {
+        let from = tl.resolve(&b.from).max(0.0);
+        let to = tl.resolve(&b.to).min(tl.total);
+        if to <= from {
+            continue;
+        }
+        let settings = b.settings;
+        if [
+            settings.attack_s,
+            settings.release_s,
+            settings.fade_in_s,
+            settings.fade_out_s,
+            settings.crossfade_s,
+        ]
+        .iter()
+        .any(|t| !t.is_finite() || *t < 0.0)
+        {
+            return Err(Error::Audio(format!(
+                "{field}: durations must be nonnegative"
+            )));
+        }
+        let samples = load(dir, Path::new(&b.file), &format!("{field}.file"))?;
+        m.add_loop(&samples, from..to, b.gain_db, b.duck_db, settings);
+        credit(&mut stats, &b.file, &b.author, &b.source, &b.rights);
+        if field == "audio.bgm" {
+            stats.bgm_count += 1;
+        } else {
+            stats.ambience_count += 1;
+        }
     }
     for (i, sfx) in ep.audio.sfx.iter().enumerate() {
+        let at = tl.resolve(&sfx.at);
+        if at >= tl.total {
+            continue;
+        }
+        credit(&mut stats, &sfx.file, &sfx.author, &sfx.source, &sfx.rights);
         let s = load(dir, Path::new(&sfx.file), &format!("audio.sfx[{i}].file"))?;
-        m.add_sfx(&s, tl.resolve(&sfx.at), sfx.gain_db);
+        m.add_sfx(&s, at, sfx.gain_db);
         stats.sfx_count += 1;
     }
     if let Some(sound) = &theme.signature.sound {

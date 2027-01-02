@@ -185,6 +185,19 @@ test('start and launch keep command arguments separate from user text and warn o
   expect(t.launchAgent).toHaveBeenCalledTimes(1)
 })
 
+test('a message that may still start keeps the project reserved, and a refused one does not', async () => {
+  const t = terminalRig()
+  const owners = () => t.options.store.getSetting('worktree.sessionOwners', null)
+  const launch = { ...create, type: 'agent.launchTerminal' as const }
+  t.launchAgent.mockResolvedValueOnce({ terminalId: 'pty', delivered: false, reason: 'agent_blocked' })
+  await t.send(launch)
+  expect(owners()).toEqual([])
+  t.launchAgent.mockResolvedValueOnce({ terminalId: 'pty', delivered: false, reason: 'agent_prompt_stalled' })
+  await t.send(launch)
+  expect(owners()).toEqual([{ hostId: 'h', worktreeId: 'w', sessionId: 'pty', terminal: true }])
+  expect(t.viewer.got.at(-1)).toMatchObject({ delivered: false, reason: 'agent_prompt_stalled' })
+})
+
 function suggestionRig() {
   const run = vi.fn(async () => 'Which tests cover the change?')
   const enabled = vi.fn(() => true)
@@ -242,6 +255,13 @@ test('an assistant question can be answered without granting tool approval', asy
   const item = await pending(t, id)
   const target = { ...ref(id), itemId: item.id, revision: 1 }
   await expect(relay.respond({ ...target, type: 'agent.approve', optionId: 'allow' })).rejects.toThrow(QuestionGone)
-  await relay.respond({ ...target, type: 'agent.answer', answers: [{ questionId: 'a', optionIds: [], other: 'Home' }] })
+  const answer = {
+    ...target,
+    type: 'agent.answer' as const,
+    answers: [{ questionId: 'a', optionIds: [], other: 'Home' }],
+  }
+  await expect(relay.respond(answer, false, () => false)).rejects.toThrow('Unlock admin access')
+  expect(t.sessions.snapshot('h', id).items.find((i) => i.ask)?.ask?.state).toBe('pending')
+  await relay.respond(answer, false, () => true)
   expect(t.sessions.snapshot('h', id).items.find((i) => i.ask)?.ask?.state).toBe('resolved')
 })

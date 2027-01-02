@@ -1,11 +1,15 @@
 import type { Duplex } from 'node:stream'
-import type { DbConnection, DbConnectionSecrets, DbQuery } from '@pitter/protocol'
+import { classifySqlRisk, type DbConnection, type DbConnectionSecrets, type DbQuery } from '@pitter/protocol'
 import type { Client } from 'pg'
 import type { ConnectionsStore } from './connections-store.js'
 import type { Held, SshLinks } from './ssh-links.js'
 import { readPostgresCatalog, runPostgres } from './postgres.js'
 
-export class QueryRejected extends Error {}
+export class QueryRejected extends Error {
+  constructor(readonly code: 'bad_request' | 'read_only_violation' | 'timeout' = 'bad_request') {
+    super()
+  }
+}
 
 // Fail closed for transaction control, COPY, procedural blocks and ambiguous batches.
 // The extended protocol and READ ONLY transaction are the authoritative checks.
@@ -13,13 +17,10 @@ export function isWrite(c: DbConnection, q: DbQuery) {
   const sql = q.sql.trim().replace(/;$/, '')
   if (sql.includes(';') || q.revision !== c.revision) throw new QueryRejected()
   if (/^(select|show|explain)\b/i.test(sql)) return false
-  if (
-    !c.readOnly &&
-    !c.production &&
-    q.confirmed &&
-    /^(insert|update|delete|merge|create|alter|drop|truncate)\b/i.test(sql)
-  )
-    return true
+  if (/^(insert|update|delete|merge|create|alter|drop|truncate)\b/i.test(sql)) {
+    if (c.readOnly || c.production) throw new QueryRejected('read_only_violation')
+    if (q.confirmed) return true
+  }
   throw new QueryRejected()
 }
 
@@ -41,11 +42,12 @@ export class DbQueries {
 
   async run(c: DbConnection, q: DbQuery, request: AbortSignal) {
     const write = isWrite(c, q)
+    const risk = write ? classifySqlRisk(q.sql) : undefined
     const started = Date.now()
     const result = await this.runJob(c, q.id, request, 25000, (secrets, tunnel, signal) =>
       this.execute(c, secrets, tunnel, q.sql, write, signal),
     )
-    return { ...result, elapsedMs: Date.now() - started }
+    return { ...result, ...(risk && { risk }), elapsedMs: Date.now() - started }
   }
 
   catalog<T>(c: DbConnection, revision: number, request: AbortSignal, read: (client: Client) => Promise<T>) {
@@ -106,7 +108,7 @@ export class DbQueries {
     }
     let rejectAbort: () => void
     const stopped = new Promise<never>((_, reject) => {
-      rejectAbort = () => reject(new QueryRejected())
+      rejectAbort = () => reject(new QueryRejected(signal.reason?.name === 'TimeoutError' ? 'timeout' : 'bad_request'))
       signal.addEventListener('abort', rejectAbort, { once: true })
     })
     try {

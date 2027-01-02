@@ -196,11 +196,11 @@ test('keeps write safeguards when completing a keyword and running with the keyb
   }
 })
 
-test('confirms the first write per query tab', async () => {
+test('confirms the first routine write per query tab', async () => {
   const { store } = await setup()
   const query = vi.spyOn(store.client.database, 'query')
   const db = await openDatabase(store)
-  fireEvent.change(sqlEditor(), { target: { value: 'DELETE FROM sample' } })
+  fireEvent.change(sqlEditor(), { target: { value: 'INSERT INTO sample VALUES (1)' } })
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   expect(query).not.toHaveBeenCalled()
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Run' }))
@@ -210,10 +210,43 @@ test('confirms the first write per query tab', async () => {
   expect(query).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('dialog')).toBeNull()
   await act(async () => store.openQuery(db))
-  fireEvent.change(sqlEditor(), { target: { value: 'DELETE FROM sample' } })
+  fireEvent.change(sqlEditor(), { target: { value: 'INSERT INTO sample VALUES (1)' } })
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   expect(screen.getByRole('dialog')).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
+})
+
+test('asks again for every risky change even after routine writes are allowed', async () => {
+  const { store } = await setup()
+  const query = vi.spyOn(store.client.database, 'query')
+  const db = await openDatabase(store)
+  const submit = (value: string) => {
+    fireEvent.change(sqlEditor(), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  }
+  const dialog = () => within(screen.getByRole('dialog'))
+  submit('INSERT INTO sample VALUES (1)')
+  fireEvent.click(dialog().getByRole('button', { name: 'Run' }))
+  await screen.findByRole('table')
+  submit('DELETE FROM sample')
+  expect(query).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('dialog').textContent).toContain('This query may affect every row.')
+  fireEvent.click(dialog().getByRole('button', { name: 'Run' }))
+  await screen.findByRole('table')
+  fireEvent.change(sqlEditor(), { target: { value: 'DROP TABLE sample' } })
+  fireEvent.keyDown(sqlEditor(), { key: 'Enter', ctrlKey: true })
+  expect(query).toHaveBeenCalledTimes(2)
+  expect(dialog().getByText('High risk')).toBeTruthy()
+  fireEvent.click(dialog().getByText('Delete data'))
+  await screen.findByRole('table')
+  expect(query).toHaveBeenLastCalledWith(
+    db.id,
+    expect.objectContaining({ sql: 'DROP TABLE sample', confirmed: true }),
+    expect.any(AbortSignal),
+  )
+  submit('UPDATE sample SET x=1 WHERE id=1')
+  expect(screen.getByRole('dialog').textContent).not.toContain('This query may affect every row.')
+  expect(query).toHaveBeenCalledTimes(3)
 })
 
 test('cancels a running query and ignores its late result', async () => {

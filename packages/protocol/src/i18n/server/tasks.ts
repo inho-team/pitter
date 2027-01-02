@@ -15,6 +15,10 @@ export const videoReview: Row[] = [
 export const tasks: Row[] = [
   ['Start the task again.', '작업을 다시 시작하세요.'],
   ['Use a managed chat for this task.', '이 작업은 Pitter에서 연 대화로 진행하세요.'],
+  [
+    'Three tries in a row failed, so Pitter stopped this task. Only the user can ask for another try.',
+    '세 번 연달아 실패해서 이 작업을 멈췄어요. 다시 맡기려면 사용자가 직접 요청해야 해요.',
+  ],
   ...videoReview,
   ['The request changed. Review it and try again.', '요청이 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
   [
@@ -249,6 +253,14 @@ export const tasks: Row[] = [
   ['Could not check the running terminals.', '실행 중인 터미널을 확인하지 못했습니다. 잠시 후 다시 시도하세요.'],
   ['Check the message and try again.', '메시지를 확인하고 다시 시도하세요.'],
   ['Check the terminal before sending your message again.', '메시지를 다시 보내기 전에 터미널을 확인하세요.'],
+  [
+    'The agent is waiting for an approval or an answer, so your message was not typed. Open the terminal and respond first.',
+    '에이전트가 승인이나 답변을 기다리고 있어 메시지를 입력하지 않았습니다. 터미널을 열어 먼저 답해 주세요.',
+  ],
+  [
+    'The agent has not started on your message yet. It may already be in the terminal, so read the screen before sending it again.',
+    '에이전트가 아직 메시지 처리를 시작하지 않았습니다. 이미 입력됐을 수 있으니 다시 보내기 전에 터미널 화면을 확인해 주세요.',
+  ],
   ['The worktree could not be found', '워크트리를 찾을 수 없다'],
   ['The size to restore is unknown', '되돌릴 크기를 모른다'],
   // video/sculta.ts

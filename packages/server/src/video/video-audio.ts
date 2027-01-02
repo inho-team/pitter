@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from '../diagnostics/sync-fs.js'
 import { dirname, join, resolve } from 'node:path'
 
 /** Checks the WAV of each sentence right before rendering. The engine diagnoses an invalid episode format. */
