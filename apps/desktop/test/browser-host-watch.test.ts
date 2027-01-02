@@ -1,6 +1,17 @@
+import { setImmediate } from 'node:timers/promises'
 import { expect, test, vi } from 'vitest'
 import { setup, site } from './host-fixture.js'
 import { clipboard, Menu, dialog } from 'electron'
+
+test('the first document starts before a new tab can answer display commands', async () => {
+  const { api, p, wc } = setup('user')
+  wc.getURL = () => ''
+  p.emulation.view = 'mobile-m'
+  wc.debugger.sendCommand.mockReturnValueOnce(new Promise(() => {}))
+  api.navigate(p.id, site + '/first')
+  await setImmediate()
+  expect(wc.loadURL).toHaveBeenCalledExactlyOnceWith(site + '/first')
+})
 
 test('the visible tab routes page menu commands to the right page, frame coordinates and destination', () => {
   const { p, wc, runtime, events, win } = setup('user')

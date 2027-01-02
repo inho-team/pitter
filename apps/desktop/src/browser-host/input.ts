@@ -67,8 +67,12 @@ export function createInput(state: HostState, host: () => HostRuntime) {
     if (inspecting.has(p.id) && !host().lent.has(p.id)) return
     // On the phone it is shown at the phone's size. Something else is attached, so do not detach.
     const now = host().lent.has(p.id) ? { ...p.emulation, view: undefined } : p.emulation
-    void applyEmulation(p.view, now, p.area, host().lent.has(p.id)).catch((e: unknown) => {
+    const applying = applyEmulation(p.view, now, p.area, host().lent.has(p.id)).catch((e: unknown) => {
       if (host().pages.get(p.id) === p) console.error('[pitter] Could not apply screen emulation', e)
+    })
+    p.applyingDisplay = applying
+    void applying.then(() => {
+      if (p.applyingDisplay === applying) delete p.applyingDisplay
     })
   }
   const inspecting = new Set<string>()

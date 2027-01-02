@@ -7,6 +7,29 @@ import { app, session, WebContentsView, net, dialog } from 'electron'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { BROWSER_PROMPT } from '../src/commands.js'
 
+test.each(['navigate', 'replace'])('waits for browser settings before loading a tab (%s)', async (action) => {
+  const { api, runtime, p, wc } = setup('user')
+  const pending = Promise.withResolvers<object>()
+  wc.debugger.sendCommand.mockReturnValueOnce(pending.promise)
+  p.emulation.view = 'mobile-m'
+  api.navigate(p.id, site + '/first')
+  await setImmediate()
+  expect(wc.loadURL).not.toHaveBeenCalled()
+  expect(wc.debugger.sendCommand).toHaveBeenCalledWith(
+    'Emulation.setUserAgentOverride',
+    expect.objectContaining({ userAgent: expect.stringContaining('iPhone') }),
+    undefined,
+  )
+  if (action === 'replace') runtime.pages.set(p.id, { ...p })
+  else api.navigate(p.id, site + '/last')
+  await setImmediate()
+  expect(wc.loadURL).not.toHaveBeenCalled()
+  pending.resolve({})
+  await setImmediate()
+  if (action === 'replace') expect(wc.loadURL).not.toHaveBeenCalled()
+  else expect(wc.loadURL).toHaveBeenCalledExactlyOnceWith(site + '/last')
+})
+
 test('page prompts share matching auth challenges and cancel on document replacement', () => {
   const { wc, p, runtime: r, events } = setup('user')
   r.takeDialogs(p)

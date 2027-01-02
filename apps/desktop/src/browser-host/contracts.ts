@@ -42,6 +42,7 @@ export type Page = {
   /** When the user last pressed, and whether that press opened a new window. */
   input: { at: number; popup: boolean }
   emulation: Emulation
+  applyingDisplay?: Promise<void>
   /** Bounds reported by the screen. The emulated screen is centered inside them. */
   area?: Rect
   /** Showing a video or similar in the full window. */
