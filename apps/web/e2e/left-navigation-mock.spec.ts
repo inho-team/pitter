@@ -125,13 +125,16 @@ test('switching modes keeps the active chat and restores advanced tools', async 
   await setAdvanced(page, false)
   await expect(tools.getByRole('tab', { name: /Tickets/ })).toHaveAttribute('aria-selected', 'true')
   await expect(tools.getByRole('tab', { name: /Files|Git|Checks|Past sessions/ })).toHaveCount(0)
-  await expect(page.locator('.ch-actions')).toHaveCount(0)
+  // Only the notification bell stays in basic mode.
+  await expect(page.locator('.ch-actions button')).toHaveCount(1)
+  await expect(page.locator('.ch-actions .notification-bell')).toBeVisible()
   await newTab.click()
   await expect(menu.getByText('Kanban board')).toBeVisible()
   await expect(menu.getByText(/^(Terminal|Worktree board|Start agent)$/)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await setAdvanced(page, true)
   await expect(git).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.ch-actions button[title="Git"]')).toBeVisible()
   await newTab.click()
   for (const label of ['Terminal', 'Worktree board', 'Start agent']) {
     await expect(menu.getByText(label, { exact: true })).toBeVisible()
