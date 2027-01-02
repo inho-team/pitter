@@ -35,3 +35,15 @@
 .kr .usage-card:has(> .usage-slots) > small {
   min-height: 2lh;
 }
+
+.usage-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.usage-summary small {
+  color: var(--muted);
+  font-size: 12px;
+}

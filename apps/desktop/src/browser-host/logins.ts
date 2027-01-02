@@ -36,6 +36,17 @@ export function createLogins(state: HostState, host: () => HostRuntime) {
     if (raw !== undefined && !wc.isDestroyed() && host().origin(wc.getURL()) === from)
       loginOf(p.jar).storage[from] = entriesOf(raw)
   }
+  // A closing tab leaves pages before its bounded storage read finishes.
+  const closing = new Map<Promise<void>, string>()
+  const noteBeforeClose = async (p: Page, limitMs: number) => {
+    const read = note(p, limitMs)
+    closing.set(read, p.jar)
+    try {
+      await read
+    } finally {
+      closing.delete(read)
+    }
+  }
   /** Logins to save may have changed. Agent spaces and previews are not saved. */
   const touch = (p: Page) => {
     if (p.owner === 'user' && p.jar !== DOCS) loginOf(p.jar).touch()
@@ -48,7 +59,9 @@ export function createLogins(state: HostState, host: () => HostRuntime) {
       file: loginFile(jar),
       cipher: state.opts.cipher,
       read: async () => {
-        await Promise.all([...host().pages.values()].filter((p) => p.jar === jar).map((p) => note(p, SAVE_READ_MS)))
+        const reads = [...host().pages.values()].filter((p) => p.jar === jar).map((p) => note(p, SAVE_READ_MS))
+        for (const [read, owner] of closing) if (owner === jar) reads.push(read)
+        await Promise.all(reads)
         return { cookies: await readCookies(ses()), storage: made.storage }
       },
       restore: async (saved) => {
@@ -120,5 +133,5 @@ export function createLogins(state: HostState, host: () => HostRuntime) {
       for (const o of waiting.values()) host().open(o)
     }
   }
-  return { logins, states, note, touch, loginOf, loginFile, passwords, profileOf, move }
+  return { logins, states, note: noteBeforeClose, touch, loginOf, loginFile, passwords, profileOf, move }
 }

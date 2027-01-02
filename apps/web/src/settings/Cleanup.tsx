@@ -14,6 +14,24 @@ import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
 
 const keys = ['botWorkspaces', 'merged', 'unchanged', 'inactive', 'automationRuns', 'orchestrationWorkers'] as const
+type Level = 'basic' | 'more'
+/** What each level turns on. A level never changes which local files keep a folder. */
+const levels: Record<Level, readonly (typeof keys)[number][]> = { basic: ['botWorkspaces', 'merged'], more: keys }
+// An archiving rule comes from elsewhere and cannot be edited here.
+const editable = (rules: CleanupRules, key: (typeof keys)[number]) =>
+  !!rules[key] && !(key === 'inactive' && rules.inactive.action === 'archive')
+export function atLevel(rules: CleanupRules, level: Level): CleanupRules {
+  const next = { ...rules }
+  for (const key of keys)
+    if (editable(rules, key)) Object.assign(next, { [key]: { ...rules[key], enabled: levels[level].includes(key) } })
+  return next
+}
+export function levelOf(rules: CleanupRules): Level | 'custom' {
+  const fits = (level: Level) =>
+    keys.every((key) => !editable(rules, key) || rules[key]!.enabled === levels[level].includes(key))
+  return fits('basic') ? 'basic' : fits('more') ? 'more' : 'custom'
+}
+
 function useCleanupRules({ id, client }: { id: string; client: PitterClient['settings'] }) {
   const { t } = useI18n()
   const [projects, loadProjects] = useState<ProjectPreferences[]>()
@@ -152,6 +170,7 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
     submit,
     reset,
   } = useCleanupRules({ id, client })
+  const [custom, setCustom] = useState(false)
   if (error)
     return (
       <div role="alert">
@@ -162,6 +181,7 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
   const original = project?.cleanup?.mode === 'custom' ? project.cleanup.rules : before
   const dirty = (project?.cleanup?.mode ?? 'inherit') !== mode || JSON.stringify(original) !== JSON.stringify(draft)
   const readOnly = !!project && mode !== 'custom'
+  const level = custom ? 'custom' : levelOf(draft)
   const projectPicker = () => (
     <>
       <div className="prefs-list">
@@ -211,54 +231,54 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
     <>
       {(!project || mode !== 'off') && (
         <div className="prefs-list">
-          {keys.map((k) => {
-            const rule = draft[k]
-            if (!rule) return null
-            const unsupported = k === 'inactive' && draft.inactive.action === 'archive'
-            return (
-              <div key={k}>
-                <label>
-                  <span>
-                    {t(`settings.cleanup.${k}`)}
-                    {unsupported && <small>{t('hostPrefs.readOnly')}</small>}
-                  </span>
-                  <input
-                    type="checkbox"
-                    disabled={busy || readOnly || unsupported}
-                    checked={rule.enabled}
-                    onChange={(e) => edit({ ...draft, [k]: { ...rule, enabled: e.target.checked } })}
-                  />
-                </label>
-                {'afterDays' in rule && rule.enabled && (
-                  <label>
-                    <span>{t('settings.cleanupDays')}</span>
-                    <input
-                      type="number"
-                      disabled={busy || readOnly || unsupported}
-                      required
-                      min={1}
-                      max={3650}
-                      value={rule.afterDays || ''}
-                      onChange={(e) => edit({ ...draft, [k]: { ...rule, afterDays: Number(e.target.value) } })}
-                    />
-                  </label>
-                )}
-              </div>
-            )
-          })}
           <label>
-            <span>
-              {t('settings.cleanup.keepWhen')}
-              <small>{t('settings.cleanupIgnored')}</small>
-            </span>
-            <input
-              type="checkbox"
+            <span>{t('settings.cleanupLevel')}</span>
+            <Select
+              compact
+              aria-label={t('settings.cleanupLevel')}
               disabled={busy || readOnly}
-              checked={draft.keepWhen === 'any-local-files'}
-              onChange={(e) => edit({ ...draft, keepWhen: e.target.checked ? 'any-local-files' : 'uncommitted' })}
+              value={level}
+              onChange={(v) => {
+                setCustom(v === 'custom')
+                if (v !== 'custom') edit(atLevel(draft, v))
+              }}
+              options={(['basic', 'more', 'custom'] as const).map((v) => ({
+                value: v,
+                label: t(`settings.cleanupLevel.${v}`),
+              }))}
             />
           </label>
         </div>
+      )}
+      {(!project || mode !== 'off') && (
+        <details className="ui-more" open={level === 'custom'}>
+          <summary>{t('settings.cleanupRules')}</summary>
+          <div className="prefs-list">
+            {keys.map((k) => (
+              <CleanupRule
+                key={k}
+                name={k}
+                rules={draft}
+                disabled={busy || readOnly}
+                edit={edit}
+                // Stay open while choosing, even when the rules happen to match a level.
+                touched={() => setCustom(true)}
+              />
+            ))}
+            <label>
+              <span>
+                {t('settings.cleanup.keepWhen')}
+                <small>{t('settings.cleanupIgnored')}</small>
+              </span>
+              <input
+                type="checkbox"
+                disabled={busy || readOnly}
+                checked={draft.keepWhen === 'any-local-files'}
+                onChange={(e) => edit({ ...draft, keepWhen: e.target.checked ? 'any-local-files' : 'uncommitted' })}
+              />
+            </label>
+          </div>
+        </details>
       )}
     </>
   )
@@ -322,6 +342,52 @@ export function Cleanup({ id, client }: { id: string; client: PitterClient['sett
       </form>
       <CleanupHistory id={id} client={client} />
     </>
+  )
+}
+
+function CleanupRule(p: {
+  name: (typeof keys)[number]
+  rules: CleanupRules
+  disabled: boolean
+  edit(next: CleanupRules): void
+  touched(): void
+}) {
+  const { t } = useI18n()
+  const rule = p.rules[p.name]
+  if (!rule) return null
+  const unsupported = !editable(p.rules, p.name)
+  return (
+    <div>
+      <label>
+        <span>
+          {t(`settings.cleanup.${p.name}`)}
+          {unsupported && <small>{t('hostPrefs.readOnly')}</small>}
+        </span>
+        <input
+          type="checkbox"
+          disabled={p.disabled || unsupported}
+          checked={rule.enabled}
+          onChange={(e) => {
+            p.touched()
+            p.edit({ ...p.rules, [p.name]: { ...rule, enabled: e.target.checked } })
+          }}
+        />
+      </label>
+      {'afterDays' in rule && rule.enabled && (
+        <label>
+          <span>{t('settings.cleanupDays')}</span>
+          <input
+            type="number"
+            disabled={p.disabled || unsupported}
+            required
+            min={1}
+            max={3650}
+            value={rule.afterDays || ''}
+            onChange={(e) => p.edit({ ...p.rules, [p.name]: { ...rule, afterDays: Number(e.target.value) } })}
+          />
+        </label>
+      )}
+    </div>
   )
 }
 

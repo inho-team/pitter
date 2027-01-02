@@ -210,3 +210,11 @@
 .kr .handoff-search input {
   width: 0;
 }
+
+.kr .handoff-dialog .ui-more {
+  margin-top: 16px;
+}
+.handoff-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+}

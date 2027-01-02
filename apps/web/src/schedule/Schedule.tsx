@@ -1,3 +1,5 @@
+import { CalendarPlus } from 'lucide-react'
+import { EmptyState } from '../chrome/EmptyState.js'
 import { PlusIcon } from '../theme/icons.js'
 import { ActionButton } from '../theme/ActionButton.js'
 import { SnoozeMenu } from '../team/ReminderControls.js'
@@ -29,7 +31,7 @@ export function Schedule(props: Props) {
   )
   const head = (
     <>
-      <strong>{t('cal.title')}</strong>
+      <strong title={data?.zone}>{t('cal.title')}</strong>
       <nav className="ui-seg">
         {(['month', 'week', 'dailyView'] as const).map((v) => (
           <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
@@ -37,7 +39,8 @@ export function Schedule(props: Props) {
           </button>
         ))}
       </nav>
-      <small>{data?.zone}</small>
+      {/* The zone matters only when the schedule runs on a different clock from this device. */}
+      <small>{data && data.zone !== Intl.DateTimeFormat().resolvedOptions().timeZone && data.zone}</small>
       {google.button}
       {onAutomations && (
         <ActionButton size="small" data-screen="automations" onClick={onAutomations}>
@@ -256,6 +259,19 @@ function scheduleList(model: ScheduleModel) {
     move,
   } = model
   const row = (x: ScheduleItem, on: string) => eventRow(model, x, on)
+  const newEvent = (
+    <ActionButton
+      variant="primary"
+      aria-label={t('cal.new')}
+      onClick={() => {
+        setError('')
+        setDraft(blank(day))
+      }}
+    >
+      <PlusIcon size={14} />
+      {t('cal.new')}
+    </ActionButton>
+  )
   return (
     data && (
       <div className="sc">
@@ -272,22 +288,28 @@ function scheduleList(model: ScheduleModel) {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && quick.trim()) preview()
             }}
           />
-          <ActionButton disabled={!quick.trim()} variant="primary" onClick={preview}>
-            {t('cal.preview')}
-          </ActionButton>
+          {quick.trim() ? (
+            <ActionButton variant="primary" onClick={preview}>
+              {t('cal.preview')}
+            </ActionButton>
+          ) : (
+            newEvent
+          )}
         </div>
         <div className={'sc-body sc-' + view + '-view'}>
           <section>
             <Planner day={day} today={today} view={view} setDay={setDay} visible={visible} jobs={jobs} move={move} />
-            <nav className="ui-seg">
-              {(['all', 'personal', 'tickets', 'agent'] as const).map((f) => (
-                <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {f !== 'all' && <i className={f} />}
-                  {t(f === 'tickets' ? 'right.tickets' : `cal.${f}`)}
-                </button>
-              ))}
-            </nav>
-            <div className="sc-times">
+            <div className="sc-filters">
+              <Select
+                aria-label={t('cal.filter')}
+                value={filter}
+                onChange={(next) => setFilter(next)}
+                options={(['all', 'personal', 'tickets', 'agent'] as const).map((f) => ({
+                  value: f,
+                  label: t(f === 'tickets' ? 'right.tickets' : `cal.${f}`),
+                  ...(f === 'all' ? {} : { icon: <i className={f} /> }),
+                }))}
+              />
               <input
                 type="search"
                 className="ui-input"
@@ -296,12 +318,14 @@ function scheduleList(model: ScheduleModel) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <Select
-                aria-label={t('cal.group')}
-                value={group}
-                onChange={setGroup}
-                options={[{ value: '', label: t('cal.group') }, ...options.map((x) => ({ value: x, label: x }))]}
-              />
+              {options.length > 0 && (
+                <Select
+                  aria-label={t('cal.group')}
+                  value={group}
+                  onChange={setGroup}
+                  options={[{ value: '', label: t('cal.group') }, ...options.map((x) => ({ value: x, label: x }))]}
+                />
+              )}
             </div>
             {events.some((x) => !google.byId.has(x.id!) && x.repeat === 'once') && (
               <small className="sc-hint">{t('cal.move')}</small>
@@ -310,18 +334,6 @@ function scheduleList(model: ScheduleModel) {
           <section>
             <nav>
               <strong>{format(date, { month: 'short', day: 'numeric', weekday: 'short' })}</strong>
-              <ActionButton
-                size="small"
-                variant="primary"
-                aria-label={t('cal.new')}
-                onClick={() => {
-                  setError('')
-                  setDraft(blank(day))
-                }}
-              >
-                <PlusIcon size={14} />
-                {t('cal.new')}
-              </ActionButton>
               {google.connected && (
                 <button
                   aria-label={t('cal.googleNew')}
@@ -335,7 +347,11 @@ function scheduleList(model: ScheduleModel) {
                 </button>
               )}
             </nav>
-            {!events.length && !jobs.length && <p>{t('cal.empty')}</p>}
+            {!events.length && !jobs.length && (
+              <EmptyState layout="page" icon={<CalendarPlus aria-hidden="true" />} title={t('cal.empty')}>
+                <span>{t('cal.emptyHint')}</span>
+              </EmptyState>
+            )}
             {events.map((x) => row(x, day))}
             {jobs.length > 0 && <h4>{t('cal.agent')}</h4>}
             {jobs.map(({ w, time, id }) => {
