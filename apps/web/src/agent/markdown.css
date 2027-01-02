@@ -152,7 +152,7 @@
 }
 .md :not(pre) > code {
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   outline: 1px solid transparent;
   background: var(--chat-inline-fill, var(--chat-chip));
   -webkit-box-decoration-break: clone;
@@ -670,7 +670,7 @@
   align-items: center;
   vertical-align: middle;
   margin-left: 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 4px;
   font-size: 12px;
   line-height: 15px;

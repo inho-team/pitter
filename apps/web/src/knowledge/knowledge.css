@@ -217,7 +217,7 @@
 .kn mark {
   background: var(--kn-mark);
   color: inherit;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 /* 묻고 답하기 */

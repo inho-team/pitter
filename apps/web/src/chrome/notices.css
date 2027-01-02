@@ -62,7 +62,7 @@
   width: 22px;
   height: 22px;
   margin-top: -1px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
 }
 .notice > button:hover {

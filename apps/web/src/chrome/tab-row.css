@@ -85,7 +85,7 @@
   right: 4px;
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 [data-active='false']:not(:hover):not(:focus-within) .tab-close {
   opacity: 0;
@@ -106,7 +106,7 @@
   inset-block: 1px;
   width: 2px;
   background: var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 .tab-strip [data-drop='after']::before {
   right: -4px;
@@ -225,7 +225,7 @@
   left: calc(50% - 10px);
   width: 20px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: currentColor;
   pointer-events: none;
 }

@@ -39,6 +39,8 @@
   --avatar-on: #fff;
   --qr-bg: #fff;
 
+  /* The smallest corner: thin bars, marks, badges and small buttons. */
+  --radius-xs: 4px;
   --status-pop-radius: 10px;
   --status-pop-shadow: 0 12px 32px rgb(0 0 0 / 50%);
 
@@ -338,7 +340,7 @@ a,
   flex: none;
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -358,7 +360,7 @@ a,
   left: -5px;
   width: 3px;
   height: 24px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--text);
 }
 .kr.rail-tip {
@@ -367,7 +369,7 @@ a,
   pointer-events: none;
   z-index: var(--z-popover);
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid var(--line2);
   color: var(--text);
   background: var(--menu);
@@ -399,7 +401,7 @@ a,
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--text);
 }
 .kr.rail-picker button:is(:hover, :focus-visible) {
@@ -637,12 +639,12 @@ a,
   position: relative;
   display: flex;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 2px;
 }
 .md-switch button {
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   white-space: nowrap;
 }
 .md-switch button[aria-pressed='true'],
@@ -744,7 +746,7 @@ a,
   content: '';
   height: 38px;
   width: 3px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--line4);
 }
 .rail-auto .rail {

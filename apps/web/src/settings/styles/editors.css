@@ -207,7 +207,7 @@
 .prefs-list .palette-preview {
   font: 12px/1.6 monospace;
   width: fit-content;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 3px 8px;
 }
 .prefs-list input[type='text'] {

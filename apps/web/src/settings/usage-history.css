@@ -92,7 +92,7 @@
 .history-bars span {
   flex: 1 0 2px;
   background: var(--accent);
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
 }
 .history-bars span:hover {
   background: var(--text);

@@ -282,7 +282,7 @@
 }
 .kr .ui-when .react-aria-DateSegment {
   padding: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   outline: none;
   caret-color: transparent;
 }
@@ -807,7 +807,7 @@ a.ui-btn {
   min-height: 0;
   height: 26px;
   padding: 0 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--text4);
   font-size: 13px;
   font-weight: 500;

@@ -92,7 +92,7 @@
   flex: 1;
   border: 1px solid var(--line2);
   background: var(--bg);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 6px 9px;
   color: var(--text);
 }
@@ -374,7 +374,7 @@
   background: color-mix(in srgb, var(--lane) 19%, var(--panel));
   border-left: 2px solid var(--lane);
   border-right: 1px solid var(--bg);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .kr .studio .st-tracks button:is([aria-current='true'], :hover) {
   box-shadow: inset 0 0 0 1px var(--lane);
@@ -425,7 +425,7 @@
   width: 40%;
   max-width: 82px;
   aspect-ratio: 16/9;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .st-scenes button:has(canvas) span {
   position: absolute;
@@ -434,7 +434,7 @@
   padding: 1px 4px;
   background: #101321c9;
   color: white;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
 }
 .st-scenes button b {
@@ -452,7 +452,7 @@
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line2);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   height: auto;
   accent-color: var(--accent);
 }
