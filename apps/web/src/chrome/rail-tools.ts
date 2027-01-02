@@ -1,15 +1,32 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { usePitter, type PitterStore } from '../api/store.js'
+import { usePitter, type PitterStore, type ViewName } from '../api/store.js'
+import { VIEWS } from '../views/view-look.js'
+import { DatabaseIcon, FolderIcon, ServerIcon, TerminalIcon } from '../theme/icons.js'
 
-export const toolLabels = {
-  db: 'rail.db',
-  sftp: 'rail.sftp',
-  ssh: 'rail.ssh',
-  drive: 'rail.drive',
-  work: 'work.title',
+/** Tools that open in the left sidebar. */
+const panels = {
+  db: { title: 'rail.db', Icon: DatabaseIcon },
+  sftp: { title: 'rail.sftp', Icon: FolderIcon },
+  ssh: { title: 'rail.ssh', Icon: TerminalIcon },
+  drive: { title: 'rail.drive', Icon: ServerIcon },
 } as const
-export type RailTool = keyof typeof toolLabels
-export const railTools = Object.keys(toolLabels) as RailTool[]
+/** Tools that open their own tab. */
+const views = {
+  work: VIEWS.work,
+  trading: VIEWS.trading,
+  videos: VIEWS.videos,
+  studio: VIEWS.studio,
+  calendar: VIEWS.calendar,
+  mail: VIEWS.mail,
+  knowledge: VIEWS.knowledge,
+} as const satisfies Partial<Record<ViewName, unknown>>
+/** Optional rail tools, in the order the rail, the add menu and the settings show them. */
+export const toolLooks = { ...panels, ...views }
+export type RailPanel = keyof typeof panels
+export type RailView = keyof typeof views
+export type RailTool = RailPanel | RailView
+export const railTools = Object.keys(toolLooks) as RailTool[]
+export const isRailView = (id: RailTool): id is RailView => id in views
 const key = 'pitter.rail.tools.v1'
 function read() {
   try {
