@@ -2,6 +2,8 @@ import type { SceneSource } from '@pitter/scene'
 import type { ChannelAction, ChannelSnapshot, DrivePage, DriveQuery, DriveStatus } from '@pitter/protocol'
 import type { BotToolsClient } from '../../chrome/BotTools.js'
 import type {
+  PaperOrder,
+  PaperTradeList,
   TrendsChange,
   TrendsState,
   TrendResults,
@@ -88,6 +90,8 @@ export interface ServicesClient {
     personal(change?: PersonalChange): Promise<PersonalState>
     renewAssistant(summary?: ApprovedSummary): Promise<TeamsSnapshot>
   }
+  /** Simulated orders. Adding one returns the whole history. */
+  paperTrades: { list(): Promise<PaperTradeList>; add(order: PaperOrder): Promise<PaperTradeList> }
   trends?: {
     state(change?: TrendsChange): Promise<TrendsState>
     items(purpose: TrendQuery['purpose']): Promise<TrendResults>

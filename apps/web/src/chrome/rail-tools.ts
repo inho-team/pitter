@@ -13,6 +13,7 @@ const panels = {
 /** Tools that open their own tab. */
 const views = {
   work: VIEWS.work,
+  trading: VIEWS.trading,
   videos: VIEWS.videos,
   studio: VIEWS.studio,
   calendar: VIEWS.calendar,
