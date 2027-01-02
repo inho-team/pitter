@@ -4,12 +4,12 @@ import { memberLabel } from '@pitter/protocol'
 import { TEAM_COLORS, TEAM_WORKFLOWS, type Member, type Team, type TeamInput } from '@pitter/protocol'
 import type { PitterStore } from '../api/store.js'
 import { lazyPanel } from '../lazy-panel.js'
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown } from '../theme/icons.js'
 import { TextArea, TextInput } from '../theme/field.js'
-import { FieldGroup, Tabs } from '../theme/form.js'
+import { FieldGroup } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
 import { DialogFrame } from '../theme/DialogFrame.js'
 
@@ -30,14 +30,12 @@ export type TeamDraft = Required<Omit<TeamInput, 'defaultSpace' | 'leadId'>> & {
 export type SpaceOption = { hostId: string; worktreeId: string; label: string }
 
 type Props = {
+  /** Shown inside a chat tab. Saving and cancelling then keep the form open. */
   channel?: {
     store: PitterStore
     teams: Team[]
     choices: Team[]
     select(id: string): void
-    initial: 'team' | 'workers'
-    sessions: ReactNode
-    count: number
   }
   team?: Team
   members: Member[]
@@ -69,7 +67,7 @@ export function TeamDialog({
   onClose,
 }: Props) {
   const { t } = useI18n()
-  const [d, setD] = useState<TeamDraft>(initialDraft(team))
+  const { d, setD, dirty, reset } = useTeamDraft(team)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(confirmDelete ?? false)
   /** 이름만 있으면 팀을 만들 수 있어, 새 팀에서는 나머지를 접어 둔다. */
@@ -77,7 +75,8 @@ export function TeamDialog({
   const unnamed = !d.name.trim()
   const save = (run: (d: TeamDraft) => Promise<void> = onSave) => {
     setBusy(true)
-    run({ ...d, name: d.name.trim() }).then(onClose, () => setBusy(false))
+    const done = () => setBusy(false)
+    run({ ...d, name: d.name.trim() }).then(channel ? done : onClose, done)
   }
   const c = TEAM_CSS[d.color]
   return (
@@ -97,7 +96,16 @@ export function TeamDialog({
               {confirm ? t('teamDlg.deleteConfirm', { name: team.name }) : t('teamDlg.delete')}
             </ActionButton>
           )}
-          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
+          <ActionButton
+            disabled={!!channel && !dirty && !confirm}
+            onClick={() => {
+              if (!channel) return onClose()
+              reset()
+              setConfirm(false)
+            }}
+          >
+            {t('member.cancel')}
+          </ActionButton>
           {onCreateAndEdit && (
             <ActionButton
               disabled={!onCreateAndEdit || !d.name.trim() || busy}
@@ -106,7 +114,7 @@ export function TeamDialog({
               {t(team ? 'room.editFlow' : 'teamDlg.createAndEdit')}
             </ActionButton>
           )}
-          <ActionButton disabled={!d.name.trim() || busy} onClick={() => save()} variant="primary">
+          <ActionButton disabled={unnamed || busy || (!!channel && !dirty)} onClick={() => save()} variant="primary">
             {team ? t('member.save') : t('teamDlg.create')}
           </ActionButton>
         </>
@@ -194,74 +202,100 @@ function TeamFrame({
   onClose,
   children,
   footer,
-}: {
-  channel: Props['channel']
-  team: Props['team']
-  members: Member[]
-  onClose(): void
-  children: ReactNode
-  footer: ReactNode
-}) {
+}: Pick<Props, 'channel' | 'team' | 'members' | 'onClose'> & { children: ReactNode; footer: ReactNode }) {
   const { t } = useI18n()
-  const panel = useId()
-  const [tab, setTab] = useState<'team' | 'workflow' | 'workers'>(channel?.initial ?? 'team')
-  const [opened, setOpened] = useState(false)
+  if (channel && team)
+    return (
+      <ChannelTeam channel={channel} team={team} members={members} onClose={onClose} footer={footer}>
+        {children}
+      </ChannelTeam>
+    )
   return (
     <DialogFrame
       title={team ? t('teamDlg.edit', { name: team.name }) : t('teamDlg.new')}
       maxWidth={600}
       zIndex={layers.dialog}
       onClose={onClose}
-      {...(channel && team
-        ? {
-            height: 680,
-            tabs: (
-              <>
-                {channel.choices.length > 1 && (
-                  <select
-                    className="room-team-choice"
-                    aria-label={t('room.teamTab')}
-                    value={team.id}
-                    onChange={(e) => channel.select(e.target.value)}
-                  >
-                    {channel.choices.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <Tabs
-                  label={t('room.teamSettings')}
-                  panel={panel}
-                  value={tab}
-                  onPick={(next) => {
-                    setTab(next)
-                    if (next === 'workflow') setOpened(true)
-                  }}
-                  tabs={[
-                    { id: 'team', label: t('room.teamTab') },
-                    { id: 'workflow', label: t('room.workflowTab') },
-                    { id: 'workers', label: t('room.sessions'), count: channel.count },
-                  ]}
-                />
-              </>
-            ),
-          }
-        : {})}
-      footer={tab === 'team' && footer}
+      footer={footer}
     >
-      <div id={panel} role={channel ? 'tabpanel' : undefined}>
-        {opened && channel && team && (
-          <div hidden={tab !== 'workflow'}>
+      {children}
+    </DialogFrame>
+  )
+}
+
+/** Team settings shown inside a chat tab instead of a dialog. */
+function ChannelTeam({
+  channel,
+  team,
+  members,
+  onClose,
+  children,
+  footer,
+}: {
+  channel: NonNullable<Props['channel']>
+  team: Team
+  members: Member[]
+  onClose(): void
+  children: ReactNode
+  footer: ReactNode
+}) {
+  const { t } = useI18n()
+  const [view, setView] = useState<'team' | 'workflow'>('team')
+  const [opened, setOpened] = useState(false)
+  return (
+    <>
+      <div className="room-team-bar">
+        {channel.choices.length > 1 && (
+          <select aria-label={t('room.teamTab')} value={team.id} onChange={(e) => channel.select(e.target.value)}>
+            {channel.choices.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="ui-seg" role="group" aria-label={t('room.teamSettings')}>
+          <button type="button" aria-pressed={view === 'team'} onClick={() => setView('team')}>
+            {t('room.teamTab')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'workflow'}
+            onClick={() => {
+              setView('workflow')
+              setOpened(true)
+            }}
+          >
+            {t('room.workflowTab')}
+          </button>
+        </div>
+      </div>
+      <div className="room-team-body">
+        <div hidden={view !== 'team'}>{children}</div>
+        {opened && (
+          <div hidden={view !== 'workflow'}>
             <TeamWorkflow store={channel.store} team={team} teams={channel.teams} members={members} close={onClose} />
           </div>
         )}
-        {tab === 'workers' && channel?.sessions}
-        {tab === 'team' && children}
       </div>
-    </DialogFrame>
+      {view === 'team' && <div className="ui-dialog-actions">{footer}</div>}
+    </>
   )
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Edits on top of the saved team. Changes saved elsewhere replace only the fields left untouched here. */
+function useTeamDraft(team: Props['team']) {
+  const saved = initialDraft(team)
+  const [base, setBase] = useState(saved)
+  const [d, setD] = useState(saved)
+  if (team && !same(saved, base)) {
+    const kept = Object.entries(d).filter(([k, v]) => !same(v, base[k as keyof TeamDraft]))
+    setBase(saved)
+    setD({ ...saved, ...Object.fromEntries(kept) })
+  }
+  return { d, setD, dirty: !same({ ...d, name: d.name.trim() }, saved), reset: () => setD(saved) }
 }
 
 function initialDraft(team: Props['team']): TeamDraft {
@@ -271,7 +305,9 @@ function initialDraft(team: Props['team']): TeamDraft {
     owns: team?.owns ?? '',
     memberIds: team?.memberIds ?? [],
     leadId: team?.leadId ?? null,
-    defaultSpace: team?.defaultSpace ?? null,
+    defaultSpace: team?.defaultSpace
+      ? { hostId: team.defaultSpace.hostId, worktreeId: team.defaultSpace.worktreeId }
+      : null,
     autoStartTickets: team?.autoStartTickets ?? false,
     pickUp: team?.pickUp ?? 'label',
     workflow: team?.workflow ?? 'review',

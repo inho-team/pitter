@@ -6,6 +6,8 @@ export const collaboration = {
   'room.findBots': 'Search bots by name or role',
   'room.selectedBots': 'Selected bots ({count})',
   'room.otherBots': 'Other bots',
+  'room.chatTab': 'Chat',
+  'room.views': 'Chat views',
   'room.teamTab': 'Team',
   'room.workflowTab': 'Workflow',
   'room.canvas': 'Edit on canvas',

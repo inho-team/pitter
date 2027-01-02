@@ -4,6 +4,7 @@ import { calendar } from './calendar.en.js'
 import { collaboration } from './collaboration.en.js'
 import { common } from './common.en.js'
 import { connections } from './connections.en.js'
+import { daemonLink } from './daemon-link.en.js'
 import { files } from './files.en.js'
 import { git } from './git.en.js'
 import { knowledge } from './knowledge.en.js'
@@ -27,6 +28,7 @@ export const parts = [
   collaboration,
   common,
   connections,
+  daemonLink,
   files,
   git,
   knowledge,
@@ -49,6 +51,7 @@ export const en = {
   ...collaboration,
   ...common,
   ...connections,
+  ...daemonLink,
   ...files,
   ...git,
   ...knowledge,

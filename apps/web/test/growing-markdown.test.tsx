@@ -26,18 +26,16 @@ const view = (text: string) => (
 
 /** The same HTML with generated ids numbered in order, because each React root creates its own. */
 function html(container: HTMLElement) {
-  const copy = container.cloneNode(true) as HTMLElement
   const ids = new Map<string, string>()
-  for (const el of copy.querySelectorAll('li, li > div, input'))
-    for (const name of ['id', 'aria-labelledby']) {
-      const id = el.getAttribute(name)
-      if (!id) continue
-      if (!ids.has(id)) ids.set(id, 'id' + ids.size)
-      el.setAttribute(name, ids.get(id)!)
-    }
-  // React leaves an empty attribute behind when a reused table cell loses its alignment.
-  for (const el of copy.querySelectorAll('[style=""]')) el.removeAttribute('style')
-  return copy.innerHTML
+  return (
+    container.innerHTML
+      .replace(/"_r_\w+_"/g, (id) => {
+        if (!ids.has(id)) ids.set(id, '"id' + ids.size + '"')
+        return ids.get(id)!
+      })
+      // React leaves an empty attribute behind when a reused table cell loses its alignment.
+      .replaceAll(' style=""', '')
+  )
 }
 
 function whole(text: string) {
@@ -86,17 +84,30 @@ test.each(Object.entries(answers))('%s: every prefix renders like a full parse',
   }
 })
 
-test('all kinds of blocks together, in uneven pieces', () => {
-  const plain = Object.entries(answers).filter(([name]) => !/definition|links|footnotes|mark$/.test(name))
-  for (const text of [plain, plain.toReversed(), Object.entries(answers)].map((a) =>
-    a.map(([, t]) => t).join('\n\n'),
-  )) {
-    const grown = render(view(''))
-    for (let end = 1; end < text.length + 41; end += 1 + ((end * 7) % 41)) {
-      const prefix = text.slice(0, end)
-      grown.rerender(view(prefix))
-      expect(html(grown.container), JSON.stringify(prefix)).toBe(whole(prefix))
-    }
+const kinds = Object.entries(answers)
+const plain = kinds.filter(([name]) => !/definition|links|footnotes|mark$/.test(name))
+const join = (list: typeof kinds) => list.map(([, text]) => text).join('\n\n')
+// Full renders of these long texts are slow on a busy machine, so each piece is compared in one of four parts.
+// Every part grows through all the pieces. With definitions nothing is reused between updates, so a part renders
+// only its own pieces.
+const parts = 4
+const together = (
+  [
+    ['in order', join(plain), true],
+    ['in reverse', join(plain.toReversed()), true],
+    ['with definitions', join(kinds), false],
+  ] as const
+).flatMap(([name, text, reuses]) => Array.from({ length: parts }, (_, i) => [name, i + 1, text, reuses] as const))
+
+test.each(together)('all kinds of blocks together, in uneven pieces: %s, part %i', (_name, part, text, reuses) => {
+  const ends: number[] = []
+  for (let end = 1; end < text.length; end += 1 + ((end * 7) % 41)) ends.push(end)
+  const grown = render(view(''))
+  for (const [i, end] of [...ends, text.length].entries()) {
+    const mine = i % parts === part - 1
+    const prefix = text.slice(0, end)
+    if (mine || reuses) grown.rerender(view(prefix))
+    if (mine) expect(html(grown.container), JSON.stringify(prefix)).toBe(whole(prefix))
   }
 })
 
