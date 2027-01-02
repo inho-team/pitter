@@ -9,7 +9,7 @@ description: Run the right checks before committing and opening or merging a pul
 ## When to use
 
 - Before any commit or push, and before opening or merging a PR.
-- A ratchet failed (`lint-limits`, `lint-video-engine`, `lint-sync-fs`, `lint-type-escapes`) or you add a lint script.
+- A ratchet failed (`lint-limits`, `lint-video-engine`, `lint-source-counts`, `lint-sync-fs`, `lint-type-escapes`) or you add a lint script.
 - You edited docs, guides, README, AGENTS.md, skills or release files.
 - You are the agent merging a PR (cleanup is part of done).
 
@@ -49,6 +49,7 @@ Changed packages plus every workspace consumer (a web source change also runs th
 - **lint-limits** — `.oxlintrc.limits.json`: max-lines 500 (blank/comment lines skipped), max-lines-per-function 200, complexity 20. Exceptions in `scripts/lint-limits.json` (production only; production budget 30, test/script budget 0). New violation fails. After reducing: `node scripts/lint-limits.mjs --ratchet` (or `--prune`). To grow an exception: `node scripts/lint-limits.mjs --raise '<exact key>'`, add a separate PR body line `--raise <exact key>: <reason>`, and remove another exception in the same PR. Touch rules → `node --test scripts/lint-limits.test.mjs`.
 - **video-engine** — `scripts/video-engine-limits.json` holds the Rust ceilings for `packages/video-engine`: files over 500 lines of code (blank and comment lines skipped) and functions excused from `clippy::too_many_lines` per file. `lint-limits` runs it; no cargo needed. A listed file has 100 to 149 lines of room when its ceiling is recorded, so small edits pass; a new file over 500 or a new excused function fails. After a reduction: `node scripts/lint-video-engine.mjs --ratchet`. Raise a number only by hand, with the reason in the PR description.
 - **sync-fs** — `scripts/sync-fs.json` counts synchronous `node:fs` calls per file in `packages/server/src`. A file may shrink, never grow; new files use `node:fs/promises`. After removing calls run `node scripts/lint-sync-fs.mjs --ratchet`. An unavoidable call goes through `packages/server/src/diagnostics/sync-fs.ts`, its number is raised by hand, and the PR description gives the reason. `packages/server/src/storage` is synchronous by design.
+- **source-counts** — `scripts/source-counts.json` counts `process.env` reads outside a package's `src/env.ts` and values written into SQL text outside `identifier()`, per file under `src`. `lint-limits.mjs` runs it. A count may shrink, never grow. After removing some run `node scripts/lint-source-counts.mjs --ratchet`. Raise a number by hand only with the reason in the PR description.
 - **type-escapes** — `scripts/type-escapes.json`: `as unknown as` outside tests needs a reviewed entry with a non-empty `reason`. So do `@ts-ignore`, `@ts-nocheck` and an `@ts-expect-error` without a reason, in tests as well; write `// @ts-expect-error <reason>` instead. Remove obsolete entries or the lint fails.
 - **empty blocks** — oxlint `no-empty` rejects an empty block, including `catch {}`. Handle the error or say in a comment why it is safe to ignore. There is no baseline.
 

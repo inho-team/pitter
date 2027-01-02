@@ -105,6 +105,8 @@ A synchronous `fs` call blocks the event loop for every other request in flight.
 
 The same step checks Rust file length and `clippy::too_many_lines` exceptions in `packages/video-engine` against `scripts/video-engine-limits.json`. Run `node scripts/lint-video-engine.mjs --ratchet` after reducing them. Raise a number by hand only with the reason in the PR description.
 
+It also counts, per file under `src`, reads of `process.env` and values written into SQL text against `scripts/source-counts.json`. Read a new variable in the package's `src/env.ts`, which is not counted ([the daemon's](packages/daemon/src/env.ts) is the example), or take the environment as a parameter. Bind SQL values with `?`, and pass a table or column name through [`identifier()`](packages/server/src/storage/identifier.ts). Run `node scripts/lint-source-counts.mjs --ratchet` after removing some.
+
 If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and enforces the production and combined test and script caps in [the lint rules](scripts/lint-limit-rules.mjs). Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.
 
 ## Checks by change

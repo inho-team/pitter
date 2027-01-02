@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { systemRoot } from './env.js'
 import { consoleReader } from './foreground-console.js'
 import type { Foreground } from './session-types.js'
 
@@ -21,7 +22,7 @@ export function parseConsoleRecord(line: string): Foreground | null {
 }
 
 function start() {
-  const exe = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')
+  const exe = join(systemRoot(), 'System32/WindowsPowerShell/v1.0/powershell.exe')
   const child = spawn(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', consoleReader], {
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore'],

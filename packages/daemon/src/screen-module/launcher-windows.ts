@@ -4,6 +4,7 @@ import { connect } from 'node:net'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { encodeDeviceFrame } from '@pitter/protocol'
+import { systemRoot } from '../env.js'
 import { screenEndpoint, type ScreenLauncher } from './hub.js'
 import { ScreenSetting } from './setting.js'
 import { encodeWire, MAX_WIRE_BYTES, WireReader } from './wire.js'
@@ -68,7 +69,7 @@ export function windowsLauncher(dir: string): ScreenLauncher {
       const token = readFileSync(join(dir, 'screen-token'), 'utf8')
       const socket = connect(screenEndpoint(dir))
       const reader = new WireReader()
-      const exe = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')
+      const exe = join(systemRoot(), 'System32/WindowsPowerShell/v1.0/powershell.exe')
       const child = spawn(
         exe,
         [

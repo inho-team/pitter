@@ -16,6 +16,8 @@
   "lint-process-imports.mjs",
   "lint-process-imports.test.mjs",
   "lint-server-folders.mjs",
+  "lint-source-counts.mjs",
+  "lint-source-counts.test.mjs",
   "lint-sync-fs.mjs",
   "lint-sync-fs.test.mjs",
   "lint-type-escapes.mjs",
