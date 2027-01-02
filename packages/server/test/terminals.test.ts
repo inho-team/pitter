@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { PROGRAM_STATUS_REPLY } from '@pitter/protocol'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { DaemonLinks } from '../src/hosts/daemon-links.js'
@@ -149,9 +150,9 @@ test('right after a server restart, the screen-only flag is preserved while disc
   expect(store.daemons.list()).toEqual([expect.objectContaining({ terminals: false })])
   await daemon.stop()
   daemons.stop()
-  const again = new DaemonLinks(store, () => undefined)
+  const again = new DaemonLinks(store, () => undefined, undefined, undefined, tokenBox)
   onTestFinished(() => again.stop())
-  again.start()
+  await again.start()
   const restarted = new Terminals({ hosts, daemons: again })
   // No hello has arrived yet.
   expect(again.get(id)!.state).not.toBe('connected')
