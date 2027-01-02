@@ -160,7 +160,7 @@ export function EmulatorPanel({ client, id }: { client: Pick<PitterClient, 'sett
               href="https://developer.android.com/studio"
               target="_blank"
               rel="noopener noreferrer"
-              style={{ fontSize: 13, color: 'var(--blue)' }}
+              style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: 'var(--blue)' }}
             >
               {t('device.getStudio')}
             </a>
