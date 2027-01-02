@@ -6,6 +6,7 @@ const shots = process.env.PITTER_E2E_SHOTS
 
 test('finds an assignee during Hangul composition; Esc and outside clicks close only the list', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
+  await page.getByRole('button', { name: '티켓', exact: true }).click()
   await page.getByRole('button', { name: '새 티켓' }).first().click()
   const d = page.getByRole('dialog', { name: '새 티켓' })
   const who = d.getByRole('button', { name: /담당$/ })
@@ -65,6 +66,7 @@ test('types or picks an event date and picks its times from the list', async ({ 
 
 test('keyboard ticket creation keeps focus inside and returns to the opener', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
+  await page.getByRole('button', { name: '티켓', exact: true }).click()
   const opener = page.getByRole('button', { name: '새 티켓' }).first()
   const dialog = page.getByRole('dialog', { name: '새 티켓' })
   for (const key of ['Enter', 'Control+Enter', 'button']) {
