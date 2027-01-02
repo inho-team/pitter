@@ -2,7 +2,7 @@ import { MenuHost, RowMenu, botItems, teamItems } from '../chrome/RowMenu.js'
 import { TeamSettings, type TeamTarget } from './TeamSettings.js'
 import { memberLabel } from '@pitter/protocol'
 import { exceptAssistant, memberStatus, type Member } from '@pitter/protocol'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { DefaultBotRow } from '../agent/Assistant.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { usePitter, type PitterStore } from '../api/store.js'
@@ -10,7 +10,8 @@ import { Avatar, MemberBadge, memberLine } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { nearLimit, primaryUsage } from '../settings/appearance.js'
 import { usePitterUsage } from '../settings/SettingsProvider.js'
-import { GearIcon } from '../theme/icons.js'
+import { UsageBar } from '../settings/UsageBars.js'
+import { ChevronDown, GearIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
 import { MemberSheet, NewTeamSheet } from './TeamSheets.js'
@@ -74,7 +75,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
           padding: '0 12px calc(108px + env(safe-area-inset-bottom))',
         }}
       >
-        <UsageWarning usage={usage} onSettings={onSettings} />
+        <UsageWarning usage={usage} />
         <MenuHost>
           <DefaultBotRow store={store} onOpen={onOpen} onEdit={() => setTarget({ kind: 'assistant' })} large />
           {groups.length === 0 && (
@@ -217,42 +218,60 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   )
 }
 
-/** Usage lives in Settings. Home mentions it only when a bot is about to stop working. */
-function UsageWarning({
-  usage,
-  onSettings,
-}: {
-  usage: ReturnType<typeof primaryUsage>
-  onSettings: Props['onSettings']
-}) {
+/** Shown only when a bot is about to stop working. It opens in place, because phone settings have no usage page. */
+function UsageWarning({ usage }: { usage: ReturnType<typeof primaryUsage> }) {
   const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const details = useId()
   const near = nearLimit(usage)
   if (!near) return null
+  const windows = usage?.engines.find((e) => e.engine === near.engine)?.windows ?? []
   return (
-    <button
-      onClick={onSettings}
-      style={{
-        width: 'calc(100% - 16px)',
-        margin: '0 8px 4px',
-        minHeight: 44,
-        padding: '8px 12px',
-        borderRadius: 12,
-        background: 'var(--redbg)',
-        color: 'var(--redtext)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        fontSize: 14,
-        fontWeight: 600,
-        textAlign: 'left',
-      }}
-    >
-      <EngineMark agent={near.engine} size={17} />
-      <span style={{ flex: 1 }}>
-        {t('mobile.nearLimit', { engine: t(`engine.${near.engine}`), percent: near.percent })}
-      </span>
-      <span>{t('mobile.settings')}</span>
-    </button>
+    <div style={{ margin: '0 8px 4px', paddingBottom: open ? 4 : 0, borderRadius: 12, background: 'var(--redbg)' }}>
+      <button
+        aria-expanded={open}
+        aria-controls={details}
+        onClick={() => setOpen(!open)}
+        style={{
+          width: '100%',
+          minHeight: 44,
+          padding: '8px 12px',
+          borderRadius: 12,
+          background: 'none',
+          color: 'var(--redtext)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          fontSize: 14,
+          fontWeight: 600,
+          textAlign: 'left',
+        }}
+      >
+        <EngineMark agent={near.engine} size={17} />
+        <span style={{ flex: 1 }}>
+          {t('mobile.nearLimit', { engine: t(`engine.${near.engine}`), percent: near.percent })}
+        </span>
+        <span aria-hidden="true" style={{ display: 'flex', transform: open ? 'rotate(180deg)' : 'none' }}>
+          <ChevronDown size={18} />
+        </span>
+      </button>
+      <div
+        id={details}
+        hidden={!open}
+        style={{
+          margin: '0 4px',
+          padding: 12,
+          borderRadius: 10,
+          background: 'var(--surface)',
+          // An inline display would win over hidden.
+          ...(open && { display: 'grid', gap: 12 }),
+        }}
+      >
+        {windows.map((w) => (
+          <UsageBar key={w.kind} w={w} compact />
+        ))}
+      </div>
+    </div>
   )
 }
 
