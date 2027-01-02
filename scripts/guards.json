@@ -13,6 +13,8 @@
   "lint-limits.test.mjs",
   "lint-locale-drift.mjs",
   "lint-locale-drift.test.mjs",
+  "lint-module-names.mjs",
+  "lint-module-names.test.mjs",
   "lint-process-imports.mjs",
   "lint-process-imports.test.mjs",
   "lint-server-folders.mjs",

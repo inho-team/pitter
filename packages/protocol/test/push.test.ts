@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import {
   appAlertText,
   DEFAULT_SETTINGS,
+  AppPushInput,
   PushSubscribeInput,
   alertAllowed,
   alertTarget,
@@ -68,6 +69,15 @@ test('a subscription accepts only an https address and keys', () => {
   expect(PushSubscribeInput.safeParse({ ...ok, keys: { p256dh: 'a b', auth: 'x' } }).success).toBe(false)
   expect(PushSubscribeInput.safeParse({ ...ok, lang: 'fr' }).success).toBe(false)
   expect(PushSubscribeInput.safeParse({ ...ok, extra: 1 }).success).toBe(false)
+})
+
+test('only an iPhone may name its Apple server, and older apps may leave it out', () => {
+  const ios = { platform: 'ios', token: 'ab'.repeat(32), lang: 'en' }
+  const android = { platform: 'android', token: 'token:abcdefghijklmnopqrstuvwxyz', lang: 'en' }
+  expect(AppPushInput.parse(ios)).toEqual(ios)
+  expect(AppPushInput.parse({ ...ios, environment: 'sandbox' })).toMatchObject({ environment: 'sandbox' })
+  expect(AppPushInput.safeParse({ ...ios, environment: 'development' }).success).toBe(false)
+  expect(AppPushInput.safeParse({ ...android, environment: 'production' }).success).toBe(false)
 })
 
 test('localized app copy only discloses the selected context', () => {

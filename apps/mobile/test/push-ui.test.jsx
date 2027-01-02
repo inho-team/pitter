@@ -26,15 +26,18 @@ const notifications = {
   setNotificationCategoryAsync: vi.fn(),
   setNotificationChannelAsync: vi.fn(),
   getDevicePushTokenAsync: vi.fn(),
+  addPushTokenListener: vi.fn(),
   clearLastNotificationResponse: vi.fn(),
   useLastNotificationResponse: vi.fn(),
   getLastNotificationResponse: vi.fn(),
 }
+const appleEnvironment = vi.fn()
 let connection, enabled, handler, PushCard, PushListener
 const save = vi.fn((value) => {
   enabled = value
 })
 vi.mock('expo-notifications', () => notifications)
+vi.mock('expo-application', () => ({ getIosPushNotificationServiceEnvironmentAsync: appleEnvironment }))
 vi.mock('../src/connection/provider', () => ({ useConnection: () => connection }))
 vi.mock('../src/state/device-prefs', () => ({ pushOn: () => enabled, savePushOn: save }))
 vi.mock('../src/connection/push', () => ({ appPush: () => api }))
@@ -54,6 +57,8 @@ beforeEach(async () => {
   notifications.getPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.requestPermissionsAsync.mockResolvedValue({ granted: true })
   notifications.getDevicePushTokenAsync.mockResolvedValue({ data: 123 })
+  notifications.addPushTokenListener.mockReturnValue({ remove: () => {} })
+  appleEnvironment.mockResolvedValue('production')
   api.preferences.mockRejectedValue(new RequestFailed('refused'))
   api.status.mockResolvedValue(status)
   api.enable.mockResolvedValue(subscribed)
@@ -191,6 +196,15 @@ test('temporary renewal failure is noted but does not unregister or disable the 
   expect(save).not.toHaveBeenCalled()
   expect(enabled).toBe(true)
 })
+test('a dismissal is never shown and never opens a screen', async () => {
+  tap({ kind: 'dismiss', notificationId: 'n' })
+  await render(<PushListener />)
+  expect(router.navigate).not.toHaveBeenCalled()
+  expect(await handler(notification({ kind: 'dismiss', notificationId: 'n' }))).toMatchObject({
+    shouldShowBanner: false,
+    shouldShowList: false,
+  })
+})
 test('failed notification load explains how to retry and recovers on reconnect', async () => {
   api.status.mockRejectedValueOnce(new RequestFailed('refused'))
   await render(<PushCard />)
@@ -320,7 +334,12 @@ test('iOS shows its own key warning and registers the APNs token without Android
         expect(a.options).toMatchObject({ isAuthenticationRequired: true, opensAppToForeground: true })
     }
     expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledTimes(2)
-    expect(api.enable).toHaveBeenCalledExactlyOnceWith({ platform: 'ios', token: '123', lang: 'en' })
+    expect(api.enable).toHaveBeenCalledExactlyOnceWith({
+      platform: 'ios',
+      token: '123',
+      lang: 'en',
+      environment: 'production',
+    })
     expect(notifications.setNotificationChannelAsync).not.toHaveBeenCalled()
     expect(save).toHaveBeenCalledWith(true)
   } finally {

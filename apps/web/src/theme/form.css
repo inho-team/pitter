@@ -659,6 +659,13 @@
 .ui-more > * + * {
   margin-top: 10px;
 }
+/* On the heading, so that a screen which clears the margins of its own rows keeps the gap. The two margins collapse. */
+.ui-more[open] > summary {
+  margin-bottom: 10px;
+}
+.ui-more > small {
+  display: block;
+}
 .ui-more summary {
   display: flex;
   align-items: center;

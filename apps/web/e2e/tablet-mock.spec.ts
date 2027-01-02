@@ -8,9 +8,12 @@ const open = async (page: Page, width: number, height: number) => {
   await page.setViewportSize({ width, height })
   await page.goto('/?mock=1&device=1&lang=en')
 }
-const width = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!.width
+const openWorktree = (page: Page) =>
+  page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).tap()
+// A panel that is still sliding in reports a fraction of a pixel.
+const width = async (page: Page, sel: string) => Math.round((await page.locator(sel).boundingBox())!.width)
 const noOverflow = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
 test('820: the middle takes the full width without the rail, and opening a terminal closes the drawer', async ({
   page,
@@ -49,6 +52,7 @@ test('820: uses Git in the right drawer, which docks when rotation makes it wide
 
 test('1024: the left is docked and only the right is a drawer', async ({ page }) => {
   await open(page, 1024, 1366)
+  await openWorktree(page)
   expect(await width(page, '[data-region="left"]')).toBe(281)
   expect(await width(page, '[data-region="center"]')).toBeGreaterThanOrEqual(690)
   await expect(page.locator('[data-region="right"]')).toHaveCount(0)
@@ -58,6 +62,7 @@ test('1024: the left is docked and only the right is a drawer', async ({ page })
 
 test('1180: both sides docked', async ({ page }) => {
   await open(page, 1180, 820)
+  await openWorktree(page)
   expect(await width(page, '[data-region="left"]')).toBe(281)
   expect(await width(page, '[data-region="right"]')).toBe(291)
   expect(await width(page, '[data-region="center"]')).toBeGreaterThanOrEqual(560)

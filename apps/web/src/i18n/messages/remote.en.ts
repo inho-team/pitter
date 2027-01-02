@@ -254,7 +254,6 @@ export const remote = {
   'remote.restoreAfter': 'Restore desktop size after',
   'remote.minuteUnit': 'min',
   'remote.restoreMinutes': 'Restore desktop size after (min)',
-  'remote.cf.title': 'CLOUDFLARE',
   'remote.cf.enable': 'Allow phones over Cloudflare',
   'remote.cf.hostname': 'Public hostname',
   'remote.cf.team': 'Team name',

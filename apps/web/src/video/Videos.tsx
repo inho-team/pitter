@@ -143,7 +143,7 @@ function Bar({ job, label }: { job: VideoJob; label: string }) {
       aria-valuemax={100}
       {...(known ? { 'aria-valuenow': percent(job) } : {})}
     >
-      <span style={{ width: `${known ? percent(job) : 0}%` }} />
+      <span style={{ transform: `scaleX(${known ? percent(job) / 100 : 0})` }} />
     </span>
   )
 }
