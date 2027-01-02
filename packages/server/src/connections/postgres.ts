@@ -75,9 +75,41 @@ export async function runPostgres(
   write: boolean,
   signal: AbortSignal,
 ) {
-  const { Client, Query } = await import('pg')
+  const { Query } = await import('pg')
+  return withPostgres(postgresOptions(c, secrets, tunnel), signal, async (client) => {
+    await client.query(write ? 'BEGIN READ WRITE' : 'BEGIN READ ONLY')
+    signal.throwIfAborted()
+    const result = await collect(client, Query, sql)
+    signal.throwIfAborted()
+    await client.query(write ? 'COMMIT' : 'ROLLBACK')
+    return result
+  })
+}
+
+export function readPostgresCatalog<T>(
+  c: DbConnection,
+  secrets: DbConnectionSecrets,
+  tunnel: Duplex | undefined,
+  signal: AbortSignal,
+  read: (client: Client) => Promise<T>,
+) {
+  const options = { ...postgresOptions(c, secrets, tunnel), statement_timeout: 3000 }
+  return withPostgres(options, signal, async (client) => {
+    await client.query('BEGIN READ ONLY')
+    // Explicitly put temporary objects after built-ins as well.
+    await client.query('SET LOCAL search_path TO pg_catalog, pg_temp')
+    signal.throwIfAborted()
+    const result = await read(client)
+    signal.throwIfAborted()
+    await client.query('ROLLBACK')
+    return result
+  })
+}
+
+async function withPostgres<T>(options: ClientConfig, signal: AbortSignal, work: (client: Client) => Promise<T>) {
+  const { Client } = await import('pg')
   signal.throwIfAborted()
-  const client = new Client(postgresOptions(c, secrets, tunnel))
+  const client = new Client(options)
   // Ending an active pg client destroys its stream. An uncommitted transaction rolls back.
   const close = () => {
     void client.end().catch(() => undefined)
@@ -87,12 +119,7 @@ export async function runPostgres(
   try {
     await client.connect()
     signal.throwIfAborted()
-    await client.query(write ? 'BEGIN READ WRITE' : 'BEGIN READ ONLY')
-    signal.throwIfAborted()
-    const result = await collect(client, Query, sql)
-    signal.throwIfAborted()
-    await client.query(write ? 'COMMIT' : 'ROLLBACK')
-    return result
+    return await work(client)
   } finally {
     signal.removeEventListener('abort', close)
     if (!signal.aborted) close()

@@ -160,23 +160,26 @@ export class CodexItems {
     const key = JSON.stringify([itemId, params.approvalId ?? id])
     if (this.decisions.has(key) || this.decisions.size >= maxDecisions) return 'decline'
     this.decisions.add(key)
-    const answer = this.turn.approve({
-      id: this.turnId + ':approval:' + key,
-      revision: 1,
-      kind: 'approval',
-      turnId,
-      approval: {
-        title: file ? 'Apply these changes?' : 'Run this command?',
-        detail: action.command,
-        requiredPath: action.cwd ?? undefined,
-        reason: typeof reason === 'string' ? reason : undefined,
-        state: 'pending',
-        options: [
-          { id: 'accept', label: 'Allow once', intent: 'allow_once' },
-          { id: 'decline', label: 'Deny', intent: 'reject_once' },
-        ],
+    const answer = this.turn.approve(
+      {
+        id: this.turnId + ':approval:' + key,
+        revision: 1,
+        kind: 'approval',
+        turnId,
+        approval: {
+          title: file ? 'Apply these changes?' : 'Run this command?',
+          detail: action.command,
+          requiredPath: action.cwd ?? undefined,
+          reason: typeof reason === 'string' ? reason : undefined,
+          state: 'pending',
+          options: [
+            { id: 'accept', label: 'Allow once', intent: 'allow_once' },
+            { id: 'decline', label: 'Deny', intent: 'reject_once' },
+          ],
+        },
       },
-    })
+      this.turnId + ':item:' + itemId,
+    )
     const choice = await answer
     return choice === 'accept' && !this.turn.signal.aborted && !this.completed.has(itemId) ? 'accept' : 'decline'
   }

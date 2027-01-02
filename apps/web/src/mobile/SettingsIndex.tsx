@@ -1,5 +1,7 @@
 import { useI18n } from '../i18n/index.js'
+import type { MessageKey } from '../i18n/en.js'
 import { fold } from '../settings/SettingsNav.js'
+import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { useSearchTranslation } from '../settings/use-search-translation.js'
 import type { AdminKind } from './AdminScreen.js'
 
@@ -10,6 +12,34 @@ export const titles = {
   hosts: 'mobile.admin.hosts',
   remote: 'mobile.admin.remote',
 } as const
+/** Labels inside each page, so searching for a visible setting finds the page that holds it. */
+const labels: Record<keyof typeof titles, readonly MessageKey[]> = {
+  basics: [
+    'settings.theme',
+    'settings.language',
+    'settings.chatSendShortcut',
+    'settings.chatQueueFollowUps',
+    'screenSwitch.name',
+    'mobile.remoteDaemons',
+  ],
+  notifications: [
+    'mobile.push',
+    'mobile.alert80',
+    'mobile.moreAlerts',
+    'settings.notify.needsYou',
+    'settings.notify.level',
+    'settings.notify.workDone',
+    'settings.notify.failed',
+    'settings.notify.inbox',
+    'settings.notify.pushPr',
+    'settings.notify.prChecks',
+    'settings.notify.prPassed',
+    'settings.notify.dnd',
+  ],
+  agent: [],
+  hosts: ['screenSwitch.name', 'hostComputer.allow', 'daemonLink.add'],
+  remote: ['remote.addPhone', 'remote.keepPhoneSize', 'remote.restoreAfter'],
+}
 export type PhonePage = Exclude<keyof typeof titles, AdminKind>
 
 export function SettingsIndex({
@@ -25,26 +55,18 @@ export function SettingsIndex({
 }) {
   const { lang, t } = useI18n()
   const other = useSearchTranslation(lang, query)
+  const { hasNotificationLevel } = usePitterSettings()
   const q = fold(query)
   function matches(id: keyof typeof titles) {
     const key = titles[id]
     if (!q || fold(t(key) + other(key)).includes(q)) return true
-    if (id === 'basics')
-      return (
-        [
-          'settings.theme',
-          'settings.language',
-          'settings.chatSendShortcut',
-          'settings.chatQueueFollowUps',
-          ...(!admin ? (['screenSwitch.name', 'mobile.remoteDaemons'] as const) : []),
-        ] as const
-      ).some((k) => fold(t(k) + other(k)).includes(q))
-    if (id === 'remote') return ['qr', 'tailscale', 'cloudflare'].some((word) => word.includes(q))
-    if (
-      id === 'notifications' &&
-      fold(t('mobile.push') + other('mobile.push') + t('mobile.alert80') + other('mobile.alert80')).includes(q)
-    )
+    const keys = labels[id].filter((label) => {
+      if (label === 'screenSwitch.name' || label === 'mobile.remoteDaemons') return id === 'hosts' || !admin
+      if (label === 'settings.notify.level' || label === 'settings.notify.failed') return hasNotificationLevel
       return true
+    })
+    if (keys.some((label) => fold(t(label)).includes(q) || fold(other(label)).includes(q))) return true
+    if (id === 'remote') return ['qr', 'tailscale', 'cloudflare'].some((word) => word.includes(q))
     return false
   }
   function row(id: keyof typeof titles) {

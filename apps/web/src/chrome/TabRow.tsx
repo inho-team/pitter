@@ -158,7 +158,10 @@ export function TabRow(props: Props) {
       const room = row.getBoundingClientRect().right - anchor.getBoundingClientRect().left
       anchor.style.setProperty('--menu-left', Math.min(0, room - popup.offsetWidth - 6) + 'px')
       // The bars above the tab row vary, so measure where the menu starts and end it 8px above the window bottom.
-      const height = Math.max(0, window.innerHeight - popup.getBoundingClientRect().top - 8)
+      // The menu is still sliding into place, so take its resting position instead of its current one.
+      const parent = popup.offsetParent
+      const top = parent ? parent.getBoundingClientRect().top + popup.offsetTop : popup.getBoundingClientRect().top
+      const height = Math.max(0, window.innerHeight - top - 8)
       row.style.setProperty('--menu-height', height + 'px')
     }
     align()
