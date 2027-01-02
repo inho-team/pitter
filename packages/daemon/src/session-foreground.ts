@@ -1,3 +1,4 @@
+import { foregroundMs } from './env.js'
 import { readForeground, sanitizeArgv } from './foreground-reader.js'
 import type { Entry } from './session-entry.js'
 import type { Foreground } from './session-types.js'
@@ -38,7 +39,7 @@ export function shellRoot([program, ...args]: string[]): boolean {
   return args.every((arg) => POSIX_FLAGS.has(arg) || (/^-[a-z]+$/i.test(arg) && !/c/i.test(arg)))
 }
 
-export function foregroundInterval(value = process.env.PITTER_FOREGROUND_MS): number {
+export function foregroundInterval(value = foregroundMs()): number {
   const ms = Number(value)
   return Number.isSafeInteger(ms) && ms > 0 && ms <= 2_147_483_647 ? ms : 500
 }

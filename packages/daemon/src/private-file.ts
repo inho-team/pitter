@@ -2,6 +2,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { systemRoot } from './env.js'
 
 // Create with a protected ACL before writing any bytes. Pass the content over stdin.
 const createPrivateFile = `
@@ -67,13 +68,7 @@ export async function restrictFolder(path: string): Promise<void> {
 }
 
 function command(path: string, existing: boolean, script = createPrivateFile) {
-  const powershell = join(
-    process.env.SystemRoot ?? 'C:\\Windows',
-    'System32',
-    'WindowsPowerShell',
-    'v1.0',
-    'powershell.exe',
-  )
+  const powershell = join(systemRoot(), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   return {
     file: powershell,
     args: ['-NoProfile', '-NonInteractive', '-Command', script],
