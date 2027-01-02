@@ -120,6 +120,7 @@ export const common = {
   'rail.sftp': 'SFTP',
   'rail.drive': 'Drive',
   'rail.label': '앱 레일',
+  'rail.addTools': '도구 추가',
   'rail.notifications': '알림',
   'rail.openNotifications': '알림 열기',
   'activity.project': '프로젝트 {name} / {folder}',

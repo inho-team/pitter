@@ -360,6 +360,7 @@ export const agent = {
   'agent.fileUnavailable': 'Could not open this file in the current worktree.',
   'agent.code.copyBlock': 'Copy code',
   'agent.code.scroll': 'Scroll sideways to see more code.',
+  'agent.tableScroll': 'Scroll sideways to see more of the table.',
   'agent.code.wrap': 'Wrap lines',
   'agent.code.unwrap': 'Disable line wrap',
   'agent.code.copy': 'Copy',

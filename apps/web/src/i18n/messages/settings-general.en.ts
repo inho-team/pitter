@@ -264,7 +264,6 @@ export const settingsGeneral = {
   'settings.pinGroup': 'Pinned workspaces',
   'settings.pinWorkspace': 'Pin workspace',
   'settings.unpinWorkspace': 'Unpin workspace',
-  'settings.openPlugins': 'Open plugins',
   'settings.taskBoard': 'Open Kanban board',
   'settings.openAutomations': 'Open automations',
   'settings.autoCreate': 'New automation',
