@@ -413,6 +413,15 @@ export function browser(doFetch: Fetch, c: Credentials) {
     act: (id: string, action: BrowserAct) => send(`${page(id)}/act`, action),
   }
 }
+/** Answers a request to control an app. The changed requests arrive over the connection. */
+export function appControl(doFetch: Fetch, c: Credentials) {
+  const send = async (path: string, body?: unknown) =>
+    void (await call(doFetch, c, `/api/v1/computer/${path}`, { method: 'POST', body }))
+  return {
+    answer: (id: string, allow: boolean) => send(`asks/${encodeURIComponent(id)}/answer`, { allow }),
+    permit: (id: string) => send(`uses/${encodeURIComponent(id)}/permit`),
+  }
+}
 export type BrowserApi = ReturnType<typeof browser>
 
 /** Hands over files to attach to a chat, and reads sent images back. */

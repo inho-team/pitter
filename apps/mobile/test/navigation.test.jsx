@@ -134,6 +134,7 @@ test.each([
   expect(routes()).toContain('(tabs)')
   expect(routes()).toContain('session/[host]/[id]')
   expect(routes()).toContain('approval/[id]')
+  expect(routes()).toContain('control/[id]')
   expect(routes()).toContain('reply/[host]/[id]')
   expect(routes()).not.toContain('connect')
   expect(routes()).not.toContain('pair')

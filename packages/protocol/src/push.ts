@@ -143,6 +143,8 @@ export type Alert = {
   terminal?: { hostId: string; terminalId: string }
   /** The chat that asked to control an app. Tapping opens that chat. */
   chat?: { hostId: string; sessionId: string }
+  /** The app control request to answer. Phones open that request. */
+  computerAskId?: string
   /** Name of the Bot doing this work. name may also be a conversation title. */
   bot?: string
   /** The conversation that is waiting or finished. */

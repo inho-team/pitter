@@ -32,8 +32,9 @@ export function showPush(data: Record<string, unknown>, path: string) {
   return screen(placeOfPush(data)) !== screen(path)
 }
 
+const isUuid = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id)
 function approvalPath(id: unknown) {
-  return typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) ? '/approval/' + id : '/activity'
+  return isUuid(id) ? '/approval/' + id : '/activity'
 }
 
 function terminalPath(host?: string, terminal?: string) {
@@ -64,6 +65,7 @@ export function placeOfPush(data: unknown, main?: AssistantSession): string {
   if (assistant) return assistant
   const [host, session, space, run] = [id('hostId'), id('sessionId'), id('space'), id('run')]
   if (space) return `/browser/${space}`
+  if (d.kind === 'needsYou' && isUuid(d.computerAskId)) return `/control/${d.computerAskId}`
   if (run) return `/run/${run}`
   if (host && session) {
     const ask = id('askId'),
