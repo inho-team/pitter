@@ -121,6 +121,7 @@ export const common = {
   'rail.sftp': 'SFTP',
   'rail.drive': 'Drive',
   'rail.label': 'App rail',
+  'rail.addTools': 'Add tools',
   'rail.notifications': 'Notifications',
   'rail.openNotifications': 'Open notifications',
   'activity.project': 'Project {name} / {folder}',

@@ -26,16 +26,8 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const ready = CODE.test(code) && name.trim().length > 0
-  const input = {
-    height: 48,
-    padding: '0 14px',
-    borderRadius: 10,
-    border: '1px solid var(--line2)',
-    background: 'var(--surface)',
-    color: 'var(--text)',
-    fontSize: 16,
-    outline: 'none',
-  } as const
+  // The size stays inline so a narrow desktop window also gets a field large enough to tap. The rest comes from ui-input.
+  const input = { height: 48, padding: '0 14px', borderRadius: 10, fontSize: 16 } as const
   return (
     <EntryPage
       title={t(computer ? 'pair.pc.title' : 'pair.title')}
@@ -57,7 +49,7 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text3)' }}>{t('pair.code')}</span>
           <input
-            className="mono"
+            className="ui-input mono"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ''))}
             maxLength={8}
@@ -71,6 +63,7 @@ export function PairScreen({ code: initial = '', claim, onDone, installHint = fa
             {t(computer ? 'pair.pc.name' : 'pair.name')}
           </span>
           <input
+            className="ui-input"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t(computer ? 'pair.pc.namePlaceholder' : 'pair.namePlaceholder')}

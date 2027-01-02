@@ -71,6 +71,8 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 ## 휴대폰 연결과 개인정보
 
+[보안 안내](SECURITY.md)에서 저장하는 파일, 외부로 보내는 정보, 기능을 끄는 방법과 취약점 비공개 제보 절차를 확인하세요.
+
 독립 실행 버전으로 처음 업데이트한 뒤에는 휴대폰과 컴퓨터를 다시 연결하고 원격 접근 권한을 확인하세요.
 
 서버에 표시되는 일회용 QR 코드로 신뢰하는 휴대폰만 등록하세요. 등록한 휴대폰에서는 PIN이나 패스키를 다시 입력하지 않고도 터미널 명령을 실행하거나 파일을 삭제할 수 있습니다. 휴대폰을 잃어버리면 서버에서 즉시 등록을 해제하세요.
@@ -132,6 +134,8 @@ Pitter lets you work with AI bots in chat. A bot is an agent with a name and a r
 5. Send "Suggest three scenes for a 30-second video about a neighborhood bookshop on a rainy day." When the bot replies, ask "Write one sentence of narration for the first scene."
 
 ### Connect another device
+
+See the [security guide](SECURITY.md) for local files, outgoing requests, controls and private vulnerability reporting.
 
 Since v0.6.0, fresh Mac and Windows x64 installations start a local server. The v0.5.0 Windows app connects to a Mac and keeps that connection after an upgrade. See [server selection and recovery](docs/desktop.md).
 
