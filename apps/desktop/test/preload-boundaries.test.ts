@@ -181,3 +181,28 @@ test('local page subscriptions strip the privileged event and detach even for gr
   for (const dispose of off) dispose()
   expect(ipcRenderer.eventNames()).toEqual([])
 })
+
+// Electron sends these functions to the page as text, so a helper that the build adds outside them is missing there.
+test.each(['browser-preload.cjs', 'passkey-preload.cjs', 'extension-preload.js'])(
+  'the functions that the built %s passes to the page run on their own',
+  (file) => {
+    const executeInMainWorld = vi.fn()
+    runInNewContext(readFileSync(new URL('../out/' + file, import.meta.url), 'utf8'), {
+      require: () => ({ contextBridge: { exposeInMainWorld: vi.fn(), executeInMainWorld }, ipcRenderer }),
+      process: { platform: 'linux', isMainFrame: true },
+      window: new EventTarget(),
+      document: new EventTarget(),
+      addEventListener() {},
+    })
+    expect(executeInMainWorld).toHaveBeenCalled()
+    for (const [{ func, args = [] }] of executeInMainWorld.mock.calls) {
+      const page = {
+        args,
+        window: {},
+        chrome: { runtime: { id: 'demo' }, tabs: {} },
+        pitterExtension: { call: vi.fn(), listen: vi.fn() },
+      }
+      expect(() => runInNewContext(`(${String(func)})(...args)`, page)).not.toThrow()
+    }
+  },
+)

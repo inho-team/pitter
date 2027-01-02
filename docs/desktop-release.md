@@ -36,6 +36,10 @@ To make a bundle yourself, run `pnpm --filter @pitter/daemon pack:win` on Linux 
 
 If a build failed before publication and the workflow itself needed a fix, merge the fix into main. Check that neither repository has published the release. Run `gh workflow run release.yml --ref main -f tag=vX.Y.Z` with the existing tag. The tag must match the current version on main, point to a commit in its history and have passed full CI. The runners build that exact commit. Never move the tag. If only the second upload failed, rerun the failed publish job in the original run instead.
 
+### Read an error from a shipped app
+
+The desktop and background app bundles are minified and the packages contain no source maps. To find the source of a line and column in `main.mjs`, check out the release tag, run `pnpm --filter @pitter/desktop build` and use the `.map` file next to the bundle in `apps/desktop/out`.
+
 ## Public release repository
 
 The app, the README and the bug report form use [pitter-releases](https://github.com/inho-team/pitter-releases), which stays public when the source repository becomes private. The publish job uploads the same signed files to the source repository first and to `pitter-releases` second. Clients up to v0.6.2 only read the source repository, so they need one release published there before it becomes private. After that they cannot find updates and need a manual download.
