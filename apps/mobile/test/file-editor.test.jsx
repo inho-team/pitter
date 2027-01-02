@@ -2,7 +2,7 @@
 import React, { act } from 'react'
 import { beforeEach, test, expect, vi } from 'vitest'
 import { advance, button, click, content, findButton, input, pending, render, type } from './native'
-import { RequestFailed } from '../src/connection/api'
+import { files, RequestFailed } from '../src/connection/api'
 
 const phase = { kind: 'connected' }
 const store = { read: vi.fn(), write: vi.fn(), remove: vi.fn() }
@@ -137,6 +137,19 @@ test('an existing draft can recover a missing file, with explicit recreation onl
   await click('edit.recreate')
   expect(source.write).toHaveBeenLastCalledWith({ path, content: mine, version: 'base', recreate: true })
   expect(draft).toBeUndefined()
+})
+test('a save answered without a version keeps the draft on the phone', async () => {
+  const reply = vi.fn().mockResolvedValueOnce(Response.json({ state: 'saved' }))
+  const c = { origin: 'https://unit.invalid', token: 'phone', deviceName: 'Test' }
+  source.write = files(reply, c, { hostId: 'h', worktreeId: 'w' }).write
+  await open()
+  await type(field, mine)
+  await advance(500)
+  await click('edit.save')
+  expect(reply).toHaveBeenCalledOnce()
+  expect(draft).toEqual({ base: original.content, version: 'base', text: mine })
+  expect(content()).toContain('edit.unknown')
+  expect(content()).not.toContain('edit.saved')
 })
 async function conflict(content, server = false) {
   await open(server)

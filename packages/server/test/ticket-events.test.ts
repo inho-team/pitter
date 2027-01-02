@@ -58,6 +58,38 @@ test('a failed event write rolls back the document and suppresses notifications'
   expect(notify).not.toHaveBeenCalled()
 })
 
+test('a set of tickets is announced only after all of them are saved, and a failed write leaves nothing', () => {
+  const { tickets, store, service } = rig()
+  const seen: string[] = []
+  tickets.on('ticketEvent', (e: { kind: string; ticket: { title: string } }) =>
+    seen.push(`${e.kind} ${e.ticket.title} ${store.tickets.list().length}`),
+  )
+  const inputs = [{ title: 'A' }, { title: 'B', assigneeId: 'worker' }, { title: 'C' }]
+  const append = store.ticketEvents.append
+  let writes = 0
+  const spy = vi.spyOn(store.ticketEvents, 'append').mockImplementation((...a) => {
+    if (++writes === 3) throw Error('disk full')
+    return append(...a)
+  })
+  const request = { id: 'r1', digest: 'd' }
+  expect(() => tickets.createSet(inputs, { authorKind: 'user' }, request)).toThrow('disk full')
+  spy.mockRestore()
+  expect(seen).toEqual([])
+  expect(
+    service()
+      .snapshot()
+      .tickets.map((t) => t.title),
+  ).toEqual(['First'])
+  expect(tickets.createSet(inputs, { authorKind: 'user' }, request).map((t) => t.number)).toEqual([2, 3, 4])
+  expect(seen).toEqual(['created A 4', 'created B 4', 'assigned B 4', 'created C 4'])
+  expect(
+    service()
+      .createSet(inputs, { authorKind: 'user' }, request)
+      .map((t) => t.number),
+  ).toEqual([2, 3, 4])
+  expect(service().snapshot().tickets).toHaveLength(4)
+})
+
 test('member replies commit their author, mentions and queued delivery with the activity', () => {
   const store = tempStore()
   const teams = new TeamsService(store)

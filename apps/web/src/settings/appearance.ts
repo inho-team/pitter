@@ -79,6 +79,15 @@ export function barColor(pct: number): string {
 
 export const clampPercent = (pct: number): number => Math.min(100, Math.max(0, Math.round(pct)))
 
+/** The engine closest to its limit, once it has used 90% or more of any window. */
+export function nearLimit(usage: HostUsage | undefined) {
+  const full = (usage?.engines ?? [])
+    .filter((e) => e.status === 'ok' && e.windows.length)
+    .map((e) => ({ engine: e.engine, percent: clampPercent(Math.max(...e.windows.map((w) => w.usedPercent))) }))
+    .filter((e) => e.percent >= 90)
+  return full.sort((a, b) => b.percent - a.percent)[0]
+}
+
 /** 상태 표시줄이 보여 줄 기기: 이 컴퓨터, 없거나 못 읽었으면 처음 연결된 기기. */
 export function primaryUsage(hosts: HostSummary[], byHost: Record<string, HostUsage | Error>): HostUsage | undefined {
   const ok = (h: HostSummary) => {

@@ -334,6 +334,7 @@ function interactiveReply(pathname: string, hasBody: boolean) {
 }
 
 function lookupReply(pathname: string, hasBody: boolean) {
+  if (pathname.endsWith('/tickets/set')) return { tickets: [ticket] }
   if (pathname.endsWith('/hosts')) return { hosts: [hostRow] }
   if (pathname.endsWith('/git/worktree-status')) return { position: { status: 'review', order: 1, updatedAt: 1 } }
   if (pathname.endsWith('/worktrees/current')) return { worktree }

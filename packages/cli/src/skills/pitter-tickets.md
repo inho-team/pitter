@@ -56,16 +56,54 @@ If you cannot finish, leave the status as it is and tell the user in the chat wh
 
 ## Create
 
-Create a ticket only when the user asks for one. To add a body, write it to a file with your file tool first, up to 8000 characters. An empty body is refused.
+Create a ticket only when the user asks for one. Run `pitter ticket list` first. If a ticket already covers the work, tell the user its key instead of creating another one.
+
+Write the body to a file with your file tool first, up to 8000 characters. State the goal and how to tell that it is done. An empty body is refused.
 
 ```bash
-pitter ticket create --title "Fix the login redirect"
 pitter ticket create --title "Fix the login redirect" --body-file /path/to/body.md
 ```
 
-New tickets default to todo. Use `--tag dev --assignee name-or-id` on create or update. Create also accepts `--status`, `--team` and `--room`. Use `ticket list --room id --team id` to filter.
+New tickets default to todo. Use `--tag dev --assignee name-or-id` on create or update. Create also accepts `--status`, `--team` and `--room`. Use `ticket list --room id --team id` to filter. A ticket you create from a channel or direct conversation is connected to it. Give `--room` only when the user wants a different one.
 
-There is no command to delete a ticket or edit its text. Ask the user to do that in Pitter.
+Use `--worktree ID` on create or update when the user chose where the work happens. Copy the whole ID from `pitter worktree list` and quote it. Add `--host` when the same worktree is on several devices.
+
+Assign a ticket only when the user asked you to or named an owner. In a team with automatic pickup, assigning starts the bot.
+
+### Split a request into several tickets
+
+Give each ticket one outcome that can be finished and checked on its own. Put the order in the bodies when one ticket depends on another. Write all of them to one JSON file, 1 to 20 tickets, and create them with one command:
+
+```json
+[
+  {
+    "title": "Keep the page after sign-in",
+    "body": "Goal: people return to the page they opened.\n\nDone when: opening /settings signed out leads back to /settings after sign-in."
+  },
+  {
+    "title": "Explain an expired sign-in link",
+    "body": "Goal: people know what to do with an old link.\n\nDone when: an expired link shows how to get a new one.",
+    "tag": "ui"
+  }
+]
+```
+
+```bash
+pitter ticket create --file /path/to/tickets.json --tag auth
+```
+
+Each ticket needs a `title` and accepts `body`, `tag`, `status`, `assignee`, `room`, `team`, `worktree` and `host`. The flags of the command fill in what a ticket leaves out. If one ticket is wrong, none is created and the error names its row. Fix that row and run the command again. Report the keys to the user when you are done.
+
+## Edit
+
+Read the ticket with `pitter ticket show PIT-12` right before you edit it. `--title` and `--body-file` replace the whole title or body, so start from the current text. Keep what the user wrote unless they asked you to change it.
+
+```bash
+pitter ticket update PIT-12 --title "Fix the login redirect on mobile"
+pitter ticket update PIT-12 --body-file /path/to/body.md
+```
+
+There is no command to delete a ticket. Ask the user to do that in Pitter.
 
 ## Safety
 
@@ -80,7 +118,7 @@ Exit code 1 means the command failed, and 2 means it was used incorrectly.
 - `Cannot connect to the Pitter server`: you are on another device, and the server computer is asleep or offline, Pitter is not running there, or the user revoked this device. Tell the user. Do not retry in a loop.
 - `This device was revoked` or `The Pitter connection info on this device is missing or damaged`: ask the user to install the command on this device again from the Pitter settings.
 - `The CLI version on this device differs from the Pitter server version. Run pitter update.`: this is a notice, not a failure. Run `pitter update` once, and then load this guide again.
-- Any other error: report it as it is. After a failed `create`, run `pitter ticket list` before trying again so you do not create a duplicate.
+- Any other error: report it as it is. After a failed `create`, run `pitter ticket list` before trying again so you do not create a duplicate. When `create --file` gives a request ID, run the same command again with `--retry` and that ID. It does not create the tickets twice.
 
 ## Hand off or reply
 

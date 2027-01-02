@@ -1,0 +1,84 @@
+.wf-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.wf-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+/* An unconnected port would look like a stray line, so it appears only when it can be used. */
+.wf-scroll [data-port] {
+  opacity: 0;
+}
+.wf-scroll [data-port][data-linked],
+.wf-scroll [data-node]:is(:hover, :focus-within, [data-selected]) [data-port],
+.wf-scroll[data-linking] [data-port='in'] {
+  opacity: 1;
+}
+.wf-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text4);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wf-zoom > span {
+  min-width: 38px;
+  text-align: center;
+}
+.kr .wf-zoom > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.kr .wf-zoom > button:enabled:hover {
+  background: var(--hover);
+}
+.kr .wf-zoom > button:disabled {
+  color: var(--muted3);
+}
+@media (pointer: coarse) {
+  .kr .wf-zoom > button {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* Shadows at the top and bottom edges show that the node list goes on. */
+.wf-palette {
+  background:
+    linear-gradient(var(--panel) 30%, transparent) 0 0 / 100% 32px no-repeat local,
+    linear-gradient(transparent, var(--panel) 70%) 0 100% / 100% 32px no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--text) 14%, transparent), transparent) 0 0 / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, color-mix(in srgb, var(--text) 14%, transparent)) 0 100% / 100% 10px no-repeat scroll,
+    var(--panel);
+}
+.wf-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--redbg);
+  color: var(--text);
+  font-size: 14px;
+}
+.wf-ask > strong {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

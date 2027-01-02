@@ -94,40 +94,46 @@
   color: var(--text);
 }
 .st-launch {
-  width: min(510px, 90%);
-  margin: auto;
-  padding: 48px 0;
+  width: min(640px, 100% - 64px);
+  margin: 0 auto;
+  padding: 56px 0;
 }
 .st-launch h2 {
   font-size: 22px;
-  letter-spacing: -0.6px;
-  margin: 18px 0 7px;
+  margin: 0 0 7px;
 }
 .st-launch p {
   color: var(--text3);
   margin: 0 0 20px;
 }
-.st-reel {
+.st-launch h3 {
+  margin: 32px 0 10px;
+}
+.st-launch > .ui-more {
+  margin-top: 32px;
+}
+.st-projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.kr .studio button.st-recent {
   display: flex;
-  gap: 3px;
-  height: 26px;
-  width: 148px;
-}
-.st-reel i {
-  border-radius: 3px;
-  background: var(--blue);
-}
-.st-reel i:nth-child(2n) {
-  background: var(--purple);
-}
-.st-reel i:nth-child(3n) {
-  background: var(--green);
-}
-.kr .studio .st-recent {
-  display: flex;
+  align-items: center;
   justify-content: flex-start;
-  width: 100%;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--panel);
   text-align: left;
+}
+.st-recent b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .studio small,
 .st-top span {
@@ -136,7 +142,6 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.st-recent small,
 .st-scenes b {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -551,11 +556,6 @@
   .kr .studio :is(.st-recent b, .game-tree button, .scene-open) {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .kr .studio .st-recent {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
   }
   .st-edit {
     display: contents;

@@ -2,6 +2,8 @@ export const calendar = {
   'cal.googleDelete': 'Delete “{title}” ({date}) from Google Calendar?',
   'cal.confirmSeries': 'Delete every occurrence of “{title}” ({date})?',
   'cal.confirm': 'Delete “{title}” ({date})?',
+  'cal.filter': 'Event type',
+  'cal.emptyHint': 'Type something like “meeting tomorrow at 3 pm” above, or select New event.',
   'cal.quick': 'Quick add',
   'cal.placeholder': 'Tomorrow 3pm Review #design',
   'cal.preview': 'Review event',

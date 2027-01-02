@@ -77,7 +77,7 @@ export function Icon({
   size?: number
   solid?: string | undefined
 }) {
-  const cut = solid !== undefined && name === 'dm'
+  const cut = solid !== undefined && (name === 'dm' || name === 'ticket')
   return (
     <Svg
       width={size}
@@ -85,7 +85,7 @@ export function Icon({
       viewBox="0 0 24 24"
       fill={solid !== undefined || name === 'more' ? color : 'none'}
       stroke={cut ? solid : color}
-      strokeWidth={cut ? 1.3 : 1.8}
+      strokeWidth={cut && name === 'dm' ? 1.3 : 1.8}
     >
       {PATHS[name].map((d) => (
         <Path key={d} d={d} strokeLinecap="round" strokeLinejoin="round" />

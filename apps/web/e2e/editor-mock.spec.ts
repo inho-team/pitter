@@ -1,10 +1,10 @@
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 import { openFiles, row, MOD } from './file-editor.js'
 async function editorSettings(page: Page) {
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.getByRole('button', { name: '편집기', exact: true }).click()
+  await openPage(d, '편집기')
   return d
 }
 test('Vim mode moves, types and saves with :w, and changing the key setting keeps the text', async ({ page }) => {

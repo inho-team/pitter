@@ -22,8 +22,8 @@ export const tasks: Row[] = [
   ...videoReview,
   ['The request changed. Review it and try again.', '요청이 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
   [
-    'Enter a side, symbol, whole quantity and price, like /paper-trade buy DEMO 3 12.30.',
-    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 정수 수량, 가격을 입력해 주세요.',
+    'Enter a side, symbol, quantity and price, like /paper-trade buy DEMO 3 12.30.',
+    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 수량, 가격을 입력해 주세요.',
   ],
   ['Check the symbol, quantity and price, then try again.', '종목 기호, 수량, 가격을 확인하고 다시 시도해 주세요.'],
   [
@@ -326,6 +326,10 @@ export const tasks: Row[] = [
   ['The {0*} file does not exist: {1}', '{0} 파일이 없다: {1}'],
   ['The engine ended (exit code {0})', '엔진이 끝났다(종료 코드 {0})'],
   ['The engine did not finish within the time limit.', '엔진이 제한 시간 안에 끝나지 않았다.'],
+  [
+    'The result was too large to read. Make the file smaller and try again.',
+    '결과가 너무 커서 읽지 못했어요. 파일 크기를 줄이고 다시 시도해 주세요.',
+  ],
   ['The engine refused the request.', '엔진이 요청을 거절했다.'],
   // workflows/workflow-engine.ts
   ['There is no trigger node', '트리거 노드가 없다'],

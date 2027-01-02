@@ -1,4 +1,4 @@
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select } from './pick.js'
 import { test, expect, type Page } from '@playwright/test'
 
 async function open(page: Page) {
@@ -6,7 +6,7 @@ async function open(page: Page) {
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '설정' })
-  await dialog.locator('nav').getByRole('button', { name: '플러그인', exact: true }).click()
+  await openPage(dialog, '플러그인')
   return dialog
 }
 const entry = (id: string, category: string) => ({
@@ -160,7 +160,7 @@ test('compares file extensions only on a device that loaded official recommendat
   const d = await open(page)
   const settings = async () => {
     await page.getByRole('button', { name: '설정', exact: true }).click()
-    await d.locator('nav').getByRole('button', { name: '플러그인', exact: true }).click()
+    await openPage(d, '플러그인')
   }
   const load = d.getByRole('button', { name: '공식 추천 목록 불러오기' })
   await expect(load).toBeVisible()

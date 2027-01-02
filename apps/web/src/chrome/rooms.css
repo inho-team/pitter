@@ -92,7 +92,6 @@
 }
 .room-line time,
 .room-compose small,
-.room-intro p,
 .room-run {
   color: var(--muted);
   font-size: 13px;
@@ -233,14 +232,6 @@
   padding: 0 10px;
   border-radius: 8px;
   min-height: 34px;
-}
-.room-intro {
-  padding: 36px 26px;
-}
-.room-intro h2 {
-  margin: 0 0 10px;
-  font-size: 22px;
-  overflow-wrap: anywhere;
 }
 .room-welcome {
   margin: auto;

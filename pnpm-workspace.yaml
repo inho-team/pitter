@@ -12,9 +12,11 @@ overrides:
   # No Windows Squirrel installer is made (only macOS is built). This package pulls in glob 7.
   electron-builder-squirrel-windows: '-'
   '@electron/asar': ^4.3.4
-  'tar@<8.0.2': ^8.0.2
+  'tar@<8.2.1': ^8.2.1
   'semver@>=7.0.0 <7.8.6': ^7.8.6
-  'minimatch@>=7.4.0 <11.0.8': ^11.0.8
+  'minimatch@>=7.4.0 <11.0.25': ^11.0.25
+  'glob@>=9.2.0 <15.0.14': ^15.0.14
+  'node-forge@<1.7.0': ^1.7.0
   'plist@<5.0.1': 5.0.1
   # Pulled in by react-native-svg in the phone app through css-select 5. The app does not use that CSS feature (react-native-svg/css).
   'domutils@<4.1.0': ^4.1.0

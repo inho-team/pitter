@@ -1,5 +1,18 @@
+import type { PitterSettings } from '@pitter/protocol'
+import { uiText } from '../../i18n/server-text.js'
 import type { PitterClient } from './types.js'
 import { type Transport } from './transport.js'
+
+/**
+ * Every server answers with the whole settings. Without them, each field would fall back to its default on screen and in
+ * the saved look. Single fields are not checked here: older servers lack some, and mergeSettings drops unknown values.
+ */
+function whole(body: PitterSettings): PitterSettings {
+  const { theme, notify, usage } = (body ?? {}) as Partial<Record<keyof PitterSettings, unknown>>
+  if (typeof theme !== 'string' || ![notify, usage].every((group) => group && typeof group === 'object'))
+    throw new Error(uiText('errors.failed'))
+  return body
+}
 
 export function settings(ctx: Transport): Pick<PitterClient, 'settings'> {
   const hub = (id: string) => ctx.host(id) + '/project-hub'
@@ -86,8 +99,8 @@ export function settings(ctx: Transport): Pick<PitterClient, 'settings'> {
         ctx.call(`${ctx.host(id)}/project-preferences`, { method: 'PATCH', body: JSON.stringify(change) }),
       changeHost: (id, change) =>
         ctx.call(`${ctx.host(id)}/preferences`, { method: 'PATCH', body: JSON.stringify(change) }),
-      get: () => ctx.call('/api/v1/settings'),
-      patch: (p) => ctx.call('/api/v1/settings', { method: 'PATCH', body: JSON.stringify(p) }),
+      get: async () => whole(await ctx.call('/api/v1/settings')),
+      patch: async (p) => whole(await ctx.call('/api/v1/settings', { method: 'PATCH', body: JSON.stringify(p) })),
     },
   }
 }
