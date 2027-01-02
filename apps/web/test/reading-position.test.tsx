@@ -3,7 +3,7 @@ import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AgentPane } from '../src/agent/AgentPane.js'
 import { MAX_READINGS, savedReading, saveReading } from '../src/agent/reading-position.js'
-import { createPitterStore, type AgentTab } from '../src/api/store.js'
+import { createPitterStore, usePitter, type AgentTab } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { connectedHost, fakeClient, sampleTree, summary } from './fake-client.js'
 
@@ -99,7 +99,7 @@ function rig() {
       yOf: (id: string) => view.querySelector(`[data-message-id="${id}"]`)?.getBoundingClientRect().top,
     }
   }
-  return { open }
+  return { open, store, emit: fake.emit }
 }
 
 test('a pane drawn again shows the same message at the same height', async () => {
@@ -154,6 +154,48 @@ test('starts at the bottom in another chat and when the message is gone', async 
   expect(second.view.scrollTop).toBe(10 * ROW - VIEW)
 })
 
+test('keeps each position when the assistant tab moves to another chat in place', async () => {
+  const { store, emit } = rig()
+  const bind = (sessionId: string) =>
+    act(async () =>
+      emit({
+        v: 1,
+        type: 'teams.changed',
+        teams: [],
+        members: [],
+        assistant: { hostId: 'h1', sessionId, worktreeId: 'w1' },
+      }),
+    )
+  const load = (sessionId: string, items: AgentItem[]) =>
+    act(async () => emit({ v: 1, type: 'agent.snapshot', hostId: 'h1', sessionId, items, working: false }))
+  await bind('s1')
+  store.openAssistant()
+  const Pane = () => {
+    const tab = usePitter(store, (s) => s.tabs.find((t) => t.kind === 'agent' && t.assistant)) as AgentTab
+    return <AgentPane store={store} tab={tab} active />
+  }
+  const ui = render(
+    <I18nProvider lang="en">
+      <Pane />
+    </I18nProvider>,
+  )
+  const view = ui.container.querySelector('.transcript-viewport')!.firstElementChild as HTMLElement
+  await load('s1', messages(0, 10))
+  fireEvent.wheel(view, { deltaY: -100 })
+  view.scrollTop = 700
+  fireEvent.scroll(view)
+
+  await bind('s2')
+  await load('s2', messages(20, 40))
+  expect(ui.container.contains(view)).toBe(true)
+  expect.soft(view.scrollTop).toBe(20 * ROW - VIEW)
+
+  await bind('s1')
+  await load('s1', messages(0, 10))
+  expect.soft(view.scrollTop).toBe(700)
+  expect(view.querySelector('[data-message-id="m2"]')!.getBoundingClientRect().top).toBe(-100)
+})
+
 test('finds a message that the virtual list has not drawn yet', async () => {
   const { open } = rig()
   const frames = () => act(() => new Promise((done) => setTimeout(done, 200)))
@@ -170,7 +212,7 @@ test('finds a message that the virtual list has not drawn yet', async () => {
   expect(Math.abs(second.yOf(id)! - y)).toBeLessThanOrEqual(1)
 })
 
-test('forgets the chat left longest ago past the limit', () => {
+test('forgets the chat scrolled longest ago past the limit', () => {
   for (let i = 0; i <= MAX_READINGS; i++) saveReading(`chat ${i}`, { top: i })
   expect(savedReading('chat 0')).toBeUndefined()
   expect(savedReading('chat 1')?.top).toBe(1)

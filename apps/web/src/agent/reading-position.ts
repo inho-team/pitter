@@ -59,7 +59,7 @@ export function showReading(
   return true
 }
 
-/** Chats read above the end, by pane and chat. The one left longest ago is forgotten first. */
+/** Chats read above the end, by pane and chat. The one scrolled longest ago is forgotten first. */
 export const MAX_READINGS = 100
 const readings = new Map<string, Reading>()
 
@@ -82,13 +82,21 @@ export function useReadingPosition(
   useLayoutEffect(() => {
     const view = scroller.current
     if (!ready || !view) return
-    const saved = savedReading(key)
-    // A pane that stays on the page keeps its own scroll position.
-    if (saved && restored.current !== key) showReading(scroller, navigation, saved, restore)
-    restored.current = key
-    return () => {
+    // A pane that stays on the page with the same chat keeps its own scroll position.
+    if (restored.current !== key) {
+      const saved = savedReading(key)
+      const shown = !!saved && showReading(scroller, navigation, saved, restore)
+      if (!shown) saveReading(key, null)
+      // The assistant tab can move to another chat in place. That chat starts at the end, not where the last one was read.
+      if (!shown && restored.current !== undefined) restore(view.scrollHeight)
+      restored.current = key
+    }
+    // Recorded while reading, because the rows of the next chat are already on the page when this effect is cleaned up.
+    const record = () => {
       const reading = measureReading(view)
       if (reading !== undefined) saveReading(key, reading)
     }
+    view.addEventListener('scroll', record, { passive: true })
+    return () => view.removeEventListener('scroll', record)
   }, [key, ready, scroller, navigation, restore])
 }
