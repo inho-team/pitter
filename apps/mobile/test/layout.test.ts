@@ -22,8 +22,8 @@ test.each([
   expect(columnsOf(width, height)).toBe(expected)
 })
 
-test('the list narrows below 900', () => {
-  expect([700, 768, 899, 900, 1024].map(listWidth)).toEqual([280, 280, 280, 320, 320])
+test('the list narrows when the work area would be narrower than a phone', () => {
+  expect([700, 768, 799, 800, 1024].map(listWidth)).toEqual([280, 280, 280, 320, 320])
 })
 
 const tabs = (index: number) => ({

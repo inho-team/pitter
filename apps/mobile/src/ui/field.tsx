@@ -1,9 +1,9 @@
 import { useState, type ComponentProps } from 'react'
-import { Keyboard, Pressable, type TextInput, View } from 'react-native'
+import { Keyboard, Pressable, Switch, type TextInput, View } from 'react-native'
 import { Text, useColors } from './theme'
 import { Icon } from './icons'
 import { Input, fieldSurface } from './controls'
-import { SIZES } from './tokens'
+import { FIXED, SIZES } from './tokens'
 
 export type FieldProps = ComponentProps<typeof TextInput> & { label: string; hint?: string }
 
@@ -50,6 +50,12 @@ export function Mark({ on, square = false }: { on: boolean; square?: boolean }) 
   )
 }
 
+/** The check at the end of the chosen row. Its space stays when the row is not chosen, so the text does not move. */
+export const Picked = ({ on }: { on: boolean }) => {
+  const colors = useColors()
+  return <View style={{ width: 22 }}>{on && <Icon name="check" size={22} color={colors.accentText} />}</View>
+}
+
 /** A row for picking one of several. Stacked inside a card. */
 export function Choice({
   label,
@@ -83,11 +89,10 @@ export function Choice({
         paddingVertical: SIZES['space.2'],
         borderTopWidth: first ? 0 : 1,
         borderTopColor: colors.lineSubtle,
-        backgroundColor: pressed || on ? colors.control : undefined,
+        backgroundColor: pressed ? colors.control : undefined,
         opacity: disabled ? 0.45 : 1,
       })}
     >
-      <Mark on={on} />
       <View style={{ flex: 1 }}>
         <Text color="strong">{label}</Text>
         {!!help && (
@@ -96,6 +101,7 @@ export function Choice({
           </Text>
         )}
       </View>
+      <Picked on={on} />
     </Pressable>
   )
 }
@@ -184,6 +190,64 @@ export function Picker({
         )}
       </View>
     </View>
+  )
+}
+
+/** A row that turns one setting on or off. The whole row is the switch. */
+export function Toggle({
+  label,
+  help,
+  on,
+  first = false,
+  disabled = false,
+  onPress,
+}: {
+  label: string
+  help?: string
+  on: boolean
+  /** On the first row of a card, no line is drawn above. */
+  first?: boolean
+  disabled?: boolean
+  onPress(): void
+}) {
+  const colors = useColors()
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: SIZES['size.touch'],
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SIZES['space.3'],
+        paddingHorizontal: SIZES['space.4'],
+        paddingVertical: SIZES['space.2'],
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.lineSubtle,
+        backgroundColor: pressed ? colors.control : undefined,
+        opacity: disabled ? 0.45 : 1,
+      })}
+    >
+      <View style={{ flex: 1 }}>
+        <Text color="strong">{label}</Text>
+        {!!help && (
+          <Text kind="support" color="muted">
+            {help}
+          </Text>
+        )}
+      </View>
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Switch
+          value={on}
+          disabled={disabled}
+          trackColor={{ true: colors.accentFill, false: colors.lineControl }}
+          thumbColor={FIXED.avatarOn}
+          ios_backgroundColor={colors.lineControl}
+        />
+      </View>
+    </Pressable>
   )
 }
 
