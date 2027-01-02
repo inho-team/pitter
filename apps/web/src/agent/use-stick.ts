@@ -4,22 +4,6 @@ import type { Navigation } from './VirtualRows.js'
 // Auto-scroll resumes only at the very bottom, and the button stays hidden when scrolled up by just a line or two.
 const FOLLOW_PX = 4
 const JUMP_PX = 48
-/** An upward scroll this soon after input that can cause one is the reader's, or a jump they asked for. */
-const INPUT_MS = 1000
-/** How late the scroll event for a content change can arrive on a busy device. */
-const CHANGE_MS = 500
-const INPUTS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
-/** Keys that scroll up, and keys that press a button which can jump to a message. */
-const UP_KEYS = ['ArrowUp', 'PageUp', 'Home', 'Enter', ' ']
-/** Whether this input can move the chat up. Typing, shortcuts and a downward wheel cannot. */
-function canMoveUp(event: Event) {
-  if (event.type === 'wheel') return !((event as WheelEvent).deltaY >= 0)
-  if (event.type !== 'keydown') return true
-  const { key } = event as KeyboardEvent
-  const field = (event.target as Element | null)?.closest?.('input, textarea, [contenteditable]')
-  // Keys in a text field move its caret. Only Enter in a one-line field, such as message search, can jump.
-  return field ? key === 'Enter' && field.tagName === 'INPUT' : UP_KEYS.includes(key)
-}
 const distance = (el: HTMLElement) => Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)
 
 export type Stick = {
@@ -129,8 +113,6 @@ export function useStick(
   const stuck = useRef(true)
   const lastTop = useRef(0)
   const lastHeight = useRef(0)
-  const lastChange = useRef(-Infinity)
-  const lastInput = useRef(-Infinity)
   const anchor = useRef<Anchor>(undefined)
 
   const settle = useCallback(() => {
@@ -139,7 +121,6 @@ export function useStick(
     lastHeight.current = view.clientHeight
     view.scrollTop = view.scrollHeight
     lastTop.current = view.scrollTop
-    lastChange.current = -Infinity
   }, [scrollerRef])
 
   /** If the line being read moved more than the scroll did, moves back by the difference and remembers the first line now visible. */
@@ -164,14 +145,6 @@ export function useStick(
     // When a menu turns into an editor, the browser reduces scrollTop in the intermediate layout.
     // This event arrives before ResizeObserver and must not stop following the bottom.
     if (stuck.current && lastHeight.current && lastHeight.current !== view.clientHeight) {
-      settle()
-      return
-    }
-    // Content that gets shorter also pulls scrollTop up, and can be taller again by the time this event arrives.
-    // A formatted answer replacing its source text does this when the hint above wide code follows it.
-    // The height can end up unchanged, so ResizeObserver may never report it.
-    const now = performance.now()
-    if (stuck.current && now - lastChange.current < CHANGE_MS && now - lastInput.current > INPUT_MS) {
       settle()
       return
     }
@@ -226,20 +199,21 @@ export function useStick(
     return () => observer.disconnect()
   }, [scrollerRef, contentRef, settle, keep, mounted])
 
+  // Follows a content change before it is painted. Content that gets shorter pulls scrollTop up to its new end, and can
+  // be taller again by the time the scroll event arrives, as when a formatted answer replaces its source text and the
+  // hint above wide code follows. Right after the change the view is still exactly at the end, which tells this apart
+  // from a scroll by the reader, including one without input on the page, such as from a screen reader.
   useEffect(() => {
     if (!mounted || !contentRef.current) return
-    const note = (event: Event) => {
-      if (canMoveUp(event)) lastInput.current = performance.now()
-    }
-    // The whole page counts because the composer can also jump to a message.
-    for (const name of INPUTS) window.addEventListener(name, note, { capture: true, passive: true })
-    const observer = new MutationObserver(() => void (lastChange.current = performance.now()))
+    const observer = new MutationObserver(() => {
+      const view = scrollerRef.current
+      if (!view?.clientHeight || !stuck.current) return
+      const scrolled = view.scrollTop < lastTop.current && distance(view) > FOLLOW_PX
+      if (!scrolled) settle()
+    })
     observer.observe(contentRef.current, { subtree: true, childList: true, characterData: true, attributes: true })
-    return () => {
-      for (const name of INPUTS) window.removeEventListener(name, note, { capture: true })
-      observer.disconnect()
-    }
-  }, [contentRef, mounted])
+    return () => observer.disconnect()
+  }, [scrollerRef, contentRef, settle, mounted])
 
   return useMemo(
     () => ({ showJump, onScroll, settle, follow, revealMarker, restore }),

@@ -91,10 +91,12 @@ test('does not lose the bottom when content grows first and the scroll event arr
 /** Content got shorter, which pulls the position up, and then grew to `next` before the scroll event arrived. */
 async function replace(el: HTMLElement, next: number) {
   el.querySelector('p')!.append('formatted')
-  await Promise.resolve()
   height = 949
   el.scrollTop = Math.min(el.scrollTop, 549)
+  await Promise.resolve()
+  el.querySelector('p')!.append('hint')
   height = next
+  await Promise.resolve()
 }
 
 test.each([976, 1000, 1027])(
@@ -103,6 +105,7 @@ test.each([976, 1000, 1027])(
     const { el, scroll } = open()
     act(() => stick.settle())
     await replace(el, next)
+    expect(el.scrollTop).toBe(next - 400)
     scroll()
     expect(el.scrollTop).toBe(next - 400)
   },
@@ -141,6 +144,7 @@ test.each([
   ['the caret moves up in the composer', key('composer', { key: 'ArrowUp' })],
   ['text is copied', key('chat', { key: 'c', metaKey: true })],
   ['the wheel turns down', wheel(40)],
+  ['the button to the latest message is clicked', () => void document.body.dispatchEvent(new Event('pointerdown'))],
 ])('stays at the bottom when %s and the answer then shrinks', async (_, input) => {
   const { el, scroll } = open()
   act(() => stick.settle())
@@ -158,6 +162,7 @@ test.each([
   ['Page Up is pressed in the chat', key('chat', { key: 'PageUp' })],
   ['Home is pressed in the chat', key('chat', { key: 'Home' })],
   ['Shift and Space are pressed in the chat', key('chat', { key: ' ', shiftKey: true })],
+  ['Shift and Tab move the focus to an earlier message', key('chat', { key: 'Tab', shiftKey: true })],
 ])('lets go at once when %s while content changes', async (_, input) => {
   const { el, scrollTo } = open()
   act(() => stick.settle())
@@ -184,17 +189,29 @@ test('lets go when Enter in a search field jumps to a message while content chan
   expect(el.scrollTop).toBe(200)
 })
 
-test('lets go without any input when content changed long ago', async () => {
+// A screen reader, the browser's own search and a scrollbar held for a while scroll without input on the page.
+test('lets go without any input right after content changed', async () => {
   const { el, scrollTo } = open()
   act(() => stick.settle())
   el.querySelector('p')!.append('more')
   await Promise.resolve()
-  const now = performance.now()
-  vi.spyOn(performance, 'now').mockReturnValue(now + 600)
   scrollTo(560)
-  vi.restoreAllMocks()
   height = 1300
   grow()
+  expect(el.scrollTop).toBe(560)
+})
+
+test('lets go when the scrollbar is dragged after being held for a while', async () => {
+  const { el, scrollTo } = open()
+  const now = performance.now()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(now)
+  act(() => stick.settle())
+  el.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  clock.mockReturnValue(now + 1500)
+  el.querySelector('p')!.append('more')
+  await Promise.resolve()
+  scrollTo(560)
+  clock.mockRestore()
   expect(el.scrollTop).toBe(560)
 })
 
