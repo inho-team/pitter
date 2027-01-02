@@ -1,17 +1,20 @@
 import {
+  CLI_TICKETS_MAX,
   CliTicket,
   TicketEventCursor,
   TicketEventPage,
   TICKET_STATUSES,
   type CliTicketCreate,
+  type CliTicketSet,
   type CliTicketUpdate,
   type TicketStatus,
 } from '@pitter/protocol'
 import * as z from 'zod'
-import { args, bodyText, flat, json, key, text, UsageError } from './args.js'
+import { args, bodyText, filled, flat, json, key, requestId, text, UsageError } from './args.js'
 import { call } from './client.js'
 import { agentSessionId, type Io } from './io.js'
 import { readIssue } from './issue.js'
+import { post } from './messages.js'
 
 const One = z.object({ ticket: CliTicket })
 const Many = z.object({ tickets: z.array(CliTicket) })
@@ -26,6 +29,7 @@ const detail = (t: CliTicket) =>
     ...(t.tag ? [`Tag: ${flat(t.tag)}`] : []),
     ...(t.issue ? ['Issue: ' + t.issue] : []),
     ...(t.link ? [`Link: ${flat(t.link)}`] : []),
+    ...(t.workspace ? [`Device: ${flat(t.workspace.host)}`, `Worktree: ${flat(t.workspace.worktreeId)}`] : []),
     ...(t.body ? ['', t.body] : []),
     ...(t.comments ?? []).map((c) => flat(c.authorName ?? 'Comment') + ': ' + flat(c.body)),
   ].join('\n') + '\n'
@@ -74,10 +78,119 @@ async function activity(io: Io, id: string, after = '0', asJson = false) {
   io.out(`${page.hasMore ? 'More events' : 'Check for updates'}: --after e${page.nextAfter}\n`)
 }
 
+const shower = (io: Io) => (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
+  io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
+
+/** Looking up a worktree asks every connected device. */
+const PLACE_MS = 30_000
+const place = { worktree: text, host: text }
+function placeOf(values: { worktree?: string; host?: string }) {
+  const worktreeId = filled('worktree', values.worktree)
+  const host = filled('host', values.host)
+  if (host !== undefined && worktreeId === undefined) throw new UsageError('Use --host together with --worktree.')
+  return { worktreeId, host }
+}
+
+const shared = { tag: text, assignee: text, status: text, room: text, team: text, ...place }
+async function create(argv: string[], io: Io) {
+  const { values } = args(argv, { title: text, 'body-file': text, file: text, retry: text, ...shared, json }, 0)
+  const defaults = {
+    tag: values.tag,
+    assignee: values.assignee,
+    status: status(values.status),
+    roomId: values.room,
+    teamId: values.team,
+  }
+  const path = values['body-file']
+  if (values.file !== undefined) {
+    if (values.title !== undefined || path !== undefined)
+      throw new UsageError('With --file, give the title and body of each ticket in the file.')
+    const at = { worktreeId: filled('worktree', values.worktree), host: filled('host', values.host) }
+    return createSet(values.file, { ...defaults, ...at }, values, io)
+  }
+  if (values.retry !== undefined) throw new UsageError('Use --retry together with --file.')
+  if (!values.title?.trim()) throw new UsageError('--title is required.')
+  const input: CliTicketCreate = {
+    me: agentSessionId(io.env),
+    title: values.title,
+    ...defaults,
+    ...placeOf(values),
+    ...(path === undefined ? {} : { body: await bodyText(path, io, 'The body is empty, so no ticket was created.') }),
+  }
+  const r = await call(io, 'POST', '/tickets', One, input, input.worktreeId === undefined ? undefined : PLACE_MS)
+  shower(io)(values.json, r.ticket, line)
+}
+
+type Defaults = Omit<CliTicketSet['rows'][number], 'title' | 'body'>
+/** A ticket in the file uses the names of the flags. The server checks the values and names the row that is wrong. */
+function rowOf(row: unknown, index: number, defaults: Defaults) {
+  if (typeof row !== 'object' || row === null || Array.isArray(row))
+    throw new UsageError(`Row ${index + 1}: expected an object with a title.`)
+  const names = new Map(Object.entries({ room: 'roomId', team: 'teamId', worktree: 'worktreeId' }))
+  const own = Object.fromEntries(
+    Object.entries(row).map(([name, value]) => [names.get(name) ?? name, value as unknown]),
+  )
+  const merged: Record<string, unknown> = { ...defaults, ...own }
+  // A shared --host only narrows down worktrees. A ticket without one does not need it.
+  if (merged.worktreeId === undefined && own.host === undefined) delete merged.host
+  return merged
+}
+
+async function createSet(path: string, defaults: Defaults, values: { retry?: string; json?: boolean }, io: Io) {
+  const raw = await bodyText(path, io, 'The file is empty, so no ticket was created.')
+  let rows: unknown
+  try {
+    rows = JSON.parse(raw)
+  } catch {
+    throw new UsageError('The ticket file is not valid JSON.')
+  }
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > CLI_TICKETS_MAX)
+    throw new UsageError(`Expected a JSON array of 1 to ${CLI_TICKETS_MAX} tickets.`)
+  const input = {
+    // Decided before sending, so that the same request can be repeated even if the response is lost.
+    requestId: values.retry === undefined ? io.uuid() : requestId(values.retry),
+    me: agentSessionId(io.env),
+    rows: rows.map((row, i) => rowOf(row, i, defaults)),
+  }
+  const r = await post(io, '/tickets/set', Many, input, {
+    timeoutMs: PLACE_MS,
+    again: values.retry !== undefined,
+    check: 'pitter ticket list',
+    told: true,
+  })
+  io.out(values.json ? `${JSON.stringify(r)}\n` : r.tickets.map(line).join(''))
+}
+
+async function update(argv: string[], io: Io) {
+  const options = {
+    title: text,
+    'body-file': text,
+    status: text,
+    link: text,
+    tag: text,
+    assignee: text,
+    ...place,
+    json,
+  }
+  const { values, positionals } = args(argv, options, 1)
+  const path = values['body-file']
+  const { status: to, link, tag, assignee } = values
+  const change = { title: filled('title', values.title), status: status(to), link, tag, assignee, ...placeOf(values) }
+  if (path === undefined && Object.values(change).every((x) => x === undefined))
+    throw new UsageError('A ticket change is required.')
+  const patch: CliTicketUpdate = {
+    me: agentSessionId(io.env),
+    ...change,
+    ...(path === undefined ? {} : { body: await bodyText(path, io, 'The body is empty, so nothing was changed.') }),
+  }
+  const limit = patch.worktreeId === undefined ? undefined : PLACE_MS
+  const r = await call(io, 'PATCH', `/tickets/${key(positionals[0]!)}`, One, patch, limit)
+  shower(io)(values.json, r.ticket, line)
+}
+
 export async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const me = agentSessionId(io.env)
-  const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
-    io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
+  const show = shower(io)
   switch (command) {
     case 'list':
       return listTickets(argv, io)
@@ -109,43 +222,10 @@ export async function ticket(command: string | undefined, argv: string[], io: Io
         line,
       )
     }
-    case 'create': {
-      const { values } = args(
-        argv,
-        { title: text, tag: text, assignee: text, status: text, room: text, team: text, 'body-file': text, json },
-        0,
-      )
-      if (!values.title?.trim()) throw new UsageError('--title is required.')
-      const path = values['body-file']
-      const input: CliTicketCreate = {
-        me,
-        title: values.title,
-        tag: values.tag,
-        assignee: values.assignee,
-        status: status(values.status),
-        roomId: values.room,
-        teamId: values.team,
-        ...(path === undefined
-          ? {}
-          : { body: await bodyText(path, io, 'The body is empty, so no ticket was created.') }),
-      }
-      return show(values.json, (await call(io, 'POST', '/tickets', One, input)).ticket, line)
-    }
-    case 'update': {
-      const { values, positionals } = args(argv, { status: text, link: text, tag: text, assignee: text, json }, 1)
-      const to = status(values.status)
-      if ([to, values.link, values.tag, values.assignee].every((x) => x === undefined))
-        throw new UsageError('A ticket change is required.')
-      const patch: CliTicketUpdate = {
-        me,
-        tag: values.tag,
-        assignee: values.assignee,
-        ...(to === undefined ? {} : { status: to }),
-        ...(values.link === undefined ? {} : { link: values.link }),
-      }
-      const r = await call(io, 'PATCH', `/tickets/${key(positionals[0]!)}`, One, patch)
-      return show(values.json, r.ticket, line)
-    }
+    case 'create':
+      return create(argv, io)
+    case 'update':
+      return update(argv, io)
     default:
       throw new UsageError(`Unknown ticket command: ${command ?? '(none)'}`)
   }

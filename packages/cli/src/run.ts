@@ -55,9 +55,13 @@ export const USAGE = `Usage:
   pitter ticket show PIT-12 [--after e41] [--json]
   pitter ticket events PIT-12 [--after e41] [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
-  pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
+  pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id]
+                       [--worktree ID [--host device]] [--json]
+  pitter ticket create --file tickets.json|- [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id]
+                       [--worktree ID] [--host device] [--retry requestID] [--json]   (JSON array of 1 to 20 tickets. The flags fill in what a ticket leaves out)
   pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
-  pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id] [--json]
+  pitter ticket update PIT-12 [--title "title"] [--body-file file|-] [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id]
+                       [--worktree ID [--host device]] [--json]
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
   pitter host forward list [--json]
