@@ -26,6 +26,7 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 
 /** In-memory grants die with the operation. Nothing is replayed on reconnect or restart. */
 export class Approvals {
+  private privatePreview = new WeakSet<ApprovalRequest>()
   private local = new WeakSet<ApprovalRequest>()
   private history = new Map<string, ApprovalRequest>()
   private entries = new Map<string, Entry>()
@@ -36,7 +37,11 @@ export class Approvals {
   ) {}
   watch(listener: (requests: ApprovalRequest[]) => void, desktop = false) {
     const receive = (requests: ApprovalRequest[]) =>
-      listener(desktop ? requests : requests.filter((r) => !this.local.has(r)))
+      listener(
+        (desktop ? requests : requests.filter((r) => !this.local.has(r))).map((r) =>
+          !desktop && this.privatePreview.has(r) ? { ...r, impact: '', target: '' } : r,
+        ),
+      )
     this.listeners.add(receive)
     receive(this.pending())
     return () => this.listeners.delete(receive)
@@ -72,6 +77,7 @@ export class Approvals {
       state: 'pending',
       expiresAt: Date.now() + 600000,
     }
+    if (operation === 'settings.change') this.privatePreview.add(request)
     if (localOnly) this.local.add(request)
     return new Promise((resolve) => {
       const abort = () => finish('stale')
@@ -82,7 +88,7 @@ export class Approvals {
         signal.removeEventListener('abort', abort)
         this.entries.delete(id)
         // Computer previews can contain typed text and field values. Keep them only until the decision.
-        if (operation === 'computer.use') {
+        if (operation === 'computer.use' || operation === 'settings.change') {
           request.target = ''
           request.impact = ''
         }

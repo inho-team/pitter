@@ -1,6 +1,6 @@
 import { agentPermissionModes } from '@pitter/core-runtime/agent-permissions'
-import { refinementModel, type Member, type PitterSettings } from '@pitter/protocol'
-import { UsageGate, type Switch } from '../shared/usage-gate.js'
+import { refinementModel, type Member } from '@pitter/protocol'
+import { UsageGate, type Limits, type Switch } from '../shared/usage-gate.js'
 import { LookupError } from '../shared/errors.js'
 
 type Sources = {
@@ -17,7 +17,7 @@ export class EngineRouter extends UsageGate {
   constructor(
     private hosts: Sources,
     private watcher: Status,
-    settings: () => PitterSettings['usage'],
+    settings: () => Limits,
     log: (line: string) => void,
     notice: (line: string, notify: boolean) => void,
   ) {

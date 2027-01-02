@@ -1,3 +1,4 @@
+import { ENGINES } from '@pitter/protocol'
 import type {
   LaunchState,
   LaunchEdit,
@@ -8,14 +9,27 @@ import type {
   AgentModel,
 } from '@pitter/protocol'
 import type { LocalSessionPort } from './local-session-port.js'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import { sha256 } from '../projects/git-contents.js'
 import { invalid } from './settings-error.js'
 
 type Agent = LaunchState['agents'][number]
 const key = 'localLaunch'
-export function savedLaunch(store: Store) {
-  return store.getSetting<Pick<LaunchState, 'agents' | 'defaultAgent'>>(key, { agents: [], defaultAgent: null })
+const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
+type Saved = Pick<LaunchState, 'agents' | 'defaultAgent'>
+/** An agent is on without a saved choice. A choice that cannot be read keeps it off until the user turns it on. */
+export function savedLaunch(store: Store): Saved {
+  const saved = savedOr<Partial<Saved> | null>(store, key, { agents: [], defaultAgent: null }, null)
+  if (!Array.isArray(saved?.agents) || !saved.agents.every((a) => typeof a?.id === 'string'))
+    return {
+      agents: ENGINES.map((id) => ({ id, name: nameOf(id), enabled: false, model: null, effort: null })),
+      defaultAgent: null,
+    }
+  return {
+    agents: saved.agents.map((a) => ({ ...a, enabled: a.enabled === true })),
+    defaultAgent: saved.defaultAgent ?? null,
+  }
 }
 function selected(models: AgentModel[], agent: Agent) {
   return models.find((m) => (agent.model ? m.id === agent.model : m.isDefault))
@@ -37,7 +51,7 @@ export function localLaunch(store: Store, sessions?: LocalSessionPort) {
     const ids = (await sessions?.available(true)) ?? []
     return ids.map((id) => ({
       id,
-      name: id === 'antigravity' ? 'Antigravity' : id.charAt(0).toUpperCase() + id.slice(1),
+      name: nameOf(id),
     }))
   }
   async function get(id?: string): Promise<LaunchState> {

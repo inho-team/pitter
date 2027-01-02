@@ -159,6 +159,7 @@ function parse(raw: Buffer): SavedSession | undefined {
     if (typeof s.lastCwd !== 'string') delete s.lastCwd
     if (typeof s.reportedCwd !== 'string') delete s.reportedCwd
     if (s.agentInputGuard !== true) delete s.agentInputGuard
+    if (!Number.isSafeInteger(s.completionSeq) || s.completionSeq! < 0) delete s.completionSeq
     if (!Number.isSafeInteger(s.agentResetAt) || s.agentResetAt! < 0) delete s.agentResetAt
     return s
   } catch {

@@ -96,3 +96,22 @@ export function useMessageFiles(text: string, setText: (value: string) => void, 
   )
   return { ...files, input, list, blocked: over || files.busy }
 }
+
+export function AttachmentButtons({ files, busy }: { files: ReturnType<typeof useMessageFiles>; busy: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
+      <Button
+        label={t('attach.photos')}
+        accessibilityLabel={t('new.addPhotos')}
+        disabled={files.busy || busy}
+        onPress={files.addPhotos}
+      />
+      <Button
+        label={t('attach.files')}
+        accessibilityLabel={t('new.addFiles')}
+        disabled={files.busy || busy}
+        onPress={files.addFiles}
+      />
+    </View>
+  )
+}

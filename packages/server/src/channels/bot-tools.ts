@@ -161,10 +161,11 @@ export class BotTools {
   runnable(memberId: string, ref: string): CliToolSource {
     const tool = this.find(memberId, ref)
     const mine = tool.ownerId === memberId
-    if (tool.off)
+    // Only a saved false is on.
+    if (tool.off !== false)
       throw new LookupError(403, `${ref}: the user turned this tool off. The user has to turn it on again in Pitter.`)
     const v = versionOf(tool, tool.approved)
-    if (!v) {
+    if (v?.state !== 'approved') {
       const last = tool.versions.at(-1)
       throw new LookupError(
         403,
@@ -337,7 +338,7 @@ export class BotTools {
 }
 
 const versionOf = (t: SavedTool, n: number | null) => (n === null ? undefined : t.versions.find((v) => v.n === n))
-const runnable = (t: SavedTool) => !t.off && t.approved !== null
+const runnable = (t: SavedTool) => t.off === false && t.approved !== null
 
 /** The bot that called the command, found by session. The session ID is a value the command sent, so it is trusted only on the same device. */
 export type BotOf = (caller: CliCaller, me: string) => Promise<string | undefined>

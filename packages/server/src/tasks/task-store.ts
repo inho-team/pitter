@@ -1,6 +1,7 @@
 import { LookupError } from '../shared/errors.js'
 import { WorktreeLease } from '../storage/team-worktrees.js'
 import { Delegation, type CliTask, type CliTaskState } from '@pitter/protocol'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import { type SavedTask } from '../storage/records.js'
 
@@ -62,18 +63,39 @@ export class TaskStore {
       })
   }
 
-  delegation(owner: SavedTask['owner']) {
+  /** The limits saved for each chat of a device. undefined when they cannot be read. */
+  private limits(host: string): Record<string, unknown> | undefined {
+    const saved = savedOr<unknown>(this.store, 'delegation:' + host, {}, undefined)
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, unknown>) : undefined
+  }
+
+  /** null is the default. undefined means limits were saved but cannot be read. */
+  savedDelegation(owner: SavedTask['owner']): Delegation | null | undefined {
     if (!owner.chat || !owner.hostId || !owner.sessionId) return null
-    const settings = this.store.getSetting<Record<string, unknown>>('delegation:' + owner.hostId, {})
-    return Delegation.safeParse(settings?.[owner.sessionId]).data ?? null
+    const limits = this.limits(owner.hostId)
+    if (limits && !Object.hasOwn(limits, owner.sessionId)) return null
+    return Delegation.safeParse(limits?.[owner.sessionId]).data
+  }
+
+  /** The default can be looser than what the user chose, so unreadable limits hand out nothing. */
+  delegation(owner: SavedTask['owner']) {
+    const setting = this.savedDelegation(owner)
+    if (setting === undefined)
+      throw new LookupError(403, 'The task limits of this chat could not be read. Ask the user to set them again.')
+    return setting
   }
 
   setDelegation(host: string, session: string, setting: Delegation | null) {
-    const key = 'delegation:' + host
-    const settings = new Map(Object.entries(this.store.getSetting<Record<string, unknown>>(key, {})))
+    const limits = this.limits(host)
+    const settings = new Map(Object.entries(limits ?? {}))
     if (setting) settings.set(session, Delegation.parse(setting))
-    else if (!settings.delete(session)) return
-    this.store.setSetting(key, Object.fromEntries(settings))
+    else if (!settings.delete(session) && limits) return
+    this.store.setSetting('delegation:' + host, Object.fromEntries(settings))
+  }
+
+  /** The chat is gone. Unreadable limits stay as they are, because clearing them would loosen the other chats. */
+  forgetDelegation(host: string, session: string) {
+    if (this.limits(host)) this.setDelegation(host, session, null)
   }
 
   open(owner: SavedTask['owner'], except?: string) {

@@ -263,6 +263,26 @@ export function readStoredSettings(stored: unknown): PitterSettings {
   return mergeSettings(DEFAULT_SETTINGS, { ...stored, skin: storedSkin('skin' in stored ? stored.skin : undefined) })
 }
 
+const usageLimits = ['handoff', 'stopAt50', 'routing'] as const
+
+/** The saved limits on AI work that cannot be read, as they were saved. mergeSettings shows a default in their place, which can be looser than the user's choice. */
+export function unreadableLimits(stored: unknown): Partial<Record<(typeof usageLimits)[number], unknown>> {
+  if (stored === null || stored === undefined) return {}
+  const saved = Object.fromEntries(typeof stored === 'object' ? Object.entries(stored) : []) as { usage?: unknown }
+  if (!Array.isArray(stored) && typeof stored === 'object' && saved.usage === undefined) return {}
+  const { usage } = saved
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage))
+    return { handoff: null, stopAt50: null, routing: null }
+  const fields = new Map<string, unknown>(Object.entries(usage))
+  return Object.fromEntries(
+    usageLimits.flatMap((k) => {
+      const value = fields.get(k)
+      return value === undefined || Usage.shape[k].safeParse(value).success ? [] : [[k, value]]
+    }),
+  )
+}
+export const changesLimits = (patch: SettingsPatch) => usageLimits.some((k) => patch.usage?.[k] !== undefined)
+
 /** One window of engine usage. resetText is human-readable text made by orca (for example `Thu 8:00 AM`). */
 export type UsageWindow = {
   kind: 'session' | 'weekly' | 'monthly'
