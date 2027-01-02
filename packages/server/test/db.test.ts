@@ -166,7 +166,18 @@ test('only confirmed writes on the current non-production revision can commit', 
   const approved = { ...q, confirmed: true }
   expect(() => isWrite({ ...db, production: true }, approved)).toThrow()
   expect(() => isWrite({ ...db, revision: 2 }, approved)).toThrow()
-  await jobs.run(db, approved, signal)
+  for (const sql of [
+    'DROP TABLE sample',
+    'TRUNCATE sample',
+    'UPDATE sample SET x=1',
+    'INSERT INTO sample VALUES (1)',
+  ]) {
+    const write = { ...approved, sql }
+    expect(() => isWrite({ ...db, readOnly: true }, write)).toThrow()
+    expect(() => isWrite({ ...db, production: true }, write)).toThrow()
+    expect(() => isWrite(db, { ...write, confirmed: false })).toThrow()
+  }
+  expect((await jobs.run(db, approved, signal)).risk).toEqual({ level: 'moderate', missingWhere: true })
   expect(calls).toContain('BEGIN READ WRITE')
   expect(calls).toContain('COMMIT')
 })

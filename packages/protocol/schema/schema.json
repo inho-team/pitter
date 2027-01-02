@@ -7274,6 +7274,15 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "risk": {
+        "type": "object",
+        "properties": {
+          "level": { "type": "string", "enum": ["low", "moderate", "high"] },
+          "missingWhere": { "type": "boolean" }
+        },
+        "required": ["level", "missingWhere"],
+        "additionalProperties": false
+      },
       "columns": { "type": "array", "items": { "type": "string" } },
       "rows": {
         "maxItems": 200,
@@ -14915,6 +14924,16 @@
     "type": "object",
     "properties": { "modelId": { "type": "string", "minLength": 1, "maxLength": 200 } },
     "required": ["modelId"],
+    "additionalProperties": false
+  },
+  "SqlRisk": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "level": { "type": "string", "enum": ["low", "moderate", "high"] },
+      "missingWhere": { "type": "boolean" }
+    },
+    "required": ["level", "missingWhere"],
     "additionalProperties": false
   },
   "SshFields": {

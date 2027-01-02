@@ -1,5 +1,6 @@
 import { profileHome } from '../hosts/local-profile-files.js'
 import type { AgentItem, ClientMessage, UsageWindow, AgentSummary } from '@pitter/protocol'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 import { accountQuota, quotaKey, recordQuota } from '../hosts/local-quota.js'
 import { savedLaunch } from '../hosts/local-launch.js'
@@ -72,10 +73,8 @@ export class UsageRecovery {
   }
 
   private consented(s: Session) {
-    return (
-      this.policy?.enabled() === true &&
-      this.options.store.getSetting<number>('usage.autoResumeRevokedAt', 0) < s.startedAt
-    )
+    const revokedAt = savedOr<unknown>(this.options.store, 'usage.autoResumeRevokedAt', 0, null)
+    return this.policy?.enabled() === true && typeof revokedAt === 'number' && revokedAt < s.startedAt
   }
   async tick() {
     const policy = this.policy

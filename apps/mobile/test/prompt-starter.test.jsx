@@ -58,7 +58,8 @@ test('a maintenance review keeps its own draft, hidden folder and approval mode'
   try {
     await render(<New />)
     const text = input('new.text').value
-    expect(text).toContain('MEMORY.md')
+    expect(text).toBe('maintenance.memoryRequest')
+    expect(findButton('attach.photos')).toBeUndefined()
     expect(findButton('draft.starter_autonomy')).toBeUndefined()
     await type('new.text', 'edited')
     await click('talk.restore')
