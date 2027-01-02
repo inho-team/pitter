@@ -98,6 +98,7 @@ function Row({
   now,
   open,
   Icon,
+  unread,
 }: {
   title: string
   detail?: string | undefined
@@ -105,6 +106,7 @@ function Row({
   now: number
   open: (() => void) | undefined
   Icon: typeof BellIcon
+  unread?: boolean
 }) {
   const { t, lang } = useI18n()
   const content = (
@@ -112,6 +114,7 @@ function Row({
       <Icon size={16} />
       <span>
         <strong>{title}</strong>
+        {unread && <span className="sr-only">{t('rail.unread')}</span>}
         {detail && <small>{detail}</small>}
       </span>
       {at !== undefined && at <= now && new Date(at).getFullYear() > 1970 && (
@@ -122,15 +125,18 @@ function Row({
     </>
   )
   return open ? (
-    <button className="activity-row" onClick={open}>
+    <button className="activity-row" data-unread={unread || undefined} onClick={open}>
       {content}
     </button>
   ) : (
-    <div className="activity-row">{content}</div>
+    <div className="activity-row" data-unread={unread || undefined}>
+      {content}
+    </div>
   )
 }
 
-function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; now: number }) {
+function Recent(p: { model: AppModel; event: ActivityEvent; now: number; unread: boolean }) {
+  const { model, event, now, unread } = p
   const { t, allSessions, browserSpaces, runs, workflows, opening, setOverview } = model
   const session = allSessions.find((s) => s.hostId === event.hostId && s.sessionId === event.sessionId)
   const space = browserSpaces.find((s) => s.id === event.space)
@@ -150,6 +156,7 @@ function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; 
       at={event.at}
       now={now}
       Icon={icon(event.kind)}
+      unread={unread}
       open={
         open &&
         opening(() => {
@@ -243,6 +250,11 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                 key={'approval-' + request.id}
                 title={t('approval.review')}
                 detail={request.summary}
+                at={
+                  allSessions.find(
+                    (s) => s.hostId === request.session?.hostId && s.sessionId === request.session.sessionId,
+                  )?.updatedAt
+                }
                 now={now}
                 Icon={BellIcon}
                 open={opening(() => {
@@ -329,6 +341,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                     at={event.at}
                     now={now}
                     Icon={AgentIcon}
+                    unread={!read.has(id)}
                     open={() => {
                       model.openRoom(event.roomId)
                       const tab = store.get().activeTabId
@@ -336,7 +349,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                     }}
                   />
                 ) : (
-                  <Recent model={model} event={event} now={now} />
+                  <Recent model={model} event={event} now={now} unread={!read.has(id)} />
                 )}
               </div>
             ))}

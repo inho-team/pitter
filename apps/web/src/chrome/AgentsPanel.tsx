@@ -40,7 +40,7 @@ type Props = {
 /** 상태 배지 색(01-design-mockup 4.0.3절 상태 배지 표). */
 export const STATUS_BADGE: Record<AgentStatus, { bg: string; fg: string }> = {
   attention: { bg: 'var(--redbg)', fg: 'var(--redtext)' },
-  working: { bg: 'var(--tagamber)', fg: 'var(--hash)' },
+  working: { bg: 'var(--status-work-bg)', fg: 'var(--status-work)' },
   idle: { bg: 'var(--taggray)', fg: 'var(--text4)' },
   unknown: { bg: 'var(--taggray)', fg: 'var(--muted)' },
 }
@@ -51,8 +51,8 @@ const neutralBadge = { bg: 'var(--bot-tag-bg, var(--taggray))', fg: 'var(--bot-t
 export const MEMBER_BADGE: Record<MemberStatus, { bg: string; fg: string }> = {
   unknown: neutralBadge,
   need: { bg: 'var(--redbg)', fg: 'var(--redtext)' },
-  work: { bg: 'var(--tagamber)', fg: 'var(--hash)' },
-  done: { bg: 'var(--tagblue)', fg: 'var(--blue)' },
+  work: { bg: 'var(--status-work-bg)', fg: 'var(--status-work)' },
+  done: { bg: 'var(--status-done-bg)', fg: 'var(--status-done)' },
   idle: neutralBadge,
 }
 
