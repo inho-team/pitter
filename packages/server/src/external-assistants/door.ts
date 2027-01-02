@@ -4,6 +4,7 @@ import { getRequestListener } from '@hono/node-server'
 import type { Hono } from 'hono'
 import { funnelTarget, type Funnel, type Tailscale } from '../remote/tailscale.js'
 import { httpTimeouts } from '../shared/http-timeouts.js'
+import { isOn } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 
 /** The switch in Settings. */
@@ -49,7 +50,7 @@ export class AssistantDoor {
   }
 
   get enabled(): boolean {
-    return this.o.store.getSetting(ENABLED, false)
+    return isOn(this.o.store, ENABLED)
   }
 
   async setEnabled(on: boolean): Promise<void> {

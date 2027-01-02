@@ -54,6 +54,7 @@ function bundle() {
 async function start(
   o: {
     dataDir?: string
+    secrets?: typeof tokenBox
     tailscale?: TailscaleExec | null
     cliBundle?: string | null
     cliRetryMs?: number
@@ -64,7 +65,7 @@ async function start(
   const runs: string[][] = []
   const logs: string[] = []
   const server = await startPitterServer({
-    secrets: tokenBox,
+    secrets: o.secrets ?? tokenBox,
     dataDir,
     sessionToken: TOKEN,
     port: 0,
@@ -426,6 +427,34 @@ test('paired CLI and local CLI share read-only references without a personal lib
     expect.objectContaining({ set: 'ux', count: 548 }),
   )
   expect((await t.ask(t.base(), token, 'GET', at + 'get?set=ux&id=H1')).json.items).toMatchObject([{ id: 'H1' }])
+})
+
+test('unlinking during a keychain prompt revokes the inactive registration before a late unlock', async () => {
+  const first = await start()
+  const id = await first.add('mini')
+  const { token } = await first.claim(id)
+  await first.stop()
+  const prompt = Promise.withResolvers<void>()
+  try {
+    const next = await start({
+      dataDir: first.dataDir,
+      secrets: {
+        ...tokenBox,
+        open: async (bytes) => {
+          await prompt.promise
+          return tokenBox.open(bytes)
+        },
+      },
+    })
+    expect(await next.devices()).toMatchObject([{ hostId: id }])
+    expect((await next.ask(next.base(), token, 'GET', '/cli/v1/hosts')).status).toBe(401)
+    expect((await next.ui('DELETE', `/api/v1/hosts/${id}/daemon`)).status).toBe(200)
+    expect(await next.devices()).toEqual([])
+    prompt.resolve()
+    await vi.waitFor(() => expect(next.serves().at(-1)).toEqual(OFF))
+  } finally {
+    prompt.resolve()
+  }
 })
 
 test('unlinking the daemon revokes its remote command token', async () => {

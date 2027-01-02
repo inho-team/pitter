@@ -1,4 +1,4 @@
-import type { ClientMessage } from '@pitter/protocol'
+import type { ClientMessage, TerminalLaunch } from '@pitter/protocol'
 import type { Viewer } from '../terminals/terminal-relay.js'
 import { explain, type EngineRouter } from '../hosts/engine-router.js'
 import type { WsOptions } from './ws-options.js'
@@ -23,6 +23,11 @@ export async function agentTerminal(opts: AgentWsOptions, viewer: Viewer, m: Com
 
 function launchArgs(profile?: import('../hosts/local-profile-files.js').ProfileRef) {
   return profile ? [profile] : []
+}
+
+/** A message that was submitted may still start, so the project stays reserved for it. */
+function reservation({ terminalId, delivered, reason }: TerminalLaunch) {
+  if (delivered || reason === 'agent_prompt_stalled') return { terminal: true as const, sessionId: terminalId }
 }
 
 async function launch(opts: AgentWsOptions, viewer: Viewer, m: Command) {
@@ -71,7 +76,7 @@ async function launch(opts: AgentWsOptions, viewer: Viewer, m: Command) {
     )
     const warning = [pick?.notice, launched.warning].filter(Boolean).join(' · ')
     viewer.send({ ...result, type: 'agent.terminalLaunched', ...launched, ...(warning ? { warning } : {}) })
-    if (launched.delivered) return { terminal: true as const, sessionId: launched.terminalId }
+    return reservation(launched)
   } else {
     const terminalId = await terminals.launch(hostId, m.worktreeId, [program], ...launchArgs(profile))
     viewer.send({ ...result, type: 'agent.terminalOpened', terminalId, ...(pick ? { warning: pick.notice } : {}) })

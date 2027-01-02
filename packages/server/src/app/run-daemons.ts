@@ -5,7 +5,7 @@ import { readSettings, type SettingsStore } from '../hosts/settings-routes.js'
 import { agentsBusy } from './server-busy.js'
 
 /** Connects to the linked computers and keeps their daemon current if the user turned that on. Returns how to stop both. */
-export async function runDaemons({
+export function runDaemons({
   links,
   store,
   watcher,
@@ -15,8 +15,9 @@ export async function runDaemons({
   store: SettingsStore
   watcher: Pick<AgentStatusWatcher, 'list'>
   log: (line: string) => void
-}): Promise<() => void> {
-  await links.start()
+}): () => void {
+  // A keychain prompt must not hold up the first window or phone access.
+  void links.start().catch(() => log('Could not restore linked computers.'))
   const stopUpdates = autoUpdateDaemons({
     links,
     enabled: () => readSettings(store).updateLinkedComputers,

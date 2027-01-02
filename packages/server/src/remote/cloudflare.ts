@@ -31,6 +31,8 @@ export class CloudflareAccess {
   private listener: Listener | undefined
   private verifier: AccessVerifier | undefined
   private openError: string | undefined
+  private closing = false
+  private readonly shutdown = Promise.withResolvers<undefined>()
   // Turning on, turning off and shutdown run in a single line, so overlapping requests do not overwrite each other's state.
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -68,7 +70,8 @@ export class CloudflareAccess {
     if (typeof value !== 'string') return value ? openToken(this.opts.box, TOKEN_KEY, value) : undefined
     if (this.opts.box && value) {
       const sealed = await sealToken(this.opts.box, TOKEN_KEY, value)
-      if (this.stored() !== value) throw new CloudflareRefused('The tunnel settings changed. Try again.')
+      if (this.closing || this.stored() !== value)
+        throw new CloudflareRefused('The tunnel settings changed. Try again.')
       this.opts.store.setSetting(TOKEN_KEY, sealed)
     }
     return value
@@ -95,8 +98,10 @@ export class CloudflareAccess {
   async resume(): Promise<void> {
     await this.serial(async () => {
       try {
-        const token = await this.readToken()
-        if (this.saved().enabled && !this.listener) await this.open(token)
+        if (this.closing) return
+        // Stop waiting for the startup prompt on shutdown. Listener work stays serialized.
+        const token = await Promise.race([this.readToken(), this.shutdown.promise])
+        if (!this.closing && this.saved().enabled && !this.listener) await this.open(token)
       } catch {
         this.openError = 'Could not open the tunnel token. Unlock the keychain and try again.'
         this.opts.log(this.openError)
@@ -157,6 +162,8 @@ export class CloudflareAccess {
   }
 
   close(): Promise<void> {
+    this.closing = true
+    this.shutdown.resolve(undefined)
     return this.serial(() => this.stopAll())
   }
 

@@ -1,5 +1,11 @@
 import type { ProfileRef } from '../hosts/local-profile-files.js'
-import { resumeArgv, type AgentSummary, type ClientMessage, type ResumeArgv } from '@pitter/protocol'
+import {
+  resumeArgv,
+  type AgentSummary,
+  type ClientMessage,
+  type ResumeArgv,
+  type TerminalLaunch,
+} from '@pitter/protocol'
 import type { LocalCatalog } from './local-profile-provider.js'
 import type { Session } from './local-session-history.js'
 import { control } from './local-session-history.js'
@@ -18,7 +24,7 @@ export type AgentTerminals = {
     worktreeId: string,
     input: { agent: string; text: string; model?: string; effort?: string },
     profile?: ProfileRef,
-  ): Promise<{ terminalId: string; delivered: boolean; warning?: string }>
+  ): Promise<TerminalLaunch>
 }
 export type TerminalBusy = (hostId: string, agent: string, providerId: string) => Promise<boolean>
 const occupied = 'This conversation is already open in a terminal.'

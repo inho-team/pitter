@@ -191,8 +191,8 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
     tools: { service: botTools, botOf },
   }
   const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
-  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store))
-  const cliDevices = new CliDevices(store, hosts)
+  app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store, logs))
+  const cliDevices = new CliDevices(store, hosts, (id) => daemons.awaitingLogin(id))
   const cliRemote = new CliRemote({
     devices: cliDevices,
     services: cli,
@@ -244,13 +244,13 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
   mail?.start()
   taskWatch.start()
   agentTeams.start()
-  const stopDaemons = await runDaemons({ links: daemons, store, watcher, log })
+  const stopDaemons = runDaemons({ links: daemons, store, watcher, log })
   cliDevices.start()
   // The first window does not need the command, which takes a while to publish on Windows.
   if (!opts.firstPaint) await published
   await external.resume()
   peers.start()
-  await cloudflare.resume()
+  void cloudflare.resume()
   await cliRemote.sync()
   await access.start()
   log(`server started: http://127.0.0.1:${port}`)

@@ -90,10 +90,18 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
       .find((row) => row?.hostId === hostId)
   }
 
+  awaitingLogin(hostId: string) {
+    return !this.live.has(hostId) && !!this.current(hostId)?.name
+  }
+
+  private generation = 0
+
   async start() {
+    const generation = ++this.generation
     for (const doc of this.store.daemons.list()) {
-      const row = StoredLink.parse(doc)
+      if (generation !== this.generation) return
       try {
+        const row = StoredLink.parse(doc)
         if (typeof row.token === 'string' && !this.box) {
           this.track({ ...row, token: row.token })
           continue
@@ -101,12 +109,14 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
         const tag = scope(row)
         const token = typeof row.token === 'string' ? row.token : await openToken(this.box, tag, row.token)
         const credential = typeof row.token === 'string' ? await sealToken(this.box, tag, token) : row.token
+        if (generation !== this.generation) return
         if (JSON.stringify(this.current(row.hostId)) !== JSON.stringify(row) || this.live.has(row.hostId)) continue
         const link = { ...row, token }
         this.credentials.set(link, credential)
         if (typeof row.token === 'string') this.persist(link)
         this.track(link)
       } catch {
+        if (generation !== this.generation) return
         this.log('Could not open a daemon login. Unlock the keychain and restart Pitter.')
       }
     }
@@ -141,6 +151,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   }
 
   stop(): void {
+    this.generation++
     for (const { conn, screens } of this.live.values()) {
       conn.stop()
       for (const ws of screens) ws.terminate()
@@ -180,7 +191,10 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
 
   /** Revokes the daemon's token too. If the daemon is off, only this side is removed. */
   async unlink(hostId: string): Promise<void> {
+    const pending = this.awaitingLogin(hostId)
     this.store.daemons.delete(hostId)
+    // No live connection exists to notify listeners while the keychain is locked.
+    if (pending) this.emit('state', hostId)
     await this.detach(hostId)
   }
 

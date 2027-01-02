@@ -1,6 +1,8 @@
 // The frame document and messages shared by the 3D tab and the server. Does not load three here.
 import type { ScenePayload, View } from './types.js'
 
+export { renderMotif, mountMotifParameters } from './motif.js'
+export { motifParameters, readMotifMessage, type MotifProps } from './motif-params.js'
 export { emptyPlace } from './types.js'
 export type { PlaceData, ScenePayload, SceneSettings, View } from './types.js'
 

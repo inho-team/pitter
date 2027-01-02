@@ -4,11 +4,53 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { DaemonLinks } from '../src/hosts/daemon-links.js'
+import { retireAccess } from '../src/storage/upgrade-owner.js'
 import { openStore } from '../src/storage/store.js'
 import { fakeDaemon } from './fake-daemon.js'
 import { startTestServer } from './helpers.js'
 
 const until = (f: () => void) => vi.waitFor(f, { timeout: 5000, interval: 10 })
+
+test('startup and shutdown do not wait for saved daemon and tunnel logins', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-login-'))
+  const store = openStore(dataDir)
+  // Complete the one-time upgrade before saving current device registrations.
+  retireAccess(store)
+  const sealed = (name: string) => ({ sealed: Buffer.from(name).toString('base64') })
+  store.daemons.save('one', { hostId: 'one', address: '127.0.0.1', port: 1, token: sealed('daemon') }, 1)
+  store.setSetting('cloudflare.token', sealed('tunnel'))
+  store.close()
+  const opened: string[] = []
+  let closed = false
+  const prompt = Promise.withResolvers<void>()
+  const finished = startTestServer({
+    dataDir,
+    secrets: {
+      ...tokenBox,
+      open: async (bytes) => {
+        const label = bytes.toString()
+        if (label !== 'daemon' && label !== 'tunnel') return tokenBox.open(bytes)
+        opened.push(label)
+        await prompt.promise
+        throw Error('cancelled')
+      },
+    },
+  }).then(async ({ server, auth }) => {
+    try {
+      expect((await fetch(server.url + '/api/v1/hosts', { headers: auth })).ok).toBe(true)
+    } finally {
+      await server.close()
+      closed = true
+    }
+  })
+  try {
+    await until(() => expect(closed).toBe(true))
+    expect(opened).toEqual(expect.arrayContaining(['daemon', 'tunnel']))
+  } finally {
+    prompt.resolve()
+    await finished
+  }
+}, 15000)
 
 async function setup() {
   const daemon = await fakeDaemon()
@@ -195,6 +237,25 @@ test('a failed daemon migration preserves the original, retries and binds cipher
   } finally {
     d.stop()
   }
+})
+
+test('a late keychain reply cannot reconnect a stopped daemon', async () => {
+  const { store, daemon, links } = await setup()
+  const first = links()
+  await first.link('h1', daemon.codeText())
+  first.stop()
+  const wait = Promise.withResolvers<void>()
+  const open = vi.fn(async (bytes: Buffer) => {
+    await wait.promise
+    return tokenBox.open(bytes)
+  })
+  const next = new DaemonLinks(store, vi.fn(), undefined, undefined, { ...tokenBox, open })
+  const pending = next.start()
+  next.stop()
+  wait.resolve()
+  await pending
+  expect(open).toHaveBeenCalledOnce()
+  expect(next.get('h1')).toBeUndefined()
 })
 
 test('new daemon links without secure storage never write a plaintext token', async () => {

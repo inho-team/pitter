@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
+import * as z from 'zod'
 import {
   UNLOCK_MS,
   type AdminLockStatus,
@@ -11,6 +12,7 @@ import {
 } from '@pitter/protocol'
 import { LockRefused, verifyAssertion, verifyCreated, type Expected, type Passkey } from './passkey.js'
 import type { RemoteAccess } from './remote.js'
+import { savedOr } from '../storage/settings.js'
 import type { Store } from '../storage/store.js'
 
 const MAX_WRONG = 5
@@ -20,7 +22,8 @@ const PIN_KEY = 'adminPin'
 const CHALLENGE_MS = 5 * 60_000
 
 type Asked = { kind: 'create' | 'get'; challenge: string; origin: string; expiresAt: number }
-type SavedPin = { salt: string; hash: string }
+const SavedPin = z.object({ salt: z.string().min(1), hash: z.string().min(1) })
+type SavedPin = z.infer<typeof SavedPin>
 type DeviceLock = { id: string; fails: number; passkeys: Passkey[] }
 
 const derive = promisify(scrypt) as (pin: string, salt: Buffer, length: number) => Promise<Buffer>
@@ -49,7 +52,7 @@ export class AdminLock {
   }
 
   async setPin(pin: string, currentPin?: string): Promise<void> {
-    const saved = this.pin()
+    const saved = this.readPin()
     const wrongPin = () => new LockRefused('pin_wrong', 'Check your current PIN and try again.')
     if (saved) {
       if (!currentPin) throw wrongPin()
@@ -86,7 +89,7 @@ export class AdminLock {
 
   status(): AdminLockStatus {
     return {
-      pinSet: !!this.pin(),
+      pinSet: this.pin() !== null,
       devices: this.remote.list().map(({ id }) => {
         const d = this.find(id)
         return { id, pinLocked: (d?.fails ?? 0) >= MAX_WRONG, passkeys: d?.passkeys.length ?? 0 }
@@ -97,7 +100,7 @@ export class AdminLock {
   unlockStatus(deviceId: string, rpId?: string): UnlockStatus {
     const d = this.find(deviceId)
     const triesLeft = Math.max(0, MAX_WRONG - (d?.fails ?? 0))
-    const pinSet = !!this.pin()
+    const pinSet = this.pin() !== null
     return {
       pinSet,
       pinLocked: triesLeft === 0,
@@ -202,17 +205,31 @@ export class AdminLock {
   }
 
   private needPin(): SavedPin {
-    const saved = this.pin()
+    const saved = this.readPin()
     if (!saved) throw new LockRefused('pin_not_set', 'Set the remote admin PIN in Pitter on the server computer first.')
     return saved
   }
 
-  private pin(): SavedPin | null {
-    return this.store.getSetting<SavedPin | null>(PIN_KEY, null)
+  private readPin(): SavedPin | null {
+    const saved = this.pin()
+    if (saved === undefined)
+      throw new LockRefused('pin_wrong', 'The PIN could not be read. Remove it in Pitter on the server computer.')
+    return saved
+  }
+
+  /** null without a PIN. undefined when one was saved but cannot be read, which must not pass for having none. */
+  private pin(): SavedPin | null | undefined {
+    const saved = savedOr<unknown>(this.store, PIN_KEY, null, undefined)
+    return saved === null ? null : SavedPin.safeParse(saved).data
   }
 
   private docs(): DeviceLock[] {
-    return this.store.deviceLocks.list() as DeviceLock[]
+    // A count that cannot be read does not give new tries. The user resets it in Pitter on the server computer.
+    return (this.store.deviceLocks.list() as DeviceLock[]).map((d) => ({
+      id: d.id,
+      fails: Number.isSafeInteger(d.fails) && d.fails >= 0 ? d.fails : MAX_WRONG,
+      passkeys: Array.isArray(d.passkeys) ? d.passkeys : [],
+    }))
   }
 
   private find(deviceId: string): DeviceLock | undefined {

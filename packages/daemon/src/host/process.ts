@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs'
 import { createConnection, type Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
+import { runtimeEnv } from './runtime-env.js'
 
 const READY_TIMEOUT_MS = 30_000
 /** Errors seen while the host is not up yet or is switching pipe instances. Just retry. */
@@ -101,7 +102,7 @@ export async function startHost(opts: {
     const child = spawn(
       opts.runtime?.daemonNode ?? process.execPath,
       [script, '--pitter-holder', resolve(opts.dir), resolve(opts.binary), String(opts.idleTimeoutMs)],
-      { cwd: opts.dir, detached: true, stdio: 'ignore', windowsHide: true },
+      { cwd: opts.dir, detached: true, stdio: 'ignore', windowsHide: true, env: runtimeEnv() },
     )
     child.once('error', (e) => (failed = e))
     child.once('exit', (code) => {
