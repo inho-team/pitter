@@ -98,7 +98,7 @@ v0.6.0부터 Mac과 Windows x64 PC는 각각 서버를 실행할 수 있습니�
 
 ## 라이선스
 
-별도 조건이 적용되는 경우를 제외하고 Pitter 자체 코드, 문서, 자산에 대한 모든 권리를 유보합니다. 소스 공개로 추가 사용 권한을 부여하지 않습니다. 자세한 내용은 [권리 유보 안내](RIGHTS.md)를 참고하세요. [매매 엔진](engine/Cargo.toml)은 `UNLICENSED` 표기를 유지하며, 제3자 코드와 자산에는 기존 라이선스와 고지가 적용됩니다.
+별도 조건이 적용되는 경우를 제외하고 Pitter 자체 코드, 문서, 자산에 대한 모든 권리를 유보합니다. 소스 공개로 추가 사용 권한을 부여하지 않습니다. 허용되는 이용과 기여 이용허락은 [권리 유보 안내](RIGHTS.md)를 참고하세요. [매매 엔진](engine/Cargo.toml)은 `UNLICENSED` 표기를 유지하며, 제3자 코드와 자산에는 기존 라이선스와 고지가 적용됩니다.
 
 | 고지 문서 | 대상 |
 | --- | --- |
@@ -165,4 +165,4 @@ Open **Settings → Daily search trends** or ask a bot in a channel or direct me
 
 ### License
 
-All rights reserved for original Pitter code, documentation, and assets unless separate terms apply. Publication grants no additional license. See the [rights notice](RIGHTS.md). The [trading engine](engine/Cargo.toml) remains marked `UNLICENSED`. Third-party materials retain their existing licenses and notices, listed in the [notice index](#라이선스).
+All rights reserved for original Pitter code, documentation, and assets unless separate terms apply. Publication grants no additional license. See the [rights notice](RIGHTS.md) for what you may do and the contribution terms. The [trading engine](engine/Cargo.toml) remains marked `UNLICENSED`. Third-party materials retain their existing licenses and notices, listed in the [notice index](#라이선스).

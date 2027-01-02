@@ -9,7 +9,7 @@ Search [open and closed issues](https://github.com/inho-team/pitter-releases/iss
 
 ## Before preparing an external patch
 
-Propose the change in an issue first. Open an external pull request only after a maintainer agrees in that issue. Link the agreement in your pull request and follow the review instructions in the issue. Agreement to review a proposal does not guarantee a merge. The [rights notice](../RIGHTS.md) reserves rights in original Pitter material. Publication grants no additional permission to copy, modify, or redistribute it. Rights under applicable law, GitHub's terms, and separate licenses remain unchanged.
+Propose the change in an issue first. Open an external pull request only after a maintainer agrees in that issue. Link the agreement in your pull request and follow the review instructions in the issue. Agreement to review a proposal does not guarantee a merge. The [rights notice](../RIGHTS.md) reserves rights in original Pitter material. Publication grants no additional permission to copy, modify, or redistribute it. Rights under applicable law, GitHub's terms, and separate licenses remain unchanged. By submitting a pull request you agree to the [Contributor License Grant](../RIGHTS.md#contributor-license-grant).
 
 ## Preparing an authorized change
 
