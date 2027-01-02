@@ -214,6 +214,7 @@ export const pages = {
       'keepScreenOn',
       'updateTrack',
       'automaticUpdateMode',
+      'updateCheckInterval',
       'updateDelayDays',
       'updateLinkedComputers',
       'checkAgentCliUpdates',

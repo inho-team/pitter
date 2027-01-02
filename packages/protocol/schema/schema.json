@@ -8430,7 +8430,8 @@
       "minimizeToTrayOnClose": { "type": "boolean" },
       "automaticUpdateMode": { "type": "string", "enum": ["off", "notify", "auto", "install"] },
       "updateTrack": { "type": "string", "enum": ["stable", "nightly"] },
-      "updateDelayDays": { "type": "number", "enum": [0, 1, 3, 7, 14, 30] }
+      "updateDelayDays": { "type": "number", "enum": [0, 1, 3, 7, 14, 30] },
+      "updateCheckInterval": { "type": "string", "enum": ["daily", "sixHours", "hourly"] }
     },
     "required": ["showMenuBarIcon", "minimizeToTrayOnClose", "automaticUpdateMode", "updateTrack", "updateDelayDays"],
     "additionalProperties": false

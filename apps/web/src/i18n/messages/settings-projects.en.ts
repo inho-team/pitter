@@ -99,6 +99,10 @@ export const settingsProjects = {
   'settings.linkedHint':
     'Updates an older background app on a linked computer once its work is done. Open terminals keep running.',
   'settings.release.auto': 'Download automatically',
+  'settings.updateCheckInterval': 'How often to check',
+  'settings.checkEvery.daily': 'Once a day',
+  'settings.checkEvery.sixHours': 'Every 6 hours',
+  'settings.checkEvery.hourly': 'Every hour',
   'settings.updateDelayDays': 'Delay after release',
   'settings.delayHint': 'Manual checks skip the delay.',
   'settings.noDelay': 'No delay',

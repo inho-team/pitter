@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { defaultDesktopOptions } from '@pitter/protocol'
 import type { MacInstaller } from '../src/mac-install.js'
-import { createUpdates, startUpdates, type UpdateNews } from '../src/updates.js'
+import { createUpdates, startUpdates, type UpdateDeps, type UpdateNews } from '../src/updates.js'
 import { signedRelease, signingPublicKey } from './signed-release.js'
 import { releases } from '../src/release.js'
 
@@ -69,8 +69,9 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed', insta
   const news: (UpdateNews | undefined)[] = []
   const tell = vi.fn()
   const options = { ...defaultDesktopOptions }
-  const restart = () =>
+  const restart = (checked?: UpdateDeps['checked']) =>
     createUpdates({
+      checked,
       signingPublicKey,
       platform,
       arch: 'x64',
@@ -94,8 +95,10 @@ function setup(platform = 'darwin', payload = 'abc', result = 'completed', insta
     spoil: () => writeFileSync(saved, 'changed'),
   }
 }
-test('off skips network and a timer runs after 15 seconds and every 15 minutes', async () => {
+test('off skips network and a timer runs after 15 seconds and then once a day', async () => {
   const { options, feed, check } = setup()
+  // startUpdates trusts only the real signing key, so a signed test release would count as a failed check.
+  feed.mockImplementation(async () => Response.json([]))
   options.automaticUpdateMode = 'off'
   await check(false)
   expect(feed).not.toHaveBeenCalled()
@@ -111,8 +114,29 @@ test('off skips network and a timer runs after 15 seconds and every 15 minutes',
   expect(feed).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
   expect(feed).toHaveBeenCalledTimes(1)
-  await vi.advanceTimersByTimeAsync(900000)
+  await vi.advanceTimersByTimeAsync(23 * 3_600_000)
+  expect(feed).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(3_600_000 + 300_000)
   expect(feed).toHaveBeenCalledTimes(2)
+})
+test('the environment switch stops timed checks and keeps the manual one', async () => {
+  const { options, feed } = setup()
+  vi.stubEnv('PITTER_NO_UPDATE_CHECK', '1')
+  vi.useFakeTimers()
+  try {
+    const check = startUpdates(
+      false,
+      () => options,
+      () => {},
+      () => undefined,
+    )!
+    await vi.advanceTimersByTimeAsync(2 * 86_400_000)
+    expect(feed).not.toHaveBeenCalled()
+    await check()
+    expect(feed).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 test('auto only downloads, reports progress, reuses the receipt and rechecks after Install', async () => {
   const { options, news, check, downloadURL, spoil } = setup()
@@ -468,4 +492,14 @@ test('a releases page that will not open is reported, and rollback falls back to
   } finally {
     fake.getVersion.mockReturnValue('1.0.0')
   }
+})
+
+test('a download that keeps failing counts as one failed check each time', async () => {
+  const checked = vi.fn()
+  const { options, restart } = setup('darwin', 'bad')
+  options.automaticUpdateMode = 'auto'
+  const check = restart(checked)
+  await check(false)
+  await check(false)
+  expect(checked.mock.calls).toEqual([[{ ok: false }], [{ ok: false }]])
 })
