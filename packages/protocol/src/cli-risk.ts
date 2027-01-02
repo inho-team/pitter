@@ -89,6 +89,8 @@ export const CLI_RISK = {
   'kibitzer lesson remove': 'irreversible',
   'kibitzer lesson show': 'read',
   'kibitzer status': 'read',
+  'trade holdings': 'read',
+  'trade list': 'read',
   'trends list': 'read',
   'trends summary': 'read',
   'trends show': 'read',
