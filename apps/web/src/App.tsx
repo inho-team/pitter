@@ -100,7 +100,8 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
               showPanel('left')
             }}
             onSettings={() => openSettings()}
-            onWork={() => model.openView('work')}
+            onView={model.openView}
+            onTool={model.toggleRailTool}
             onMove={() => setMoving(true)}
           />
         </Recovery>
