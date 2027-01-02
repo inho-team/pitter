@@ -24,6 +24,10 @@ export function skinTokens(skin: Skin, theme: Theme): Record<`--${string}`, stri
     ...tints(c, p, dark),
   }
   const grounds = Object.values(surfaces)
+  // Everything that a field or an outline button sits on: panes, rows and notices.
+  const controlGrounds = (
+    ['--bg', '--panel', '--menu', '--surface', '--hover', '--active', '--redbg', '--amberbg'] as const
+  ).map((name) => surfaces[name])
   const warning = p.caution
   const warningGrounds = grounds.map((ground) => mixColor(ground, warning, 0.1))
   const text = (color: string) => readableColor(color, grounds)
@@ -34,7 +38,7 @@ export function skinTokens(skin: Skin, theme: Theme): Record<`--${string}`, stri
     '--line2': ink(0.155),
     '--line3': ink(0.19),
     '--line4': ink(0.27),
-    '--ui-line': readableColor(ink(0.38), [c.canvas, surfaces['--panel'], surfaces['--menu'], c.card], 3),
+    '--ui-line': readableColor(ink(0.38), controlGrounds, 3),
     '--text': text(c.strong),
     '--text2': text(c.body),
     '--text3': text(ink(0.835)),

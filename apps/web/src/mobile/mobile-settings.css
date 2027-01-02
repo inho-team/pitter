@@ -42,12 +42,15 @@
 .phone-search,
 .phone-links {
   border-radius: 14px;
-  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--text);
   font-size: 15px;
 }
+.phone-links {
+  border: 1px solid var(--line);
+}
 .phone-page .phone-search {
+  border: 1px solid var(--ui-line);
   min-height: 46px;
   padding: 0 14px;
   font-size: 16px;
@@ -95,7 +98,7 @@
   width: 44px;
   height: 26px;
   flex: none;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   background: var(--muted);
   border-radius: 16px;
   padding: 3px;
@@ -148,7 +151,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 [data-admin] [data-device] button {
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   flex: none;
   min-width: 44px;
   min-height: 44px;

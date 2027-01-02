@@ -123,6 +123,7 @@
   --muted3: var(--ch-secondary);
   --line: color-mix(in srgb, var(--ch-ink) 13%, transparent);
   --line2: color-mix(in srgb, var(--ch-ink) 20%, transparent);
+  --ui-line: color-mix(in srgb, var(--ch-ink) 55%, transparent);
   --taggray: var(--brand-hover);
   --hover: var(--brand-hover);
   --active: var(--brand-active);
@@ -398,7 +399,7 @@
   width: auto;
   margin-top: 12px;
   padding: 0 14px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   font-size: 14px;
 }
 

@@ -120,7 +120,7 @@ export function PromptSheet({
               boxSizing: 'border-box',
               width: '100%',
               borderRadius: 10,
-              border: '1px solid var(--line2)',
+              border: '1px solid var(--ui-line)',
               background: 'var(--surface)',
               color: 'var(--text)',
               // Below 16px, iOS zooms the page.
@@ -130,7 +130,7 @@ export function PromptSheet({
         )}
         <div style={{ display: 'flex', gap: 8 }}>
           {dialog !== 'alert' && (
-            <button onClick={() => onAnswer(false)} style={{ ...wide, border: '1px solid var(--line2)' }}>
+            <button onClick={() => onAnswer(false)} style={{ ...wide, border: '1px solid var(--ui-line)' }}>
               {t('device.cancel')}
             </button>
           )}

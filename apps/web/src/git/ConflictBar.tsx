@@ -77,7 +77,7 @@ export function ConflictBar(p: {
     height: touch ? 44 : 28,
     padding: '0 10px',
     borderRadius: 6,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     fontSize: 12,
     color: 'var(--text)',
   }

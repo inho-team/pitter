@@ -11,7 +11,7 @@
   accent-color: var(--accent);
 }
 .kr .mobile-pairing button:not(.icon-btn) {
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   background: var(--bg);
   color: var(--text);
   border-radius: 8px;
@@ -225,7 +225,7 @@
   min-width: 60px;
   flex: 1;
   background: var(--bg);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 4px;
   padding: 5px 8px;
   color: inherit;

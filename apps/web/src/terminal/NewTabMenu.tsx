@@ -179,7 +179,7 @@ const field = {
   boxSizing: 'border-box',
   padding: '0 8px',
   borderRadius: 7,
-  border: '1px solid var(--line3)',
+  border: '1px solid var(--ui-line)',
   background: 'var(--surface)',
   color: 'var(--text)',
   fontSize: 12.5,

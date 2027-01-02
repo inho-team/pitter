@@ -187,7 +187,7 @@ function PersonalityDetails({ d, setD }: Edit) {
               height: 28,
               padding: '0 12px',
               borderRadius: 999,
-              border: '1px dashed var(--line3)',
+              border: '1px dashed var(--ui-line)',
               color: 'var(--muted)',
               fontSize: 13,
             }}

@@ -23,6 +23,11 @@ test('skins.css는 팔레트에서 만든 그대로다', () => {
 test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘는다', () => {
   const channels = readFileSync(join(web, 'src/chrome/channels.css'), 'utf8')
   const sidebar = channels.split(".ch-mode [data-region='left'] {")[1]!.split('}')[0]!
+  const preferences = readFileSync(join(web, 'src/settings/styles/preferences.css'), 'utf8')
+  // The control border on the colored sidebars is a share of their text color.
+  const barLines = [sidebar, preferences.split('.ch-mode .settings-sidebar {')[1]!.split('}')[0]!].map(
+    (css) => Number(/--ui-line: color-mix\(in srgb, var\(--ch-ink\) (\d+)%, transparent\)/.exec(css)?.[1]) / 100,
+  )
   const alias = (name: string, fallback: string) => sidebar.split(name + ': var(')[1]?.split(')')[0] ?? fallback
   const short: string[] = []
   const check = (where: string, colors: Record<string, string>, inks: string[], grounds: string[], least: number) => {
@@ -41,8 +46,27 @@ test('스킨 6개의 두 테마에서 글자는 4.5:1, 상태 점은 3:1을 넘�
       at(['--skin-accent-on'], ['--skin-accent-fill'])
       at(['--btn-disabled-fg'], ['--btn-disabled-bg'])
       at(['--brand-ink', '--brand-muted'], ['--brand-bar'])
-      at(['--ui-line'], ['--bg', '--panel', '--menu', '--surface'], 3)
+      at(
+        ['--ui-line'],
+        [
+          '--bg',
+          '--panel',
+          '--menu',
+          '--surface',
+          '--hover',
+          '--active',
+          '--redbg',
+          '--redrow',
+          '--amberbg',
+          '--amberrow',
+        ],
+        3,
+      )
       at(['--brand-on'], ['--brand-bar', '--brand-selected'])
+      for (const share of barLines) {
+        colors['--bar-line'] = mixColor(colors['--brand-side']!, colors['--brand-ink']!, share)
+        at(['--bar-line'], ['--brand-side'], 3)
+      }
       at([alias('--bot-tag-ink', '--brand-muted')], [alias('--bot-tag-bg', '--taggray')])
       at([alias('--bot-warning', '--redtext')], ['--brand-side'])
       const all = [

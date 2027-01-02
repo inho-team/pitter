@@ -213,7 +213,7 @@ function RoomFilter({
         fontSize: 16,
         color: 'var(--text)',
         background: 'var(--bg)',
-        border: '1px solid var(--line2)',
+        border: '1px solid var(--ui-line)',
         borderRadius: 12,
         padding: '0 10px',
       }}

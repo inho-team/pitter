@@ -31,7 +31,7 @@
   padding: 6px 8px;
   color: var(--text);
   background: var(--bg);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
 }
 .execution label {

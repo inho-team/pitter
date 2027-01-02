@@ -124,7 +124,7 @@ export function Properties(p: Props) {
         style={{
           height: 32,
           borderRadius: 8,
-          border: '1px solid var(--line2)',
+          border: '1px solid var(--ui-line)',
           color: 'var(--redtext)',
           fontSize: 13,
           marginTop: 'auto',

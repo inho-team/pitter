@@ -68,7 +68,7 @@
   max-width: 100%;
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);

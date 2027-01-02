@@ -27,7 +27,7 @@
 .kr .work-pane button {
   min-height: 30px;
   padding: 4px 10px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   color: var(--text);
   font-size: 12px;

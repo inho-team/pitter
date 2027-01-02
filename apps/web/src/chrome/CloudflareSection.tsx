@@ -100,7 +100,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
     height: 30,
     padding: '0 8px',
     borderRadius: 8,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     background: 'var(--bg)',
     color: 'var(--text)',
   } as const
@@ -131,7 +131,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
             height: 30,
             padding: '0 12px',
             borderRadius: 8,
-            border: '1px solid var(--line2)',
+            border: '1px solid var(--ui-line)',
             color: 'var(--text)',
           }}
         >
@@ -182,7 +182,7 @@ export function CloudflareSection({ remote, status, onStatus, onError, errorText
             height: 30,
             padding: '0 12px',
             borderRadius: 8,
-            border: '1px solid var(--line2)',
+            border: '1px solid var(--ui-line)',
             color: 'var(--text)',
             flexShrink: 0,
           }}

@@ -55,7 +55,7 @@ export function Composer(props: ComposerProps) {
         }}
         style={{
           position: 'relative',
-          border: `1px solid ${dragging ? 'var(--accent)' : 'var(--chat-composer-line)'}`,
+          border: `1px solid ${dragging ? 'var(--accent)' : 'var(--ui-line)'}`,
           borderRadius: 14,
           padding: p.compact ? '12px 10px 10px 16px' : 6,
           background: 'var(--chat-composer)',

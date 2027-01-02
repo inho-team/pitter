@@ -31,7 +31,7 @@
     min-height: 32px;
     padding: 4px 8px;
     justify-self: start;
-    border: 1px solid var(--line2);
+    border: 1px solid var(--ui-line);
   }
   .room-preview-trigger:is(:hover, [aria-expanded='true']),
   .room-preview button:hover {

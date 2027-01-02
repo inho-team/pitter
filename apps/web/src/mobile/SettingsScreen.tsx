@@ -108,7 +108,7 @@ export function SettingsScreen(props: Props) {
                     color: 'var(--text)',
                     fontSize: 16,
                     minHeight: 44,
-                    border: '1px solid var(--line)',
+                    border: '1px solid var(--ui-line)',
                     borderRadius: 8,
                   }}
                 >
@@ -243,7 +243,7 @@ function PushRow({ push, lang, onError }: { push: PushControl; lang: Lang; onErr
     minHeight: 44,
     padding: '0 12px',
     borderRadius: 8,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     background: 'transparent',
     color: 'var(--text)',
     fontSize: 13,

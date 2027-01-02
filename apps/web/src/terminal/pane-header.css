@@ -133,7 +133,7 @@
   letter-spacing: inherit;
   line-height: 22px;
   border-radius: 0;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
 }
 .kr .pane-header input::placeholder {
   color: var(--detail);

@@ -130,7 +130,7 @@ export function WorkflowScreen(p: Props) {
         <InfoTip text={t('wf.mobileHint')} />
         <button
           onClick={() => void p.onTest().catch(() => {})}
-          style={{ height: 36, padding: '0 12px', borderRadius: 12, border: '1px solid var(--line2)', fontSize: 13 }}
+          style={{ height: 36, padding: '0 12px', borderRadius: 12, border: '1px solid var(--ui-line)', fontSize: 13 }}
         >
           {t('wf.test')}
         </button>
@@ -175,7 +175,7 @@ export function WorkflowScreen(p: Props) {
             width: '100%',
             height: 46,
             borderRadius: 12,
-            border: '1.5px dashed var(--line2)',
+            border: '1.5px dashed var(--ui-line)',
             color: 'var(--text4)',
             fontSize: 14,
           }}
@@ -235,7 +235,7 @@ function RunDecision({ p, run, wf }: RunProps) {
                 flex: 1,
                 height: 40,
                 borderRadius: 12,
-                border: '1px solid var(--line2)',
+                border: '1px solid var(--ui-line)',
                 background: 'var(--bg)',
                 fontSize: 14,
                 color: /^reject/i.test(o) ? 'var(--redtext)' : 'var(--text)',

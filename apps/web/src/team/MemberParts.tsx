@@ -8,7 +8,7 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick(): void; 
         padding: '0 12px',
         borderRadius: 999,
         fontSize: 13,
-        border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
+        border: `1px solid ${on ? 'var(--accent)' : 'var(--ui-line)'}`,
         background: on ? 'var(--active)' : 'transparent',
         color: on ? 'var(--text)' : 'var(--text4)',
       }}

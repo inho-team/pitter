@@ -456,7 +456,7 @@
   box-sizing: border-box;
   width: 100%;
   padding: 6px 10px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -475,7 +475,7 @@
   height: 32px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--line4);
+  border: 1px solid var(--ui-line);
   background: color-mix(in srgb, var(--surface) 95%, transparent);
   color: var(--text);
   box-shadow: 0 1px 3px #0002;
@@ -675,7 +675,7 @@
   font-size: 12px;
   line-height: 15px;
   color: var(--muted);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
 }
 /* 단독 대기열은 아래쪽 8px가 작성창 모서리 뒤에 들어간다. 요청 카드가 끼면 분리한다. */
 .chat [data-queue][data-desktop] .queue-frame {

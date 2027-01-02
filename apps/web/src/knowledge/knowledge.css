@@ -355,7 +355,7 @@
   height: 20px;
   margin: 0 2px;
   padding: 0 6px;
-  border: 1px solid var(--line4);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
@@ -431,7 +431,7 @@
   min-width: 0;
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);

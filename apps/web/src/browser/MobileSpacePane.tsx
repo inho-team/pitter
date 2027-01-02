@@ -226,7 +226,7 @@ function SpaceActions({ s }: { s: ReturnType<typeof useSpace> }) {
         <button
           disabled={s.busy}
           onClick={s.take}
-          style={{ ...big, border: '1px solid var(--line2)', color: 'var(--text)', opacity: s.busy ? 0.45 : 1 }}
+          style={{ ...big, border: '1px solid var(--ui-line)', color: 'var(--text)', opacity: s.busy ? 0.45 : 1 }}
         >
           {t(s.elsewhere ? 'space.takeHere' : 'space.ask.take')}
         </button>
@@ -236,7 +236,7 @@ function SpaceActions({ s }: { s: ReturnType<typeof useSpace> }) {
         <button
           disabled={s.busy}
           onClick={s.finish}
-          style={{ ...big, border: '1px solid var(--line2)', color: 'var(--redtext)' }}
+          style={{ ...big, border: '1px solid var(--ui-line)', color: 'var(--redtext)' }}
         >
           {t('space.finish')}
         </button>

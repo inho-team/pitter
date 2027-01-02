@@ -168,7 +168,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
                 flex: 1,
                 height: 46,
                 borderRadius: 12,
-                border: '1px dashed var(--line2)',
+                border: '1px dashed var(--ui-line)',
                 color: 'var(--text4)',
                 fontSize: 14,
               }}

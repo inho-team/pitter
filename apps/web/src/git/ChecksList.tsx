@@ -57,7 +57,7 @@ export function ChecksList(p: {
     height,
     padding: '0 10px',
     borderRadius: 6,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     fontSize: 12.5,
     color: 'var(--text)',
   } as const

@@ -106,7 +106,7 @@ function ChangesBody({
                   <button
                     disabled={busy}
                     onClick={() => void run({ op: 'pull' })}
-                    style={{ ...button, border: '1px solid var(--line2)', color: 'var(--text3)' }}
+                    style={{ ...button, border: '1px solid var(--ui-line)', color: 'var(--text3)' }}
                   >
                     {t('git.pull', { n: status.behind })}
                   </button>
@@ -197,7 +197,7 @@ function ChangesBody({
                     height: 44,
                     padding: '0 12px',
                     borderRadius: 12,
-                    border: '1px solid var(--line2)',
+                    border: '1px solid var(--ui-line)',
                     background: 'var(--surface)',
                     // Below 16, iOS zooms the page on focus.
                     fontSize: 16,
@@ -248,7 +248,7 @@ function ChangesHeader({ onBack, onAll }: { onBack(): void; onAll: (() => void) 
             height: 44,
             padding: '0 12px',
             borderRadius: 12,
-            border: '1px solid var(--line2)',
+            border: '1px solid var(--ui-line)',
             fontSize: 13,
             color: 'var(--text3)',
           }}

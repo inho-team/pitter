@@ -136,7 +136,7 @@ export function KanbanPane({ tickets, members, agents, onMove, onOpen, onNew }: 
                 style={{
                   height: 32,
                   borderRadius: 8,
-                  border: '1px dashed var(--line2)',
+                  border: '1px dashed var(--ui-line)',
                   fontSize: 12,
                   color: 'var(--muted)',
                 }}

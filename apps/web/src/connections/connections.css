@@ -132,7 +132,7 @@
 .kr .cn-create {
   height: 34px;
   margin-top: 6px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   color: var(--text);
 }
@@ -215,7 +215,7 @@
   border-radius: 50%;
 }
 .cn-color.none {
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   background: linear-gradient(45deg, transparent 46%, var(--muted) 46% 54%, transparent 54%);
 }
 .cn-key {
@@ -298,7 +298,7 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 6px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--menu);
   color: var(--text);

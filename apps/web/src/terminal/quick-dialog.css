@@ -95,8 +95,9 @@
   color: var(--text);
   box-shadow: 0 1px 3px #0002;
 }
-.quick-dialog section {
+.kr .quick-dialog section {
   overflow: hidden;
+  border-color: var(--ui-line);
 }
 .quick-dialog section label:first-child {
   padding: 8px 12px 0;
@@ -110,7 +111,7 @@
   color: var(--text);
   padding: 12px 14px;
   box-sizing: border-box;
-  border: solid var(--line3);
+  border: solid var(--ui-line);
   border-width: 1px 0;
   resize: vertical;
   min-height: 112px;

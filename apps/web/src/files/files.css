@@ -274,7 +274,7 @@
 .rf-conflicts select {
   flex: none;
   height: 30px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);

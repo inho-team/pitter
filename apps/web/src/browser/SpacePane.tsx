@@ -121,7 +121,7 @@ const small: CSSProperties = {
   height: 24,
   padding: '0 10px',
   borderRadius: 8,
-  border: '1px solid var(--line2)',
+  border: '1px solid var(--ui-line)',
   fontSize: 12,
 }
 const note: CSSProperties = { flex: 'none', padding: '8px 10px 0', fontSize: 12, color: 'var(--text4)' }

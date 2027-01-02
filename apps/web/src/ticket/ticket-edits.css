@@ -17,7 +17,7 @@
   font-size: 12px;
 }
 .kr .ticket-edits select:is(:hover, :focus-visible):not(:disabled) {
-  border-color: var(--line3);
+  border-color: var(--ui-line);
   background-color: var(--surface);
   color: var(--text);
 }

@@ -13,7 +13,7 @@ export const pinInput = {
     boxSizing: 'border-box',
     padding: '0 12px',
     borderRadius: 10,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     background: 'var(--bg)',
     color: 'var(--text)',
     // Below 16px, iOS zooms the page.

@@ -165,7 +165,7 @@ export function RunsBar({ runs, selected, onSelect, onCancel }: Props) {
             padding: '0 10px',
             borderRadius: 8,
             fontSize: 12,
-            border: '1px solid var(--line2)',
+            border: '1px solid var(--ui-line)',
           }}
         >
           {t('wf.cancelRun')}

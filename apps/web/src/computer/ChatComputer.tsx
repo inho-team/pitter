@@ -77,7 +77,7 @@ function Controls({
     height: mobile ? 44 : 28,
     padding: '0 12px',
     borderRadius: 8,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     fontSize: 13,
     color: 'var(--text)',
   } as const
@@ -244,7 +244,7 @@ function Card({
         <button
           disabled={busy}
           onClick={() => onAnswer(false)}
-          style={{ ...button, border: '1px solid var(--line2)', color: 'var(--text)' }}
+          style={{ ...button, border: '1px solid var(--ui-line)', color: 'var(--text)' }}
         >
           {t('computer.ask.deny')}
         </button>

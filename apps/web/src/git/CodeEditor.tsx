@@ -56,11 +56,11 @@ const theme = EditorView.theme({
     background: 'var(--tagblue)',
   },
   '.cm-panels': { background: 'var(--panel)', color: 'var(--text)' },
-  '.cm-textfield': { background: 'var(--bg)', border: '1px solid var(--line2)', borderRadius: '6px' },
+  '.cm-textfield': { background: 'var(--bg)', border: '1px solid var(--ui-line)', borderRadius: '6px' },
   '.cm-button': {
     background: 'transparent',
     backgroundImage: 'none',
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     borderRadius: '6px',
     color: 'inherit',
   },

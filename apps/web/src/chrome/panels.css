@@ -348,7 +348,7 @@
 .past-sessions :is(input, select) {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   padding: 6px;
 }

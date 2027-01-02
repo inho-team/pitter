@@ -76,7 +76,7 @@ export function AskCard({
           height: mobile ? 44 : 32,
           padding: '0 14px',
           borderRadius: 8,
-          border: '1px solid var(--line2)',
+          border: '1px solid var(--ui-line)',
           color: 'var(--text)',
           opacity: busy ? 0.45 : 1,
         }}

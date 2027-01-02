@@ -6,7 +6,7 @@ export const popButton: CSSProperties = {
   height: 30,
   padding: '0 12px',
   borderRadius: 8,
-  border: '1px solid var(--line3)',
+  border: '1px solid var(--ui-line)',
   background: 'var(--hover)',
   color: 'var(--text)',
   fontSize: 12.5,

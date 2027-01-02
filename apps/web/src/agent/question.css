@@ -152,7 +152,7 @@
 .question-footer button:last-child {
   margin-left: auto;
   min-width: min(100%, 92px);
-  border: 1px solid var(--chat-composer-line);
+  border: 1px solid var(--ui-line);
   color: var(--text);
 }
 .question-surface[data-mobile]

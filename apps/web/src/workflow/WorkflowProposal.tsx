@@ -27,7 +27,7 @@ export function workflowRules(model: WorkflowEditorModel) {
               color: 'var(--text)',
               font: 'inherit',
               fontSize: 13,
-              border: '1px solid var(--line2)',
+              border: '1px solid var(--ui-line)',
               borderRadius: 8,
               padding: 9,
               resize: 'vertical',

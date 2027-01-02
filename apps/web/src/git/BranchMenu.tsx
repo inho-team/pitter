@@ -98,7 +98,7 @@ export function BranchMenu(p: {
               height: 28,
               padding: '0 8px',
               borderRadius: 6,
-              border: '1px solid var(--line2)',
+              border: '1px solid var(--ui-line)',
               background: 'var(--bg)',
               color: 'var(--text)',
               fontSize: 12,

@@ -11,7 +11,7 @@
 .kr .quick-remove button,
 .quick-query {
   background: var(--surface);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   color: var(--text);
   padding: 0 9px;

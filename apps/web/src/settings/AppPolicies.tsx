@@ -10,7 +10,7 @@ import { isDeclined } from '../admin/unlock.js'
 const modes = ['exec-ask', 'read', 'exec-allow', 'deny'] as const
 const row = { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } as const
 const field = {
-  border: '1px solid var(--line2)',
+  border: '1px solid var(--ui-line)',
   padding: '6px 8px',
   borderRadius: 8,
   color: 'var(--text)',

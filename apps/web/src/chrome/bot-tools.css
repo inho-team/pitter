@@ -72,7 +72,7 @@
 .kr .bot-tool-actions button {
   padding: 5px 9px;
   border-radius: 8px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   font-size: 12px;
 }
 .kr .bot-tool-versions button[aria-pressed='true'] {
@@ -95,7 +95,7 @@
   flex: 1 1 160px;
   min-width: 0;
   padding: 5px 8px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);

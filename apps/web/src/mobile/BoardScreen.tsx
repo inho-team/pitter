@@ -109,7 +109,7 @@ export function BoardScreen(p: {
                 style={{
                   minHeight: 44,
                   borderRadius: 12,
-                  border: '1px dashed var(--line2)',
+                  border: '1px dashed var(--ui-line)',
                   fontSize: 13,
                   color: 'var(--muted)',
                 }}

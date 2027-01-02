@@ -38,7 +38,7 @@ export function LentTab({ page, reclaim }: { page: BrowserPage; reclaim(): Promi
           padding: '0 14px',
           marginTop: 4,
           borderRadius: 8,
-          border: '1px solid var(--line2)',
+          border: '1px solid var(--ui-line)',
           color: 'var(--text)',
           opacity: busy ? 0.45 : 1,
         }}

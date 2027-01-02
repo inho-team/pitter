@@ -227,7 +227,7 @@ function FindOptions({
         height: 38,
         borderRadius: 8,
         fontSize: 12.5,
-        border: `1px solid var(${options[name] ? '--accent' : '--line2'})`,
+        border: `1px solid var(${options[name] ? '--accent' : '--ui-line'})`,
         color: options[name] ? 'var(--text)' : 'var(--muted)',
       }}
     >

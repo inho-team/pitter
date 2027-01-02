@@ -204,7 +204,7 @@ export function AgentsPanel({
               >
                 {t('team.createFirst')}
               </button>
-              <button onClick={onNewMember} style={{ ...emptyBtn, border: '1px solid var(--line3)' }}>
+              <button onClick={onNewMember} style={{ ...emptyBtn, border: '1px solid var(--ui-line)' }}>
                 {t('team.createMember')}
               </button>
             </span>

@@ -63,7 +63,7 @@ export function ReviewBar({
     height,
     padding: '0 6px',
     borderRadius: 8,
-    border: '1px solid var(--line2)',
+    border: '1px solid var(--ui-line)',
     fontSize: 12,
     display: 'inline-flex',
     alignItems: 'center',

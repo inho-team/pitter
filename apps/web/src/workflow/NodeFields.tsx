@@ -35,7 +35,7 @@ export const box: CSSProperties = {
   height: 32,
   padding: '0 10px',
   borderRadius: 8,
-  border: '1px solid var(--line2)',
+  border: '1px solid var(--ui-line)',
   background: 'var(--bg)',
   color: 'var(--text)',
   fontSize: 13,

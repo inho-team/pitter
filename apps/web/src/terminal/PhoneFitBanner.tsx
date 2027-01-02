@@ -26,7 +26,7 @@ export function PhoneFitBanner({
           height: 24,
           padding: '0 10px',
           borderRadius: 4,
-          border: '1px solid var(--line3)',
+          border: '1px solid var(--ui-line)',
           color: 'var(--text)',
           fontSize: 12,
         }}

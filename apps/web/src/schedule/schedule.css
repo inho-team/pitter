@@ -297,7 +297,7 @@
   flex: 1 1 220px;
 }
 .kr .sc .sc-connection button {
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   font-size: 12px;
 }
 @media (max-width: 480px) {

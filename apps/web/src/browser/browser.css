@@ -84,7 +84,7 @@
 }
 .kr .browser-permission input:hover,
 .kr .browser-permission input:focus {
-  border-color: var(--line3);
+  border-color: var(--ui-line);
 }
 .kr .browser-clip {
   min-width: 0;
@@ -191,7 +191,7 @@
 .kr .browser-menu select {
   max-width: 150px;
   height: 26px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -310,7 +310,7 @@
 .kr .browser-ask input:not([type='checkbox']) {
   height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -324,7 +324,7 @@
 .kr .browser-ask button {
   height: 28px;
   padding: 0 14px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
 }
 .kr .browser-ask button.main {
@@ -347,7 +347,7 @@
   flex: none;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   font-size: 12px;
 }
@@ -454,7 +454,7 @@
 }
 .kr .browser-permission select {
   height: 26px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -651,7 +651,7 @@
   width: 100%;
   flex: none;
   padding: 8px 10px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);
@@ -666,7 +666,7 @@
 .kr .browser-note-kind button {
   flex: 1;
   height: 28px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   font-size: 12px;
   color: var(--text4);
 }
@@ -689,7 +689,7 @@
 .kr .browser-note-card footer button {
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   font-size: 13px;
 }
@@ -714,7 +714,7 @@
   position: relative;
   height: 44px;
   overflow: hidden;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
 }
 .kr .browser-note-images img {
@@ -908,6 +908,6 @@
 .kr .browser-save input {
   height: 24px;
   padding: 0 8px;
-  border: 1px solid var(--line3);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
 }

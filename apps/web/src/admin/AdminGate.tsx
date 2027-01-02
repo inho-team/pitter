@@ -36,7 +36,7 @@ export function UnlockButton({ unlock, onOpen }: { unlock: PitterClient['unlock'
         minHeight: 44,
         padding: '0 16px',
         borderRadius: 8,
-        border: '1px solid var(--line2)',
+        border: '1px solid var(--ui-line)',
         color: 'var(--text)',
         fontWeight: 600,
       }}

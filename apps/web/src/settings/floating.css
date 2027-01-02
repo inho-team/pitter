@@ -23,7 +23,7 @@
   height: 38px;
   border-radius: 12px;
   background: var(--surface);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   box-shadow: 0 3px 14px #0002;
 }
 .float-panel {

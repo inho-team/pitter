@@ -21,7 +21,7 @@
 .drive :is(input:not([hidden]), select, button, a) {
   color: var(--text);
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   padding: 6px 9px;
   min-height: 34px;

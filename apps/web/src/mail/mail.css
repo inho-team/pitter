@@ -102,7 +102,7 @@
   height: 32px;
   padding: 0 10px;
   box-sizing: border-box;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);
@@ -115,7 +115,7 @@
   flex: none;
   min-height: 28px;
   padding: 0 12px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   font-size: 13px;
 }
@@ -298,7 +298,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--surface);
 }

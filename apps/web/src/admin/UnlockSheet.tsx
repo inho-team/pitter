@@ -11,7 +11,7 @@ import { PIN, pinInput } from './pin.js'
 import { useQuestion } from './unlock.js'
 
 const wide = { flex: 1, height: 48, borderRadius: 10, color: 'var(--text)' } as const
-const plain = { ...wide, border: '1px solid var(--line2)' } as const
+const plain = { ...wide, border: '1px solid var(--ui-line)' } as const
 const strong = { ...wide, background: 'var(--accent-fill)', color: 'var(--accent-on)', fontWeight: 600 } as const
 
 /** Vertically stacked buttons. */

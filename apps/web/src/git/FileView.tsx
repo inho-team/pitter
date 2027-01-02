@@ -460,7 +460,7 @@ const quiet = {
   height: 28,
   padding: '0 12px',
   borderRadius: 8,
-  border: '1px solid var(--line2)',
+  border: '1px solid var(--ui-line)',
   fontSize: 12,
   color: 'var(--text)',
 } as const

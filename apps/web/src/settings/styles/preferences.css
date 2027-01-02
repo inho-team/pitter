@@ -5,7 +5,7 @@
   padding: 0 9px;
   margin: 0 5px;
   background: var(--bg);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   color: var(--muted);
 }
@@ -92,11 +92,11 @@
   --active: var(--ch-selected);
   --accent: var(--ch-ink);
   --settings-selected-ink: var(--ch-on);
+  --ui-line: color-mix(in srgb, var(--ch-ink) 55%, transparent);
   color: var(--ch-ink);
 }
 .ch-mode .settings-sidebar .settings-search {
   background: color-mix(in srgb, var(--ch-side) 90%, var(--ch-ink));
-  border-color: color-mix(in srgb, var(--ch-secondary) 38%, transparent);
 }
 .ch-mode .settings-search input::placeholder {
   color: var(--ch-secondary);
@@ -247,7 +247,7 @@
 .kr .binding-row .binding-key {
   min-width: 128px;
   background: var(--bg);
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   color: var(--text);
   height: 32px;

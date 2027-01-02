@@ -21,7 +21,7 @@
 .dag input:not([type='checkbox']),
 .dag textarea,
 .dag select {
-  border: 1px solid var(--line2);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--panel);
   padding: 6px 10px;
@@ -45,6 +45,7 @@
   resize: vertical;
 }
 .dag fieldset {
+  border-color: var(--line2);
   margin: 12px 0;
   padding: 14px;
   min-width: 0;

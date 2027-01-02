@@ -19,7 +19,7 @@
   padding: 8px;
   border-radius: 8px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--ui-line);
   color: inherit;
 }
 .project-defaults button:not(.ui-btn) {
@@ -73,7 +73,7 @@
   padding: 10px;
   text-align: start;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
