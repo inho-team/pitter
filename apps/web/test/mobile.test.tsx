@@ -259,11 +259,7 @@ test('mobile settings limits the index to phone controls and still shows the con
 test('mobile settings: attention and usage alerts', async () => {
   const { fake } = await showSettings()
   fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
-  fireEvent.click(
-    screen.getByLabelText(
-      'Needs-you alerts (questions, approvals, browser sign-in and permissions, app control requests)',
-    ),
-  )
+  fireEvent.click(screen.getByRole('switch', { name: /^Needs-you alerts/ }))
   fireEvent.click(screen.getByLabelText('Alert at 80% of limit'))
   await flush()
   expect(fake.settingsCalls).toEqual([{ notify: { needsYou: false } }, { usage: { alert80: false } }])

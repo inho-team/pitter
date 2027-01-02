@@ -57,7 +57,7 @@ export const profile = {
   'usage.stale': 'Stale or update time unknown',
   'usage.readError': 'Read failed',
   'usage.forecast': 'Projected exhaustion',
-  'usage.samples': 'No reliable projection yet',
+  'usage.samples': 'No run-out estimate yet',
   'usage.session': 'Session',
   'usage.weekly': 'Weekly',
   'usage.monthly': 'Monthly',
