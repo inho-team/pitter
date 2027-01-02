@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // 폰과 태블릿의 원격 관리(원격 동등화 설계 7절). 가짜 API의 PIN은 123456이다.
 test.use({ hasTouch: true })
@@ -145,6 +145,12 @@ for (const theme of ['다크', '라이트']) {
     await expect(unlock).toBeHidden()
     const devices = admin.locator('.phone-actions > summary')
     await expect(devices.first()).toBeVisible()
+    // Notices line up with the device rows, and Korean wraps between words.
+    const left = async (target: Locator) => Math.round((await target.boundingBox())!.x)
+    const hint = admin.locator('.mobile-shared-hint')
+    expect(await left(hint)).toBe(await left(devices.first()))
+    expect(await left(admin.locator('div:has(> .computer-pause) > span'))).toBe(await left(hint))
+    await expect(hint).toHaveCSS('word-break', 'keep-all')
     for (const device of await devices.all()) {
       await device.tap()
       await expect(admin.locator('.phone-actions[open]')).toHaveCount(1)
@@ -160,5 +166,16 @@ for (const theme of ['다크', '라이트']) {
     await expect(address).toBeVisible()
     await expect(admin.getByRole('button', { name: 'iPhone 해제' })).toHaveCSS('min-width', '44px')
     await fits(page, '[data-admin]')
+    // Turned-off controls stay readable.
+    const muted = await admin.getByText(/^마지막 접속/).evaluate((el) => getComputedStyle(el).color)
+    await pairing.getByLabel('Tailscale로 폰 접속 허용').tap()
+    await admin.getByLabel('폰 크기 유지').tap()
+    for (const off of [
+      admin.getByRole('button', { name: '폰 추가', exact: true }),
+      admin.locator('label').filter({ hasText: '데스크톱 크기로 복원까지' }),
+    ]) {
+      await expect(off).toHaveCSS('opacity', '1')
+      await expect(off).toHaveCSS('color', muted)
+    }
   })
 }
