@@ -5,7 +5,6 @@ import { ConflictBar } from '../../git/ConflictBar.js'
 import { FilesPanel } from '../../git/FilesPanel.js'
 import { ReviewBar, ReviewTools } from '../../git/ReviewBar.js'
 import { COMMIT_FIELD, GitPanel } from '../../git/GitPanel.js'
-import { TicketsPanel } from '../../ticket/TicketsPanel.js'
 import { type AppModel } from './model.js'
 
 export function RightBody({ model }: { model: AppModel }) {
@@ -13,7 +12,6 @@ export function RightBody({ model }: { model: AppModel }) {
     store,
     t,
     panelRef: selected,
-    agents,
     rightTab,
     offline,
     created,
@@ -29,11 +27,6 @@ export function RightBody({ model }: { model: AppModel }) {
     setCtx,
     closeDrawer,
     opening,
-    browserSpaces,
-    members,
-    ticketScope,
-    newRoomTicket,
-    setTicketAt,
   } = model
   if (rightTab === 'history')
     return (
@@ -50,8 +43,8 @@ export function RightBody({ model }: { model: AppModel }) {
     )
   return (
     <>
-      <div className="tool-body" key={rightTab === 'tickets' ? rightTab : workspaceKey(selected) + rightTab}>
-        {offline && rightTab !== 'tickets' ? (
+      <div className="tool-body" key={workspaceKey(selected) + rightTab}>
+        {offline ? (
           <div role="status" style={{ padding: 16 }}>
             {t('panel.offline')}
           </div>
@@ -77,7 +70,7 @@ export function RightBody({ model }: { model: AppModel }) {
               : {})}
             onOpen={opening((path: string) => selected && store.openFile(selected, path))}
           />
-        ) : git.error && rightTab !== 'tickets' ? (
+        ) : git.error ? (
           <div role="alert" style={{ padding: 12, overflowWrap: 'anywhere' }}>
             {git.error} <button onClick={git.refresh}>{t('compare.retry')}</button>
           </div>
@@ -98,7 +91,7 @@ export function RightBody({ model }: { model: AppModel }) {
               t(selected ? 'git.loading' : 'git.noWorktree')
             )}
           </div>
-        ) : rightTab === 'git' ? (
+        ) : (
           <GitPanel
             client={store.client}
             onCheckout={store.refreshCheckedOutFiles}
@@ -123,16 +116,6 @@ export function RightBody({ model }: { model: AppModel }) {
             onOpenDiff={opening(
               (path: string, source: DiffSource) => selected && store.openFile(selected, path, source),
             )}
-          />
-        ) : (
-          <TicketsPanel
-            store={store}
-            tickets={ticketScope.tickets}
-            onNew={newRoomTicket}
-            members={members}
-            agents={agents}
-            spaces={browserSpaces}
-            onOpen={(id) => setTicketAt({ id })}
           />
         )}
       </div>

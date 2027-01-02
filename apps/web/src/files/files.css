@@ -237,7 +237,7 @@
   font-size: 13px;
 }
 .rf-paths li {
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .rf-how {
   display: flex;
@@ -264,7 +264,7 @@
 .rf-conflicts li > span {
   flex: 1;
   min-width: 0;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .rf-conflicts small {
   display: block;
