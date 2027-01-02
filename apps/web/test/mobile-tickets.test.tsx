@@ -180,6 +180,78 @@ test('an unsent comment stays with its ticket after the sheet closes', async () 
   expect(field().value).toBe('')
 })
 
+/** Sends A, then closes and reopens the ticket while that request is still waiting. */
+async function reopenWhileSending() {
+  const { fake } = await setup()
+  const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Comments' })
+  const type = (value: string) => fireEvent.change(field(), { target: { value } })
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /Ticket 41/ }))
+  const reopen = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    open()
+  }
+  const requests: { ok(): void; fail(): void }[] = []
+  vi.spyOn(fake.client.tickets, 'comment').mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        requests.push({ ok: () => resolve(fake.tickets), fail: () => reject(new Error('offline')) })
+      }),
+  )
+  const send = (value: string) => {
+    type(value)
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+  }
+  open()
+  send('A')
+  reopen()
+  expect(field().value).toBe('')
+  return { field, type, reopen, requests, send }
+}
+
+test('a comment that fails after the ticket was reopened joins the new draft', async () => {
+  const { field, type, reopen, requests } = await reopenWhileSending()
+  type('B')
+  requests[0]!.fail()
+  await flush()
+  expect(field().value).toBe('A\n\nB')
+  // The next key press starts from what is on screen, so neither text is dropped.
+  type(field().value + '!')
+  expect(field().value).toBe('A\n\nB!')
+  reopen()
+  expect(field().value).toBe('A\n\nB!')
+})
+
+test('a comment that fails after the ticket was reopened returns to an empty field', async () => {
+  const { field, reopen, requests } = await reopenWhileSending()
+  requests[0]!.fail()
+  await flush()
+  expect(field().value).toBe('A')
+  reopen()
+  expect(field().value).toBe('A')
+})
+
+test('two failed comments are both kept', async () => {
+  const { field, reopen, requests, send } = await reopenWhileSending()
+  send('B')
+  requests[0]!.fail()
+  await flush()
+  requests[1]!.fail()
+  await flush()
+  expect(field().value.split('\n\n').toSorted()).toEqual(['A', 'B'])
+  reopen()
+  expect(field().value.split('\n\n').toSorted()).toEqual(['A', 'B'])
+})
+
+test('a comment sent after the ticket was reopened leaves the new draft alone', async () => {
+  const { field, type, reopen, requests } = await reopenWhileSending()
+  type('B')
+  requests[0]!.ok()
+  await flush()
+  expect(field().value).toBe('B')
+  reopen()
+  expect(field().value).toBe('B')
+})
+
 test('delegates from the phone and returns to the ticket list from its thread', async () => {
   const { fake, onOpen } = await setup()
   const thread = { roomId: 'dm:m1', threadId: 'msg' }

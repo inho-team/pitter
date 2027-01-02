@@ -2,7 +2,7 @@ import { GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import './ticket-edits.css'
-import { useKept } from '../git/kept.js'
+import { useCommentDraft } from './comment-draft.js'
 import { TicketActivity } from './TicketActivity.js'
 import { useI18n } from '../i18n/index.js'
 
@@ -26,19 +26,18 @@ export function TicketComments({
   ticket: Ticket | undefined
 }) {
   const { t } = useI18n()
-  // Opening a diff, a run or a chat from the ticket closes it, so an unsent comment is kept until it is sent.
-  const [text, setText] = useKept(store ?? NO_STORE, undefined, `ticketComment:${ticket?.id}`, '')
+  const { text, write, restore } = useCommentDraft(store ?? NO_STORE, ticket?.id ?? '')
   const [active, setActive] = useState<string>()
   const [pending, setPending] = useState(false)
   async function post() {
     if (!ticket || !store || pending || !text.trim()) return
     setPending(true)
-    setText('')
+    write('')
     try {
       await store.commentTicket(ticket.id, text.trim())
     } catch {
-      // The store reports the failure. Keep the draft for retry.
-      setText(text)
+      // The store reports the failure. Keep the text for retry.
+      restore(text)
     } finally {
       setPending(false)
     }
@@ -96,7 +95,7 @@ export function TicketComments({
             maxLength={2000}
             disabled={pending}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => write(e.target.value)}
             rows={2}
             className="ui-input ticket-comment"
           />
