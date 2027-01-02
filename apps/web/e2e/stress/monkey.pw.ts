@@ -154,12 +154,15 @@ async function act(frame: Frame, action: Action, title: string): Promise<Kept | 
 }
 
 const everythingKept: Play<Action[]> = async (frame, all, steps) => {
-  await frame.getByRole('button', { name: 'Open right panel' }).click()
+  const showTickets = () => frame.getByRole('button', { name: 'Tickets', exact: true }).click()
+  await showTickets()
   const kept = new Map<string, Kept>()
   for (const action of all) {
     steps.push(JSON.stringify(action))
     const left = await act(frame, action, `Stress ticket ${steps.length}`)
     if (left) kept.set('value' in left ? left.selector : left.text, left)
+    // Connecting to a server replaces the list in the left panel.
+    await showTickets()
     const findings = [
       ...(await checkAlive(frame, { root: '#root', crashed: CRASHED })),
       // Terminal and files of one server share a tab, so no name may come twice (#998).

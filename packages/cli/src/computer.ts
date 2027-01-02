@@ -14,6 +14,7 @@ import {
   CliComputerWindows,
   ComputerAction,
   type CliComputerWindow,
+  usesPoint,
 } from '@pitter/protocol'
 import * as z from 'zod'
 import { args, filled, flat, integer, json, noControl, required, text, UsageError } from './args.js'
@@ -65,7 +66,7 @@ const str = (v: Values, name: string) => v[name] as string | undefined
 /** The options each action takes and the request it makes. ComputerAction checks ranges and pairs of values. */
 const ACTIONS: Record<string, { options: string[]; make(v: Values, io: Io): object | Promise<object> }> = {
   click: {
-    options: ['element', 'at', 'button', 'count', 'with'],
+    options: ['element', 'at', 'button', 'count', 'with', 'frame'],
     make: (v) => ({
       element: number('element', str(v, 'element')),
       at: point('at', str(v, 'at')),
@@ -83,7 +84,7 @@ const ACTIONS: Record<string, { options: string[]; make(v: Values, io: Io): obje
   paste: { options: [], make: () => ({}) },
   key: { options: ['key'], make: (v) => ({ key: str(v, 'key') }) },
   scroll: {
-    options: ['element', 'at', 'to', 'pages'],
+    options: ['element', 'at', 'to', 'pages', 'frame'],
     make: (v) => ({
       element: number('element', str(v, 'element')),
       at: point('at', str(v, 'at')),
@@ -92,7 +93,7 @@ const ACTIONS: Record<string, { options: string[]; make(v: Values, io: Io): obje
     }),
   },
   drag: {
-    options: ['from', 'to', 'from-at', 'to-at'],
+    options: ['from', 'to', 'from-at', 'to-at', 'frame'],
     make: (v) => ({
       from: number('from', str(v, 'from')),
       to: number('to', str(v, 'to')),
@@ -158,6 +159,11 @@ function shown(v: ReturnType<typeof saved>): string {
     ...(shot
       ? [
           `Capture: ${shot.path} (${shot.width}x${shot.height})`,
+          ...(v.layout
+            ? [
+                `Frame: ${v.layout.id}. Coordinates from this capture work for one action within ${v.layout.ttlMs / 1000} seconds.`,
+              ]
+            : []),
           ...(shot.scale === 1 ? [] : [`! For --at, use capture coordinates divided by ${shot.scale}.`]),
         ]
       : []),
@@ -189,11 +195,13 @@ async function act(kind: string, argv: string[], io: Io, me: string): Promise<0 
   const { values } = args(argv, { ...target, ...spot, ...Object.fromEntries(options.map((o) => [o, text])) }, 0)
   const v = values as Values
   const made = { kind, ...defined(await make(v, io)) }
-  const base = { ...on(v, me), ...defined({ window: number('window', str(v, 'window')) }) }
+  const frame = filled('frame', str(v, 'frame'))
+  const base = { ...on(v, me), ...defined({ window: number('window', str(v, 'window')), frame }) }
   const ask = front(v)
   // Checks the usage before reading the text.
   const check = ComputerAction.safeParse(TYPED.has(kind) ? { ...made, text: '-' } : made)
   if (!check.success) throw new UsageError(`${kind}: ${explain(check.error)}`)
+  if (frame !== undefined && !usesPoint(check.data)) throw new UsageError('Use --frame only with coordinates.')
   const action = TYPED.has(kind) ? { ...made, text: await typed(io) } : made
   const send = (timeoutMs?: number) =>
     post(

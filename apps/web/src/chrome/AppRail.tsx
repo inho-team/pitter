@@ -4,12 +4,12 @@ import { inRailPicker, RailPicker } from './RailPicker.js'
 import { useState, useRef, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { HashIcon, TeamIcon, GearIcon, LayersIcon, PlusIcon, SearchIcon } from '../theme/icons.js'
+import { HashIcon, TeamIcon, GearIcon, LayersIcon, PlusIcon, SearchIcon, TicketsIcon } from '../theme/icons.js'
 
 /** 레일이 차지하는 폭(테두리 포함). tokens.css의 .rail과 같은 값이다. */
 export const RAIL_WIDTH = 48
 
-export type LeftPanel = 'workspaces' | RailPanel | 'spaces' | 'agents' | 'connections'
+export type LeftPanel = 'workspaces' | RailPanel | 'spaces' | 'agents' | 'tickets' | 'connections'
 
 type Props = {
   /** 지금 왼쪽에 보이는 패널. 서랍이 닫혀 있으면 없다. */
@@ -52,6 +52,14 @@ export function AppRail(p: Props) {
         </RailButton>
         <RailButton screen="bots" label={t('rail.team')} on={p.panel === 'agents'} onClick={() => p.onPanel('agents')}>
           <TeamIcon size={20} stroke={1.75} />
+        </RailButton>
+        <RailButton
+          screen="tickets"
+          label={t('right.tickets')}
+          on={p.panel === 'tickets'}
+          onClick={() => p.onPanel('tickets')}
+        >
+          <TicketsIcon size={20} stroke={1.75} />
         </RailButton>
         {!!p.tools?.length && (
           <span role="separator" style={{ width: 22, flex: '0 0 1px', background: 'var(--muted)', opacity: 0.38 }} />

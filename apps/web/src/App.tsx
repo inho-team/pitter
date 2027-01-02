@@ -50,7 +50,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     hosts,
     trees,
     leftTab,
-    setLeftTab,
     usage,
     setRemoteOpen,
     openSettings,
@@ -58,7 +57,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     inset,
     docked,
     drawer,
-    showPanel,
     openTerminals,
     floating,
     remoteConnected,
@@ -93,10 +91,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
             tools={model.enabledRailTools}
             autoHide={usage.settings.appRailAutoHide}
             panel={docked('left') || drawer === 'left' ? leftTab : undefined}
-            onPanel={(panel) => {
-              setLeftTab(panel)
-              showPanel('left')
-            }}
+            onPanel={model.openLeft}
             onSettings={() => openSettings()}
             onView={model.openView}
             onTool={model.toggleRailTool}

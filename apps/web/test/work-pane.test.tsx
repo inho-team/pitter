@@ -162,7 +162,11 @@ test('filters cards, and clicking one opens the chat and video', async () => {
   t.emit({ v: 1, type: 'video.changed', status, jobs: [job] })
   const cards = [card(), card({ sessionId: 'q', state: 'attention', ask: 'pnpm deploy' })]
   t.emit({ v: 1, type: 'work.changed', cards })
-  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('62')
+  const bar = screen.getByRole('progressbar')
+  expect(bar.getAttribute('aria-valuenow')).toBe('62')
+  const fill = bar.firstElementChild as HTMLElement
+  expect(fill.style.transform).toBe('scaleX(0.62)')
+  expect(fill.style.width).toBe('')
   fireEvent.click(screen.getByRole('button', { name: 'Build the page: Open video' }))
   expect(t.onVideo).toHaveBeenCalledWith('v')
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))

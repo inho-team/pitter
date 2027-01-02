@@ -458,7 +458,8 @@ test('while inspection is getting ready, only the first pressed position is pass
     },
     { id: page, area: AREA },
   )
-  expect(points).toEqual([{ x: 100, y: 70 }])
+  // Ratios of the page's area.
+  expect(points).toEqual([{ x: 100 / AREA.width, y: 70 / AREA.height }])
   expect(await at('js', 'got')).toEqual([])
 })
 

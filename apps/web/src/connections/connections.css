@@ -229,7 +229,6 @@
 .cn-key code {
   font-size: 13px;
   overflow-wrap: anywhere;
-  word-break: break-all;
   user-select: text;
 }
 

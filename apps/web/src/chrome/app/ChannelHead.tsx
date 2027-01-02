@@ -143,17 +143,19 @@ function TitleBar({ model }: { model: AppModel }) {
       <div className="ch-actions">
         {model.advanced && workspace && channel && (
           <>
-            <button
-              onClick={() => {
-                setRightTab('files')
-                showPanel('right')
-              }}
-              title={t('right.files')}
-              aria-label={t('right.files')}
-            >
-              <FileIcon size={16} />
-              <span>{t('right.files')}</span>
-            </button>
+            {model.panelRef && (
+              <button
+                onClick={() => {
+                  setRightTab('files')
+                  showPanel('right')
+                }}
+                title={t('right.files')}
+                aria-label={t('right.files')}
+              >
+                <FileIcon size={16} />
+                <span>{t('right.files')}</span>
+              </button>
+            )}
             {supportsGit && (
               <button
                 onClick={() => {

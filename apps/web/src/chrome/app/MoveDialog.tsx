@@ -109,6 +109,7 @@ export function MoveDialog({ model }: { model: AppModel }) {
                 ...(window.pitter?.browser ? ([['menu.browser', '⌘⇧B', newBrowser]] as const) : []),
                 ['find.name', '⌘P', () => setFinding('name')],
                 ['find.text', '⌘⇧F', () => setFinding('text')],
+                ['right.tickets', '', () => model.openLeft('tickets')],
                 ['ticket.new', '', () => setTicketAt({})],
                 ...VIEW_NAMES.map((view) => [VIEWS[view].title, '', () => openView(view)] as const),
                 ['remote.title', '', () => setRemoteOpen(true)],
