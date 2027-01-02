@@ -765,7 +765,7 @@ a,
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-pane] [data-terminal] {
-    transition: opacity 140ms ease;
+    transition: opacity var(--dur-fast) ease;
   }
 }
 [aria-orientation='horizontal'] > .split-grip {
@@ -793,6 +793,8 @@ a,
   --dur-fast: 160ms;
   --dur-normal: 200ms;
   --dur-panel: 240ms;
+  /* Leaving is a little quicker than entering. It follows --dur-normal to 0ms with reduced motion. */
+  --dur-exit: calc(var(--dur-normal) * 0.8);
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
