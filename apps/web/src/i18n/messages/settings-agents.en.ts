@@ -26,7 +26,7 @@ export const settingsAgents = {
   'usage.fallback': 'Try another model on the same engine first',
   'usage.from': 'Current model ID',
   'usage.to': 'Fallback model ID',
-  'usage.apply': 'Save thresholds and permissions',
+  'usage.apply': 'Save switching settings',
   'usage.saved': 'Saved',
   'usage.updatedAt': 'Updated {time}',
   'usage.stale': 'Stale or update time unknown',

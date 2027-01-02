@@ -111,7 +111,7 @@ export function TemplateEditor({
       <fieldset disabled={busy}>
         <legend>{t('draft.title')}</legend>
         {(!layers || status === 'error') && (
-          <button type="button" onClick={() => void sync()}>
+          <button type="button" className="ui-btn small" style={{ justifySelf: 'start' }} onClick={() => void sync()}>
             {t(layers ? 'settings.reloadAction' : 'draft.load')}
           </button>
         )}

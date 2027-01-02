@@ -143,7 +143,7 @@ export function UsagePolicy() {
   const model = draft.model
   return (
     <form
-      className="usage-card"
+      className="usage-card usage-policy"
       onSubmit={(e) => {
         e.preventDefault()
         void patch({ usage: { routing: draft } })
@@ -152,8 +152,9 @@ export function UsagePolicy() {
       <b>{t('usage.policy')}</b>
       {(['session', 'weekly'] as const).map((k) => (
         <label key={k}>
-          {t(`usage.window.${k}`)}{' '}
+          <span>{t(`usage.window.${k}`)}</span>
           <input
+            className="ui-input small"
             type="number"
             min={1}
             max={100}
@@ -218,8 +219,9 @@ export function UsagePolicy() {
           </select>
           {(['from', 'to'] as const).map((k) => (
             <label key={k}>
-              {t(`usage.${k}`)}{' '}
+              <span>{t(`usage.${k}`)}</span>
               <input
+                className="ui-input small"
                 required
                 maxLength={120}
                 pattern={'[a-zA-Z0-9][a-zA-Z0-9._:\\/\\-]*'}

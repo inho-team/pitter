@@ -131,7 +131,8 @@
 }
 .kr .cn-create {
   height: 34px;
-  margin-top: 6px;
+  margin: 6px 8px 0;
+  padding: 0 12px;
   border: 1px solid var(--line2);
   border-radius: 8px;
   color: var(--text);
