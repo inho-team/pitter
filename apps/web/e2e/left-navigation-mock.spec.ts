@@ -24,6 +24,7 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
   await left.getByRole('button', { name: 'Add device' }).click()
   await expect(page.getByRole('dialog', { name: 'Add device' })).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Add device' })).toBeHidden()
   await expect(left.getByRole('button', { name: 'Work floor' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
@@ -48,7 +49,46 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
   await expect(left.getByRole('button', { name: 'Activity' })).toBeVisible()
   await expect(tree).toHaveCount(0)
   await left.getByRole('button', { name: 'Activity' }).click()
-  await expect(left.getByText('Recent notifications and activity')).toBeVisible()
+  await expect(page.locator('.activity-panel').getByText('Recent notifications and activity')).toBeVisible()
+  await expect(left.getByRole('button', { name: 'Activity' })).toBeVisible()
+})
+
+test('activity rows keep the preview below the title and settings outside the list', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en&threadPrompt=1')
+  const bell = page.locator('.ch-top .notification-bell')
+  await bell.click()
+  const panel = page.locator('.activity-panel')
+  const anchor = (await bell.boundingBox())!
+  const popup = (await panel.boundingBox())!
+  expect(anchor.x).toBeGreaterThan(page.viewportSize()!.width - 100)
+  expect(popup.y).toBeGreaterThanOrEqual(anchor.y + anchor.height)
+  expect(popup.x + popup.width).toBeGreaterThanOrEqual(anchor.x + anchor.width)
+  const row = panel.locator('button.activity-row').filter({ hasText: 'Check the report' }).first()
+  await expect(row).toBeVisible()
+  const profiles = row.locator('.activity-avatar > *')
+  await expect(profiles).toHaveCount(2)
+  const front = (await profiles.first().boundingBox())!
+  const back = (await profiles.last().boundingBox())!
+  expect(back.x).toBeGreaterThan(front.x)
+  expect(back.x).toBeLessThan(front.x + front.width)
+  expect(back.y).toBeLessThan(front.y + front.height)
+  const title = (await row.locator('strong').boundingBox())!
+  const preview = (await row.locator('small').boundingBox())!
+  const bounds = (await row.boundingBox())!
+  expect(title.y - bounds.y).toBeGreaterThanOrEqual(8)
+  expect(preview.y).toBeGreaterThanOrEqual(title.y + title.height)
+  expect(bounds.y + bounds.height - preview.y - preview.height).toBeGreaterThanOrEqual(8)
+  const list = (await panel.locator('.activity-scroll').boundingBox())!
+  const settings = (await panel.locator(':scope > .activity-action').boundingBox())!
+  expect(settings.y).toBeGreaterThanOrEqual(list.y + list.height)
+  expect(settings.height).toBeGreaterThanOrEqual(40)
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(bell).toBeFocused()
+  await bell.click()
+  await expect(panel).toBeVisible()
+  await bell.click()
+  await expect(panel).toBeHidden()
 })
 
 test('the short landscape drawer scrolls from chat actions to terminal rows', async ({ page }) => {
@@ -159,13 +199,15 @@ for (const [width, height, theme] of [
       await button.hover()
       await expect(page.locator('.rail-tip')).toBeVisible()
     }
-    await buttons.first().click()
-    await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true')
+    const bell = page.locator('.ch-top .notification-bell')
+    await bell.click()
+    await expect(bell).toHaveAttribute('aria-expanded', 'true')
     const panel = page.locator('.activity-panel')
     await expect(panel).toBeVisible()
     await expect(panel).not.toContainText(/\d{4,}d/)
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await expect(panel).toBeHidden()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
     await dialog.getByRole('button', { name: theme, exact: true }).click()
     const links = dialog.locator('.settings-links')

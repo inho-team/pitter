@@ -147,7 +147,7 @@ test('compares file extensions only on a device that loaded official recommendat
       },
     })
   })
-  await page.route('https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json', (r) => {
+  await page.route('https://raw.githubusercontent.com/inho-team/pitter-releases/main/plugin-revocations.json', (r) => {
     calls.push(r.request().url())
     return r.fulfill({
       json: {
@@ -200,6 +200,6 @@ test('compares file extensions only on a device that loaded official recommendat
   await expect(d.getByText('이 창에서 플러그인 2개를 확인했어요.')).toHaveCount(0)
   expect(calls.sort()).toEqual([
     'https://raw.githubusercontent.com/example/catalog/main/pitter-catalog.json',
-    'https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json',
+    'https://raw.githubusercontent.com/inho-team/pitter-releases/main/plugin-revocations.json',
   ])
 })
