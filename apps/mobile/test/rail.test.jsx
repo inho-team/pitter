@@ -39,6 +39,7 @@ vi.mock('../src/i18n', async () => {
 vi.mock('../src/connection/provider', () => ({ useConnection: () => ({ lists: {} }) }))
 vi.mock('../src/state/spaces', () => ({ needsOf: () => 0 }))
 vi.mock('../src/ui/columns', () => ({
+  useSide: () => false,
   usePlace: () => ({ list: 'dms' }),
   useShowTab: () => vi.fn(),
   useWindowInsets: () => ({ left: 0, bottom: 0 }),
@@ -49,7 +50,7 @@ vi.mock('../src/ui/icons', () => ({ Icon: ({ color }) => <i data-color={color} /
 vi.mock('../src/ui/haptics', () => ({ haptics: { select: vi.fn() } }))
 vi.mock('../src/ui/count-badge', () => ({ CountBadge: () => null }))
 vi.mock('../src/ui/parts', () => ({ Card: 'div', SectionTitle: 'h2' }))
-vi.mock('../src/ui/field', () => ({ Mark: () => null }))
+vi.mock('../src/ui/field', () => ({ Mark: () => null, Picked: () => null }))
 
 let container
 let root

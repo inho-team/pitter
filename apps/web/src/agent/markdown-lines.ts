@@ -106,12 +106,6 @@ export function* fencedLines(text: string, from = 0): Generator<FencedLine> {
   for (const { line, index, block, closes } of markdownRows(text, from)) yield { line, index, block, closes }
 }
 
-export function fencedLineStarts(text: string): Set<number> {
-  const result = new Set<number>()
-  for (const { line, block } of markdownRows(text)) if (block && line !== block.open) result.add(line.start)
-  return result
-}
-
 export function mapOffset(changes: readonly MarkdownTextChange[], offset: number): number {
   let delta = 0
   for (const { from, to, text } of changes) {

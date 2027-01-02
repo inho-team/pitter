@@ -18,6 +18,11 @@ test('답변별 활동을 펼치고 변경 파일과 PR을 독립적으로 숨�
   await openMember(page, 1440)
   const card = page.locator('.turn-summary')
   await card.getByRole('button', { name: /^1개 파일/ }).click()
+  const [changes, opened] = await card
+    .locator('section')
+    .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()))
+  expect([opened!.left, opened!.width]).toEqual([changes!.left, changes!.width])
+  expect(opened!.top).toBeGreaterThanOrEqual(changes!.bottom)
   await expect(card.locator('summary')).toContainText('+1 −1')
   await card.locator('summary').click()
   await expect(card.locator('pre')).toContainText('+after')

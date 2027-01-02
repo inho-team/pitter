@@ -29,7 +29,7 @@ export const agent = {
   'maintenance.body': '이 모델에 맞게 스킬과 템플릿, 봇 지침을 검토할까요? 새 대화에서 수정안만 요청해요.',
   'maintenance.open': '검토 대화 열기',
   'maintenance.later': '나중에',
-  'maintenance.mute': '이 모델은 다시 묻지 않기',
+  'maintenance.mute': '다시 묻지 않기',
   'maintenance.models': '모델',
   'maintenance.unmute': '알림 다시 보기',
   'maintenance.changed': '{name}의 모델이 바뀌었어요. MEMORY.md에서 중복되거나 오래된 항목을 검토할까요?',

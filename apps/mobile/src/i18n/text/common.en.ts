@@ -29,7 +29,7 @@ export const common = {
   'maintenance.body': 'You can check your bot instructions against the new model. Nothing changes until you review it.',
   'maintenance.open': 'Check instructions',
   'maintenance.later': 'Later',
-  'maintenance.mute': 'Don’t ask again for this model',
+  'maintenance.mute': 'Don’t ask again',
   'maintenance.models': 'Models',
   'maintenance.unmute': 'Show reminder',
   'maintenance.changed': '{name} changed models. Review MEMORY.md for duplicate or outdated entries?',
@@ -125,8 +125,7 @@ export const common = {
   'more.schedule': 'To-dos, scheduled work, Google Calendar',
   'more.workflows': 'Step-by-step automation and approvals',
   'skin.title': 'Skin',
-  'skin.help':
-    'Changes navigation, the top bar, buttons, and highlights together. The content background follows your device’s light or dark mode.',
+  'skin.help': 'Changes accents. The background follows your device.',
   'update.banner.title': 'A new version is available',
   'update.restartNow': 'Reopen now',
   'update.later': 'Later',

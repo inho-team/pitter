@@ -337,7 +337,7 @@ jobs:
 
       - name: Windows 화면 공유 도우미와 영상 도구 시험
         run: |
-          pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts
+          pnpm --filter @pitter/daemon exec vitest run test/windows-screen.test.ts test/private-folder.test.ts
           pnpm --filter @pitter/server exec vitest run test/video-tools.test.ts
           pnpm --filter @pitter/server exec vitest run --maxWorkers=1 test/local-cleanup.test.ts test/local-occupancy.test.ts
           pnpm --filter @pitter/server exec vitest run test/cli-access.test.ts -t 'cli.json is private'

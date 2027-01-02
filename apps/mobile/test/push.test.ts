@@ -85,3 +85,15 @@ test('only suppresses the visible question when cycling answers and normalizes a
   stop()
   expect(showPush(data, '/answer')).toBe(true)
 })
+
+test('an app control alert opens exactly the request it names', () => {
+  const id = '0d03c1ed-6e85-41c3-8d80-679a00243e11'
+  const at = { kind: 'needsYou', hostId: 'h', sessionId: 's' }
+  expect(placeOfPush({ ...at, computerAskId: id })).toBe('/control/' + id)
+  // An id of another shape cannot pick a screen. The chat still opens.
+  expect(placeOfPush({ ...at, computerAskId: '../admin' })).toBe('/session/h/s')
+  expect(placeOfPush(at)).toBe('/session/h/s')
+  // Foreground alerts stay quiet only on the same request.
+  expect(showPush({ ...at, computerAskId: id }, '/control/' + id)).toBe(false)
+  expect(showPush({ ...at, computerAskId: id }, '/control/other')).toBe(true)
+})

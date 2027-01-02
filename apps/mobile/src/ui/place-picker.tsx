@@ -3,7 +3,7 @@ import { Keyboard, Pressable, ScrollView, View } from 'react-native'
 import { t } from '../i18n'
 import type { places } from '../state/delegate'
 import type { SpaceRef } from '../state/views'
-import { Mark } from './field'
+import { Picked } from './field'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
 
@@ -60,7 +60,6 @@ export function PlacePicker({
         backgroundColor: pressed ? colors.control : undefined,
       })}
     >
-      <Mark on={on} />
       <View style={{ flex: 1 }}>
         <Text color="strong">{title}</Text>
         {detail && (
@@ -69,6 +68,7 @@ export function PlacePicker({
           </Text>
         )}
       </View>
+      <Picked on={on} />
     </Pressable>
   )
   return (
