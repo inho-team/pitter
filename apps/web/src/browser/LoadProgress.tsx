@@ -18,7 +18,8 @@ export function LoadProgress({ loading, failed }: { loading: boolean; failed: bo
       return () => cancelAnimationFrame(id)
     }
     if (!el.style.opacity) return
-    el.style.transition = reduced || failed ? 'none' : 'transform 140ms ease-out,opacity 220ms 140ms'
+    el.style.transition =
+      reduced || failed ? 'none' : 'transform var(--dur-fast) ease-out,opacity var(--dur-normal) var(--dur-fast)'
     el.style.transform = 'scaleX(1)'
     el.style.opacity = '0'
   }, [loading, failed])
