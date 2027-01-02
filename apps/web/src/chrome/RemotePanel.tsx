@@ -226,17 +226,10 @@ function pairingCode(model: RemotePanelModel) {
           </label>
         ) : null}
         <button
+          className="ui-btn small"
           aria-describedby={canAdd ? undefined : setupHint}
           onClick={addPhone}
           disabled={!canAdd || creating || busy}
-          style={{
-            height: 30,
-            padding: '0 12px',
-            borderRadius: 8,
-            border: '1px solid var(--line2)',
-            color: 'var(--text)',
-            opacity: canAdd ? 1 : 0.45,
-          }}
         >
           {t(code ? 'remote.newCode' : 'remote.addPhone')}
         </button>

@@ -1,8 +1,12 @@
 import { basename, dirname } from 'node:path'
 import {
   ChannelError,
+  PaperOrder,
   isVideoJobOver,
   koreanText,
+  paperAmounts,
+  paperQuantity,
+  readQuantity,
   type ChannelMessage,
   type ChannelRun,
   type VideoJob,
@@ -16,6 +20,11 @@ export type ChatOutcomes = {
     create(input: { kind: 'render'; episode: string }): VideoJob
     until(id: string, signal: AbortSignal): Promise<VideoJob | undefined>
   }
+  /** Both return why the order cannot be recorded, or undefined when it can. */
+  paperTrades: {
+    refusal(order: Omit<PaperOrder, 'id'>): string | undefined
+    add(order: PaperOrder): string | undefined
+  }
   revision(episode: string): string
   lang?: (() => 'en' | 'ko') | undefined
 }
@@ -28,18 +37,17 @@ export const isOutcomeCommand = (msg: ChannelMessage, run: ChannelRun, resume: b
   !resume && !run.direct && msg.author === null && /^\/(?:paper-trade|render-video)(?:\s|$)/i.test(msg.text)
 
 function simulation(text: string) {
-  const match =
-    /^\/paper-trade (buy|sell) ([A-Z][A-Z0-9.-]{0,11}) ([1-9]\d{0,5}) (0|[1-9]\d{0,6})(?:\.(\d{1,2}))?$/i.exec(text)
-  const cents = match && BigInt(match[4]! + (match[5] ?? '').padEnd(2, '0'))
-  if (!match || !cents)
-    throw new ChannelError('Enter a side, symbol, whole quantity and price, like /paper-trade buy DEMO 3 12.30.')
-  const quantity = match[3]!
-  const price = (n: bigint) => String(n / 100n) + '.' + String(n % 100n).padStart(2, '0')
-  const target = match[2]!.toUpperCase()
-  const side = match[1]!.toLowerCase()
-  const details = target + ' · ' + quantity + ' × ' + price(cents) + ' = ' + price(cents * BigInt(quantity))
-  const summary = side === 'buy' ? 'Simulate a purchase' : 'Simulate a sale'
-  return { target, summary, details, side }
+  const match = /^\/paper-trade (buy|sell) (\S+) (\S+) (\S+)$/i.exec(text)
+  const parsed = PaperOrder.omit({ id: true }).safeParse(
+    match && { side: match[1]!.toLowerCase(), symbol: match[2], quantity: readQuantity(match[3]!), price: match[4] },
+  )
+  if (!parsed.success)
+    throw new ChannelError('Enter a side, symbol, quantity and price, like /paper-trade buy DEMO 3 12.30.')
+  const order = parsed.data
+  const { price, total } = paperAmounts(order)
+  const details = order.symbol + ' · ' + paperQuantity(order.quantity) + ' × ' + price + ' = ' + total
+  const summary = order.side === 'buy' ? 'Simulate a purchase' : 'Simulate a sale'
+  return { order, summary, details }
 }
 
 function project(video: ChatOutcomes['video'], name: string) {
@@ -65,7 +73,7 @@ export async function chatOutcome(
 ) {
   if (!tools || msg.author !== null || msg.targets.length !== 1 || msg.targets[0] !== run.memberId)
     throw new ChannelError('Send this request to a single bot.')
-  const { video, approvals, revision } = tools
+  const { video, approvals, paperTrades, revision } = tools
   const say = (s: string) => (tools.lang?.() === 'ko' ? koreanText(s) : s)
   const context = () => {
     const live = current()
@@ -103,12 +111,17 @@ export async function chatOutcome(
     context()
   }
   if (/^\/paper-trade\b/i.test(msg.text)) {
-    const { target, summary, details, side } = simulation(msg.text)
-    await approve('trade.paper', target, summary, details + '\n' + say('This simulation sends no order.'), () => [
-      side,
+    const { order, summary, details } = simulation(msg.text)
+    const refused = paperTrades.refusal(order)
+    if (refused) throw new ChannelError(refused)
+    await approve('trade.paper', order.symbol, summary, details + '\n' + say('This simulation sends no order.'), () => [
+      order.side,
       details,
     ])
-    return say(side === 'buy' ? 'Simulated purchase completed' : 'Simulated sale completed') + ' · ' + details
+    // Holdings may have changed while the request waited for approval.
+    const late = paperTrades.add({ ...order, id: run.id })
+    if (late) throw new ChannelError(late)
+    return say(order.side === 'buy' ? 'Simulated purchase completed' : 'Simulated sale completed') + ' · ' + details
   }
   const name = msg.text.slice('/render-video'.length).trim()
   const episode = project(video, name)

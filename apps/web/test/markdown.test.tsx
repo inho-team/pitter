@@ -138,3 +138,27 @@ test('highlighted code is copied with spaces and Hangul preserved', async () => 
   await flush()
   expect(writeText).toHaveBeenCalledWith(source)
 })
+
+test.each([
+  [600, 1],
+  // Less than the padding of a cell is out of view, so every column is readable.
+  [361, 0],
+])('a table %ipx wide in a 356px answer says that it scrolls sideways', (wide, count) => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(wide)
+  const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(356)
+  try {
+    html('| a | b |\n|---|---|\n| 1 | 2 |')
+    expect(screen.queryAllByText('옆으로 밀어 나머지 표를 보세요.')).toHaveLength(count)
+  } finally {
+    scroll.mockRestore()
+    client.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})

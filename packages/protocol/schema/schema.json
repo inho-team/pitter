@@ -11236,6 +11236,7 @@
           "pitter-terminals",
           "pitter-tickets",
           "pitter-tools",
+          "pitter-trading",
           "pitter-trends",
           "pitter-ux-review",
           "pitter-video-production",
@@ -11746,6 +11747,84 @@
       }
     },
     "required": ["url", "title", "description", "siteName", "imageDataUrl", "faviconDataUrl"]
+  },
+  "PaperHolding": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "symbol": { "type": "string" },
+      "quantity": { "type": "number" },
+      "average": { "type": "string" },
+      "cost": { "type": "string" }
+    },
+    "required": ["symbol", "quantity", "average", "cost"]
+  },
+  "PaperOrder": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "side": { "type": "string", "enum": ["buy", "sell"] },
+      "symbol": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9.-]{0,11}$" },
+      "quantity": { "type": "number", "exclusiveMinimum": 0, "maximum": 999999 },
+      "price": { "type": "string" }
+    },
+    "required": ["id", "side", "symbol", "quantity", "price"],
+    "additionalProperties": false
+  },
+  "PaperTrade": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string" },
+      "side": { "type": "string", "enum": ["buy", "sell"] },
+      "symbol": { "type": "string" },
+      "quantity": { "type": "number" },
+      "price": { "type": "string" },
+      "total": { "type": "string" },
+      "at": { "type": "number" }
+    },
+    "required": ["id", "side", "symbol", "quantity", "price", "total", "at"]
+  },
+  "PaperTradeList": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "trades": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "side": { "type": "string", "enum": ["buy", "sell"] },
+            "symbol": { "type": "string" },
+            "quantity": { "type": "number" },
+            "price": { "type": "string" },
+            "total": { "type": "string" },
+            "at": { "type": "number" }
+          },
+          "required": ["id", "side", "symbol", "quantity", "price", "total", "at"]
+        }
+      },
+      "holdings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "symbol": { "type": "string" },
+            "quantity": { "type": "number" },
+            "average": { "type": "string" },
+            "cost": { "type": "string" }
+          },
+          "required": ["symbol", "quantity", "average", "cost"]
+        }
+      }
+    },
+    "required": ["trades", "holdings"]
   },
   "PasskeyAssertion": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
