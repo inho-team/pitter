@@ -40,7 +40,7 @@ afterEach(() => {
 })
 
 export const site = 'https://example.test'
-export function setup(owner: Page['owner'] = 'agent', extensionFiles?: string) {
+export function setup(owner: Page['owner'] = 'agent', extensionFiles?: string, cipher?: HostState['opts']['cipher']) {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
   const dir = mkdtempSync(join(tmpdir(), 'host-test-'))
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
@@ -95,7 +95,7 @@ export function setup(owner: Page['owner'] = 'agent', extensionFiles?: string) {
     search: () => 'google' as const,
     preload: 'fixture',
     passkeyPreload: 'passkey',
-    cipher: undefined,
+    cipher,
     owner: { confirm: async () => false, check: async () => 'none' as const },
     passwordOffers: vi.fn(),
     passwordUnfilled: vi.fn(),
@@ -166,7 +166,7 @@ export function setup(owner: Page['owner'] = 'agent', extensionFiles?: string) {
       sendCommand: vi.fn(async () => ({})),
     }),
     setWebRTCIPHandlingPolicy: vi.fn(),
-    executeJavaScriptInIsolatedWorld: vi.fn(async () => true),
+    executeJavaScriptInIsolatedWorld: vi.fn(async (): Promise<unknown> => true),
     capturePage: vi.fn(async () => ({ isEmpty: () => false, toPNG: () => Buffer.from('picture') })),
   })
   const view = {

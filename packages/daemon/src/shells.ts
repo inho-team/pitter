@@ -1,7 +1,6 @@
 import { ShellPath, type WindowsShell, type PosixProfile } from '@pitter/protocol'
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, accessSync, constants, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { DaemonError } from './errors.js'
 
 export type Shell = { file: string; args: string[] }
@@ -115,11 +114,9 @@ function registeredShells() {
     return ''
   }
 }
-export function posixShells(
-  system = process.env.SHELL || '/bin/sh',
-  registered = registeredShells(),
-  exists = executable,
-) {
+/** The user's shell. An empty SHELL counts as unset. */
+const systemShell = () => process.env.SHELL || '/bin/sh'
+export function posixShells(system = systemShell(), registered = registeredShells(), exists = executable) {
   const paths = [system, ...registered.split('\n').map((line) => line.split('#')[0]!.trim())]
   return [...new Set(paths)].filter((file) => ShellPath.safeParse(file).success && exists(file)).slice(0, 128)
 }
@@ -157,6 +154,6 @@ let picked: Promise<Shell> | undefined
 
 /** This device's default shell. On macOS, used only for development and tests. */
 export function defaultShell(): Promise<Shell> {
-  if (process.platform !== 'win32') return Promise.resolve({ file: process.env.SHELL ?? join('/bin', 'sh'), args: [] })
+  if (process.platform !== 'win32') return Promise.resolve({ file: systemShell(), args: [] })
   return (picked ??= pickShell(canRun))
 }

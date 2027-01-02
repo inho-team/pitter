@@ -45,6 +45,7 @@ export const router = {
 export const openTerminal = vi.fn()
 export const scrollToIndex = vi.fn()
 export const route = { params: {}, path: '/', width: 390 }
+export const dispatch = vi.fn()
 export const insets = { top: 0, left: 0, bottom: 0, right: 0 }
 
 export function Box({
@@ -87,10 +88,11 @@ export function Button({
       disabled={disabled || busy || accessibilityState?.disabled}
       aria-label={accessibilityLabel ?? label}
       aria-pressed={on ?? selected ?? accessibilityState?.selected ?? accessibilityState?.checked}
+      aria-expanded={accessibilityState?.expanded}
       onClick={onPress}
       onContextMenu={onLongPress}
     >
-      {label ?? children}
+      {label ?? (typeof children === 'function' ? children({ pressed: false }) : children)}
     </button>
   )
 }
@@ -234,7 +236,7 @@ vi.mock('react-native', () => ({
   ActivityIndicator: Empty,
   useColorScheme: () => 'light',
   View: Box,
-  Keyboard: { dismiss: vi.fn() },
+  Keyboard: { dismiss: vi.fn(), addListener: () => ({ remove: () => {} }) },
   KeyboardAvoidingView: Box,
   Text,
   ScrollView: Box,
@@ -249,9 +251,10 @@ vi.mock('react-native', () => ({
   Linking: { openSettings: settings, openURL },
   Platform: { OS: 'android', select: (options) => options.android ?? options.default },
   StyleSheet: { absoluteFill: {}, create: (x) => x, hairlineWidth: 1 },
-  useWindowDimensions: () => ({ width: route.width, height: 840 }),
+  useWindowDimensions: () => ({ width: route.width, height: route.height ?? 840 }),
 }))
 vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaInsetsContext: React.createContext(null),
   useSafeAreaInsets: () => insets,
   SafeAreaView: Box,
   SafeAreaProvider: Box,
@@ -259,25 +262,46 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('expo-router', () => ({
   router,
   Redirect: ({ href }) => <span>{href}</span>,
-  Stack: Object.assign(({ children }) => <nav>{children}</nav>, {
-    Protected: ({ guard, children }) => (guard ? children : null),
-    Screen: ({ name, options }) => (
-      <span data-route={name} data-presentation={options?.presentation}>
-        {name}
-      </span>
+  Stack: Object.assign(
+    ({ children, screenLayout, screenOptions }) => (
+      <nav data-status-bar={screenOptions?.statusBarStyle}>{route.screens?.(screenLayout) ?? children}</nav>
     ),
+    {
+      Protected: ({ guard, children }) => (guard ? children : null),
+      Screen: ({ name, options }) => (
+        <span data-route={name} data-presentation={options?.presentation}>
+          {name}
+        </span>
+      ),
+    },
+  ),
+  Tabs: Object.assign(({ children, tabBar }) => <div data-bar={tabBar ? 'hidden' : 'shown'}>{children}</div>, {
+    Screen: ({ name, options }) => <span data-tab={name}>{options.title}</span>,
   }),
   DefaultTheme: { colors: {} },
   DarkTheme: { colors: {} },
   ThemeProvider: Box,
   usePathname: () => route.path,
-  useRootNavigationState: () => ({ key: route.ready === false ? undefined : 'root' }),
+  useRootNavigationState: () => route.nav ?? { key: route.ready === false ? undefined : 'root' },
+  useNavigationContainerRef: () => ({ current: { dispatch } }),
   useNavigation: () => ({ isFocused: () => true }),
   useLocalSearchParams: () => route.params,
   useFocusEffect,
 }))
-vi.mock('../src/ui/theme', () => ({ Text, mono: 'monospace', useColors: () => ({}), useLargeText: () => false }))
-vi.mock('../src/ui/field', () => ({ Mark: Empty, Check: Button, Choice: Button, Field, Picker, Swatches: Empty }))
+vi.mock('../src/ui/theme', async () => {
+  const { SKIN_PALETTES } = await import('../src/ui/tokens')
+  return { Text, mono: 'monospace', useColors: () => SKIN_PALETTES.navy.light, useLargeText: () => false }
+})
+vi.mock('../src/ui/field', () => ({
+  Mark: Empty,
+  Picked: Empty,
+  Check: Button,
+  Toggle: Button,
+  Choice: Button,
+  Field,
+  Picker,
+  Swatches: Empty,
+}))
 vi.mock('../src/ui/parts', async () => {
   const { ScreenContent } = await import('../src/ui/screen-content')
   return {
@@ -293,7 +317,6 @@ vi.mock('../src/ui/parts', async () => {
       </Button>
     ),
     openSession: vi.fn(),
-    headStatusBar: () => 'dark',
     useSessionOpen: () => false,
     sessionHref: ({ hostId, sessionId }) => ({
       pathname: '/session/[host]/[id]',
@@ -338,7 +361,7 @@ beforeEach(() => {
   vi.stubGlobal('React', React)
   vi.stubGlobal('__DEV__', false)
   appState.currentState = 'active'
-  Object.assign(route, { params: {}, path: '/', width: 390, ready: true })
+  Object.assign(route, { params: {}, path: '/', width: 390, height: 840, ready: true, nav: null, screens: null })
   root = createRoot(document.body)
 })
 afterEach(() => {

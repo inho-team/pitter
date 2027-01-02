@@ -17,7 +17,7 @@ export function EmptyState({
   loading,
   status,
 }: {
-  layout?: 'list' | 'compact' | 'center' | 'stack' | 'panel' | 'boxed'
+  layout?: 'list' | 'compact' | 'center' | 'stack' | 'panel' | 'boxed' | 'page'
   className?: string
   icon?: ReactNode
   title?: ReactNode

@@ -5,6 +5,7 @@ import {
   type RunStatus,
   type RunStep,
   type WorkflowNode,
+  type WorkflowRun,
 } from '@pitter/protocol'
 
 /** Node kind colors (palette colors in mockup section 4.11). */
@@ -17,6 +18,12 @@ export const GROUP_COLOR: Record<NodeGroup, string> = {
 }
 /** Mobile step glyphs (mockup section 5.15). */
 export const GROUP_GLYPH: Record<NodeGroup, string> = { trigger: '▶', agent: 'A', flow: '∥', human: '!', action: '→' }
+
+/** Only the step a live run is at. Finished steps belong to the run history, not to the definition. */
+export function currentSteps(run: WorkflowRun | undefined): Record<string, RunStep> {
+  if (run?.status !== 'running' && run?.status !== 'waiting') return {}
+  return Object.fromEntries(Object.entries(run.steps).filter(([, step]) => step === 'running' || step === 'waiting'))
+}
 
 /** Lines for the revert and failure sides (red dashed). */
 export const isBackLabel = (label?: string) => !!label && /^(reject|no|again|fail)/i.test(label)
@@ -51,10 +58,10 @@ export function BadgePill({ badge, label }: { badge: Badge; label: string }) {
   return (
     <span
       style={{
-        padding: '0 6px',
-        lineHeight: '17px',
+        padding: '0 7px',
+        lineHeight: '20px',
         borderRadius: 4,
-        fontSize: 10.5,
+        fontSize: 12,
         fontWeight: 600,
         background: badge.bg,
         color: badge.fg,

@@ -2,7 +2,8 @@ import { useEdge } from './columns'
 import { Delivery, RoundButton } from './composer-controls'
 import { callTargets, type QueueAction } from '@pitter/protocol'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Alert, TextInput, useWindowDimensions, View } from 'react-native'
+import { useAskDanger } from './ask-danger'
+import { TextInput, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
@@ -41,6 +42,7 @@ function useStop(session: SessionRef, talk: Talk, ready: boolean, setProblem: (p
   const [stopping, setStopping] = useState<string>()
   const [seconds, setSeconds] = useState(0)
   const [notice, setNotice] = useState<string>()
+  const danger = useAskDanger()
   useEffect(() => {
     if (!talk.stopping) return
     const start = Date.now() - talk.stopping.elapsed
@@ -78,13 +80,16 @@ function useStop(session: SessionRef, talk: Talk, ready: boolean, setProblem: (p
             label={t('control.force')}
             disabled={!ready || stopping === force}
             onPress={() =>
-              Alert.alert(t('control.confirm'), undefined, [
-                { text: t('talk.cancel'), style: 'cancel' },
-                { text: t('control.force'), style: 'destructive', onPress: () => stop(force) },
-              ])
+              danger.ask({
+                title: t('control.confirm'),
+                cancel: t('talk.cancel'),
+                confirm: t('control.force'),
+                run: () => stop(force),
+              })
             }
           />
         )}
+        {danger.sheet}
       </>
     ),
     button: {

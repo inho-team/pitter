@@ -60,8 +60,6 @@ function TargetOptions({ target, close }: { target: Target; close(): void }) {
         run: () => router.push({ pathname: '/team/[id]', params: { id, remove: '1' } }),
       },
     )
-  } else if (id === ASSISTANT_ID) {
-    items.push({ label: t('bot.editAssistant'), run: editBot })
   } else {
     items.push(
       { label: t('bot.edit'), run: editBot },
@@ -130,20 +128,23 @@ export function RowActions({
   const [open, setOpen] = useState(false)
   const colors = useColors()
   if (!target) return children({})
+  // The assistant has only its settings, so open them without a menu.
+  const single = target.kind === 'bot' && target.id === ASSISTANT_ID
   const show = () => {
     haptics.select()
-    setOpen(true)
+    if (single) router.push({ pathname: '/bot/[id]', params: { id: target.id } })
+    else setOpen(true)
   }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ flex: 1 }}>{children({ onLongPress: show, delayLongPress: 450 })}</View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('menu.more', { name: target.name })}
+        accessibilityLabel={single ? t('bot.editAssistant') : t('menu.more', { name: target.name })}
         onPress={show}
         style={({ pressed }) => ({ ...hit, opacity: pressed ? PRESS.button.opacity : 1 })}
       >
-        <Icon name="more" size={22} color={colors.muted} />
+        <Icon name={single ? 'settings' : 'more'} size={22} color={colors.muted} />
       </Pressable>
       {open && <TargetOptions target={target} close={() => setOpen(false)} />}
     </View>

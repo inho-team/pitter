@@ -327,6 +327,10 @@ export const tasks: Row[] = [
   ['The {0*} file does not exist: {1}', '{0} 파일이 없다: {1}'],
   ['The engine ended (exit code {0})', '엔진이 끝났다(종료 코드 {0})'],
   ['The engine did not finish within the time limit.', '엔진이 제한 시간 안에 끝나지 않았다.'],
+  [
+    'The result was too large to read. Make the file smaller and try again.',
+    '결과가 너무 커서 읽지 못했어요. 파일 크기를 줄이고 다시 시도해 주세요.',
+  ],
   ['The engine refused the request.', '엔진이 요청을 거절했다.'],
   // workflows/workflow-engine.ts
   ['There is no trigger node', '트리거 노드가 없다'],

@@ -9,7 +9,7 @@ for (const project of ['hello', 'prices', 'manual'])
     await expect(frame.locator('.st-toolbar strong')).toHaveText('스튜디오')
     await expect(frame.getByLabel('프로젝트 경로')).toBeHidden()
     if (project === 'manual') {
-      await frame.getByText('직접 입력', { exact: true }).click()
+      await frame.getByText('고급: 파일 경로로 열기', { exact: true }).click()
       const path = frame.getByLabel('프로젝트 경로')
       await path.fill('/projects/videos/unknown/episode.json')
       await frame.getByRole('button', { name: '열기', exact: true }).click()
