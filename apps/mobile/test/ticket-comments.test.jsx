@@ -114,3 +114,32 @@ test.each([
   expect(content()).not.toContain('EQA514')
   expect(input('ticket.title').value).toBe('Changed title')
 })
+
+test('a phone reply carries the open question ID and all selected options', async () => {
+  const { default: Ticket } = await import('../app/ticket/[id]')
+  const question = {
+    eventId: 'q',
+    askedAt: 1,
+    decisions: [{ prompt: 'Where?', options: [{ label: 'Here' }, { label: 'There' }], multi: true }],
+  }
+  const ticket = { ...tickets[0], status: 'needs_you', question, waitingAsk: 'q' }
+  route.params = { id: ticket.id }
+  connection.session.credentials.origin = 'https://host.test'
+  connection.lists = { ...connection.lists, tickets: [ticket] }
+  const fetch = vi.fn(async () => Response.json({ tickets }))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    await render(<Ticket />)
+    await click('Here')
+    await click('There')
+    expect(fetch).not.toHaveBeenCalled()
+    await click('ticket.sendAnswer')
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      'https://host.test/api/v1/tickets/' + ticket.id + '/comments',
+      expect.anything(),
+    )
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ body: 'Where? → Here, There', answerTo: 'q' })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

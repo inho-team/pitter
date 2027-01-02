@@ -1,4 +1,4 @@
-import { TICKET_STATUSES, type TicketStatus, type TreeRepo, type WorktreeMove } from '@pitter/protocol'
+import { TICKET_STATUSES, type TreeRepo, type WorktreeMove } from '@pitter/protocol'
 import { useRef, useState } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
 import { usePitter, type PitterStore } from '../api/store.js'
@@ -29,7 +29,7 @@ export function boardCards(trees: Record<string, TreeRepo[]>) {
 }
 type Card = ReturnType<typeof boardCards>[number]
 
-export function dropOrder(cards: Card[], id: string, status: TicketStatus, before?: string) {
+export function dropOrder(cards: Card[], id: string, status: (typeof TICKET_STATUSES)[number], before?: string) {
   const col = cards.filter((c) => c.id !== id && c.status === status)
   const i = col.findIndex((c) => c.id === before)
   if (i < 0) return (col.at(-1)?.order ?? -1) + 1
@@ -52,7 +52,7 @@ export function WorkBoardPane({ store }: { store: PitterStore }) {
   const agents = usePitter(store, (s) => s.agents)
   const reviews = usePitter(store, (s) => s.reviews)
   const dragging = useRef<Card | undefined>(undefined)
-  const [over, setOver] = useState<TicketStatus>()
+  const [over, setOver] = useState<(typeof TICKET_STATUSES)[number]>()
   const [pending, setPending] = useState<Map<string, WorktreeMove>>(new Map())
   const cards = boardCards(trees)
     .map((c) => {
@@ -60,7 +60,7 @@ export function WorkBoardPane({ store }: { store: PitterStore }) {
       return move ? { ...c, status: move.status ?? 'todo', order: move.order ?? c.order } : c
     })
     .sort((a, b) => a.order - b.order)
-  async function move(card: Card, status: TicketStatus | null, before?: string) {
+  async function move(card: Card, status: (typeof TICKET_STATUSES)[number] | null, before?: string) {
     setOver(undefined)
     dragging.current = undefined
     if (before === card.id || pending.has(card.id)) return
@@ -187,7 +187,9 @@ export function WorkBoardPane({ store }: { store: PitterStore }) {
                       aria-label={wt.displayName || wt.branch}
                       disabled={disabled}
                       value={positionOf(pending.get(id), card)}
-                      onChange={(e) => void move(card, (e.target.value || null) as TicketStatus | null)}
+                      onChange={(e) =>
+                        void move(card, (e.target.value || null) as (typeof TICKET_STATUSES)[number] | null)
+                      }
                       style={{ marginLeft: 'auto', background: 'var(--panel)', color: 'var(--text)', minHeight: 30 }}
                     >
                       <option value="">{t('panel.unset')}</option>

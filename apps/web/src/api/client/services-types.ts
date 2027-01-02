@@ -125,7 +125,7 @@ export interface ServicesClient {
     start(id: string, delegate?: boolean): Promise<TicketsSnapshot>
     events?(id: string, after: number): Promise<import('@pitter/protocol').TicketEventPage>
     list(): Promise<TicketsSnapshot>
-    comment(id: string, body: string): Promise<TicketsSnapshot>
+    comment(id: string, body: string, answerTo?: string): Promise<TicketsSnapshot>
     create(input: TicketInput): Promise<TicketsSnapshot>
     patch(id: string, patch: TicketPatch): Promise<TicketsSnapshot>
     delete(id: string): Promise<TicketsSnapshot>

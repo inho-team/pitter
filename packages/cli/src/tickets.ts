@@ -4,11 +4,13 @@ import {
   TicketEventCursor,
   TicketEventPage,
   TICKET_STATUSES,
+  TicketDecisions,
   type CliTicketCreate,
   type CliTicketSet,
   type CliTicketUpdate,
   type TicketStatus,
 } from '@pitter/protocol'
+import { parseArgs } from 'node:util'
 import * as z from 'zod'
 import { args, bodyText, filled, flat, json, key, requestId, text, UsageError } from './args.js'
 import { call } from './client.js'
@@ -31,6 +33,7 @@ const detail = (t: CliTicket) =>
     ...(t.link ? [`Link: ${flat(t.link)}`] : []),
     ...(t.workspace ? [`Device: ${flat(t.workspace.host)}`, `Worktree: ${flat(t.workspace.worktreeId)}`] : []),
     ...(t.body ? ['', t.body] : []),
+    ...(t.question?.decisions.map((d) => flat(d.prompt) + ' ' + d.options.map((o) => flat(o.label)).join(' / ')) ?? []),
     ...(t.comments ?? []).map((c) => flat(c.authorName ?? 'Comment') + ': ' + flat(c.body)),
   ].join('\n') + '\n'
 
@@ -43,7 +46,7 @@ function status(s: string | undefined): TicketStatus | undefined {
 
 async function listTickets(argv: string[], io: Io) {
   const { values } = args(argv, { status: text, room: text, team: text, json }, 0)
-  const only = status(values.status)
+  const only = values.status === 'needs_you' ? values.status : status(values.status)
   const query = new URLSearchParams()
   if (only) query.set('status', only)
   if (values.room !== undefined) query.set('roomId', values.room)
@@ -188,6 +191,44 @@ async function update(argv: string[], io: Io) {
   shower(io)(values.json, r.ticket, line)
 }
 
+function questions(argv: string[]) {
+  const options = {
+    comment: text,
+    ask: { ...text, multiple: true },
+    option: { ...text, multiple: true },
+    recommended: { ...text, multiple: true },
+    multi: { type: 'boolean', multiple: true },
+    json,
+  } as const
+  const { values, positionals } = args(argv, options, 1)
+  const decisions: TicketDecisions = []
+  const { tokens } = parseArgs({ args: argv, options, tokens: true, allowPositionals: true })
+  for (const token of tokens) {
+    if (token.kind !== 'option' || token.name === 'comment' || token.name === 'json') continue
+    const value = token.value ?? ''
+    if (token.name === 'ask') {
+      decisions.push({ prompt: value, options: [] })
+      continue
+    }
+    const current = decisions.at(-1)
+    if (!current) throw new UsageError('Give --ask before its options.')
+    if (token.name === 'multi') current.multi = true
+    if (token.name === 'recommended') {
+      if (!/^[1-8]$/.test(value) || current.recommended !== undefined)
+        throw new UsageError('Choose one option number starting at 1.')
+      current.recommended = Number(value) - 1
+    }
+    if (token.name === 'option') {
+      const [label, ...detail] = value.split('|')
+      current.options.push({ label: label!, ...(detail.length ? { detail: detail.join('|') } : {}) })
+    }
+  }
+  const ask = TicketDecisions.safeParse(decisions)
+  if (!ask.success || !values.comment?.trim())
+    throw new UsageError('Provide --comment and one to five distinct questions with up to eight options each.')
+  return { id: key(positionals[0]!), body: values.comment, ask: ask.data, json: values.json }
+}
+
 export async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
   const me = agentSessionId(io.env)
   const show = shower(io)
@@ -209,6 +250,11 @@ export async function ticket(command: string | undefined, argv: string[], io: Io
         (await call(io, 'POST', '/tickets', One, await readIssue(io, positionals[0]!))).ticket,
         line,
       )
+    }
+    case 'ask': {
+      const { id, body, ask, json: asJson } = questions(argv)
+      const result = await call(io, 'POST', '/tickets/' + id + '/comments', One, { body, ask, me })
+      return show(asJson, result.ticket, line)
     }
     case 'comment': {
       const { values, positionals } = args(argv, { 'body-file': text, 'reply-to': text, json }, 1)

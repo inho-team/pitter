@@ -1,6 +1,6 @@
 import { TicketUnread } from '../ticket/TicketUnread.js'
 import {
-  TICKET_STATUSES,
+  TICKET_COLUMNS,
   sortTickets,
   ticketKey,
   ticketNote,
@@ -38,7 +38,7 @@ export function KanbanPane({ tickets, members, agents, onMove, onOpen, onNew }: 
     const id = dragging.current
     dragging.current = undefined
     setOver(undefined)
-    if (!id || before?.id === id) return
+    if (!id || before?.id === id || status === 'needs_you' || tickets.find((k) => k.id === id)?.question) return
     const col = sortTickets(tickets.filter((k) => k.status === status && k.id !== id))
     let order: number
     if (before) {
@@ -76,13 +76,13 @@ export function KanbanPane({ tickets, members, agents, onMove, onOpen, onNew }: 
           minHeight: 0,
           overflow: 'auto',
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(152px, 1fr))',
+          gridTemplateColumns: 'repeat(5, minmax(152px, 1fr))',
           gap: 10,
           padding: 16,
           alignItems: 'start',
         }}
       >
-        {TICKET_STATUSES.map((status) => {
+        {TICKET_COLUMNS.map((status) => {
           const col = sortTickets(shown.filter((k) => k.status === status))
           return (
             <div
@@ -131,18 +131,20 @@ export function KanbanPane({ tickets, members, agents, onMove, onOpen, onNew }: 
                   onDrop={() => drop(status, k)}
                 />
               ))}
-              <button
-                onClick={() => onNew(status)}
-                style={{
-                  height: 32,
-                  borderRadius: 8,
-                  border: '1px dashed var(--line2)',
-                  fontSize: 12,
-                  color: 'var(--muted)',
-                }}
-              >
-                {t('kanban.addCard')}
-              </button>
+              {status !== 'needs_you' && (
+                <button
+                  onClick={() => onNew(status)}
+                  style={{
+                    height: 32,
+                    borderRadius: 8,
+                    border: '1px dashed var(--line2)',
+                    fontSize: 12,
+                    color: 'var(--muted)',
+                  }}
+                >
+                  {t('kanban.addCard')}
+                </button>
+              )}
             </div>
           )
         })}
@@ -169,7 +171,7 @@ export function Card(p: {
   return (
     <button
       data-ticket={k.id}
-      draggable={!!p.onDragStart}
+      draggable={!!p.onDragStart && !k.question}
       onDragStart={p.onDragStart}
       onDragOver={p.onDrop ? (e) => e.preventDefault() : undefined}
       onDrop={
@@ -201,7 +203,7 @@ export function Card(p: {
         {p.tag}
         {note && (
           <span style={note === 'need' ? { color: 'var(--redtext)' } : undefined}>
-            {note === 'need' ? t('team.status.need') : note}
+            {k.question ? t('ticket.status.needs_you') : note === 'need' ? t('team.status.need') : note}
           </span>
         )}
       </span>

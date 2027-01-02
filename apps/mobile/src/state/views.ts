@@ -260,7 +260,7 @@ export function spacesView(l: Lists): SpaceHost[] {
 }
 
 /** 진행 중인 일이 위로 온다(시안 T1). */
-const TICKET_ORDER: TicketStatus[] = ['progress', 'todo', 'review', 'done']
+const TICKET_ORDER: TicketStatus[] = ['needs_you', 'progress', 'todo', 'review', 'done']
 export type TicketRow = { id: string; key: string; title: string; assignee?: string }
 
 export function ticketsView(l: Lists): { status: TicketStatus; rows: TicketRow[] }[] {

@@ -1,6 +1,6 @@
 import { layers } from '../theme/layers.js'
 import {
-  TICKET_STATUSES,
+  TICKET_COLUMNS,
   sortTickets,
   type AgentSummary,
   type Member,
@@ -64,7 +64,7 @@ export function BoardScreen(p: {
           scrollSnapType: 'x mandatory',
         }}
       >
-        {TICKET_STATUSES.map((status) => {
+        {TICKET_COLUMNS.map((status) => {
           const col = sortTickets(p.tickets.filter((k) => k.status === status))
           return (
             <div
@@ -105,6 +105,7 @@ export function BoardScreen(p: {
                 />
               ))}
               <button
+                hidden={status === 'needs_you'}
                 onClick={() => p.onNew(status)}
                 style={{
                   minHeight: 44,

@@ -1342,6 +1342,9 @@
     }
   },
   "manual": {
+    "Tickets › Ask for a decision": {
+      "command": "ticket ask"
+    },
     "Agent activity › Live stack": {
       "screen": "Shows and folds live activity in the current window. Decisions use the existing human approval controls."
     },

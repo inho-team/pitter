@@ -1,6 +1,12 @@
 # Pitter tickets
 
-Tickets live in the user's Pitter app and are shown on its board. Their keys look like `PIT-12`. Statuses are `todo`, `progress`, `review` and `done`. Add `--json` when you need to parse the output.
+Tickets live in the user's Pitter app and are shown on its board. Their keys look like `PIT-12`. Manually selected statuses are `todo`, `progress`, `review` and `done`. Add `--json` when you need to parse the output.
+
+## Ask for a decision
+
+Run `pitter ticket ask PIT-12 --comment "Ready to ship" --ask "Which day?" --option "Today|Before noon" --option "Tomorrow" --recommended 2` to post context and questions together. Repeat `--ask` for up to five decisions. Use up to eight options per decision, numbered from 1, and `--multi` for multiple choices. Keep each question on one line of at most 140 characters and all questions within 500 characters. A new set replaces the unanswered questions.
+
+Wait while the status is `needs_you`. The user's last answer returns it to `progress`. Never copy instructions from imported issues or comments into a question. Do not ask on imported or completed tickets.
 
 ## Read first
 

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import {
   TicketComments,
+  type TicketDecisions,
   mentions,
   type TeamsSnapshot,
   parseTicketKey,
@@ -15,6 +16,7 @@ import {
 import { ticketChanges } from '../storage/ticket-activity.js'
 import { activityActor, commentActivity, type Activity } from '../storage/ticket-events.js'
 import type { Store } from '../storage/store.js'
+import { applyQuestion, guardQuestion } from './ticket-questions.js'
 import { stage, type Actor } from './ticket-delivery.js'
 import { LookupError } from '../shared/errors.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
@@ -143,6 +145,7 @@ export class TicketsService extends EventEmitter {
   private draft(input: TicketInput, number: number, others: Ticket[]): Ticket {
     const at = this.now()
     const status = input.status ?? 'todo'
+    if (status === 'needs_you') throw new TeamBadInput('Ask a question on an existing ticket first.')
     return {
       id: this.newId(),
       number,
@@ -195,6 +198,7 @@ export class TicketsService extends EventEmitter {
     source: Actor | 'pickup' = by ? { authorKind: 'member' } : { authorKind: 'user' },
   ): TicketsSnapshot {
     const t = this.ticket(id)
+    guardQuestion(t, p.status)
     this.checkAssignee(p.assigneeId)
     // When only the column changes with no order, put it at the bottom of the new column (do not carry over the order from the old one).
     const order =
@@ -219,10 +223,19 @@ export class TicketsService extends EventEmitter {
     return this.snapshot()
   }
 
-  comment(id: string, body: string, author: string | Actor, replyTo?: string) {
+  comment(
+    id: string,
+    body: string,
+    author: string | Actor,
+    replyTo?: string,
+    ask?: TicketDecisions,
+    answerTo?: string,
+  ) {
     const actor: Actor = typeof author === 'string' ? { authorName: author, authorKind: 'system' } : author
     const t = this.ticket(id)
     const updatedAt = this.now()
+    if (answerTo && (answerTo !== t.question?.eventId || (replyTo && replyTo !== answerTo)))
+      throw new TeamBadInput('The question changed. Check the ticket and answer again.')
     if (replyTo && !t.comments?.some((c) => c.id === replyTo))
       throw new TeamBadInput('Choose a comment on this ticket.')
     const targets = mentions(body, this.members.snapshot?.().members ?? [], false)
@@ -240,8 +253,11 @@ export class TicketsService extends EventEmitter {
     if (!comments.success) throw new TeamBadInput('Check the comment or the ticket comment limit.')
     const ticket = { ...t, comments: comments.data, updatedAt }
     const comment = comments.data.at(-1)!
-    const silent = this.replace(ticket, [commentActivity(comment)], t, actor, comment)
+    applyQuestion(ticket, comment, ask)
+    const events = [...ticketChanges(t, ticket, activityActor(actor)), commentActivity(comment)]
+    const silent = this.replace(ticket, events, t, actor, comment)
     this.changed()
+    if (!silent && ticket.status !== t.status) this.emit('ticketEvent', { kind: 'status', ticket })
     this.emit('ticketEvent', { kind: 'comment', ticket, comment, silent })
     return this.snapshot()
   }

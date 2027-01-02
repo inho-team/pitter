@@ -2,9 +2,45 @@ import * as z from 'zod'
 import type { AgentSummary } from './agent.js'
 import { memberStatus, type Member } from './team.js'
 
-/** Order of kanban columns (section 4.7 of the mockup): To do · In progress · Review · Done. */
+/** States people can select directly, also used for worktree boards. */
 export const TICKET_STATUSES = ['todo', 'progress', 'review', 'done'] as const
-export type TicketStatus = (typeof TICKET_STATUSES)[number]
+export const TICKET_COLUMNS = ['todo', 'progress', 'needs_you', 'review', 'done'] as const
+export type TicketStatus = (typeof TICKET_COLUMNS)[number]
+
+const questionLine = z
+  .string()
+  .trim()
+  .min(1)
+  .max(140)
+  .regex(/^[^\r\n]+$/)
+const decision = z
+  .strictObject({
+    prompt: questionLine,
+    options: z
+      .array(z.strictObject({ label: questionLine, detail: z.string().trim().min(1).max(500).optional() }))
+      .max(8),
+    recommended: z.int().nonnegative().optional(),
+    multi: z.boolean().optional(),
+  })
+  .refine(
+    (d) =>
+      (d.recommended === undefined || d.recommended < d.options.length) &&
+      new Set(d.options.map((o) => o.label)).size === d.options.length,
+  )
+export const TicketDecisions = z
+  .array(decision)
+  .min(1)
+  .max(5)
+  .refine(
+    (ds) => new Set(ds.map((d) => d.prompt)).size === ds.length && ds.map((d) => d.prompt).join('\n').length <= 500,
+  )
+export type TicketDecisions = z.infer<typeof TicketDecisions>
+export const TicketQuestion = z.strictObject({
+  eventId: z.string().min(1).max(256),
+  askedAt: z.number(),
+  decisions: TicketDecisions,
+})
+export type TicketQuestion = z.infer<typeof TicketQuestion>
 /** Prefix of ticket keys (PIT-40). */
 export const TICKET_KEY_PREFIX = 'PIT'
 /** Prefix from when the name was krill. Accepted only when reading, so that links and commands written earlier still work. */
@@ -15,7 +51,7 @@ const source = z.enum(['manual', 'channel', 'workflow', 'external', 'cli'])
 export const TicketFilter = z.object({
   roomId: contextId.optional(),
   teamId: contextId.optional(),
-  status: z.enum(TICKET_STATUSES).optional(),
+  status: z.enum(TICKET_COLUMNS).optional(),
 })
 export type TicketFilter = z.infer<typeof TicketFilter>
 
@@ -26,7 +62,7 @@ const Fields = {
   title: z.string().trim().min(1).max(200),
   body: z.string().max(8000),
   tag: z.string().trim().max(24),
-  status: z.enum(TICKET_STATUSES),
+  status: z.enum(TICKET_COLUMNS),
   assigneeId: z.string().min(1).nullable(),
   link: z.string().trim().max(200),
 }
@@ -89,6 +125,8 @@ export const TicketEventCursor = z
   .pipe(z.int().nonnegative())
 
 export type Ticket = {
+  question?: TicketQuestion
+  waitingAsk?: string
   /** Local to the host serving the activity feed. */
   lastEventId?: number
   othersLastEventId?: number
@@ -116,6 +154,10 @@ export type Ticket = {
   order: number
   createdAt: number
   updatedAt: number
+}
+
+export function ticketStatusChoices(ticket?: Ticket): readonly TicketStatus[] {
+  return ticket?.question ? [ticket.status] : TICKET_STATUSES
 }
 
 export function matchesTicket(ticket: Ticket, filter: TicketFilter) {
@@ -155,6 +197,7 @@ export function ticketNote(
   members: Member[],
   sessions: Record<string, AgentSummary[]>,
 ): 'need' | string | undefined {
+  if (t.status === 'needs_you') return 'need'
   const m = t.assigneeId ? members.find((x) => x.id === t.assigneeId) : undefined
   if (m && memberStatus(m, sessions) === 'need') return 'need'
   return t.link || undefined

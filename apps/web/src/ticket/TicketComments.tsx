@@ -1,4 +1,5 @@
 import { GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
+import { TicketQuestions } from './TicketQuestions.js'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import './ticket-edits.css'
@@ -34,7 +35,8 @@ export function TicketComments({
     setPending(true)
     write('')
     try {
-      await store.commentTicket(ticket.id, text.trim())
+      if (ticket.question) await store.commentTicket(ticket.id, text.trim(), ticket.question.eventId)
+      else await store.commentTicket(ticket.id, text.trim())
     } catch {
       // The store reports the failure. Keep the text for retry.
       restore(text)
@@ -45,6 +47,23 @@ export function TicketComments({
   if (!ticket) return null
   return (
     <section aria-label={t('ticket.comments')} style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+      {ticket.question && store && (
+        <TicketQuestions
+          key={ticket.question.eventId}
+          question={ticket.question}
+          disabled={pending}
+          send={async (body, id) => {
+            setPending(true)
+            try {
+              await store.commentTicket(ticket.id, body, id)
+            } catch {
+              return
+            } finally {
+              setPending(false)
+            }
+          }}
+        />
+      )}
       <Reference link={ticket.link} jump={onMessage} />
       {store?.client?.tickets?.events ? (
         <div>
@@ -91,7 +110,7 @@ export function TicketComments({
         <>
           <textarea
             aria-label={t('ticket.comments')}
-            placeholder={t('ticket.commentHint')}
+            placeholder={t(ticket.question ? 'ticket.freeAnswer' : 'ticket.commentHint')}
             maxLength={2000}
             disabled={pending}
             value={text}
