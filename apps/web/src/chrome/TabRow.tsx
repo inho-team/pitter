@@ -413,6 +413,7 @@ function renderTabs(
           }
         }}
       >
+        <span className="tab-indicator" aria-hidden="true" hidden={!on} />
         {props.renaming === tab.id ? (
           <RenameField name={name} onDone={(title) => props.onRename?.(tab.id, title)} />
         ) : (

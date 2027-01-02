@@ -3,6 +3,8 @@
   "coverage.test.mjs",
   "guards.test.mjs",
   "independent-build.test.mjs",
+  "lint-agent-skills.mjs",
+  "lint-agent-skills.test.mjs",
   "lint-cycles.mjs",
   "lint-cycles.test.mjs",
   "lint-korean.mjs",

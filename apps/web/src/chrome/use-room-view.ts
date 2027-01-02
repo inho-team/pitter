@@ -3,6 +3,7 @@ import type { PitterStore } from '../api/store.js'
 import { requestWorkflowEdit } from './RoomWorkflows.js'
 import { type RoomReader } from './RoomText.js'
 import { useCommandPicker } from '../agent/CommandPicker.js'
+import { usePreloadMarkdown } from '../agent/LazyMarkdown.js'
 import type { BotToolsClient } from './BotTools.js'
 import { callTargets, channelTeams } from '@pitter/protocol'
 import type { Member, Workflow, Team, ChannelMessage, ChannelRef } from '@pitter/protocol'
@@ -234,6 +235,7 @@ export function useDmLocations(spaces: ChannelRef[]) {
 }
 
 export function useRoomView(props: RoomViewProps) {
+  usePreloadMarkdown(true)
   const base = useRoomMessages(props)
   const { p, r, spaces, data, roomId, thread, dm, busy, setBusy, setError, input, stickRef } = base
   const prior = data.runs.find((run) => run.messageId === thread)

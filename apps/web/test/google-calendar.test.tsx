@@ -32,8 +32,9 @@ test('Google events are saved through a separate API and create no AI task or in
   }
   const store = createPitterStore(client)
   render(<Schedule store={store} close={() => {}} openTicket={() => {}} />)
+  const open = async (label: string) => fireEvent.click(await screen.findByLabelText(label, { selector: 'button' }))
   const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
-  await click('Study')
+  await open('Study')
   expect(screen.queryByLabelText('Automation')).toBeNull()
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Research' } })
   await click('Save to Google')
@@ -47,12 +48,12 @@ test('Google events are saved through a separate API and create no AI task or in
       }),
     ),
   )
-  await click('New Google event')
+  await open('New Google event')
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Plan' } })
   await click('Save to Google')
   await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
   expect((await client.schedule.list()).items).toEqual([])
-  await click('Study')
+  await open('Study')
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
   await click('Delete')
   expect(confirm.mock.calls[0]?.[0]).toContain('Study')
