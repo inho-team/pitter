@@ -6,17 +6,7 @@ import { EngineMark } from './EngineMark.js'
 import { useI18n } from '../i18n/index.js'
 import { VoiceSetup } from '../voice/VoiceSetup.js'
 import { isMode } from './PermissionMenu.js'
-import {
-  ChevronDown,
-  FilePenLine,
-  Hand,
-  Mic,
-  Plus,
-  Settings2,
-  ShieldAlert,
-  ShieldCheck,
-  X as CloseIcon,
-} from 'lucide-react'
+import { ChevronDown, FilePenLine, Hand, Mic, Settings2, ShieldAlert, ShieldCheck, X as CloseIcon } from 'lucide-react'
 import type { useDictation } from '../voice/use-dictation.js'
 import type { ComposerProps } from './composer-draft.js'
 
@@ -26,12 +16,11 @@ type Props = {
   sending: boolean
   ready: boolean
   hasDraft: boolean
-  attach: () => void
   controls: SendControls
   voice: ReturnType<typeof useDictation>
   setNote: (note: string | undefined) => void
 }
-export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, controls, voice, setNote }: Props) {
+export function ComposerActions({ tools, p, sending, ready, hasDraft, controls, voice, setNote }: Props) {
   const { t } = useI18n()
   const listening = voice.state !== 'idle'
   const mode = isMode(p.permission) ? p.permission : undefined
@@ -54,6 +43,8 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
   const shrink = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } as const
   const permissionAction = () =>
     p.onPermissionClick &&
+    // On a phone it is in the + menu, unless it is full access.
+    (!p.compact || p.terminalDraft || mode === 'full-access') &&
     (!p.terminalDraft || p.terminalPermissions) && (
       <div style={{ position: p.terminalDraft ? 'static' : 'relative' }} onMouseDown={(e) => e.stopPropagation()}>
         <button
@@ -76,6 +67,7 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
     )
   const modelAction = () => (
     <div
+      className="composer-model"
       style={{
         position: p.terminalDraft ? 'static' : 'relative',
         minWidth: 0,
@@ -172,20 +164,9 @@ export function ComposerActions({ tools, p, sending, ready, hasDraft, attach, co
       recording={listening}
       voiceOpen={!!voice.setup}
       permissionOpen={!!p.permissionMenu}
-      attach={
-        <button
-          aria-label={t('agent.attachFiles')}
-          title={t('agent.attachFiles')}
-          disabled={sending}
-          onClick={attach}
-          style={iconBtn}
-        >
-          <Plus size={16} />
-        </button>
-      }
       permission={permissionAction()}
       model={modelAction()}
-      context={p.contextPercent !== undefined && <ContextRing percent={p.contextPercent} size={p.compact ? 22 : 28} />}
+      context={!p.compact && p.contextPercent !== undefined && <ContextRing percent={p.contextPercent} size={28} />}
       voice={voiceAction()}
       primary={
         <ComposerPrimary p={p} sending={sending} ready={ready} hasDraft={hasDraft} controls={controls} size={size} />

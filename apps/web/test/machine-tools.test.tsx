@@ -39,7 +39,6 @@ function rig(
       <MachineTools
         client={client}
         hosts={hosts}
-        openTerminals={5}
         tasks={tasks}
         notify={notify}
         onOpenUrl={onOpenUrl}
@@ -138,9 +137,9 @@ test('reads resources only while open, and shows the reason for devices that cou
   fireEvent.click(screen.getByRole('button', { name: 'Resources' }))
   await flush()
   const menu = screen.getByRole('dialog', { name: 'Resources' })
-  expect(menu.textContent).toContain('5 terminals open')
-  expect(menu.textContent).toContain('Memory 8.0GB / 16.0GB · 50%')
-  expect(menu.textContent).toContain('Pitter and agents 1.0GB · CPU 20%')
+  expect(menu.textContent).not.toContain('terminals open')
+  expect(within(menu).getByRole('meter').title).toBe('Memory 8.0GB / 16.0GB · 50%')
+  expect(menu.textContent).toContain('App 1.0GB · 20%')
   expect(menu.textContent).toContain('lib / main')
   expect(menu.textContent).toContain('Could not read: Could not reach the server. Check your connection and try again.')
   fireEvent.keyDown(menu, { key: 'Escape' })

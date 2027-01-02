@@ -7,11 +7,12 @@ import { lazyPanel } from '../lazy-panel.js'
 import { useState, type ReactNode } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
-import { ChevronDown } from '../theme/icons.js'
 import { TextArea, TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
 import { Select } from '../theme/pick.js'
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
 import { DialogFrame } from '../theme/DialogFrame.js'
+import { MoreActions, type MoreAction } from '../theme/MoreActions.js'
 
 const TeamWorkflow = lazyPanel(() => import('./TeamWorkflow.js').then((m) => m.TeamWorkflow))
 
@@ -70,8 +71,6 @@ export function TeamDialog({
   const { d, setD, dirty, reset } = useTeamDraft(team)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(confirmDelete ?? false)
-  /** 이름만 있으면 팀을 만들 수 있어, 새 팀에서는 나머지를 접어 둔다. */
-  const [more, setMore] = useState(!!team)
   const unnamed = !d.name.trim()
   const save = (run: (d: TeamDraft) => Promise<void> = onSave) => {
     setBusy(true)
@@ -79,6 +78,14 @@ export function TeamDialog({
     run({ ...d, name: d.name.trim() }).then(channel ? done : onClose, done)
   }
   const c = TEAM_CSS[d.color]
+  const actions: MoreAction[] = []
+  if (onCreateAndEdit)
+    actions.push({
+      label: t(team ? 'room.editFlow' : 'teamDlg.createAndEdit'),
+      disabled: unnamed || busy,
+      run: () => save(onCreateAndEdit),
+    })
+  if (team && onDelete) actions.push({ label: t('teamDlg.delete'), danger: true, run: () => setConfirm(true) })
   return (
     <TeamFrame
       channel={channel}
@@ -86,38 +93,24 @@ export function TeamDialog({
       members={members}
       onClose={onClose}
       footer={
-        <>
-          {team && onDelete && (
-            <ActionButton
-              onClick={() => (confirm ? void onDelete().then(onClose, () => undefined) : setConfirm(true))}
-              variant="danger"
-              style={{ marginRight: 'auto', flex: '1 1 0', minWidth: 0, maxWidth: 'max-content' }}
-            >
-              {confirm ? t('teamDlg.deleteConfirm', { name: team.name }) : t('teamDlg.delete')}
+        confirm && team && onDelete ? (
+          <DeleteConfirm
+            question={t('teamDlg.deleteConfirm', { name: team.name })}
+            onCancel={() => (confirmDelete && !channel ? onClose() : setConfirm(false))}
+            onDelete={() => void onDelete().then(onClose, () => undefined)}
+          />
+        ) : (
+          <>
+            <MoreActions items={actions} />
+            <span style={{ marginRight: 'auto' }} />
+            <ActionButton disabled={!!channel && !dirty} onClick={channel ? reset : onClose}>
+              {t('member.cancel')}
             </ActionButton>
-          )}
-          <ActionButton
-            disabled={!!channel && !dirty && !confirm}
-            onClick={() => {
-              if (!channel) return onClose()
-              reset()
-              setConfirm(false)
-            }}
-          >
-            {t('member.cancel')}
-          </ActionButton>
-          {onCreateAndEdit && (
-            <ActionButton
-              disabled={!onCreateAndEdit || !d.name.trim() || busy}
-              onClick={() => onCreateAndEdit && save(onCreateAndEdit)}
-            >
-              {t(team ? 'room.editFlow' : 'teamDlg.createAndEdit')}
+            <ActionButton disabled={unnamed || busy || (!!channel && !dirty)} onClick={() => save()} variant="primary">
+              {team ? t('member.save') : t('teamDlg.create')}
             </ActionButton>
-          )}
-          <ActionButton disabled={unnamed || busy || (!!channel && !dirty)} onClick={() => save()} variant="primary">
-            {team ? t('member.save') : t('teamDlg.create')}
-          </ActionButton>
-        </>
+          </>
+        )
       }
     >
       <div className="ui-form">
@@ -146,7 +139,6 @@ export function TeamDialog({
               label={t('teamDlg.name')}
               autoFocus={!team}
               required
-              hint={unnamed && t('teamDlg.nameNeeded')}
               placeholder={t('teamDlg.nameHint')}
               value={d.name}
               maxLength={64}
@@ -180,16 +172,11 @@ export function TeamDialog({
           onChange={(owns) => setD({ ...d, owns })}
         />
         <TeamMembers {...{ members, d, setD, onNewMember }} />
-        <button
-          aria-expanded={more}
-          onClick={() => setMore((v) => !v)}
-          className="ui-label"
-          style={{ justifySelf: 'start', height: 28 }}
-        >
-          <ChevronDown size={12} style={{ transform: more ? 'none' : 'rotate(-90deg)' }} />
-          {t('teamDlg.more')}
-        </button>
-        {more && <TeamOptions {...{ team, spaces, d, setD, unnamed }} />}
+        <WorkflowTemplate {...{ team, d, setD }} />
+        <details className="ui-more">
+          <summary>{t('teamDlg.more')}</summary>
+          <TeamOptions {...{ spaces, d, setD, unnamed }} />
+        </details>
       </div>
     </TeamFrame>
   )
@@ -399,13 +386,31 @@ function TeamMembers({
     </FieldGroup>
   )
 }
-function TeamOptions({
-  team,
-  spaces,
-  d,
-  setD,
-  unnamed,
-}: DraftFields & Pick<Props, 'spaces'> & { team: Props['team']; unnamed: boolean }) {
+
+function WorkflowTemplate({ team, d, setD }: DraftFields & { team: Props['team'] }) {
+  const { t } = useI18n()
+  return (
+    <div>
+      <Select<TeamDraft['workflow']>
+        label={t('teamDlg.template')}
+        value={d.workflow}
+        onChange={(workflow) => setD({ ...d, workflow })}
+        options={TEAM_WORKFLOWS.map((w) => ({
+          value: w,
+          label: t(`teamDlg.wf.${w}`),
+          sub: t(`teamDlg.wf.${w}.desc`),
+        }))}
+      />
+      {team && d.workflow !== team.workflow && (
+        <p role="note" style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--hash)' }}>
+          {t('teamDlg.workflowReplace')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function TeamOptions({ spaces, d, setD, unnamed }: DraftFields & Pick<Props, 'spaces'> & { unnamed: boolean }) {
   const { t } = useI18n()
   return (
     <>
@@ -435,7 +440,7 @@ function TeamOptions({
           ]}
         />
       </div>
-      <label>
+      <label className="ui-check">
         <input
           type="checkbox"
           checked={d.autoStartTickets}
@@ -443,41 +448,6 @@ function TeamOptions({
         />{' '}
         {t('teamDlg.startTickets')}
       </label>
-      <FieldGroup label={t('teamDlg.workflow')}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-          {TEAM_WORKFLOWS.map((w) => {
-            const on = d.workflow === w
-            return (
-              <button
-                key={w}
-                aria-pressed={on}
-                onClick={() => setD({ ...d, workflow: w })}
-                style={{
-                  padding: 12,
-                  borderRadius: 12,
-                  border: `1.5px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
-                  background: on ? 'var(--active)' : 'var(--surface)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                  textAlign: 'left',
-                }}
-              >
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
-                <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.4 }}>
-                  {t(`teamDlg.wf.${w}.desc`)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        {team && d.workflow !== team.workflow && (
-          <span role="note" style={{ fontSize: 12, color: 'var(--hash)' }}>
-            {t('teamDlg.workflowReplace')}
-          </span>
-        )}
-        {!team && <span style={quiet}>{t('teamDlg.workflowOff')}</span>}
-      </FieldGroup>
     </>
   )
 }

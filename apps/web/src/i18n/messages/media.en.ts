@@ -45,8 +45,7 @@ export const media = {
   'voice.localModels': 'On device',
   'voice.cloudModels': 'Cloud',
   'voice.compareLanguage': 'Comparison language',
-  'voice.comparisonHint':
-    'Comparing a language leaves the device’s recognition language unchanged. Lower error rates indicate better results in Pitter’s tests. Recommendations come from the device.',
+  'voice.comparisonHint': 'This does not change your dictation language.',
   'voice.unknownModel': 'Model details unavailable',
   'voice.languageUnsupported': 'Language unsupported',
   'voice.unmeasured': 'Error rate unavailable',
@@ -62,6 +61,7 @@ export const media = {
   'voice.batch': 'After recording',
   'voice.unpacking': 'Extracting files',
   'voice.quality': 'Recognition quality',
+  'voice.testDetails': 'Test results',
   'voice.needsKey': 'Key required',
   'voice.emptySource': 'No models available here on this device.',
   'voice.download': 'Download',

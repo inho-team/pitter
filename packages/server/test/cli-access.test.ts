@@ -182,7 +182,7 @@ test('rejects a bad request', async () => {
     ['POST', '/cli/v1/tickets'],
     ['PATCH', '/cli/v1/tickets/PIT-1', {}],
     ['PATCH', '/cli/v1/tickets/PIT-1', { status: 'doing' }],
-    ['PATCH', '/cli/v1/tickets/PIT-1', { status: 'review', title: 'B' }],
+    ['PATCH', '/cli/v1/tickets/PIT-1', { status: 'review', number: 2 }],
   ]
   for (const [method, path, body] of bad) {
     const r = await t.cli(method, path, body)

@@ -1,4 +1,4 @@
-import { expectValue, inList, pickValue, select } from './pick.js'
+import { expectValue, inList, openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 test('터미널 테마 31개와 기본 색상을 제공하고 밝은 모드 전환을 열린 터미널에 반영한다', async ({ page }) => {
@@ -9,7 +9,7 @@ test('터미널 테마 31개와 기본 색상을 제공하고 밝은 모드 전�
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
   await dialog.getByRole('button', { name: 'System', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await openPage(dialog, 'Terminal')
   const base = select(dialog, 'Base terminal theme')
   await inList(base, (options) => expect(options).toHaveCount(32))
   await pickValue(base, 'Ghostty Default Style Dark')
@@ -33,7 +33,7 @@ test('기기 기본 규칙과 프로젝트 예외를 구분하고 실행 기록�
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  const open = (name: string) => d.locator('nav').getByRole('button', { name, exact: true }).click()
+  const open = (name: string) => openPage(d, name)
   await open('Workspace cleanup')
   await d.getByText(/Hourly cleanup/).click()
   await expect(d.getByText('Demo / old-branch · Deleted')).toBeVisible()
@@ -158,7 +158,7 @@ test('채팅의 셸 환경 변수는 이름만 추가하고 전체 상속과 기
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Device settings' }).click()
+  await openPage(d, 'Device settings')
   const all = d.getByLabel('Inherit the full login shell environment')
   const name = d.getByLabel('Shell variables to include')
   await expect(all).toBeChecked()
@@ -195,7 +195,7 @@ test('작업 필터는 전체 자동 포함, 현재 선택, 프로젝트별 위�
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
   const button = (name: string) => d.getByRole('button', { name, exact: true })
-  await button('Task filters').click()
+  await openPage(d, 'Task filters')
   const all = d.getByLabel('Include new items automatically')
   const save = button('Save filter')
   const checkout = select(d, 'Checkout for Demo')

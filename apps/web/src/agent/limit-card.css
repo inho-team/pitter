@@ -1,0 +1,31 @@
+.limit-card {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--amberline);
+  border-radius: 12px;
+  background: var(--amberbg);
+  color: var(--text2);
+  font-size: 13px;
+}
+.limit-card strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.limit-card strong svg {
+  flex: none;
+}
+.limit-card .ui-btn {
+  min-height: 36px;
+  margin-top: 8px;
+}
+@media (pointer: coarse) {
+  .limit-card .ui-btn {
+    min-height: 44px;
+  }
+}

@@ -74,6 +74,7 @@ export const settingsProjects = {
   'settings.desktop': 'Desktop and updates',
   'settings.showTitlebarAppName': 'Show app name in title bar',
   'settings.reduceVisualEffects': 'Reduce visual effects',
+  'settings.showUsageInStatusBar': 'Always show AI usage at the bottom',
   'settings.showMenuBarIcon': 'Show menu bar icon',
   'settings.dockHint': 'Reopen the window from the Dock when the icon is hidden.',
   'settings.minimizeToTrayOnClose': 'Keep running in tray on close',
@@ -166,8 +167,12 @@ export const settingsProjects = {
   'settings.quickCopy': 'Copy prompt',
   'settings.quickCopied': 'Prompt copied.',
   'settings.cleanup': 'Workspace cleanup',
-  'settings.cleanupWarning':
-    'Automatic cleanup deletes workspaces on this device. Preview affected workspaces before saving.',
+  'settings.cleanupWarning': 'You see what will be deleted first.',
+  'settings.cleanupLevel': 'Cleanup level',
+  'settings.cleanupLevel.basic': 'Basic',
+  'settings.cleanupLevel.more': 'Thorough',
+  'settings.cleanupLevel.custom': 'Custom',
+  'settings.cleanupRules': 'Choose rules',
   'settings.cleanup.botWorkspaces': 'Delete bot workspaces after changes land or 7 idle days',
   'settings.cleanup.merged': 'Delete merged workspaces',
   'settings.cleanup.unchanged': 'Delete unchanged workspaces',
@@ -175,8 +180,7 @@ export const settingsProjects = {
   'settings.cleanup.automationRuns': 'Delete completed automation workspaces',
   'settings.cleanup.orchestrationWorkers': 'Delete released worker workspaces',
   'settings.cleanup.keepWhen': 'Keep workspaces with ignored files',
-  'settings.cleanupIgnored':
-    'This excludes finished bot workspaces, node_modules and build output. Deleted .env files cannot be recovered.',
+  'settings.cleanupIgnored': 'Files you do not commit, such as .env, cannot be recovered after deletion.',
   'settings.cleanupDays': 'Days since last activity',
   'settings.cleanupArchiveCount': 'Hide {n} from the list and keep their folders and branches.',
   'settings.cleanupCount': '{n} workspaces would be deleted and {kept} kept.',
@@ -270,8 +274,7 @@ export const settingsProjects = {
   'settings.cleanupSave': 'Save cleanup rules',
   'settings.cleanupWaiting': 'Waiting for the device…',
   'settings.launch': 'Agent launch',
-  'settings.launchScope':
-    'The cache timer and launch surfaces apply to new tabs. Other settings are saved on the selected device.',
+  'settings.launchScope': 'The cache timer and where chats open apply to new tabs. The rest is saved for each device.',
   'settings.agentDefaultSurface': 'Default surface for new tabs',
   'settings.nativeChatProviders': 'Agent launch surface',
   'settings.surfaceHint':

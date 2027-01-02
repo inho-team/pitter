@@ -1,4 +1,4 @@
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 import { registerTerminalForkTests } from './terminal-fork-cases.js'
 import { registerTerminalHandoffTests } from './terminal-handoff-cases.js'
@@ -153,7 +153,7 @@ export function registerTerminalActionsTests() {
     const change = async (value: string) => {
       await page.getByRole('button', { name: 'Settings' }).click()
       const dialog = page.getByRole('dialog', { name: 'Settings' })
-      await dialog.getByRole('button', { name: 'Browser and links', exact: true }).click()
+      await openPage(dialog, 'Browser and links')
       await pickValue(select(dialog, 'Click a chat or terminal link'), value)
       await dialog.getByRole('button', { name: 'Close' }).click()
       await expect.poll(() => screen.evaluate((el, old) => el === old, original)).toBe(true)

@@ -83,7 +83,7 @@ export function ThreadScreen({
       {rooms.error && <div role="alert">{t('room.offline')}</div>}
       {model.messages.some((m) => m.id === thread.threadId) ? (
         <>
-          {roomLog(model, title)}
+          {roomLog(model)}
           {roomComposer(model, title)}
         </>
       ) : (

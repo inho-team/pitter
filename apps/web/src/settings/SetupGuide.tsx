@@ -82,7 +82,9 @@ export function SetupGuide({
                       : t('settings.guideIncomplete')}
               </small>
             </div>
-            <button onClick={() => open(section)}>{t(`settings.${section}`)}</button>
+            <button aria-label={t(`settings.${section}`)} onClick={() => open(section)}>
+              {t('settings.guideOpen')} ›
+            </button>
           </div>
         ))}
       </div>

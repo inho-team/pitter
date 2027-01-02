@@ -1,4 +1,4 @@
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 import type { DeviceInput } from '@pitter/protocol'
 
@@ -152,7 +152,8 @@ test('switches between default device, last device and asking each time, and sho
   const d = page.getByRole('dialog', { name: '설정', exact: true })
   const open = async () => {
     await page.getByRole('button', { name: '설정', exact: true }).click()
-    await d.locator('nav').getByRole('button', { name: '모바일 에뮬레이터', exact: true }).click()
+    await openPage(d, '모바일 에뮬레이터')
+    await d.getByText('새 탭과 고급 설정', { exact: true }).click()
   }
   const close = async () => {
     await page.keyboard.press('Escape')
@@ -172,7 +173,7 @@ test('switches between default device, last device and asking each time, and sho
   await pickValue(select(d, '대상 기기'), 'mac')
   await expectValue(fixed, 'ios:MOCK-IPAD')
   await d.screenshot({ path: 'test-results/settings-ko-emulatorDevice.png' })
-  await d.locator('nav').getByRole('button', { name: '키보드 단축키', exact: true }).click()
+  await openPage(d, '키보드 단축키')
   await d.getByRole('button', { name: '시뮬레이터 선택', exact: true }).click()
   await page.keyboard.press('Control+Shift+U')
   await close()

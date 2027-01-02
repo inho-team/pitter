@@ -16,6 +16,9 @@ test('new task supports local presets and hints without a connected agent', asyn
   expect(input('new.text').value).toBe('Fix this\n\n' + starter('starter_autonomy').body)
   await click('draft.starter_checkpoint')
   expect(input('new.text').value).toBe('Fix this\n\n' + starter('starter_checkpoint').body)
+  // One line would shrink this text on narrow phones and at large text sizes, so the hint wraps.
+  const gate = [...document.querySelectorAll('span')].find((x) => x.textContent === 'starter.gate')
+  expect(gate?.hasAttribute('data-lines')).toBe(false)
   await click('draft.starter_checkpoint')
   expect(input('new.text').value).toBe('Fix this')
   await click('starter.dismiss')

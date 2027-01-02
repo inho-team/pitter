@@ -270,3 +270,30 @@ test('a desktop joining a passive subscription supplies the first viewport', asy
   desktop.ws.close()
   passive.ws.close()
 })
+
+test('hidden panes join without a size, and take the terminal only once they send one', async () => {
+  const t = await open()
+  const [hidden, phone, desk] = [await t.screen(), await t.screen(), await t.screen()]
+  const ref = { hostId: t.hostId, terminalId: 'krill:term-1' }
+  const attach = { type: 'terminal.attach', reqId: 'a', ...ref, cols: 80, rows: 24 }
+  // Nobody has sized this terminal yet.
+  hidden.send({ ...attach, resumed: true })
+  phone.send({ ...attach, resumed: true, phone: true })
+  for (const s of [hidden, phone]) await s.until((m) => m.type === 'terminal.snapshot')
+  expect(resizes(t)).toEqual([])
+  desk.send({ ...attach, cols: 120, rows: 40 })
+  await desk.until((m) => m.type === 'terminal.snapshot')
+  desk.send({ ...ref, type: 'terminal.resize', cols: 110, rows: 30 })
+  await vi.waitFor(() => expect(resizes(t).at(-1)).toEqual([110, 30]))
+  const before = resizes(t).length
+  // A phone pane shown for the first time holds the terminal at its size.
+  phone.send({ ...ref, type: 'terminal.resize', cols: 40, rows: 20 })
+  expect(await desk.until((m) => m.type === 'terminal.fit')).toMatchObject({ mode: 'phone', cols: 40, rows: 20 })
+  // A desktop pane shown for the first time takes it back at its own size.
+  hidden.send({ ...ref, type: 'terminal.resize', cols: 90, rows: 25 })
+  await desk.until((m) => m.type === 'terminal.fit' && m.mode === 'desktop')
+  await vi.waitFor(() => expect(resizes(t).at(-1)).toEqual([90, 25]))
+  expect(resizes(t)[before]).toEqual([40, 20])
+  expect(resizes(t).flat()).not.toContain(2)
+  for (const s of [hidden, phone, desk]) s.ws.close()
+})

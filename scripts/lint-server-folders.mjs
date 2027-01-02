@@ -22,6 +22,7 @@ const ALLOWED = {
   connections: [],
   github: ['remote'],
   trends: [],
+  trading: [],
   video: [],
   game: [],
   knowledge: [],
@@ -54,6 +55,7 @@ const ALLOWED = {
     'tasks',
     'channels',
     'remote',
+    'trading',
   ],
 }
 /** Where everything is wired together. Other folders do not use these two. */

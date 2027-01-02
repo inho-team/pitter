@@ -382,6 +382,13 @@ export const CubeIcon = (p: P) => (
   </Svg>
 )
 /** 영상(레일의 Videos). */
+export const TradeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4v3M7 15v4M17 5v4M17 16v4" />
+    <rect x="4.5" y="7" width="5" height="8" rx="1" />
+    <rect x="14.5" y="9" width="5" height="7" rx="1" />
+  </Svg>
+)
 export const FilmIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="5" width="18" height="14" rx="3" />

@@ -10,6 +10,10 @@ import { type ToolChange, type ToolData, type ToolPage } from '@pitter/protocol'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { RefreshIcon } from '../theme/icons.js'
+
+/** A list this long is worth searching. A shorter one is read at a glance. */
+const SEARCH_FROM = 8
 
 type ToolListData = Exclude<ToolData, { page: 'automations' | 'plugins' | 'ssh' }>
 export function DeviceTools({
@@ -70,6 +74,9 @@ export function DeviceTools({
   }
   const refresh = (
     <button
+      className="icon-btn"
+      aria-label={t('settings.quickLoad')}
+      title={t('settings.quickLoad')}
       disabled={busy}
       onClick={() => {
         fail(false)
@@ -78,7 +85,7 @@ export function DeviceTools({
         reload(attempt + 1)
       }}
     >
-      {t('settings.quickLoad')}
+      <RefreshIcon size={15} />
     </button>
   )
   if (error)
@@ -231,21 +238,24 @@ function ToolList({
             <button disabled={busy || !!pending} onClick={() => showCatalog(true)}>
               {t('settings.mcpCatalog')}
             </button>
-            <button disabled={busy || !!pending} onClick={() => manage({ op: 'discover' })}>
-              {t('settings.mcpDiscover')}
-            </button>
-            <button disabled={busy || !!pending} onClick={() => manage({ op: 'sessions' })}>
-              {t('settings.mcpSessions')}
-            </button>
-            <button disabled={busy || !!pending} onClick={() => manage({ op: 'files' })}>
-              {t('settings.mcpFiles')}
-            </button>
           </div>
+          <details className="ui-more">
+            <summary>{t('settings.mcpImport')}</summary>
+            <div className="cleanup-actions">
+              <button disabled={busy || !!pending} onClick={() => manage({ op: 'discover' })}>
+                {t('settings.mcpDiscover')}
+              </button>
+              <button disabled={busy || !!pending} onClick={() => manage({ op: 'sessions' })}>
+                {t('settings.mcpSessions')}
+              </button>
+              <button disabled={busy || !!pending} onClick={() => manage({ op: 'files' })}>
+                {t('settings.mcpFiles')}
+              </button>
+            </div>
+          </details>
         </>
       )}
-      {data.page === 'links' && <p className="ui-hint">{t('settings.linkScope')}</p>}
       {data.page === 'permissions' && <p className="ui-hint">{t('settings.permissionInfo')}</p>}
-      {data.page === 'emulator' && <p className="ui-hint">{t('settings.emulatorInfo')}</p>}
       {data.page === 'integrations' && <p className="ui-hint">{t('settings.servicesInfo')}</p>}
     </>
   )
@@ -280,21 +290,21 @@ function ToolList({
       {instructions()}
       {profileForm()}
       <div className="cleanup-actions">
-        <input
-          type="search"
-          aria-label={t('settings.toolSearch')}
-          placeholder={t('settings.toolSearch')}
-          value={query}
-          onChange={(e) => {
-            search(e.target.value)
-            more(30)
-            ask(undefined)
-          }}
-          disabled={busy}
-        />
-        <small>
-          {filtered.length} / {data.items.length}
-        </small>
+        {(data.items.length >= SEARCH_FROM || !!query) && (
+          <input
+            type="search"
+            aria-label={t('settings.toolSearch')}
+            placeholder={t('settings.toolSearch')}
+            value={query}
+            onChange={(e) => {
+              search(e.target.value)
+              more(30)
+              ask(undefined)
+            }}
+            disabled={busy}
+          />
+        )}
+        {data.items.length > 0 && <small>{t('settings.toolCount', { count: filtered.length })}</small>}
         {refresh}
       </div>
       {!filtered.length && (
