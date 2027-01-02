@@ -154,6 +154,32 @@ test('a comment survives closing and reopening a ticket sheet', async () => {
   expect(screen.getByText('Checked on phone')).toBeTruthy()
 })
 
+test('an unsent comment stays with its ticket after the sheet closes', async () => {
+  const { fake } = await setup()
+  const open = (n: number) => fireEvent.click(screen.getByRole('button', { name: new RegExp('Ticket ' + n) }))
+  const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Comments' })
+  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  open(41)
+  fireEvent.change(field(), { target: { value: 'Not sent yet' } })
+  close()
+  open(44)
+  expect(field().value).toBe('')
+  close()
+  open(41)
+  expect(field().value).toBe('Not sent yet')
+  // A comment that could not be sent is kept too.
+  const comment = vi.spyOn(fake.client.tickets, 'comment').mockRejectedValueOnce(new Error('offline'))
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+  await flush()
+  expect(field().value).toBe('Not sent yet')
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+  await flush()
+  expect(comment).toHaveBeenCalledTimes(2)
+  close()
+  open(41)
+  expect(field().value).toBe('')
+})
+
 test('delegates from the phone and returns to the ticket list from its thread', async () => {
   const { fake, onOpen } = await setup()
   const thread = { roomId: 'dm:m1', threadId: 'msg' }

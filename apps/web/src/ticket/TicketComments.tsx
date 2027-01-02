@@ -2,9 +2,11 @@ import { GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import './ticket-edits.css'
+import { useKept } from '../git/kept.js'
 import { TicketActivity } from './TicketActivity.js'
 import { useI18n } from '../i18n/index.js'
 
+const NO_STORE = {}
 type Jump = ((link: string) => void) | undefined
 function Reference({ link, jump }: { link: string; jump: Jump }) {
   const { t } = useI18n()
@@ -24,17 +26,19 @@ export function TicketComments({
   ticket: Ticket | undefined
 }) {
   const { t } = useI18n()
-  const [text, setText] = useState('')
+  // Opening a diff, a run or a chat from the ticket closes it, so an unsent comment is kept until it is sent.
+  const [text, setText] = useKept(store ?? NO_STORE, undefined, `ticketComment:${ticket?.id}`, '')
   const [active, setActive] = useState<string>()
   const [pending, setPending] = useState(false)
   async function post() {
     if (!ticket || !store || pending || !text.trim()) return
     setPending(true)
+    setText('')
     try {
       await store.commentTicket(ticket.id, text.trim())
-      setText('')
     } catch {
-      /* The store reports the failure. Keep the draft for retry. */
+      // The store reports the failure. Keep the draft for retry.
+      setText(text)
     } finally {
       setPending(false)
     }
