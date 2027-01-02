@@ -230,6 +230,7 @@
   "POST /api/v1/pair": "open",
   "GET /api/v1/paper-trades": "open",
   "POST /api/v1/paper-trades": "open",
+  "GET /api/v1/paper-trades/quotes": "open",
   "POST /api/v1/past-sessions": "admin",
   "ALL /api/v1/peers/*": "check",
   "POST /api/v1/peers/claim": "open",
