@@ -166,7 +166,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
   const cliToken = randomBytes(32).toString('hex')
   const cliTerminals = createCliTerminals(hosts, lookup, store, log, { relay, daemons, ssh, terminals })
   const workOptions = { terminals: cliTerminals, hosts, lookup, log, teams, watcher, saved, channels, store }
-  const { messaging, tasks, taskWatch, botOf, kibitzer } = createCliWork(workOptions)
+  const { messaging, tasks, taskWatch, botOf, roomOf, kibitzer } = createCliWork(workOptions)
   const assistantRuntime = assistants(opts.dataDir, tasks, tickets, log)
   const access = assistantAccess(opts, { store, tasks, tickets, hosts, exec: tailscaleExec, log })
   const agentTeams = teamService(store, saved, tasks, lookup, hosts, agents)
@@ -189,6 +189,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
     design: new DesignChecks(browserAgents),
     capture: new Captures(browserAgents, { webRoot: opts.webRoot, menus: opts.menus }),
     tools: { service: botTools, botOf },
+    roomOf,
   }
   const closeDebug = mountDebug(app, { hosts, browser, approvals }, cliToken)
   app.route('/cli/v1', localCli(cli, cliToken, review, worktrees, forwards, kibitzer, log, opts, store, logs))
