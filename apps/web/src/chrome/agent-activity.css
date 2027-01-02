@@ -104,6 +104,40 @@
   background: var(--accent);
   margin: 0;
 }
+/* Use the available width instead of pushing split panes above the fold. */
+@media (min-width: 1024px) {
+  .kr .agent-feed:not([hidden]) {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    width: min(100%, 1120px);
+  }
+  .agent-feed header {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+  .agent-feed ul {
+    flex: 1;
+    min-width: 0;
+    /* Scroll the expanded list within the space left by short split panes. */
+    max-height: clamp(72px, 100dvh - 624px, min(36dvh, 350px));
+  }
+  .agent-feed li:not([hidden], [aria-hidden='true']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    padding-top: 0;
+  }
+  .agent-feed .activity-buttons {
+    grid-area: 1 / 3;
+  }
+  .agent-feed .activity-track,
+  .agent-feed .activity-title + div:not(.activity-buttons) {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .activity-state {
     animation: feed-enter 160ms ease-out;
