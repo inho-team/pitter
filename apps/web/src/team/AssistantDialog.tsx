@@ -66,7 +66,7 @@ export function AssistantDialog(p: {
             <>
               <AssistantPersonal store={store} onClose={onClose} />
               <details style={{ fontSize: 13, color: 'var(--text4)' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{t('assistant.rules')}</summary>
+                <summary className="fold-title">{t('assistant.rules')}</summary>
                 <p style={{ margin: '8px 0 0', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'keep-all' }}>
                   {ASSISTANT_RULES}
                 </p>

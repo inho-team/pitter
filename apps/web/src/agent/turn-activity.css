@@ -30,15 +30,6 @@
 .turn-activity :is(button, summary):hover {
   color: var(--accent);
 }
-.turn-activity summary {
-  cursor: pointer;
-}
-.turn-activity summary::before {
-  content: '›';
-}
-.turn-activity details[open] summary::before {
-  transform: rotate(90deg);
-}
 .turn-activity .turn-counts {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

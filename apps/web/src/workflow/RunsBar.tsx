@@ -111,7 +111,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
       {cur?.followUpStop && <span>{t(`wf.stop.${cur.followUpStop}`)}</span>}
       {!!cur?.replies?.length && (
         <details style={{ maxHeight: '32vh', overflow: 'auto', maxWidth: '100%' }}>
-          <summary style={{ cursor: 'pointer' }}>
+          <summary>
             {t('wf.results')} · {cur.replies.length}
           </summary>
           {cur.replies.map((r, i) => (
