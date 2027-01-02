@@ -439,13 +439,13 @@ jobs:
 
       - run: pnpm --filter @pitter/web exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke:e2e
-      - name: Check mock sign-in, bot navigation, channel conversations and tabs
+      - name: Check mock sign-in, bot navigation, channel conversations, pane headers and tabs
         env:
           PITTER_E2E_PORT: '48684'
         run: >-
           pnpm --filter @pitter/web exec playwright test --project=chromium
           admin-mock.spec.ts bot-sidebar-mock.spec.ts channels-mock.spec.ts first-use-mock.spec.ts
-          tabs-mock.spec.ts
+          pane-header-mock.spec.ts tabs-mock.spec.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
