@@ -58,7 +58,7 @@ export const common = {
   'report.warning':
     'inho-team/pitter-releases is public. Anyone can see submitted issues and attachments. Copies may remain in search results or mirrors after deletion.',
   'report.attachment':
-    'Check for missed secrets. To attach a screenshot, remove private details and location metadata first, then select it on GitHub.',
+    'Check for secrets, website addresses and device names that may still be visible. To attach a screenshot, remove private details and location metadata first, then select it on GitHub.',
   'report.long':
     'This report is too long for a link. Copy the body first, then paste it into the report field on GitHub. Only the title opens in the link.',
   'report.copy': 'Copy body',
@@ -156,7 +156,7 @@ export const common = {
   'new.title': 'New task',
   'new.text': 'Task',
   'starter.hint': 'Name the target, scope and how to check it.',
-  'starter.gate': 'Use --gate with --option to ask for a decision.',
+  'starter.gate': 'The agent will pause for your approval before continuing.',
   'starter.refine': 'Refine with agent',
   'starter.dismiss': 'Dismiss hint',
   'new.placeholder': 'Write freely. The agent can organize it.',

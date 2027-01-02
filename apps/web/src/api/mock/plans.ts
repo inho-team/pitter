@@ -2,6 +2,7 @@ import { mockSchedule, mockCalendar } from '../mock-schedule.js'
 import { ApiFailure, type PitterClient } from '../client.js'
 import { unrunnable, workflowTemplate, type Workflow, type WorkflowRun } from '@pitter/protocol'
 import { type MockContext } from './context.js'
+import { mockTaskBoard } from './task-board.js'
 
 export function plansApi(
   ctx: MockContext,
@@ -96,6 +97,7 @@ export function plansApi(
       return { sessionId: 'sessionId' in a.to ? a.to.sessionId : 's1' }
     },
     tickets: {
+      ...mockTaskBoard(),
       comment: async (id, body) => {
         const updatedAt = Date.now()
         ctx.tickets = ctx.tickets.map((t) =>

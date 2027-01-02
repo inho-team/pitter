@@ -43,3 +43,13 @@ test('desktop editors are not exposed by phone search', async () => {
     expect(screen.getByRole('status')).toBeTruthy()
   }
 })
+
+test.each(['Do not disturb', 'Lock screen previews', 'PR checks failed', 'Alert at 80% of limit'])(
+  'phone search finds the notification setting %s',
+  async (label) => {
+    await showSettings()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: label } })
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0)
+  },
+)
