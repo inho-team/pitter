@@ -138,9 +138,10 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     if (!conn || !this.ours) return undefined
     if (this.updating.has(hostId)) return 'updating'
     if (conn.state !== 'connected' || conn.app === this.ours.app) return undefined
-    if (!conn.app || !conn.signedUpdates) return 'manual'
+    if (!conn.app) return 'manual'
     // Without a number, it is a version from before the number was added. If the versions are equal, which is newer is unknown, so allow the change.
-    return (this.ours.build ?? 0) < (conn.build ?? 0) ? 'app_older' : 'available'
+    if ((this.ours.build ?? 0) < (conn.build ?? 0)) return 'app_older'
+    return conn.signedUpdates && this.ours.signature ? 'available' : 'manual'
   }
 
   /**
@@ -176,11 +177,11 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     const { ours } = this
     const state = this.updateState(hostId)
     if (state === 'app_older') throw tooOld()
-    if (!found || !ours || state !== 'available') throw new UpdateFailed('There is nothing to update')
+    if (!found || !ours?.signature || state !== 'available') throw new UpdateFailed('There is nothing to update')
     this.updating.add(hostId)
     this.emit('state', hostId)
     try {
-      await this.sendUpdate(hostId, found, ours)
+      await this.sendUpdate(hostId, found, { ...ours, signature: ours.signature })
       this.log(`Pitter daemon update: ${hostId.slice(0, 8)} ${ours.app}`)
     } finally {
       this.updating.delete(hostId)
@@ -250,7 +251,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   private async sendUpdate(
     hostId: string,
     { link, conn }: Live,
-    ours: NonNullable<DaemonLinks['ours']>,
+    ours: NonNullable<DaemonLinks['ours']> & { signature: string },
   ): Promise<void> {
     const res = await call(
       `http://${link.address}:${link.port}/v1/update`,
@@ -327,16 +328,30 @@ async function call(url: string, init: RequestInit, timeoutMs = REQUEST_MS): Pro
   return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }).catch(() => undefined)
 }
 
+/** Detached Ed25519 signature over the exact daemon bytes. Trust is enforced by the receiver. Without one, nothing is sent. */
+function readSignature(path: string): string | undefined {
+  const signature = readIfExists(path)
+    ?.toString('utf8')
+    .replace(/\r?\n$/, '')
+  if (!signature) return undefined
+  const bytes = Buffer.from(signature, 'base64')
+  return bytes.length === 64 && bytes.toString('base64') === signature ? signature : undefined
+}
+
+function readIfExists(path: string): Buffer | undefined {
+  try {
+    return readFileSync(path)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw e
+  }
+}
+
 function readDaemon(path: string, log: (line: string) => void) {
   try {
-    // Detached Ed25519 signature over the exact daemon bytes. Trust is enforced by the receiver.
-    const raw = readFileSync(path + '.sig')
-    const signature = raw.toString('utf8').replace(/\r?\n$/, '')
-    const bytes = Buffer.from(signature, 'base64')
-    if (bytes.length !== 64 || bytes.toString('base64') !== signature) return undefined
     const data = readFileSync(path)
     const sha256 = createHash('sha256').update(data).digest('hex')
-    return { data, signature, sha256, app: appId(sha256), build: buildOf(data) }
+    return { data, signature: readSignature(path + '.sig'), sha256, app: appId(sha256), build: buildOf(data) }
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     log(`could not read the Pitter daemon inside the app: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`)

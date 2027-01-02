@@ -29,6 +29,8 @@ export const HostSummary = z.object({
        * app_older means the daemon in this app is older than the one running, so the app has to be upgraded first.
        */
       update: z.enum(['available', 'updating', 'manual', 'app_older']).optional(),
+      /** With manual, the published install bundle that runs on that device. Absent if there is none. */
+      installer: z.enum(['windows', 'mac']).optional(),
       /** `false` for a screen-only daemon that does not handle terminals. */
       terminals: z.literal(false).optional(),
       windows: z.literal(true).optional(),
