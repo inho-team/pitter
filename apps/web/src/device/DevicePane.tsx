@@ -87,6 +87,7 @@ export function DevicePane(props: DevicePaneProps) {
             background: 'var(--menu)',
             borderBottom: '1px solid var(--line)',
             wordBreak: 'keep-all',
+            overflowWrap: 'anywhere',
           }}
         >
           {t('device.blocked')}

@@ -203,7 +203,11 @@ function BotPicker({ members, ids, onChange }: { members: Member[]; ids: string[
   const [open, setOpen] = useState(false)
   const picked = members.filter((m) => ids.includes(m.id))
   if (!members.length)
-    return <span style={{ fontSize: 13, color: 'var(--muted)', wordBreak: 'keep-all' }}>{t('teamDlg.noMembers')}</span>
+    return (
+      <span style={{ fontSize: 13, color: 'var(--muted)', wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+        {t('teamDlg.noMembers')}
+      </span>
+    )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <span className="ui-label">{t('teamDlg.members')}</span>

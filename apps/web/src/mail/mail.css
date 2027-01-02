@@ -332,6 +332,7 @@
   color: var(--muted);
   line-height: 1.5;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .mail-prepare {
   display: flex;

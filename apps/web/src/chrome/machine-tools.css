@@ -54,6 +54,7 @@
   font-size: 12px;
   line-height: 1.5;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .kr .tidy-card p {
   margin: 0;
