@@ -40,6 +40,11 @@ function begin(job: CopyJob, source: Source): boolean {
   return job.resume !== undefined
 }
 
+/**
+ * One handle writes the temporary file from start to end. If a file is ever sent in several parts at once, one handle must
+ * create it, empty it and set its size first. The handles for the parts then open it for writing only, without creating
+ * or emptying it, and write ranges that do not overlap. Otherwise a late handle would cut off what the others wrote.
+ */
 export async function upload(job: CopyJob): Promise<void> {
   const { files, file, signal } = job
   const temp = remotePart(file.to, job.part)

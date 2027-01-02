@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
+import { posix, resolve } from 'node:path'
 import type { RemoteFiles } from '@pitter/connections/files'
 import type {
   Transfer,
@@ -12,8 +13,9 @@ import type {
 import type { SavedTransfer, SavedTransferPlan } from '../storage/records.js'
 import type { Store } from '../storage/store.js'
 import { fileError, refuse } from './file-errors.js'
+import { PathLock } from './path-lock.js'
 import type { Lease, RemoteSessions } from './remote-sessions.js'
-import { download, dropLocalPart, remotePart, upload } from './transfer-copy.js'
+import { download, dropLocalPart, remotePart, upload, type CopyJob } from './transfer-copy.js'
 import { planTransfer, type Planned, type PlannedFile } from './transfer-plan.js'
 import { localSide, remoteSide } from './transfer-sides.js'
 
@@ -31,6 +33,10 @@ const SMALL_TOGETHER = 8
 const COPY = { up: upload, down: download }
 /** Mark for the temporary file. Fixed by the transfer and the order. */
 const partOf = (saved: SavedTransfer, at: number) => `${saved.id}-${at}`
+
+/** The same destination gives the same text, also when it is written differently. */
+const placeOf = ({ direction, connectionId }: SavedTransfer, to: string) =>
+  direction === 'up' ? `${connectionId}:${posix.normalize(to).normalize('NFC')}` : `local:${localSide.key(resolve(to))}`
 
 /** Number of consecutive small files from at. 1 means move just one. */
 function batchAt(files: PlannedFile[], at: number): number {
@@ -55,6 +61,8 @@ type Live = {
 export class Transfers extends EventEmitter<{ changed: [] }> {
   private readonly live = new Map<string, Live>()
   private readonly plans = new Map<string, SavedTransferPlan>()
+  /** Two transfers may have the same destination. Checking the place and putting the file there must not interleave. */
+  private readonly paths = new PathLock()
   private telling: NodeJS.Timeout | undefined
   private closing = false
 
@@ -210,7 +218,9 @@ export class Transfers extends EventEmitter<{ changed: [] }> {
     if (saved.next === 0)
       for (const dir of plan.folders) {
         signal.throwIfAborted()
-        if (!(await side.stat(dir))) await side.mkdir(dir)
+        await this.paths.run(placeOf(saved, dir), signal, async () => {
+          if (!(await side.stat(dir))) await side.mkdir(dir)
+        })
       }
     while (saved.next < plan.files.length) {
       signal.throwIfAborted()
@@ -223,10 +233,14 @@ export class Transfers extends EventEmitter<{ changed: [] }> {
     }
   }
 
+  private copy(saved: SavedTransfer, job: CopyJob): Promise<void> {
+    return this.paths.run(placeOf(saved, job.file.to), job.signal, () => COPY[saved.direction](job))
+  }
+
   private async copyOne(live: Live, files: RemoteFiles, file: PlannedFile, signal: AbortSignal): Promise<void> {
     const { saved } = live
     let size = file.size
-    await COPY[saved.direction]({
+    await this.copy(saved, {
       files,
       file,
       part: partOf(saved, saved.next),
@@ -268,7 +282,7 @@ export class Transfers extends EventEmitter<{ changed: [] }> {
     const one = async (at: number): Promise<void> => {
       const file = plan[at]!
       let size = file.size
-      await COPY[saved.direction]({
+      await this.copy(saved, {
         files,
         file,
         part: partOf(saved, at),
