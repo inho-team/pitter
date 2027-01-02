@@ -6,6 +6,7 @@ import type { Screen } from './screen.js'
 import type { StartupDa1 } from './host/startup-da1.js'
 import { writeFile, type SessionLog, type Checkpoint, type WriteFile } from './session-log.js'
 import type { SavedSession, SessionInfo } from './session-types.js'
+import type { AgentActivity } from './agent-activity.js'
 import type { TitleStatus } from './title-status.js'
 import { keepDamaged, metaOf, type Meta } from './restore.js'
 import { takeSnapshot } from './session-backups.js'
@@ -14,7 +15,7 @@ import type { HostClient, HostSession } from './host/client.js'
 import { newScope, terminalEnv } from './host/sweep.js'
 import { shellEnv, type Shell } from './shells.js'
 import { DaemonError } from './errors.js'
-import { saveScope } from './session-scope.js'
+import { discardScope, saveScope } from './session-scope.js'
 import { recover } from './recover.js'
 export type CreateSession = {
   profile?: () => { ref: NonNullable<SavedSession['managedProfile']>; env: NodeJS.ProcessEnv }
@@ -35,6 +36,7 @@ export type SessionSink = {
 type Viewer = { sink: SessionSink; waiting?: ((sink: SessionSink) => void)[] }
 export type Entry = {
   hint: TitleStatus
+  activity: AgentActivity
   recovery?: { stop(): void }
   screenReady?: boolean
   saved: SavedSession
@@ -69,7 +71,24 @@ export function disposeEntry(entry: Entry): void {
   clearTimeout(entry.statusTimer)
   entry.recovery?.stop()
   entry.hint.reset()
+  entry.activity.end()
   entry.screen.dispose()
+}
+
+/** The shell ended, so the agent inside it ended too. */
+export function endEntry(entry: Entry, code: number | undefined, dir: string): void {
+  const { saved } = entry
+  entry.recovery?.stop()
+  entry.hint.reset()
+  entry.activity.end()
+  saved.alive = false
+  if (entry.scope) discardScope(dir, saved)
+  delete entry.scope
+  if (saved.foreground) saved.foreground = null
+  delete entry.agent
+  delete saved.status
+  delete saved.agentInputGuard
+  if (code !== undefined) saved.exitCode = code
 }
 
 const MAX_SIZE = 1000

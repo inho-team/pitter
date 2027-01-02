@@ -471,17 +471,18 @@ export const agentClientMessages = [
   z.object({ v: z.literal(1), type: z.literal('agent.terminal'), reqId: z.string(), ...S }),
 ] as const
 
+/** What became of the first message typed into a new agent terminal. */
+export type TerminalLaunch = {
+  terminalId: string
+  delivered: boolean
+  warning?: string
+  /** agent_blocked: nothing was typed. agent_prompt_stalled: it was submitted, but the agent was not seen starting. */
+  reason?: 'agent_blocked' | 'agent_prompt_stalled'
+}
+
 /** Server → screen (agent) */
 export type AgentServerMessage =
-  | {
-      v: 1
-      type: 'agent.terminalLaunched'
-      reqId: string
-      hostId: string
-      terminalId: string
-      delivered: boolean
-      warning?: string
-    }
+  | ({ v: 1; type: 'agent.terminalLaunched'; reqId: string; hostId: string } & TerminalLaunch)
   | {
       v: 1
       type: 'agent.skillsResult'

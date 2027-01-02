@@ -51,3 +51,9 @@ After each save the daemon copies the state it just wrote into `session-snapshot
 Title detection starts off. When enabled in the local terminal menu, it requires a recognized Claude Code or Codex title and a working or approval indicator for at least two seconds. It installs no hooks and leaves user configuration files intact. Turning detection off clears the inferred status.
 
 OSC 7501 reports take priority over titles. The parent's request or error takes priority, followed by the oldest child request or error, then active work. A working parent's progress overrides the rounded mean of active child percentages. Valid values are integers between 0 and 100. Idle and completed children leave the calculation. Neither reports nor titles run as shell commands.
+
+The daemon follows every OSC 7501 change, including ones too short to reach the session list:
+
+- **Blocked agents.** When Pitter starts an agent in a terminal with a first message, it types nothing while that agent waits for an approval or an answer. Child notes are not typed then either.
+- **Unconfirmed starts.** After submitting to an agent that reports its status, Pitter waits up to five seconds for working or blocked. Without either it answers `agent_prompt_stalled`. The message may still be in the terminal, so read the screen before sending it again. An agent that reports no status cannot be judged, so it is neither refused nor called stalled.
+- **Finished turns.** `completionSeq` in the session list counts the times the agent itself went from working to idle or done. It is saved in `session.json` and continues after a restart. Restored records, a new shell, a conversation switch and viewing the terminal leave it unchanged. Titles are never counted. A turn that ends while the daemon is away counts once, when the missed output arrives. If the daemon is killed within 0.1 seconds of a turn ending, that turn may be missing from the count. Older daemons do not send the field.
