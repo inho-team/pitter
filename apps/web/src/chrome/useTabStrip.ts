@@ -13,10 +13,17 @@ export function useTabStrip(activeId: string | undefined, activeIndex: number, c
     if (!line?.animate || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
     // Both tabs scroll together. Measure before reveal() scrolls the strip.
     const delta = from.offsetLeft + from.offsetWidth / 2 - (to.offsetLeft + to.offsetWidth / 2)
-    const slide = line.animate([{ transform: `translateX(${delta}px)` }, { transform: 'none' }], {
-      duration: 200,
-      easing: 'cubic-bezier(0.2, 0, 0, 1)',
-    })
+    const slide = line.animate(
+      [
+        { transform: `translateX(${delta}px)`, opacity: 0 },
+        { opacity: 1, offset: 0.35 },
+        { transform: 'none', opacity: 0 },
+      ],
+      {
+        duration: 200,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    )
     return () => slide.cancel()
   }, [activeId])
   const [edges, setEdges] = useState({ left: false, right: false })
