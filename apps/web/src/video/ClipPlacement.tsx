@@ -1,5 +1,5 @@
 import { errorMessage } from '../api/api-failure.js'
-import type { VideoClipTimeline, VideoJob, VideoEdit } from '@pitter/protocol'
+import { formatDateTime, type VideoClipTimeline, type VideoJob, type VideoEdit } from '@pitter/protocol'
 import { useState, useEffect } from 'react'
 import { type PitterStore, usePitter } from '../api/store.js'
 import { useI18n, videoText } from '../i18n/index.js'
@@ -25,7 +25,7 @@ export function ClipPlacement(props: Props) {
 }
 
 function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[] }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [audioJob, setAudio] = useState(takes[0]?.id ?? '')
   const [plan, setPlan] = useState<VideoClipTimeline>()
   const [scene, select] = useState(-1)
@@ -98,7 +98,7 @@ function Placement({ job, store, onStarted, takes }: Props & { takes: VideoJob[]
           <option value="">{t('video.originalAudio')}</option>
           {takes.map((j) => (
             <option key={j.id} value={j.id}>
-              {new Date(j.createdAt).toLocaleString()} · {j.id}
+              {formatDateTime(j.createdAt, lang)} · {j.id}
             </option>
           ))}
         </select>
