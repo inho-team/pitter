@@ -34,13 +34,29 @@ export async function inList(field: Locator, check: (options: Locator) => Promis
 }
 
 /** Opens every group in the settings list. The rarely used ones start closed. */
-export const showSettingsPages = (dialog: Locator) =>
-  dialog.locator('.settings-links details').evaluateAll((groups) => {
-    for (const group of groups) (group as HTMLDetailsElement).open = true
+export async function showSettingsPages(dialog: Locator) {
+  const groups = dialog.locator('.settings-links details')
+  await groups.first().waitFor()
+  await groups.evaluateAll((all) => {
+    for (const group of all) (group as HTMLDetailsElement).open = true
   })
+}
 
 /** Opens a settings page from the list, whichever group it is in. */
 export async function openPage(dialog: Locator, name: string) {
   await showSettingsPages(dialog)
   await dialog.locator('.settings-links').getByRole('button', { name, exact: true }).click()
+}
+
+/** Keeps AI usage in the status bar, which normally shows only an engine close to its limit. */
+export async function showUsage(page: Page, lang: 'ko' | 'en') {
+  const ko = lang === 'ko'
+  await page
+    .getByRole('button', { name: ko ? '설정' : 'Settings', exact: true })
+    .first()
+    .click()
+  const dialog = page.getByRole('dialog', { name: ko ? '설정' : 'Settings' })
+  await openPage(dialog, ko ? '데스크톱과 업데이트' : 'Desktop and updates')
+  await dialog.getByLabel(ko ? '하단에 AI 사용량 항상 표시' : 'Always show AI usage at the bottom').check()
+  await dialog.getByRole('button', { name: ko ? '닫기' : 'Close' }).click()
 }

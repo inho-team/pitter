@@ -36,24 +36,15 @@ const tabHost = (tab: Tab) =>
         ? ''
         : tab.hostId
 
-/** 소리를 내거나 꺼 둔 탭의 표시. 누르면 바꾼다. */
+/** Mark on a tab that plays sound or is muted. Pressing it switches. Like the close button, it sits beside the tab button. */
 function TabSound({ page, onMute }: { page: BrowserPage | undefined; onMute: Props['onMute'] }) {
   const { t } = useI18n()
   if (!page?.audible && !page?.muted) return null
   const label = t(page.muted ? 'browser.unmute' : 'browser.mute')
   return (
-    <span
-      className="tab-sound"
-      role="img"
-      aria-label={label}
-      title={label}
-      onClick={(e) => {
-        e.stopPropagation()
-        onMute?.(page.id, !page.muted)
-      }}
-    >
+    <button className="tab-sound" aria-label={label} title={label} onClick={() => onMute?.(page.id, !page.muted)}>
       <SoundIcon size={12} off={page.muted === true} />
-    </span>
+    </button>
   )
 }
 
@@ -465,7 +456,6 @@ function renderTabs(
                 {terminalForegroundText(terminal, true)}
               </bdi>
             )}
-            <TabSound page={page} onMute={props.onMute} />
             <TabMarks
               tab={tab}
               server={server}
@@ -475,6 +465,7 @@ function renderTabs(
             />
           </button>
         )}
+        <TabSound page={page} onMute={props.onMute} />
         <button
           aria-label={t('tabs.close', { name })}
           onClick={() => onClose(tab.id)}

@@ -1,8 +1,9 @@
 import './draft-tools.css'
 import { Archive, Hand, Paperclip, Plus } from 'lucide-react'
 import { CompareModels } from './CompareModels.js'
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { useId, useRef, useState } from 'react'
 import { InfoTip } from '../theme/InfoTip.js'
+import { useMenuDismiss } from '../theme/menu-dismiss.js'
 import { isMode } from './PermissionMenu.js'
 import type { ComposerModel } from './use-composer.js'
 import { promptText } from './image-references.js'
@@ -40,7 +41,7 @@ export function DraftTools({ model, attach }: { model: ComposerModel; attach?: (
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  useMenuDismiss(root, menu, setMenu)
+  useMenuDismiss(root, '.draft-menu', menu, setMenu)
   const permission = phonePermission(p)
   return (
     <div className="draft-tools" ref={root}>
@@ -118,30 +119,6 @@ function phonePermission(p: ComposerModel['p']) {
   if (!p.compact || !p.onPermissionClick || p.terminalDraft) return undefined
   const mode = isMode(p.permission) ? p.permission : undefined
   return mode === 'full-access' ? undefined : { mode }
-}
-
-function useMenuDismiss(root: RefObject<HTMLDivElement | null>, open: boolean, setOpen: (open: boolean) => void) {
-  useEffect(() => {
-    if (!open) return
-    root.current?.querySelector<HTMLElement>('.draft-menu button:enabled')?.focus({ preventScroll: true })
-    const outside = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setOpen(false)
-      root.current?.querySelector('button')?.focus({ preventScroll: true })
-    }
-    document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('focusin', outside, true)
-    document.addEventListener('keydown', escape, true)
-    return () => {
-      document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('focusin', outside, true)
-      document.removeEventListener('keydown', escape, true)
-    }
-  }, [root, open, setOpen])
 }
 
 function Stash({ model, close }: { model: ComposerModel; close(): void }) {

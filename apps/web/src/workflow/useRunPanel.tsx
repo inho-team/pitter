@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { WorkflowRun, Workflow } from '@pitter/protocol'
 import { useI18n } from '../i18n/index.js'
 import { DagPanel, type DagControls } from './DagPanel.js'
-import { RunsBar } from './RunsBar.js'
+import { RunAsk, RunsBar } from './RunsBar.js'
 type Options = {
   tickets?: Pick<import('@pitter/protocol').Ticket, 'id' | 'assigneeId'>[]
   workflow: Workflow
@@ -56,14 +56,13 @@ export function useRunPanel(p: Options, dirty: boolean) {
     ) : null
   const bar = (
     <RunsBar
-      nodes={wf.nodes}
       runs={runs}
       {...(shownRun ? { selected: shownRun.id } : {})}
       onSelect={select}
-      onDecide={(id, o) => void p.onDecide(id, o).catch(() => {})}
       onCancel={(id) => void p.onCancelRun(id).catch(() => {})}
     />
   )
+  const ask = <RunAsk nodes={wf.nodes} run={shownRun} onDecide={(id, o) => void p.onDecide(id, o).catch(() => {})} />
   const assigneeId = p.tickets?.find((ticket) => ticket.id === shownRun?.ticketId)?.assigneeId
-  return { runs, shownRun, assigneeId, panel, bar, startButton }
+  return { runs, shownRun, assigneeId, panel, ask, bar, startButton }
 }
