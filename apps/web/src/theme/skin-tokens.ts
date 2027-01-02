@@ -57,6 +57,9 @@ export function skinTokens(skin: Skin, theme: Theme): Record<`--${string}`, stri
     '--pane-warning-dot': readableColor(warning, warningGrounds, 3),
     '--need': readableColor(p.warning, grounds, 3),
     '--idle-dot': readableColor(ink(0.38), grounds, 3),
+    // A filled button that cannot be pressed turns neutral. Fading the accent would make its label unreadable.
+    '--btn-disabled-bg': c.control,
+    '--btn-disabled-fg': readableColor(ink(0.4), [c.control]),
     '--badge-fill': p.danger,
     '--badge-on': readableColor(p.ansi.white[1], [p.danger]),
     ...navigation(c, p),
@@ -81,7 +84,9 @@ export function skinsCss(): string {
     '/* scripts/build-skins.ts가 만든다. 직접 고치지 않는다. 값은 packages/protocol/src/skins.ts에 있다. */\n' +
     both(root, SKINS[0], (name) => !isNavigation(name)) +
     SKINS.map((skin, i) => {
-      if (i === 0) return block(root, skin, 'dark', isNavigation)
+      // Zero specificity, so the skins that follow still win in the light theme.
+      if (i === 0)
+        return block(root, skin, 'dark', isNavigation) + block(':where(:root.light)', skin, 'light', isNavigation)
       const at = `:where(:root[data-skin='${skin}'])`
       return block(at, skin, 'dark', isNavigation) + both(at, skin, accent)
     }).join('')

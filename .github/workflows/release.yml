@@ -29,6 +29,8 @@ concurrency:
 env:
   # Installed apps read updates from this public repository.
   PUBLIC_REPOSITORY: inho-team/pitter-releases
+  # Kept out of SHA256SUMS. Installed apps rebuild that list from the three installers to check its signature, so another line would stop every update.
+  BACKGROUND_FILES: pitter-background-win-x64.zip pitter-background-mac-arm64.zip
 
 jobs:
   version:
@@ -169,9 +171,15 @@ jobs:
           name: ${{ matrix.asset }}
           path: ${{ matrix.directory }}/${{ matrix.asset }}
           if-no-files-found: error
+  background:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    uses: ./.github/workflows/background-app.yml
+    with:
+      ref: ${{ needs.version.outputs.commit }}
   publish:
     environment: desktop-update-signing
-    needs: [version, build]
+    needs: [version, build, background]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -182,7 +190,7 @@ jobs:
           PUBLIC_TOKEN: ${{ secrets.PITTER_RELEASES_TOKEN }}
         run: |
           test -n "$PUBLIC_TOKEN" || { echo "::error::Set PITTER_RELEASES_TOKEN in the desktop-update-signing environment"; exit 1; }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           merge-multiple: true
       - name: Sign the desktop update manifest
@@ -209,6 +217,9 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
+          read -ra background <<< "$BACKGROUND_FILES"
+          sha256sum "${background[@]}" > BACKGROUND-SHA256SUMS
+          background+=(BACKGROUND-SHA256SUMS)
           args=(--verify-tag)
           public=(--target main)
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
@@ -224,15 +235,15 @@ jobs:
             # A rerun keeps a release that was already created and only checks it.
             if ! gh release view "$TAG" --repo "$repo" --json tagName > /dev/null 2>&1; then
               gh release create "$TAG" --repo "$repo" "$@" \
-                pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS
+                pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS "${background[@]}"
             fi
             gh release view "$TAG" --repo "$repo" --json body --jq .body | sed -n '1p' > published-note.txt
             cmp release-note.txt published-note.txt
             # Verify the actual uploads for both release tracks.
             local expected published
-            expected=$(sha256sum --binary pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS | LC_ALL=C sort)
+            expected=$(sha256sum --binary pitter-mac-arm64.dmg pitter-mac-x64.dmg pitter-win-x64.exe SHA256SUMS "${background[@]}" | LC_ALL=C sort)
             published=$(gh release view "$TAG" --repo "$repo" --json assets,isDraft \
-              --jq 'select(.isDraft == false and (.assets | length) == 4) | .assets[] | select(.state == "uploaded" and .size > 0) | select(.digest | startswith("sha256:")) | (.digest[7:] + " *" + .name)' | LC_ALL=C sort)
+              --jq 'select(.isDraft == false and (.assets | length) == 7) | .assets[] | select(.state == "uploaded" and .size > 0) | select(.digest | startswith("sha256:")) | (.digest[7:] + " *" + .name)' | LC_ALL=C sort)
             if [[ "$expected" != "$published" ]]; then
               echo "::error::Published assets in $repo differ from the verified installers and checksums."
               return 1

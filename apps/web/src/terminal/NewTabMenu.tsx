@@ -214,7 +214,7 @@ function Item(p: {
       style={{
         width: '100%',
         minHeight: 34,
-        padding: '0 10px',
+        padding: off && p.title ? '6px 10px' : '0 10px',
         display: 'flex',
         alignItems: 'center',
         gap: 10,

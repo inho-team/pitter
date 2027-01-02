@@ -60,7 +60,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     drawer,
     showPanel,
     openTerminals,
-    needsYou,
     floating,
     remoteConnected,
   } = model
@@ -94,13 +93,13 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
             tools={model.enabledRailTools}
             autoHide={usage.settings.appRailAutoHide}
             panel={docked('left') || drawer === 'left' ? leftTab : undefined}
-            needsYou={needsYou}
             onPanel={(panel) => {
               setLeftTab(panel)
               showPanel('left')
             }}
             onSettings={() => openSettings()}
-            onWork={() => model.openView('work')}
+            onView={model.openView}
+            onTool={model.toggleRailTool}
             onMove={() => setMoving(true)}
           />
         </Recovery>

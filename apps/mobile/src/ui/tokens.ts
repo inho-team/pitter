@@ -14,7 +14,8 @@ function headerColors(skin: Skin, theme: Theme) {
   const dark = theme === 'dark'
   const c = SKIN_COLORS[skin][theme]
   const [bar, dim] = night[skin]
-  const headBar = dark ? bar : skin === 'white' ? c.control : c.brandBar
+  // The phone head keeps the logo orange. Only the desktop navigation of the default skin is neutral.
+  const headBar = dark ? bar : skin === 'white' ? c.control : skin === 'pitter' ? c.accentFill : c.brandBar
   const alpha = dark && skin !== 'black' ? 0.09 : skin === 'pitter' ? 0.3 : 0.13
   const headField = !dark && skin === 'white' ? c.canvas : mixColor(headBar, '#ffffff', alpha)
   const grounds = [headBar, headField]

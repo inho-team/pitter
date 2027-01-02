@@ -16,7 +16,7 @@ export const git = {
   'checkpoint.missing': 'This checkpoint is missing or damaged.',
   'checkpoint.changed': 'Files or Git state changed. Preview again.',
   'checkpoint.conflict': 'Resolve conflicting changes or check the branch and file types first.',
-  'checkpoint.unsupported': 'Checkpoints require a supported local Git worktree.',
+  'checkpoint.unsupported': 'You can’t go back in this folder. It works only in local Git folders.',
   'checkpoint.failed': 'Could not verify the result. Check the files and checkpoints before retrying.',
   'checkpoint.limit': 'The snapshot exceeds the local storage limit.',
   'checkpoint.added': 'Added',
