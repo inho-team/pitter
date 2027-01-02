@@ -211,8 +211,9 @@
   margin-left: auto;
   font-style: normal;
 }
-.sc-week [aria-current] {
-  box-shadow: inset 3px 0 var(--accent);
+.sc-week [aria-current] b {
+  color: var(--accent);
+  font-weight: 700;
 }
 .kr .sc .sc-over {
   outline: 2px dashed var(--accent);

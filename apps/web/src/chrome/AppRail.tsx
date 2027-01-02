@@ -9,7 +9,6 @@ import {
   DatabaseIcon,
   TerminalIcon,
   FolderIcon,
-  BellIcon,
   GearIcon,
   LayersIcon,
   SearchIcon,
@@ -21,14 +20,13 @@ import {
 export const RAIL_WIDTH = 48
 
 const icons = { db: DatabaseIcon, sftp: FolderIcon, ssh: TerminalIcon, drive: ServerIcon, work: WorkIcon }
-export type LeftPanel = 'workspaces' | Exclude<RailTool, 'work'> | 'spaces' | 'agents' | 'connections' | 'notifications'
+export type LeftPanel = 'workspaces' | Exclude<RailTool, 'work'> | 'spaces' | 'agents' | 'connections'
 
 type Props = {
   /** 지금 왼쪽에 보이는 패널. 서랍이 닫혀 있으면 없다. */
   panel: LeftPanel | undefined
   tools?: RailTool[]
   autoHide?: boolean
-  needsYou: number
   onPanel(panel: LeftPanel): void
   onWork(): void
   onSettings(): void
@@ -53,15 +51,6 @@ export function AppRail(p: Props) {
   const rail = (
     <nav className="rail" aria-label={t('rail.label')}>
       <div className="rail-items">
-        <RailButton
-          label={p.needsYou > 0 ? t('header.needsYou', { count: p.needsYou }) : t('rail.notifications')}
-          accessibleName={p.needsYou > 0 ? undefined : t('rail.openNotifications')}
-          on={p.panel === 'notifications'}
-          onClick={() => p.onPanel('notifications')}
-        >
-          <BellIcon size={20} stroke={1.75} />
-          {p.needsYou > 0 && <span className="rail-badge">{p.needsYou > 99 ? '99+' : p.needsYou}</span>}
-        </RailButton>
         <RailButton label={t('rail.workspaces')} on={p.panel === 'workspaces'} onClick={() => p.onPanel('workspaces')}>
           <LayersIcon size={20} stroke={1.75} />
         </RailButton>
@@ -139,7 +128,6 @@ function RailButton(p: {
   screen?: string
   label: string
   on?: boolean
-  accessibleName?: string | undefined
   onClick(): void
   children: ReactNode
 }) {
@@ -159,7 +147,7 @@ function RailButton(p: {
         if (e.key === 'Escape') setAnchor(undefined)
       }}
       data-screen={p.screen}
-      aria-label={p.accessibleName ?? p.label}
+      aria-label={p.label}
       onClick={() => {
         setAnchor(undefined)
         p.onClick()

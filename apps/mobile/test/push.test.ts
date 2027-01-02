@@ -7,6 +7,7 @@ test('opens the screen a notification points to', () => {
   expect(placeOfPush({ kind: 'needsYou', space: 'sp_a', hostId: 'h', sessionId: 's' })).toBe('/browser/sp_a')
   expect(placeOfPush({ kind: 'inbox', run: 'r1' })).toBe('/run/r1')
   expect(placeOfPush({ kind: 'test' })).toBe('/settings')
+  expect(placeOfPush({ kind: 'alert80' })).toBe('/usage')
 })
 
 test('opens the activity tab for an unknown notification', () => {
@@ -24,6 +25,10 @@ test('CI push targets are opaque and cannot inject routes', () => {
   const checksTarget = 'a'.repeat(64)
   expect(placeOfPush({ kind: 'prChecks', checksTarget })).toBe('/checks/' + checksTarget)
   expect(placeOfPush({ kind: 'prChecks', checksTarget: '../settings' })).toBe('/activity')
+  expect(placeOfPush({ kind: 'prPassed', checksTarget, prNumber: '123' })).toBe(`/checks/${checksTarget}?pr=123`)
+  for (const prNumber of ['0', '1&x=2', '../1', 7])
+    expect(placeOfPush({ kind: 'prChecks', checksTarget, prNumber })).toBe('/checks/' + checksTarget)
+  expect(showPush({ kind: 'prChecks', checksTarget, prNumber: '123' }, '/checks/' + checksTarget)).toBe(false)
 })
 
 test('a replacement opens the latest destination and encodes only its anchor', () => {

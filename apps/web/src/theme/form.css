@@ -366,7 +366,6 @@
 }
 .ui-option[data-focused] {
   background: var(--active);
-  box-shadow: inset 3px 0 var(--accent);
 }
 .ui-option[data-selected] {
   font-weight: 600;

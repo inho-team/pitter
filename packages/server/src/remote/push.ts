@@ -65,7 +65,6 @@ export function pushPayload(a: Alert, lang: 'en' | 'ko', level: NotificationLeve
       tag: pushKeys(a).collapseId,
       kind: a.kind,
       ...target,
-      ...(!target.assistant && a.kind !== 'approval' && a.checksTarget ? { checksTarget: a.checksTarget } : {}),
       ...(!target.assistant && a.kind !== 'approval' && chat
         ? { chat: { hostId: chat.hostId, sessionId: chat.sessionId } }
         : {}),

@@ -10,8 +10,12 @@ test('the terminal bell alerts only when turned on, and once per 5 seconds even 
   expect(off.sent).toEqual([])
   const t = setup({ notify: { ...DEFAULT_SETTINGS.notify, bell: true } })
   await Promise.all([t.a.onBell(terminal, find), t.a.onBell(terminal, find)])
-  expect(t.desktop[0]).toMatchObject({ target: { terminal } })
-  expect(t.sent).toEqual([{ kind: 'bell', terminal, name: 'feat/x', detail: 'zsh', tag: 'bell-h1-t' }])
+  expect(t.desktop[0]).toMatchObject({
+    title: '[feat/x] 🔔 Terminal bell',
+    body: 'zsh',
+    target: { terminal },
+  })
+  expect(t.sent).toEqual([{ kind: 'bell', terminal, tag: 'bell-h1-t', context: { title: 'feat/x', terminal: 'zsh' } }])
   t.advance(4000)
   await t.a.onBell(terminal, find)
   expect(t.sent).toHaveLength(1)

@@ -1,5 +1,6 @@
-import type { DbConnection } from '@pitter/protocol'
+import type { DbConnection, DbObject } from '@pitter/protocol'
 import type { DatabaseClient } from './database.js'
+const sample: DbObject = { schema: 'public', name: 'sample', kind: 'table', oid: '1', comment: null, arguments: null }
 export function mockDatabase(): DatabaseClient {
   const items = new Map<string, DbConnection>()
   return {
@@ -14,9 +15,29 @@ export function mockDatabase(): DatabaseClient {
       return c
     },
     remove: async (id) => items.delete(id),
-    query: async (_id, q) => ({
+    schemas: async () => ({ schemas: ['public'], more: false }),
+    objects: async (_id, _revision, { q, types, schema, offset }) => {
+      const match =
+        !offset &&
+        (!schema || schema === sample.schema) &&
+        (!types?.length || types.includes(sample.kind)) &&
+        (!q || sample.name.includes(q.toLowerCase()))
+      return { objects: match ? [sample] : [], more: false }
+    },
+    detail: async () => ({
+      object: sample,
+      columns: [
+        { name: 'id', type: 'integer', nullable: false, primary: true, defaultValue: null, comment: null },
+        { name: 'title', type: 'text', nullable: true, primary: false, defaultValue: null, comment: null },
+      ],
+      foreignKeys: [],
+      indexes: [{ name: 'sample_pkey', definition: 'CREATE UNIQUE INDEX sample_pkey ON public.sample (id)' }],
+      estimatedRows: 1,
+      ddl: 'CREATE TABLE public.sample (id integer PRIMARY KEY, title text)',
+    }),
+    query: async () => ({
       columns: ['name'],
-      rows: [[q.sql.includes('schemata') ? 'public' : q.sql.includes('information_schema.tables') ? 'sample' : '1']],
+      rows: [['1']],
       truncated: 0,
       elapsedMs: 4,
       affected: 1,

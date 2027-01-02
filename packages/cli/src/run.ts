@@ -4,6 +4,7 @@ import { archive } from './archive.js'
 import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
+import { slot, slotHelp } from './slot.js'
 import { agentUsage } from './agent-usage.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
@@ -30,7 +31,7 @@ import { design } from './design.js'
 import { install, update } from './install.js'
 import { debug } from './debug.js'
 import { project } from './project.js'
-import { host, session, worktree } from './lookup.js'
+import { host, session, worktree, worktreeHelp } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
 import { readIssue } from './issue.js'
 import { plan } from './plan.js'
@@ -81,15 +82,10 @@ export const USAGE = `Usage:
   pitter debug source <project> <run> <file> <line>
   pitter debug patch <project> <run> <file> <digest> (pass oldText and newText as JSON on stdin)
   pitter debug network <page> start|read|stop
-  pitter worktree list [--host device] [--repo repository] [--json]
-  pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
-  pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
-  pitter worktree merged --host deviceID [--json]
-  pitter worktree current [--json]
-  pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
-  pitter worktree-sweep [same options]
+${worktreeHelp}
   pitter plan list [--json]
 ${settingsHelp}
+${slotHelp}
   pitter usage report [--period day|month] [--date YYYY-MM-DD] [--json]
   pitter usage budget --period day|month --estimate-cents N [--warn-cents N] [--limit-cents N]
   pitter usage disable
@@ -266,6 +262,7 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 const LOCAL = new Map(
   Object.entries({
     settings: { name: 'Settings', run: settings },
+    slot: { name: 'AI slots', run: slot },
     usage: { name: 'Agent usage', run: agentUsage },
     goal: { name: 'Goal', run: goal },
     kibitzer: { name: 'Kibitzer', run: kibitzer },

@@ -125,6 +125,11 @@ function silentJson(payload: object) {
   return json
 }
 
+function checksData({ checksTarget, context, level }: Alert) {
+  if (!checksTarget) return {}
+  return { checksTarget, ...(context?.pr && level !== 'minimal' ? { prNumber: String(context.pr.number) } : {}) }
+}
+
 /** Where the app opens when a notification is pressed. FCM takes only strings, so all are strings. The id has meaning only on this computer. */
 export function alertData(a: NativeAlert): Record<string, string> {
   if (a.kind === 'approval') return { kind: a.kind, approvalId: a.approvalId ?? '' }
@@ -142,7 +147,7 @@ export function alertData(a: NativeAlert): Record<string, string> {
       : {}),
     ...(session && a.turnId ? { turnId: a.turnId } : {}),
     ...(session ? { hostId: session.hostId, sessionId: session.sessionId } : {}),
-    ...(a.checksTarget ? { checksTarget: a.checksTarget } : {}),
+    ...checksData(a),
     ...(a.space ? { space: a.space } : {}),
     ...(a.run ? { run: a.run } : {}),
   }
