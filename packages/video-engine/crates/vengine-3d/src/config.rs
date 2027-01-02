@@ -84,6 +84,8 @@ impl Default for Orbit {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub cinema: Option<crate::cinema::Cinema>,
+    pub replay: Option<crate::replay::Replay>,
+    #[serde(default)]
     pub parts: Vec<Part>,
     pub camera_path: Option<crate::direction::CameraPath>,
     #[serde(default)]
@@ -216,6 +218,9 @@ impl Config {
         body: &Value,
         ctx: Option<(&vengine_core::Timeline, &vengine_core::Scene)>,
     ) -> Result<Self, String> {
+        if let Some(r) = body.get("replay") {
+            crate::replay::budget(r)?;
+        }
         let mut value = body.clone();
         unsupported(&value)?;
         crate::direction::cues(&mut value, ctx)?;
@@ -240,7 +245,10 @@ impl Config {
         if let Some(path) = &mut cfg.camera_path {
             path.check(&cfg.parts)?;
         }
-        if !(1..=128).contains(&cfg.parts.len()) {
+        if let Some(replay) = &cfg.replay {
+            replay.capacity()?;
+        }
+        if (cfg.parts.is_empty() && cfg.replay.is_none()) || cfg.parts.len() > 128 {
             return Err("parts needs 1 to 128 parts".into());
         }
         crate::direction::expand(&mut cfg.parts, &cfg.assembly)?;

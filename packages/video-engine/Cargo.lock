@@ -2163,12 +2163,14 @@ dependencies = [
  "gltf",
  "half",
  "image",
+ "naga",
  "pollster",
  "serde",
  "serde_json",
  "tempfile",
  "tiny-skia",
  "vengine-core",
+ "vengine-text",
  "wgpu",
 ]
 

@@ -59,6 +59,7 @@ pub struct Renderer {
     // Records the start of each skeletal part placed back to back in the frame update buffer, in bytes.
     offsets: Vec<Option<u64>>,
     animated_bytes: u64,
+    replay: Option<(crate::replay::Replay, u32, u32)>,
     instances: w::Buffer,
     batches: Vec<crate::batches::Batch>,
     /// (time, node index to show) per part. Empty means always visible.
@@ -98,13 +99,13 @@ impl Gpu {
             vertex:w::VertexState{module:&shader,entry_point:Some(if depth_only{"depth"}else{"project"}),compilation_options:Default::default(),
                 buffers:&[w::VertexBufferLayout{array_stride:size_of::<Vertex>() as u64,step_mode:w::VertexStepMode::Vertex,
                     attributes:&w::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x3,3=>Float32x2,5=>Float32x2]},
-                    w::VertexBufferLayout{array_stride:4,step_mode:w::VertexStepMode::Instance,attributes:&w::vertex_attr_array![4=>Uint32]}]},
+                    w::VertexBufferLayout{array_stride:size_of::<crate::batches::Instance>() as u64,step_mode:w::VertexStepMode::Instance,attributes:&w::vertex_attr_array![4=>Uint32,6=>Float32x3,7=>Float32x4,8=>Float32x3,9=>Float32x4]}]},
             fragment:if depth_only{None}else{Some(w::FragmentState{module:&shader,entry_point:Some("shade"),
                 compilation_options:Default::default(),targets})},
             primitive:Default::default(),
             depth_stencil:Some(w::DepthStencilState{format:DEPTH,depth_write_enabled:true,depth_compare,
                 stencil:Default::default(),bias:Default::default()}),
-            multisample:w::MultisampleState{count:if depth_only{1}else{4},..Default::default()},
+            multisample:w::MultisampleState{count:if depth_only{1}else{4},alpha_to_coverage_enabled:!depth_only,..Default::default()},
         })
         };
         let less = w::CompareFunction::Less;
@@ -254,7 +255,7 @@ impl Renderer {
         }
         let motion = crate::motion::Motion::new(&cfg.parts)?;
         let (center, radius) = bounds(cfg, mesh, &motion)?;
-        let (packed, ids, batches) = crate::batches::pack(mesh, |i| {
+        let (mut packed, ids, batches) = crate::batches::pack(mesh, |i| {
             let p = &cfg.parts[i as usize];
             !p.stages.is_empty() || p.opacity.is_some_and(|x| x < 1.)
         });
@@ -301,12 +302,23 @@ impl Renderer {
                     .collect()
             })
             .collect();
+        use crate::batches::Instance;
+        let mut buffer: Vec<_> = ids.into_iter().map(Instance::model).collect();
+        let replay = if let Some(r) = &cfg.replay {
+            let first = packed.len() as u32;
+            let offset = buffer.len() as u32;
+            buffer.resize(buffer.len() + r.capacity()?, Instance::model(0));
+            crate::batches::marker(&mut packed);
+            Some((r.clone(), first, offset))
+        } else {
+            None
+        };
         let instances = gpu
             .device
             .create_buffer_init(&w::util::BufferInitDescriptor {
                 label: None,
-                contents: bytemuck::cast_slice(&ids),
-                usage: w::BufferUsages::VERTEX,
+                contents: bytemuck::cast_slice(&buffer),
+                usage: w::BufferUsages::VERTEX | w::BufferUsages::COPY_DST,
             });
         let vertices = gpu
             .device
@@ -337,6 +349,7 @@ impl Renderer {
             rigs,
             offsets,
             animated_bytes,
+            replay,
             instances,
             batches,
             stages,
@@ -575,6 +588,21 @@ impl Renderer {
         let gpu = &self.gpu;
         let size = t.size;
         let data = self.uniforms(size.0 as f32 / size.1 as f32, time, sample)?;
+        let markers = self.replay.as_ref().and_then(|(r, start, offset)| {
+            let instances = r.sample(time);
+            if instances.is_empty() {
+                return None;
+            }
+            gpu.queue.write_buffer(
+                &self.instances,
+                u64::from(*offset) * size_of::<crate::batches::Instance>() as u64,
+                bytemuck::cast_slice(&instances),
+            );
+            Some((
+                *start..*start + 36,
+                *offset..*offset + instances.len() as u32,
+            ))
+        });
         let (solid, clear) = self.visible(stage_time, &data);
         gpu.queue
             .write_buffer(&t.uniform, 0, bytemuck::cast_slice(&data));
@@ -641,6 +669,11 @@ impl Renderer {
             }
             if shadow {
                 continue;
+            }
+            if let Some((vertices, instances)) = &markers {
+                pass.set_vertex_buffer(0, self.vertices.slice(..));
+                pass.set_bind_group(2, &self.maps[0], &[]);
+                pass.draw(vertices.clone(), instances.clone());
             }
             for &i in &clear {
                 let a = f64::from(self.opacity[self.batches[i].part as usize]);
@@ -758,6 +791,9 @@ pub fn bounds(
         times.extend(samples);
     }
     let visit = |f: &mut dyn FnMut(Vec3)| -> Result<(), String> {
+        if let Some(replay) = &cfg.replay {
+            replay.bounds(f);
+        }
         for &time in &times {
             let pose = motion.pose(time)?;
             if has_keyframes {
