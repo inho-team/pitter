@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { useEffect, type ComponentProps, type ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import { ChatFileScope } from '../src/agent/ChatFiles.js'
+import { DraftPreview } from '../src/agent/DraftPreview.js'
 import { Markdown } from '../src/agent/Markdown.js'
 
 const mounts = vi.hoisted(() => ({ code: 0 }))
@@ -34,6 +35,8 @@ function html(container: HTMLElement) {
       if (!ids.has(id)) ids.set(id, 'id' + ids.size)
       el.setAttribute(name, ids.get(id)!)
     }
+  // React leaves an empty attribute behind when a reused table cell loses its alignment.
+  for (const el of copy.querySelectorAll('[style=""]')) el.removeAttribute('style')
   return copy.innerHTML
 }
 
@@ -69,6 +72,8 @@ const answers: Record<string, string> = {
     '- a\r\n- b\r\n\r\ntext\r\n\r\n```\r\ncode\r\n```\r\nend\r\n\r\none\rtwo\r\rthree\r\r# four\r\rfive\n\nsix\n',
   'indentation and tabs': '  # a\n\n   para\n\tlazy\n\n\tcode\n\n   - a\n\n\tb\n\n  end\n\n \n  ***\n   x\n',
   'markers beside indented code': '>\n    code\n-\n\ntext\n\n    code\n1.\n*\n\n\tcode\n2. b\n-->\n# h\n\nend\n',
+  'markers right below a paragraph':
+    'text\n>1.\n- a\n\nb\n- - \n> ```\n\n1.\nb\n* 1.\n+ c\n\n# h\n>-\n2.\n\na | b\n- | -\n>1.\n-\n\nend\n',
   'a byte order mark': '\uFEFF# a\n\n\uFEFF# b\n\ntext\n\nend\n',
 }
 
@@ -95,12 +100,102 @@ test('all kinds of blocks together, in uneven pieces', () => {
   }
 })
 
-test('text that is replaced or shortened is parsed again', () => {
-  const grown = render(view('# a\n\nb\n\nc\n\nd\n'))
-  for (const text of ['# x\n\nb\n\nc\n\nd\n', '# x\n', '', 'new\n\ntext\n\nhere\n']) {
-    grown.rerender(view(text))
-    expect(html(grown.container)).toBe(whole(text))
+/** Shows each text in turn in one place and compares it with a fresh full render. */
+function expectSame(texts: Iterable<string>) {
+  const shown = render(view(''))
+  for (const text of texts) {
+    shown.rerender(view(text))
+    expect(html(shown.container), JSON.stringify(text)).toBe(whole(text))
   }
+  shown.unmount()
+}
+
+test.each([
+  ['the next block becomes part of the paragraph', ['hello\n# heading\n', 'hello\nmore\n']],
+  ['the next block is cut short, as after an abandoned render', ['hello\n# heading\n', 'hello\n#']],
+  ['the next block is deleted', ['hello\n# heading\n', 'hello\n']],
+  ['a rule becomes an underline', ['hello\n***\n', 'hello\n---\n', 'hello\n===\n']],
+  ['text after a list moves into it', ['- a\n\ntext\n', '- a\n\n  text\n', '- a\n\n- b\n']],
+  ['text after a quote joins it', ['> a\n# b\n', '> a\nb\n', '> a\n> b\n']],
+  ['a table gains a row', ['a | b\n- | -\n1 | 2\n# c\n', 'a | b\n- | -\n1 | 2\nc\n']],
+  ['text before the boundary changes', ['# a\n\nb\n\nc\n', '# x\n\nb\n\nc\n', '', 'new\n\ntext\n\nhere\n']],
+])('replaced text is parsed again: %s', (_name, texts) => {
+  expectSame(texts)
+  expectSame([...texts, ...texts.toReversed()])
+})
+
+test.each(Object.entries(answers))('%s: every step of deleting it renders like a full parse', (_name, text) => {
+  expectSame(Array.from({ length: text.length + 1 }, (_, i) => text.slice(0, text.length - i)))
+})
+
+/** Small seeded generator (mulberry32), so a failure can be repeated. */
+function random(seed: number) {
+  return (below: number) => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) % below
+  }
+}
+
+test.each(Object.entries(answers))('%s: random edits render like a full parse', (_name, text) => {
+  const pick = random(761)
+  const pieces = [
+    '\n',
+    '\n\n',
+    '# ',
+    '- ',
+    '> ',
+    '1. ',
+    '---\n',
+    '```\n',
+    '    ',
+    '| ',
+    'x',
+    '가',
+    '[a]: https://a.test\n',
+    '<b>',
+  ]
+  function* edits() {
+    let now = text
+    yield now
+    for (let i = 0; i < 150; i++) {
+      // Every third edit types at the end, so settled blocks are also reused between the other edits.
+      const at = i % 3 ? pick(now.length + 1) : now.length
+      const removed = i % 3 ? pick(3) * pick(12) : 0
+      now = now.slice(0, at) + (pick(4) ? pieces[pick(pieces.length)] : '') + now.slice(at + removed)
+      yield now
+    }
+  }
+  expectSame(edits())
+})
+
+test('editing a draft updates its preview like a full parse', async () => {
+  const preview = (text: string) => <DraftPreview text={text} />
+  const shown = render(preview('hello\n# heading\n'))
+  const region = await screen.findByRole('region')
+  await waitFor(() => expect(region.querySelector('h1')).not.toBeNull())
+  for (const text of ['hello\n**more**\n', 'hello\n# heading\n\n- a\n', 'hello\n- a\n', '- a\n\nb\n', '- a\n\n  b\n']) {
+    shown.rerender(preview(text))
+    const fresh = render(<Markdown text={text} />)
+    await waitFor(() => expect(html(region.querySelector('.md')!)).toBe(html(fresh.container.querySelector('.md')!)))
+    fresh.unmount()
+  }
+})
+
+test('completing an answer parses only the new text, and a corrected answer is parsed whole once', () => {
+  const text = Array.from({ length: 40 }, (_, i) => `## Part ${i}\n\nSome text here.\n\n`).join('')
+  const grown = render(view(''))
+  for (let end = 20; end < text.length; end += 20) grown.rerender(view(text.slice(0, end)))
+  parsed.length = 0
+  grown.rerender(view(text + 'Done.\n'))
+  expect(parsed).toHaveLength(1)
+  expect(parsed[0]!.length).toBeLessThan(100)
+  const corrected = text.slice(0, -20) + 'other words.\n'
+  parsed.length = 0
+  grown.rerender(view(corrected))
+  expect(parsed).toEqual([corrected])
+  expect(html(grown.container)).toBe(whole(corrected))
 })
 
 test('settled blocks are neither parsed nor mounted again', () => {
