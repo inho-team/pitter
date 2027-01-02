@@ -147,16 +147,11 @@ test('direct questions include only this bot’s notes and recent DM exchanges w
     await vi.waitFor(() => expect(t.now().runs.at(-1)?.state).toBe('done'))
   }
   expect(t.opened).toHaveLength(1)
+  expect(prompts[0]).toContain('remember-b1')
+  expect(prompts[1]).not.toContain('remember-b1')
+  expect(prompts[2]).not.toContain('remember-b1')
   const last = prompts[2]!
-  for (const part of [
-    'first question',
-    'answer 1',
-    'second question',
-    'answer 2',
-    'remember-b1',
-    'read-only tools',
-    'status --short',
-  ])
+  for (const part of ['first question', 'answer 1', 'second question', 'answer 2', 'read-only tools', 'status --short'])
     expect(last).toContain(part)
   expect(last).toContain('Delegate project edits to a worker')
   expect(last).not.toContain('Hand reading')
