@@ -145,7 +145,7 @@ test('floating terminals follow advanced mode without losing the saved launcher 
   await setAdvanced(page, true)
   const settings = page.getByRole('button', { name: 'Settings', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Settings' })
-  const floating = page.getByRole('button', { name: 'Floating workspace', exact: true })
+  const floating = page.locator('.float-launch')
   await settings.click()
   await openPage(dialog, 'Floating workspace')
   await dialog.getByLabel('Enable floating workspace').check()
