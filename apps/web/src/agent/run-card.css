@@ -1,0 +1,127 @@
+.run-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.run-card > header,
+.run-controls,
+.run-files {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.run-card > header strong,
+.run-controls strong {
+  margin-right: auto;
+}
+.run-card > [role='progressbar'] {
+  display: flex;
+  gap: 2px;
+  margin: 10px 0;
+}
+.run-card > [role='progressbar'] span {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background-color 0.16s;
+}
+.run-card > [role='progressbar'] [data-done='true'] {
+  background: var(--accent);
+}
+.run-card > ol {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow: auto;
+}
+.run-card > ol > li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 3px;
+}
+.run-card > ol > li > svg {
+  align-self: start;
+  margin-top: 2px;
+}
+.run-card [data-step='running'] > svg {
+  animation: run-spin 1.5s linear infinite;
+}
+.run-card [data-step='failed'] > svg {
+  color: var(--redtext);
+}
+.run-card pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  max-height: 10rem;
+  overflow: auto;
+}
+.run-card :is(button, a, [role='link']) {
+  max-width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.run-controls,
+.run-files {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.run-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding-inline: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 2px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+.run-controls button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-inline: 12px;
+}
+.run-card :is(button, a, [role='link']):hover {
+  color: var(--accent);
+}
+.run-card :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@keyframes run-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-card [data-step='running'] > svg {
+    animation: none;
+  }
+  .run-card > [role='progressbar'] span {
+    transition: none;
+  }
+}

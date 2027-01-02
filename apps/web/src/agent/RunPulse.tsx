@@ -1,5 +1,5 @@
 import { Activity, CheckCircle, CircleStop, Clock, Hourglass, MessageCircle, PauseCircle, RotateCw } from 'lucide-react'
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { deriveRunPulse, pulseKinds, pulseTime, type PulseEvent, type RunPulseProps } from './run-pulse.js'
 import './run-pulse.css'
@@ -183,7 +183,7 @@ function Actions({ p, stalled }: { p: RunPulseProps; stalled: boolean }) {
     </div>
   )
 }
-export function RunPulse(p: RunPulseProps) {
+export function RunPulse(p: RunPulseProps & { children?: ReactNode }) {
   const { t } = useI18n()
   const { now, status = 'working' } = p
   const info = deriveRunPulse(p.events, now, p.expectedGapMs, status)
@@ -203,6 +203,7 @@ export function RunPulse(p: RunPulseProps) {
         <span>{t('pulse.elapsed', { time: pulseTime(now) })}</span>
         <span>{t('pulse.rate', { rate: ratePerMin })}</span>
       </div>
+      {p.children}
       <Actions p={p} stalled={stalled} />
     </section>
   )

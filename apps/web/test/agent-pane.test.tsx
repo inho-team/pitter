@@ -1,5 +1,5 @@
 import { formatDateTime, type AgentItem } from '@pitter/protocol'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, onTestFinished } from 'vitest'
 import { createPitterStore, usePitter, type AgentTab } from '../src/api/store.js'
 import { AgentItems } from '../src/agent/AgentItems.js'
@@ -49,6 +49,35 @@ async function setup(working = false, initialItems = items, agent = 'claude', lo
   })
   return { fake, store }
 }
+
+test('the chat card counts the current turn and uses the existing stop request', async () => {
+  const { fake } = await setup(true, [
+    { id: 'before', kind: 'tool', revision: 1, observedAt: 10, tool: { name: 'Old', input: '', state: 'completed' } },
+    { id: 'question', kind: 'user', revision: 1, observedAt: 20, text: 'Check' },
+    {
+      id: 'build',
+      kind: 'tool',
+      revision: 1,
+      observedAt: 30,
+      tool: { name: 'Build', input: '', state: 'running', output: 'Compiling' },
+    },
+  ])
+  const bar = screen.getByRole('progressbar', { name: 'Run steps' })
+  const activity = screen.getByRole('region', { name: 'Run activity' })
+  expect(within(activity).getByRole('status').textContent?.trim()).toBeTruthy()
+  expect(bar.getAttribute('aria-valuetext')).toBe('0 of 1 steps')
+  const region = screen.getByRole('region', { name: 'Run steps' })
+  const toggle = region.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+  fireEvent.click(toggle)
+  expect(screen.getByText('Compiling')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await flush()
+  const requests = fake.sent.filter((x) => x.type === 'agent.stop')
+  expect(requests).toHaveLength(1)
+  const reqId = requests[0]?.reqId
+  if (!reqId) throw new Error('missing stop request')
+  await act(async () => fake.emit({ v: 1, type: 'agent.done', reqId }))
+})
 
 test('retired agent chats keep the transcript without a composer or terminal resume', async () => {
   const { store, fake } = await setup(false, items.slice(0, 2), 'gemini')
