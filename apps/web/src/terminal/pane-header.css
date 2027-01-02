@@ -1,10 +1,9 @@
 .pane-header {
-  --ink: 255 255 255;
-  --title: rgb(var(--ink) / 49%);
-  --selected: rgb(var(--ink) / 58%);
-  --detail: rgb(var(--ink) / 28%);
-  --edit: rgb(var(--ink) / 70%);
-  --fill: rgb(var(--ink) / 4%);
+  --title: var(--ch-secondary);
+  --selected: var(--ch-ink);
+  --detail: var(--ch-secondary);
+  --edit: var(--ch-ink);
+  --fill: color-mix(in srgb, var(--ch-ink) 10%, transparent);
   display: flex;
   align-items: center;
   flex: none;
@@ -20,14 +19,6 @@
   letter-spacing: 0.01em;
   user-select: none;
   container-type: inline-size;
-}
-.light .pane-header {
-  --ink: 24 24 27;
-  --title: rgb(var(--ink) / 59%);
-  --selected: rgb(var(--ink) / 60%);
-  --detail: rgb(var(--ink) / 34%);
-  --edit: rgb(var(--ink) / 82%);
-  --fill: rgb(var(--ink) / 5%);
 }
 .pane-header[data-selected='true'] :is(.pane-name, .pane-lead) {
   color: var(--selected);
@@ -75,6 +66,10 @@
   text-overflow: ellipsis;
   text-align: left;
   letter-spacing: inherit;
+}
+/* A pane that cannot be renamed, such as one on another computer, still has to show its title. */
+.kr .pane-header .pane-name:disabled {
+  opacity: 1;
 }
 .pane-labels span {
   flex: 1 0 48px;
