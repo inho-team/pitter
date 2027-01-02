@@ -61,7 +61,7 @@ Changed packages plus every workspace consumer (a web source change also runs th
 ## Commit and pull request
 
 - Commit subject `type(scope): summary`, English.
-- PR body follows `.github/PULL_REQUEST_TEMPLATE.md`: Summary, `Closes #<n>` or `Refs #<n>`, change type, the five self-check items (UI copy, Chat-first, Secrets and personal data, Storage and compatibility, Verification), and Verification with the checks you ran and their results. Mark `N/A` only where inapplicable; if a platform or check was not run, say so and why.
+- PR body follows `.github/PULL_REQUEST_TEMPLATE.md`: Summary, `Closes #<n>` or `Refs #<n>`, change type, the six self-check items (UI copy, Chat-first, Secrets and personal data, Storage and compatibility, Verification, Contribution terms), and Verification with the checks you ran and their results. Mark `N/A` only where inapplicable; if a platform or check was not run, say so and why.
 - External contributors need a maintainer's agreement in the issue before opening a PR. AGENTS.md rules also apply (`Fixes #`/`Refs #`, `DIRTY` PRs older than 48 hours, one of every three merged PRs a bug fix, security, refactor or test).
 
 ## Docs and rules changes

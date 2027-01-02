@@ -26,6 +26,7 @@ Closes #
 - [ ] **Secrets and personal data / 보안·비밀값** — No tokens, keys, personal data, private IP addresses or local absolute paths. / 토큰·키·개인정보·사설 IP·로컬 절대경로가 없습니다.
 - [ ] **Storage and compatibility / DB·호환성** — Existing migration files are unchanged and existing data still works. Mark `N/A` if not applicable. / 기존 마이그레이션 파일을 바꾸지 않았고 하위 호환성을 확인했습니다. (해당 없으면 `해당 없음`)
 - [ ] **Verification / 검증** — The tests, build, lint or manual checks you ran and their results are written below. / 실행한 테스트·빌드·린트 또는 수동 확인 결과를 아래에 적었습니다.
+- [ ] **Contribution terms / 기여 조건** — By submitting this PR I agree to the Contributor License Grant in RIGHTS.md. / 이 PR을 제출하면 RIGHTS.md의 기여 이용허락에 동의합니다.
 
 ## Verification / 검증 결과
 
