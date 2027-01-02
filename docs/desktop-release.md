@@ -40,6 +40,8 @@ If a build failed before publication and the workflow itself needed a fix, merge
 
 The app, the README and the bug report form use [pitter-releases](https://github.com/inho-team/pitter-releases), which stays public when the source repository becomes private. The publish job uploads the same signed files to the source repository first and to `pitter-releases` second. Clients up to v0.6.2 only read the source repository, so they need one release published there before it becomes private. After that they cannot find updates and need a manual download.
 
+The app also reads two plugin lists from `main` there: `pitter-catalog.json` (official plugins) and `plugin-revocations.json` (blocked plugins). Change them there. Versions up to v0.6.9 read the copies in this repository, so make the same change here while those versions are in use.
+
 The job needs `PITTER_RELEASES_TOKEN` in the `desktop-update-signing` environment. Use a fine-grained token limited to `pitter-releases` with Contents read and write, and record its expiry date. The job stops before publishing anything if the token is missing. If the second upload fails, rerun only the failed job. It keeps the existing release and compares its files again.
 
 Public notes contain the signature and a changelog link. Generated notes stay in the source repository because they list internal pull requests. Update `CHANGELOG.md` in `pitter-releases` before pushing the tag.
