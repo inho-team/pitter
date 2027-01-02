@@ -4,6 +4,7 @@ import { calendar } from './calendar.ko.js'
 import { collaboration } from './collaboration.ko.js'
 import { common } from './common.ko.js'
 import { connections } from './connections.ko.js'
+import { daemonLink } from './daemon-link.ko.js'
 import { files } from './files.ko.js'
 import { git } from './git.ko.js'
 import { knowledge } from './knowledge.ko.js'
@@ -28,6 +29,7 @@ export const parts = [
   collaboration,
   common,
   connections,
+  daemonLink,
   files,
   git,
   knowledge,
@@ -50,6 +52,7 @@ export const ko: Record<MessageKey, string> = {
   ...collaboration,
   ...common,
   ...connections,
+  ...daemonLink,
   ...files,
   ...git,
   ...knowledge,

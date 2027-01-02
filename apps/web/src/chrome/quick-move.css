@@ -43,9 +43,7 @@
   cursor: pointer;
 }
 .kr .move-item[aria-selected='true'] {
-  background: var(--hover);
-  box-shadow: inset 2px 0 var(--accent);
-  border-radius: 0 8px 8px 0;
+  background: var(--active);
 }
 .kr .move-title,
 .kr .move-detail {

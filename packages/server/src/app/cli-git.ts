@@ -1,6 +1,7 @@
 import { mountCliSettings } from '../cli/cli-settings.js'
 import { ProjectDefaultsStore } from '../projects/project-defaults.js'
 import type { LogService } from '../devices/logs.js'
+import { mountSlotCli } from '../agents/slot-routes.js'
 import { mountArchive } from './cli-archive.js'
 import { mountProjectCli } from '../cli/cli-projects.js'
 import { mountAgentUsage } from './cli-usage.js'
@@ -50,6 +51,7 @@ export function localCli(
     '/archive/*',
     '/export',
     '/agent-usage',
+    '/slots',
     '/git/*',
     '/templates',
     '/settings',
@@ -64,6 +66,7 @@ export function localCli(
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  mountSlotCli(app, hosts, cli.approvals)
   if (store) mountArchive(app, store, hosts)
   app.get('/export', (c) => {
     c.header('Cache-Control', 'no-store')
@@ -140,6 +143,16 @@ export function localCli(
     prWatch?.refresh(a.host, a.input.worktree)
     return c.json(result)
   })
+  for (const path of ['/requests/:id/wait', '/tasks/:id/wait', '/terminals/:id/wait', '/git/checks']) {
+    app.use(path, async (c, next) => {
+      const key = c.req.header('x-pitter-wait')
+      const slots = hosts.localSessions?.slots
+      if (!slots || !key || !sameToken(c.req.header('authorization') ?? '', 'Bearer ' + token)) return next()
+      if (path === '/git/checks' && !checks.safeParse(await c.req.json().catch(() => null)).data?.wait) return next()
+      const reason = path === '/git/checks' ? 'ci' : path.startsWith('/terminals') ? 'build' : 'worker'
+      await slots.wait(key, reason, next())
+    })
+  }
   app.post('/git/checks', async (c) => {
     const a = checks.parse(await c.req.json())
     if (a.wait)

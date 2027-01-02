@@ -10301,6 +10301,7 @@
           "state": { "type": "string", "enum": ["connecting", "connected", "disconnected"] },
           "reason": { "type": "string", "enum": ["unreachable", "unauthorized"] },
           "update": { "type": "string", "enum": ["available", "updating", "manual", "app_older"] },
+          "installer": { "type": "string", "enum": ["windows", "mac"] },
           "terminals": { "type": "boolean", "const": false },
           "windows": { "type": "boolean", "const": true },
           "screen": {
