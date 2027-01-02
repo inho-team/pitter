@@ -156,10 +156,10 @@ export function FindDialog(p: {
                     alignItems: 'baseline',
                     gap: 10,
                     padding: '6px 8px',
-                    borderRadius: i === index ? 0 : 6,
+                    borderRadius: 6,
                     fontSize: 12.5,
                     cursor: 'pointer',
-                    ...(i === index ? { background: 'var(--hover)', boxShadow: 'inset 2px 0 var(--accent)' } : {}),
+                    ...(i === index ? { background: 'var(--hover)' } : {}),
                   }}
                 >
                   {f.match ? (

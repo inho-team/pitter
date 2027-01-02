@@ -177,8 +177,8 @@
 .kr .mail-row[aria-selected='true'] {
   background: var(--active);
 }
-.kr .mail-rows:focus-visible .mail-row[data-current] {
-  box-shadow: inset 3px 0 var(--accent);
+.kr .mail-rows:focus-visible .mail-row[data-current]:not([aria-selected='true']) {
+  background: var(--hover);
 }
 .kr .mail-line {
   display: flex;

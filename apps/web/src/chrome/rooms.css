@@ -471,7 +471,6 @@
 }
 .room-compose blockquote {
   padding: 6px 10px;
-  border-left: 3px solid var(--blue);
   background: var(--hover);
   border-radius: 8px;
   margin: 0 0 6px;
