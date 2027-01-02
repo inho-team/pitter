@@ -98,7 +98,8 @@
   border-radius: 50%;
 }
 .kr :is(.phone-page, [data-admin]) input[role='switch']:checked {
-  background: var(--green);
+  border-color: transparent;
+  background: var(--accent-fill);
 }
 .kr :is(.phone-page, [data-admin]) input[role='switch']:checked::before {
   transform: translateX(18px);

@@ -43,9 +43,8 @@ const fits = async (page: Page, root: string) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const bad = await page.locator(root).evaluate((el) => {
     const wide = [...el.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
-    const small = [...el.querySelectorAll('button')].filter(
-      (b) => b.getClientRects().length && b.getBoundingClientRect().height < 44,
-    )
+    // The layout height, because a button that was just pressed is briefly drawn smaller.
+    const small = [...el.querySelectorAll('button')].filter((b) => b.getClientRects().length && b.offsetHeight < 44)
     return [...wide, ...small].map((e) => e.outerHTML.slice(0, 120))
   })
   expect(bad).toEqual([])

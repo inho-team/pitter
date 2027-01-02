@@ -7,7 +7,7 @@ import type { RepoNode, WorktreeNode } from './worktree-lineage.js'
 import type { SortOrder } from './workspace-list.js'
 const DOT: Record<AgentStatus, string> = {
   attention: 'var(--need)',
-  working: 'var(--work-dot, var(--hash))',
+  working: 'var(--work-dot, var(--status-work))',
   idle: 'var(--idle-dot)',
   unknown: 'var(--idle-dot)',
 }
