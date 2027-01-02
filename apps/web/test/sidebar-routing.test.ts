@@ -1,8 +1,9 @@
 import { test, expect } from 'vitest'
 import type { TreeRepo } from '@pitter/protocol'
-import { visibleTools, workspaceKey } from '../src/chrome/panel-routing.js'
+import { tabTarget, visibleTools, workspaceKey } from '../src/chrome/panel-routing.js'
 import { fitWidths } from '../src/chrome/panel-widths.js'
 import { workspaceList, revealKeys } from '../src/chrome/workspace-list.js'
+import type { Pane, PitterState } from '../src/api/store.js'
 import { summary } from './fake-client.js'
 
 const repos: TreeRepo[] = [
@@ -39,6 +40,16 @@ test('places a search result from another repository under its parent only once'
     ).list[0]?.roots[0]?.wt.id,
   ).toBe('p')
   expect(repos[0]?.worktrees[0]?.id).toBe('p')
+})
+test('a new terminal keeps its workspace until the tree lists it', () => {
+  const pane = { hostId: 'mac', terminalId: 't1', title: 'zsh', worktreeId: 'x' }
+  const at = (trees: PitterState['trees'], panes: Pane[]) =>
+    tabTarget({ trees, tabs: [{ kind: 'terminal', id: 'tab', panes }] } as unknown as PitterState, 'tab')
+  const listed = structuredClone(repos)
+  listed[0]!.worktrees[0]!.terminals = [{ id: 't1', title: 'zsh' }]
+  expect(at({ mac: repos }, [pane])).toEqual({ hostId: 'mac', worktreeId: 'x' })
+  expect(at({ mac: listed }, [pane])).toEqual({ hostId: 'mac', worktreeId: 'p' })
+  expect(at({ mac: repos }, [{ hostId: 'mac', terminalId: 't1', title: 'zsh' }])).toBeUndefined()
 })
 test('counts active tools and collapsed columns when computing the display width', () => {
   expect(visibleTools(150, ['files', 'git', 'checks', 'history'], 'history')).toEqual(['history'])

@@ -7,7 +7,10 @@ export function tabTarget(state: PitterState, id: string): WorktreeRef | undefin
   const tab = state.tabs.find((t) => t.id === id)
   if (tab?.kind === 'terminal') {
     const pane = shownPane(tab)
-    return pane && worktreeOf(state, pane.hostId, pane.terminalId)
+    if (!pane) return undefined
+    // A new terminal is missing from the tree until the next update.
+    const { hostId, terminalId, worktreeId } = pane
+    return worktreeOf(state, hostId, terminalId) ?? (worktreeId ? { hostId, worktreeId } : undefined)
   }
   if ((tab?.kind === 'file' || tab?.kind === 'agent') && tab.worktreeId)
     return { hostId: tab.hostId, worktreeId: tab.worktreeId }
