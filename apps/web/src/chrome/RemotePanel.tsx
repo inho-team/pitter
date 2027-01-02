@@ -129,7 +129,7 @@ function pairingSection(model: RemotePanelModel, compact = false) {
         </div>
       )}
       <details open={!!cf?.enabled}>
-        <summary style={{ cursor: 'pointer', fontSize: 13, marginBottom: 8 }}>Cloudflare</summary>
+        <summary>Cloudflare</summary>
         <CloudflareSection
           remote={remote}
           status={cf}

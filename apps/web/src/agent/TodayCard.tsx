@@ -163,7 +163,7 @@ export function TodayCard({ store }: Props) {
         overflowWrap: 'anywhere',
       }}
     >
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('assistant.today')}</summary>
+      <summary className="fold-title">{t('assistant.today')}</summary>
       {open && (
         <div key={revision} style={{ display: 'grid', gap: 8, marginTop: 8 }}>
           <div>

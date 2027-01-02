@@ -76,6 +76,9 @@
 .quick-scopes {
   position: relative;
 }
+.quick-scopes summary {
+  --fold-margin: 0 3px 0 2px;
+}
 .quick-scopes > div {
   position: absolute;
   z-index: var(--z-raised);
