@@ -169,6 +169,8 @@ export const terminal = {
   'db.files': 'Files (SFTP)',
   'db.split': 'Split view',
   'db.new': 'New database connection',
+  'db.empty': 'No saved databases',
+  'db.emptyHint': 'Save a connection to open queries here.',
   'db.newQuery': 'New query',
   'db.database': 'Database',
   'db.engine': 'Engine',

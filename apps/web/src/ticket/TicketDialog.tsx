@@ -218,7 +218,7 @@ export function TicketDialog({
           onChange={(title) => update({ title })}
         />
         <TextArea
-          placeholder={creating ? t('starter.placeholder') : undefined}
+          placeholder={t(creating ? 'starter.placeholder' : 'ticket.bodyHint')}
           label={t('ticket.body')}
           maxLength={8000}
           rows={6}
@@ -259,7 +259,7 @@ export function TicketDialog({
           <TextInput
             label={t('ticket.link')}
             maxLength={200}
-            placeholder="PR #52"
+            placeholder={t('ticket.linkPlaceholder')}
             value={d.link}
             onChange={(link) => update({ link })}
           />

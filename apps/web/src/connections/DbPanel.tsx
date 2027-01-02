@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 import { DotsIcon, PlusIcon } from '../theme/icons.js'
+import { EmptyState } from '../chrome/EmptyState.js'
 import type { MenuItem } from '../chrome/tab-menu.js'
 import { Frame, Button, CloseButton } from '../worktree/Frame.js'
 import { DbForm } from './DbForm.js'
@@ -88,9 +89,17 @@ export function DbPanel({ store, onOpened, onMenu }: Props) {
       </div>
       <div className="cn-list">
         {!list.length && (
-          <button className="cn-create" onClick={() => edit(null)}>
-            {t('db.new')}
-          </button>
+          <EmptyState
+            layout="stack"
+            title={t('db.empty')}
+            actions={
+              <button className="cn-create" onClick={() => edit(null)}>
+                {t('db.new')}
+              </button>
+            }
+          >
+            {t('db.emptyHint')}
+          </EmptyState>
         )}
         {[...groups.keys()]
           .sort((a, b) => (a ? (b ? a.localeCompare(b) : -1) : 1))

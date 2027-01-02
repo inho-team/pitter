@@ -53,6 +53,9 @@
   gap: 6px;
   white-space: nowrap;
 }
+.ch-context {
+  padding-inline-end: 8px;
+}
 .ch-actions {
   justify-self: end;
 }
@@ -349,6 +352,7 @@
   }
   .ch-top :is(.ch-context, .ch-actions) {
     gap: 0;
+    padding-inline-end: 0;
   }
   .ch-top label {
     padding: 0 6px;

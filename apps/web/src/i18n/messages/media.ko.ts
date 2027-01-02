@@ -170,7 +170,7 @@ export const media = {
   'video.loading': '영상 엔진을 확인하고 있어요…',
   'video.noEngine': '이 Pitter 앱에는 영상 엔진이 없어요.',
   'video.noFfmpeg': 'FFmpeg가 없어요. Windows에서는 Pitter를 다시 설치하고 Mac에서는 brew install ffmpeg를 실행하세요.',
-  'video.newHint': 'Pitter가 켜진 컴퓨터에서 episode.json과 문장별 음성으로 영상을 만들어요.',
+  'video.newHint': 'Pitter를 실행 중인 컴퓨터에서 episode.json과 문장별 음성으로 영상을 만들어요.',
   'video.episode': '회차 파일',
   'video.final': '게시본',
   'video.finalHint': '장면 번호 없이 out.publish.mp4로 저장해요.',

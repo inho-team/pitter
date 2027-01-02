@@ -1,6 +1,6 @@
 export const workspace = {
   'checkpoint.title': '체크포인트',
-  'checkpoint.before': '이 작업 전으로…',
+  'checkpoint.before': '이 작업 전으로 되돌리기',
   'checkpoint.create': '지금 체크포인트 만들기',
   'checkpoint.conversation': '대화와 파일 함께 복원하기',
   'checkpoint.drift': '해당 에이전트에게 다음 메시지를 보낼 때 파일을 {at} 시점으로 복원했다고 알려요.',

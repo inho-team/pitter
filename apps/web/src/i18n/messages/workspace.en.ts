@@ -1,6 +1,6 @@
 export const workspace = {
   'checkpoint.title': 'Checkpoints',
-  'checkpoint.before': 'Before this turn…',
+  'checkpoint.before': 'Go back to before this turn',
   'checkpoint.create': 'Create checkpoint',
   'checkpoint.conversation': 'Restore conversation and files',
   'checkpoint.drift': 'The next message to each affected agent will say that files were restored to {at}.',

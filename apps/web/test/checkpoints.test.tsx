@@ -32,7 +32,7 @@ test('turn restore previews the correct message, requires confirmation and never
       />
     </I18nProvider>,
   )
-  fireEvent.click(screen.getByText('Before this turn…'))
+  fireEvent.click(screen.getByText('Go back to before this turn'))
   await screen.findByText('file.txt')
   expect(calls).toEqual([{ action: 'preview', worktree: 'tree', sessionId: 'chat', turnId: 'turn' }])
   expect(screen.getByText('Restore conversation and files').closest('button')?.disabled).toBe(true)
@@ -93,7 +93,7 @@ test('a folder that keeps no checkpoints disables the button and says why withou
     />
   )
   const first = render(<I18nProvider lang="en">{button('one')}</I18nProvider>)
-  fireEvent.click(screen.getByText('Before this turn…'))
+  fireEvent.click(screen.getByText('Go back to before this turn'))
   const reason = (await screen.findByRole('status')).textContent
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true)
