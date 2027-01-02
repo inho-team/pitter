@@ -16,6 +16,20 @@ import {
   type HostRuntime,
 } from './contracts.js'
 
+async function prepareNavigation(state: HostState, host: HostRuntime, p: Page, url: string) {
+  // Opening before the proxy is set would open this computer's localhost.
+  await host.routes.get(p.jar)
+  await host.loginOf(p.jar).ready()
+  // Electron drops requests that start loading before all extensions are on.
+  await host.ext.ready(host.profileOf(p.jar))
+  const current = () => p.next === url && host.pages.get(p.id) === p
+  // A fresh tab cannot answer display commands until its first document starts.
+  if (!current() || !host.live(p.id)?.getURL()) return
+  // The new document can read its settings before did-start-navigation finishes applying them.
+  host.look(p, url, state.events?.displayOf(url).scheme)
+  while (p.applyingDisplay && current()) await p.applyingDisplay
+}
+
 export function createLifecycle(state: HostState, host: () => HostRuntime) {
   const mute = (p: Page, on: boolean) => {
     if (p.owner !== 'user') return
@@ -181,19 +195,14 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     p.next = url
     const mine = () => {
       // If the address changed while waiting, open only the new one.
-      if (p.next !== url) return false
+      if (p.next !== url || host().pages.get(p.id) !== p) return false
       delete p.next
       return true
     }
-    // Opening before the proxy is set would open this computer's localhost.
-    void Promise.resolve(host().routes.get(p.jar))
-      .then(() => host().loginOf(p.jar).ready())
-      // Electron drops requests that start loading before all extensions are on.
-      .then(() => host().ext.ready(host().profileOf(p.jar)))
-      .then(
-        () => mine() && load(),
-        () => mine() && state.events?.state(p.id, { url, loading: false, error: ROUTE_ERRORS.unreachable }),
-      )
+    void prepareNavigation(state, host(), p, url).then(
+      () => mine() && load(),
+      () => mine() && state.events?.state(p.id, { url, loading: false, error: ROUTE_ERRORS.unreachable }),
+    )
   }
 
   const open = (o: Opening): void => {
