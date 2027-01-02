@@ -2,15 +2,16 @@ import { MenuHost, RowMenu, botItems, teamItems } from '../chrome/RowMenu.js'
 import { TeamSettings, type TeamTarget } from './TeamSettings.js'
 import { memberLabel } from '@pitter/protocol'
 import { exceptAssistant, memberStatus, type Member } from '@pitter/protocol'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { DefaultBotRow } from '../agent/Assistant.js'
 import { EngineMark } from '../agent/EngineMark.js'
 import { usePitter, type PitterStore } from '../api/store.js'
-import { Avatar, MEMBER_BADGE, memberLine } from '../chrome/AgentsPanel.js'
+import { Avatar, MemberBadge, memberLine } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
-import { primaryUsage, clampPercent } from '../settings/appearance.js'
+import { nearLimit, primaryUsage } from '../settings/appearance.js'
 import { usePitterUsage } from '../settings/SettingsProvider.js'
-import { GearIcon, PlugIcon, WorkflowIcon } from '../theme/icons.js'
+import { UsageBar } from '../settings/UsageBars.js'
+import { ChevronDown, GearIcon } from '../theme/icons.js'
 import { IconButton } from './parts.js'
 import { BottomTabs, type MobileTab } from './SpacesScreen.js'
 import { MemberSheet, NewTeamSheet } from './TeamSheets.js'
@@ -26,7 +27,7 @@ type Props = {
   onTab(tab: MobileTab): void
 }
 
-/** 모바일 Bots 탭 화면(시안 5.1절): 사용량 카드 → 기본 Bot → 팀 머리 → 팀원 행 → 새 팀·Bot 추가. */
+/** 모바일 Bots 탭 화면(시안 5.1절): 기본 Bot → 팀 머리 → 팀원 행 → 새 팀·Bot 추가. */
 export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const { t } = useI18n()
   const hosts = usePitter(store, (s) => s.hosts)
@@ -37,7 +38,6 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   const editor = usePitter(store, (s) => s.editor)
   const flow = usePitter(store, (s) => s.workflows.find((w) => w.id === editor?.workflowId))
   const usage = primaryUsage(hosts, usePitterUsage().usage)
-  const connected = hosts.filter((h) => h.state === 'connected').length
   const [target, setTarget] = useState<TeamTarget>()
   const [adding, setAdding] = useState(false)
   const [newTeam, setNewTeam] = useState(false)
@@ -75,7 +75,7 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
           padding: '0 12px calc(108px + env(safe-area-inset-bottom))',
         }}
       >
-        <UsageCard usage={usage} connected={connected} onSettings={onSettings} />
+        <UsageWarning usage={usage} />
         <MenuHost>
           <DefaultBotRow store={store} onOpen={onOpen} onEdit={() => setTarget({ kind: 'assistant' })} large />
           {groups.length === 0 && (
@@ -90,7 +90,6 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
               />
               {g.list.map((m) => {
                 const status = memberStatus(m, agents)
-                const badge = MEMBER_BADGE[status]
                 return (
                   <RowMenu
                     key={m.id}
@@ -119,28 +118,24 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
                       <Avatar m={m} size={40} font={16} />
                       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <span style={{ fontSize: 15, fontWeight: 600 }}>{memberLabel(m)}</span>
+                          <span
+                            style={{
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              fontSize: 15,
+                              fontWeight: 600,
+                            }}
+                          >
+                            {memberLabel(m)}
+                          </span>
                           {g.leadId === m.id && (
                             <span title={t('team.lead')} style={{ fontSize: 12, color: 'var(--accent)' }}>
                               ★
                             </span>
                           )}
-                          <span
-                            style={{
-                              marginLeft: 'auto',
-                              flex: 'none',
-                              whiteSpace: 'nowrap',
-                              padding: '1px 7px',
-                              borderRadius: 4,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              lineHeight: '16px',
-                              background: badge.bg,
-                              color: badge.fg,
-                            }}
-                          >
-                            {t(`team.status.${status}`)}
-                          </span>
+                          <MemberBadge status={status} large />
                         </span>
                         <span
                           style={{
@@ -223,53 +218,60 @@ export function TeamsScreen({ store, onOpen, onSettings, onTab }: Props) {
   )
 }
 
-function UsageCard({
-  usage,
-  connected,
-  onSettings,
-}: {
-  usage: ReturnType<typeof primaryUsage>
-  connected: number
-  onSettings: Props['onSettings']
-}) {
+/** Shown only when a bot is about to stop working. It opens in place, because phone settings have no usage page. */
+function UsageWarning({ usage }: { usage: ReturnType<typeof primaryUsage> }) {
   const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const details = useId()
+  const near = nearLimit(usage)
+  if (!near) return null
+  const windows = usage?.engines.find((e) => e.engine === near.engine)?.windows ?? []
   return (
-    <button
-      aria-label={t('mobile.usageCard')}
-      onClick={onSettings}
-      style={{
-        width: 'calc(100% - 16px)',
-        margin: '0 8px 4px',
-        minHeight: 52,
-        flexWrap: 'wrap',
-        padding: '10px 12px',
-        borderRadius: 12,
-        border: '1px solid var(--line)',
-        background: 'var(--surface)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-      }}
-    >
-      <span style={{ width: '100%', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-        {t('mobile.usageCard')}
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--muted)' }}>
-          <PlugIcon size={16} />
-          {t('mobile.remoteCount', { count: connected })}
+    <div style={{ margin: '0 8px 4px', paddingBottom: open ? 4 : 0, borderRadius: 12, background: 'var(--redbg)' }}>
+      <button
+        aria-expanded={open}
+        aria-controls={details}
+        onClick={() => setOpen(!open)}
+        style={{
+          width: '100%',
+          minHeight: 44,
+          padding: '8px 12px',
+          borderRadius: 12,
+          background: 'none',
+          color: 'var(--redtext)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          fontSize: 14,
+          fontWeight: 600,
+          textAlign: 'left',
+        }}
+      >
+        <EngineMark agent={near.engine} size={17} />
+        <span style={{ flex: 1 }}>
+          {t('mobile.nearLimit', { engine: t(`engine.${near.engine}`), percent: near.percent })}
         </span>
-      </span>
-      {usage?.engines.map((e) => {
-        const w = e.status === 'ok' ? e.windows[0] : undefined
-        return (
-          <span key={e.engine} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <EngineMark agent={e.engine} size={17} />
-            <span style={{ fontSize: 13 }}>{t(`engine.${e.engine}`)}</span>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>{w ? clampPercent(w.usedPercent) : '–'}</span>
-            {w && <span style={{ fontSize: 13, fontWeight: 500, marginLeft: -5 }}>%</span>}
-          </span>
-        )
-      })}
-    </button>
+        <span aria-hidden="true" style={{ display: 'flex', transform: open ? 'rotate(180deg)' : 'none' }}>
+          <ChevronDown size={18} />
+        </span>
+      </button>
+      <div
+        id={details}
+        hidden={!open}
+        style={{
+          margin: '0 4px',
+          padding: 12,
+          borderRadius: 8,
+          background: 'var(--surface)',
+          // An inline display would win over hidden.
+          ...(open && { display: 'grid', gap: 12 }),
+        }}
+      >
+        {windows.map((w) => (
+          <UsageBar key={w.kind} w={w} compact />
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -310,25 +312,7 @@ function TeamHeader({
       >
         {g.count}
       </span>
-      {g.id && (
-        <button
-          onClick={workflow}
-          style={{
-            marginLeft: 'auto',
-            minHeight: 44,
-            padding: '0 10px',
-            borderRadius: 8,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 12,
-            color: 'var(--text3)',
-          }}
-        >
-          <WorkflowIcon size={17} />
-          {t('mobile.workflow')}
-        </button>
-      )}
+      <span style={{ flex: 1 }} />
     </RowMenu>
   )
 }

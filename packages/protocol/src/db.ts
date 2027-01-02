@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { SqlRisk } from './sql-risk.js'
 export { classifySqlRisk, SqlRisk } from './sql-risk.js'
 import { Connection, ConnectionSecrets } from './connection.js'
+export * from './db-catalog.js'
 
 export const DbConnectionSecrets = ConnectionSecrets
 export type DbConnectionSecrets = z.infer<typeof DbConnectionSecrets>

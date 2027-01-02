@@ -9,8 +9,10 @@ import {
   ELEVATION,
   MOTION,
   HAPTICS,
+  bodyStatusBar,
   concentricRadius,
   COLOR_NAMES,
+  headStatusBar,
   SIZES,
   SKIN_PALETTES,
   TYPE,
@@ -42,6 +44,16 @@ const names = {
 }
 const KEYS = Object.keys(names) as (keyof typeof names)[]
 const documentedColors = (skin: Skin, theme: Theme) => ({ ...SKIN_COLORS[skin][theme], ...SKIN_PALETTES[skin][theme] })
+
+test.each(SKINS)('the clock and battery can be read in the %s skin, by day and by night', (skin) => {
+  const ink = { dark: '#000000', light: '#ffffff' }
+  for (const theme of THEMES) {
+    const colors = SKIN_PALETTES[skin][theme]
+    expect(bodyStatusBar(colors)).toBe(theme === 'light' ? 'dark' : 'light')
+    expect(contrastOf(ink[bodyStatusBar(colors)], colors.canvas)).toBeGreaterThan(4.5)
+    expect(contrastOf(ink[headStatusBar(colors)], colors.headBar)).toBeGreaterThan(4.5)
+  }
+})
 
 test('모바일 탐색 색은 head 토큰으로만 제공한다', () => {
   expect(Object.keys(COLOR_NAMES).filter((key) => key.startsWith('brand'))).toEqual([])

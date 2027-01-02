@@ -2,6 +2,7 @@ import { mockDatabase } from '../mock-database.js'
 import { type PitterClient } from '../client.js'
 import { createMockMail } from '../mock-mail.js'
 import { demoStudio } from '../demo-studio.js'
+import { createMockPaperTrades } from '../mock-paper-trades.js'
 import { createMockVideo } from '../mock-video.js'
 import { createMockKnowledge } from '../mock-knowledge.js'
 import { mockLogs } from '../mock-logs.js'
@@ -25,6 +26,7 @@ export function servicesApi(
   | 'mail'
   | 'logs'
   | 'machine'
+  | 'paperTrades'
 > {
   return {
     // 시안 화면에는 데스크톱 통로가 없어 브라우저 탭이 생기지 않는다.
@@ -97,5 +99,6 @@ export function servicesApi(
     mail: createMockMail(ctx.emit),
     logs: mockLogs(),
     machine: mockMachine(ctx.chat),
+    paperTrades: createMockPaperTrades(),
   }
 }

@@ -1,4 +1,4 @@
-import type { ComputerAsk } from '@pitter/protocol'
+import { formatDateTime, type ComputerAsk } from '@pitter/protocol'
 import { useState } from 'react'
 import { usePitter, type PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
@@ -40,7 +40,7 @@ function Controls({
   sessionId: string
   mobile: boolean
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const paused = usePitter(store, (s) => s.computerPaused)
   const allAsks = usePitter(store, (s) => s.computerAsks)
   const allUses = usePitter(store, (s) => s.computerUses)
@@ -69,7 +69,7 @@ function Controls({
         u.access === 'computer:read'
           ? t('computer.readOnly', { app: u.app.name })
           : u.policy?.until
-            ? t('policy.until', { app: u.app.name, time: new Date(u.policy.until).toLocaleString() })
+            ? t('policy.until', { app: u.app.name, time: formatDateTime(u.policy.until, lang) })
             : u.app.name,
       ])
   const button = {

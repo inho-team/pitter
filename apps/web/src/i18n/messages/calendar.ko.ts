@@ -2,6 +2,8 @@ export const calendar = {
   'cal.googleDelete': 'Google 캘린더에서 “{title}” 일정({date})을 삭제할까요?',
   'cal.confirmSeries': '“{title}” 일정({date})의 모든 회차를 삭제할까요?',
   'cal.confirm': '“{title}” 일정({date})을 삭제할까요?',
+  'cal.filter': '일정 종류',
+  'cal.emptyHint': '위에 ‘내일 오후 3시 회의’처럼 적거나 새 일정을 누르세요.',
   'cal.quick': '빠른 입력',
   'cal.placeholder': '내일 오후 3시 회의 #기획',
   'cal.preview': '일정 확인',

@@ -6,7 +6,14 @@ import { actions, actionLabel, localOnly } from './bindings.js'
 import { hostPreferenceKeys, type PreferenceKey } from '@pitter/protocol'
 import { visiblePreference, preferenceGroups, type PreferencePage } from './preference-groups.js'
 import { useCoarsePointer } from '../mobile/layout.js'
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useSearchTranslation } from './use-search-translation.js'
 import { useI18n } from '../i18n/index.js'
 import { SearchIcon } from '../theme/icons.js'
@@ -88,17 +95,13 @@ export function SettingsNav({
       >
         {!results.length && <p role="status">{t('settings.empty')}</p>}
         {results.map(({ name, rows }) => (
-          <details
+          <Cluster
             key={name + (q ? '-search' : '')}
-            open
-            className="settings-cluster"
-            onToggle={(event) => {
-              if (!event.currentTarget.open && links.current) setTabStop(links.current)
-            }}
+            title={t(`settings.${name}`)}
+            closed={!q && rarelyOpened.has(name)}
+            active={rows.some((row) => row.id === section)}
+            onClose={() => links.current && setTabStop(links.current)}
           >
-            <summary tabIndex={-1} className="settings-group">
-              {t(`settings.${name}`)}
-            </summary>
             {rows.map(({ id, match, target }) => {
               const Icon = pages[id].icon
               const title = t(`settings.${id}`)
@@ -109,7 +112,7 @@ export function SettingsNav({
                   aria-current={section === id ? 'page' : undefined}
                   onClick={() => pick(id, target)}
                 >
-                  <Icon size={16} stroke={1.8} />
+                  <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     {title}
                     {match !== title && <small>{match}</small>}
@@ -117,10 +120,35 @@ export function SettingsNav({
                 </button>
               )
             })}
-          </details>
+          </Cluster>
         ))}
       </div>
     </>
+  )
+}
+
+/** One group of pages. It opens with the page inside it, and then stays as the person left it. */
+function Cluster(p: { title: string; closed: boolean; active: boolean; onClose(): void; children: ReactNode }) {
+  const [open, setOpen] = useState(!p.closed || p.active)
+  const [active, setActive] = useState(p.active)
+  if (active !== p.active) {
+    setActive(p.active)
+    if (p.active) setOpen(true)
+  }
+  return (
+    <details
+      open={open}
+      className="settings-cluster"
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open)
+        if (!event.currentTarget.open) p.onClose()
+      }}
+    >
+      <summary tabIndex={-1} className="settings-group">
+        {p.title}
+      </summary>
+      {p.children}
+    </details>
   )
 }
 
@@ -191,6 +219,9 @@ function useSearchInput() {
   }, [])
   return input
 }
+
+/** Groups that start closed. Searching, or opening one of their pages, opens them. */
+const rarelyOpened = new Set<string>(['advanced', 'tools'])
 
 export const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
 function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
@@ -364,6 +395,8 @@ export function searchSettings(
       name,
       rows: ids.flatMap((id) => {
         if (id === 'dev' && (!import.meta.env.DEV || !local)) return []
+        // Only the desktop app can change these. Elsewhere the page would hold a single sentence.
+        if (id === 'advanced' && !window.pitter?.network) return []
         if (
           !local &&
           !(phone && id === 'launch') &&

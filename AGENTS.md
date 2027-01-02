@@ -90,6 +90,7 @@ The folder direction table, new-package checklist and CLI parity steps are in th
 - [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
 - Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
+- A route on the phone listener answers only if `packages/server/src/app/phone-surface.json` lists it. Add a line there only when every paired phone should reach the route.
 - A link that came from a message, a page, a terminal or a bot is opened only through `externalUrl` in `@pitter/protocol/external-url`: `openLink` in the web app, `openExternalLink` in the desktop app. Do not call `window.open` or `shell.openExternal` with such a link directly. A call site that opens a screen of the operating system lists that scheme itself, such as `['ms-settings:']`.
 - Changing a Zod schema in `packages/protocol` can break released clients. Run `pnpm api:schema --check`; breaking changes against `packages/protocol/schema/released.json` fail CI. Regenerate with `pnpm api:schema`; `--release` only at release time.
 - Text the user sees follows `DESIGN.md` section 6 and the [ui-copy](.agents/skills/ui-copy/SKILL.md) skill.
@@ -101,6 +102,8 @@ A synchronous `fs` call blocks the event loop for every other request in flight.
 ### Lint limits
 
 `pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.
+
+The same step checks Rust file length and `clippy::too_many_lines` exceptions in `packages/video-engine` against `scripts/video-engine-limits.json`. Run `node scripts/lint-video-engine.mjs --ratchet` after reducing them. Raise a number by hand only with the reason in the PR description.
 
 If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and enforces the production and combined test and script caps in [the lint rules](scripts/lint-limit-rules.mjs). Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.
 

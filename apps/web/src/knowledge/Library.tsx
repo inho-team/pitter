@@ -13,7 +13,7 @@ import { placeText, useAction } from './text.js'
 /** Shows the state with both a shape and text. */
 const MARK = { reading: '◐', ready: '✓', unreadable: '✕' } as const
 export function statusText(t: Translate, s: KnowledgeSource): string {
-  const why = s.status === 'unreadable' && s.reason ? `: ${t(`knowledge.reason.${s.reason}`)}` : ''
+  const why = s.status === 'unreadable' && s.reason ? ` · ${t(`knowledge.reason.${s.reason}`)}` : ''
   return t(`knowledge.status.${s.status}`) + why
 }
 

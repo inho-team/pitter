@@ -76,7 +76,6 @@ export function mountMailRoutes(
       }
     }),
   )
-  app.get(`${AT}/accounts`, (c) => reply(c, () => ({ accounts: mail.list() })))
   app.post(`${AT}/accounts`, (c) => body(c, MailAccountCreate, (q) => mail.create(q)))
   app.patch(ACCOUNT, (c) => body(c, MailAccountUpdate, (q) => mail.update(c.req.param('id'), q)))
   app.delete(ACCOUNT, (c) =>

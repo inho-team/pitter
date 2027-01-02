@@ -1,6 +1,6 @@
 import { createPitterStore } from '../src/api/store.js'
 import { fakeClient } from './fake-client.js'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_PERSONALITY, emptyChannels, type Member, type Team } from '@pitter/protocol'
 import { createMockBotTools } from '../src/api/mock-bot-tools.js'
 import type { ProfileSource } from '../src/team/BotProfile.js'
@@ -9,6 +9,8 @@ import { I18nProvider } from '../src/i18n/index.js'
 import { autoWrite } from '../src/team/autowrite.js'
 import { MemberDialog } from '../src/team/MemberDialog.js'
 import { TeamDialog } from '../src/team/TeamDialog.js'
+// The dialog loads this on demand. Loading it here keeps that time out of the test.
+import '../src/team/TeamWorkflow.js'
 import { pick } from './fields.js'
 
 const team = (id: string, name: string, over: Partial<Team> = {}): Team => ({
@@ -106,12 +108,22 @@ test('existing member: title, delete needs a second click, edit workflow opens i
   const { onDelete, onClose } = member({ member: seoha, memberTeams: ['t1'], onWorkflow })
   expect(screen.getByRole('dialog', { name: '서하 · Bot settings' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Release' }).getAttribute('aria-pressed')).toBe('true')
-  fireEvent.click(screen.getByRole('button', { name: 'Edit workflow' }))
+  const more = (item: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: item }))
+  }
+  more('Edit workflow')
   expect(onWorkflow).toHaveBeenCalled()
   expect(onClose).toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Delete bot' }))
+  more('Delete bot')
+  expect(screen.getByText('Delete 서하?')).toBeTruthy()
+  // Save is gone while the question is open, and Cancel returns to the form.
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+  more('Delete bot')
   expect(onDelete).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Delete 서하?' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
   expect(onDelete).toHaveBeenCalled()
 })
 
@@ -135,13 +147,13 @@ test('new team: name, colour, members with a lead, space and workflow', async ()
   fireEvent.click(screen.getByRole('button', { name: '서하 - Release manager' }))
   fireEvent.click(screen.getByRole('button', { name: '도윤 - Release manager' }))
   fireEvent.click(screen.getByRole('button', { name: 'Make 도윤 team lead' }))
-  fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
   const start = screen.getByRole('checkbox', { name: /start automatically/ })
   expect((start as HTMLInputElement).checked).toBe(false)
   fireEvent.click(start)
   pick('Default work location', 'krill · main')
-  fireEvent.click(screen.getByRole('button', { name: /Release pipeline/ }))
-  expect((screen.getByRole('button', { name: 'Create and edit workflow' }) as HTMLButtonElement).disabled).toBe(false)
+  pick('Workflow template', /Release pipeline/)
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: 'Create and edit workflow' }).disabled).toBe(false)
   fireEvent.click(screen.getByRole('button', { name: 'Create team' }))
   await Promise.resolve()
   expect(onSave).toHaveBeenCalledWith({
@@ -181,11 +193,11 @@ test('있는 팀의 틀을 바꾸면 워크플로우가 바뀐다고 먼저 알�
   )
   expect(screen.queryByRole('note')).toBeNull()
   const other = team('t1', 'Release').workflow === 'blank' ? /Review loop/ : /Blank workflow/
-  fireEvent.click(screen.getByRole('button', { name: other }))
+  pick('Workflow template', other)
   expect(screen.getByRole('note').textContent).toContain('turns it off')
 })
 
-test('새 팀은 이름만 있으면 만든다. 까닭을 이름 칸에서 알리고, Bot이 없으면 만드는 길을 보인다', async () => {
+test('a new team needs only a name, and with no bots the form leads to making one', async () => {
   const onSave = vi.fn(async () => undefined)
   const onNewMember = vi.fn()
   render(
@@ -195,15 +207,12 @@ test('새 팀은 이름만 있으면 만든다. 까닭을 이름 칸에서 알�
   )
   const name = screen.getByLabelText<HTMLInputElement>('Team name')
   await vi.waitFor(() => expect(document.activeElement).toBe(name))
-  const why = document.getElementById(name.getAttribute('aria-describedby')!)!
-  expect(why.textContent).toMatch(/A name is all you need/)
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create team' }).disabled).toBe(true)
-  // 고르지 않아도 되는 것은 접혀 있다.
-  expect(screen.queryByLabelText('Default work location')).toBeNull()
+  // Everything optional starts folded.
+  expect(screen.getByText('More settings').closest('details')!.open).toBe(false)
   fireEvent.click(screen.getByRole('button', { name: 'Create a bot' }))
   expect(onNewMember).toHaveBeenCalled()
   fireEvent.change(name, { target: { value: 'QA' } })
-  expect(screen.queryByText(/A name is all you need/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Create team' }))
   await Promise.resolve()
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'QA', pickUp: 'label', workflow: 'review' }))
@@ -337,7 +346,11 @@ test('channel team views keep team edits separate from workflow saves, test runs
   )
   const tab = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
   fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Editorial' } })
-  tab(/^Workflow$/)
+  // React holds back late content for 300 ms after a fallback. Inside act it shows as soon as it is loaded.
+  await act(async () => {
+    tab(/^Workflow$/)
+    await vi.dynamicImportSettled()
+  })
   fireEvent.change(await screen.findByLabelText('Workflow name'), { target: { value: 'Review copy' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(store.get().workflows[0]?.name).toBe('Review copy'))

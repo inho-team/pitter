@@ -14,16 +14,13 @@ import { Icon, StatusShape } from './icons'
 import { Button, IconButton } from './buttons'
 import { Text, useColors, useLargeText } from './theme'
 import { ScreenContent, type ScreenRow } from './screen-content'
-import { PRESS, SIZES, type Palette } from './tokens'
+import { bodyStatusBar, headStatusBar, PRESS, SIZES, type Palette } from './tokens'
 
 export { Button, IconButton }
 export { Face } from './face'
 export const EDGE = SIZES['space.4']
 /** 큰 태블릿에서도 줄이 너무 길지 않게 한다. 머리와 내용이 같은 선에서 시작한다. */
 const COLUMN = { width: '100%', maxWidth: SIZES['size.column'], alignSelf: 'center' } as const
-
-/** Clock and battery color on the head color (head.bar). */
-export const headStatusBar = (colors: Palette) => (colors.headOn === '#111827' ? 'dark' : 'light')
 
 type ScreenProps = {
   title: string
@@ -172,9 +169,11 @@ export function Screen(props: ScreenProps) {
   const offline = useConnection().phase.kind === 'offline'
   const edge = strips ? 20 : EDGE
   const pad = { paddingLeft: edge + insets.left, paddingRight: edge + insets.right }
+  // The last row has to scroll clear of the navigation bar, which is taller with three buttons.
+  const bottom = Math.max(SIZES['space.8'], insets.bottom + SIZES['space.2'])
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <StatusBar style={brand || strips ? headStatusBar(colors) : 'auto'} />
+      <StatusBar style={brand || strips ? headStatusBar(colors) : bodyStatusBar(colors)} />
       <ScreenHeader screen={props} pad={pad} top={insets.top} />
       {fill ? (
         <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={strip} style={{ flex: 1 }}>
@@ -203,7 +202,7 @@ export function Screen(props: ScreenProps) {
             rows={list}
             tail={listFooter}
             dim={linked && offline}
-            style={[pad, COLUMN, { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: SIZES['space.8'] }]}
+            style={[pad, COLUMN, { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: bottom }]}
             banner={linked && <ConnectionBanner />}
           >
             {children}

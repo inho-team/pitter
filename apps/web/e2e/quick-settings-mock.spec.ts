@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 test('saves commands, reviews what will be sent in the current terminal, and verifies changes and deletion', async ({
   page,
@@ -10,7 +10,7 @@ test('saves commands, reviews what will be sent in the current terminal, and ver
   const d = page.getByRole('dialog', { name: 'Settings' })
   async function open() {
     await settings.click()
-    await d.getByRole('button', { name: 'Quick commands', exact: true }).click()
+    await openPage(d, 'Quick commands')
   }
   await open()
   await d.getByRole('button', { name: 'Add command' }).click()
@@ -46,6 +46,24 @@ test('saves commands, reviews what will be sent in the current terminal, and ver
   await d.getByRole('button', { name: 'Delete', exact: true }).click()
   await d.getByRole('alert').getByRole('button', { name: 'Delete' }).click()
   await expect(d.getByText('Location')).toHaveCount(0)
+})
+
+test('the open scope list stays above the device row below it', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const d = page.getByRole('dialog', { name: 'Settings' })
+  await openPage(d, 'Quick commands')
+  await d.locator('.quick-scopes summary').click()
+  const list = d.locator('.quick-scopes > div')
+  const box = (await list.boundingBox())!
+  const row = (await d.locator('.host-picker').boundingBox())!
+  expect(row.y).toBeLessThan(box.y + box.height)
+  const covered = await list.evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect()
+    const x = (left + right) / 2
+    return [top + 1, (top + bottom) / 2, bottom - 1].filter((y) => !el.contains(document.elementFromPoint(x, y)))
+  })
+  expect(covered).toEqual([])
 })
 
 async function installMic(page: import('@playwright/test').Page) {

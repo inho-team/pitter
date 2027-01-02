@@ -70,11 +70,12 @@ vi.mock('../src/connection/provider', () => ({
 }))
 vi.mock('../src/ui/app-lock', () => ({ CoveredModal: Modal }))
 vi.mock('../src/ui/columns', () => ({
+  useSide: () => false,
   useEdge: () => 16,
   useWindowInsets: () => insets,
   useGo: () => go,
   useOpened: () => undefined,
-  useShowTab: () => vi.fn(),
+  useShowTab: () => go,
 }))
 vi.mock('../src/ui/suggest', () => ({ useSuggest: () => ({ input: {} }) }))
 vi.mock('../src/ui/use-keyboard', () => ({ useKeyboardOpen: () => data.keyboard }))

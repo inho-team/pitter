@@ -88,6 +88,28 @@ export function plan(paths) {
   return commands
 }
 
+const desktop = '@pitter/desktop'
+const quickDesktop = ['pnpm', '--filter', desktop, 'test:quick']
+
+/**
+ * The plan for a commit. Tests that open windows take almost all of the desktop time, so the desktop job runs them
+ * once per pull request instead.
+ */
+export function commitPlan(paths) {
+  return plan(paths).flatMap((command) => {
+    if (command.includes('-r')) return [...linuxSuite, quickDesktop]
+    const at = command.indexOf(desktop)
+    if (at < 0) return [command]
+    const others = command.toSpliced(at - 1, 2)
+    return others.includes('--filter') ? [others, quickDesktop] : [quickDesktop]
+  })
+}
+
+/** Whether a pull request needs the desktop tests, which include the window tests that commits skip. */
+export function needsDesktop(paths) {
+  return !paths.length || plan(paths).some((command) => command.includes('-r') || command.includes(desktop))
+}
+
 function gitPaths(...args) {
   return execFileSync('git', [...args, '-z'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     .split('\0')
@@ -126,7 +148,10 @@ export function changes(staged) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const commands = process.argv.includes('--pr') ? pullRequestTests() : plan(changes(process.argv.includes('--staged')))
+  const staged = process.argv.includes('--staged')
+  const select = staged ? commitPlan : plan
+  const commands = process.argv.includes('--pr') ? pullRequestTests() : select(changes(staged))
+  if (commands.includes(quickDesktop)) console.log('Desktop window tests run on the pull request, not here.')
   if (!commands.length) console.log('No affected tests.')
   // Tests that create Git repositories must not inherit the hook's index or worktree.
   const env = { ...process.env }

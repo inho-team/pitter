@@ -143,6 +143,8 @@ export type Alert = {
   terminal?: { hostId: string; terminalId: string }
   /** The chat that asked to control an app. Tapping opens that chat. */
   chat?: { hostId: string; sessionId: string }
+  /** The app control request to answer. Phones open that request. */
+  computerAskId?: string
   /** Name of the Bot doing this work. name may also be a conversation title. */
   bot?: string
   /** The conversation that is waiting or finished. */
@@ -159,11 +161,6 @@ export function quietTime({ from, until, days }: typeof defaultQuiet, date: Date
   const overnight = from > until
   const weekday = overnight && time < until ? (date.getDay() + 6) % 7 : date.getDay()
   return days.includes(weekday) && (overnight ? time >= from || time < until : time >= from && time < until)
-}
-
-/** Default quiet hours for callers without a settings snapshot. */
-export function quietHour(date: Date) {
-  return quietTime(defaultQuiet, date)
 }
 
 /** Whether the settings allow this notification. Phone alert nodes and tests are independent of the item settings. */

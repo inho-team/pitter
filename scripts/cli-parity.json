@@ -14,6 +14,8 @@
     "DELETE /api/v1/assistant-connections/:id": {
       "user": "Only the user connects assistants and opens the address they use"
     },
+    "GET /api/v1/paper-trades": { "command": "trade list" },
+    "POST /api/v1/paper-trades": { "user": "Only the user places simulated orders" },
     "GET /api/v1/trends": { "command": "trends list" },
     "GET /api/v1/trends/items": { "command": "trends show" },
     "POST /api/v1/trends": { "command": "trends on" },
@@ -28,6 +30,11 @@
     "PATCH /api/v1/computer/timeline": { "user": "Only the user controls retention of app control history" },
     "POST /api/v1/computer/timeline/clean": { "user": "Only the user can clean up expired history" },
     "GET /api/v1/execution/available": { "user": "Only the user chooses a paired computer for remote execution" },
+    "GET /api/v1/db-connections/:id/schemas": { "user": "Only the user may inspect a saved database connection" },
+    "GET /api/v1/db-connections/:id/objects": { "user": "Only the user may inspect a saved database connection" },
+    "GET /api/v1/db-connections/:id/objects/:schema/:name": {
+      "user": "Only the user may inspect a saved database connection"
+    },
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
     },
@@ -380,9 +387,6 @@
     },
     "GET /api/v1/local-files": {
       "todo": "P5"
-    },
-    "GET /api/v1/mail/accounts": {
-      "user": "Reading mail. Closed to commands until each account can allow it (mail stage M3)"
     },
     "GET /api/v1/mail/briefing": {
       "user": "Desktop-only inbox counts and subjects"

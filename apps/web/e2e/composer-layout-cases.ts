@@ -27,7 +27,7 @@ export function registerComposerLayoutTests() {
     await page
       .locator('[data-attach-input]')
       .setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('sample') })
-    await expect(page.locator('.composer-toolbar')).toContainText('256 KB 중 1 KB를 사용했어요.')
+    await expect(page.locator('[data-composer]')).not.toContainText('KB ')
     await expect(box).toHaveCSS('height', '70px')
     await expect(page.locator('.transcript-viewport')).toHaveCSS('height', '188px')
     await resize(320)
@@ -52,13 +52,21 @@ export function registerComposerLayoutTests() {
       const handoff = pane.getByRole('button', { name: 'Hand off to agent' })
       const checkpoint = pane.getByRole('button', { name: 'Before this turn…' }).last()
       await expect(checkpoint).toHaveCSS('height', width === 390 ? '44px' : '24px')
+      const add = pane.locator('.draft-plus')
+      await expect(handoff).toHaveCount(0)
+      await add.click()
       await expect(handoff).toBeInViewport({ ratio: 1 })
-      await expect(pane.locator('[data-composer]').getByRole('button', { name: 'Hand off to agent' })).toHaveCount(1)
-      const stash = (await pane.getByRole('button', { name: 'Draft stash' }).boundingBox())!
-      expect((await handoff.boundingBox())!.x - stash.x - stash.width).toBeGreaterThanOrEqual(4)
+      await expect(pane.getByRole('button', { name: 'Draft stash' })).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(handoff).toHaveCount(0)
+      await expect(add).toBeFocused()
+      await add.press('Enter')
       await handoff.press('Enter')
       const dialog = page.getByRole('dialog', { name: 'Hand off to another agent' })
-      await expect(dialog.getByLabel('Preview context')).toHaveValue(/Review the parser change/)
+      // The picker keeps its full width inside the composer.
+      expect((await dialog.locator('.handoff-trigger').boundingBox())!.width).toBeGreaterThan(200)
+      await dialog.getByText('Full text to send').click()
+      await expect(dialog.getByRole('textbox', { name: 'Full text to send' })).toHaveValue(/Review the parser change/)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await expect(box).toHaveValue('Keep my draft')
@@ -71,6 +79,7 @@ export function registerComposerLayoutTests() {
       await page.setViewportSize({ width: 390, height: 713 })
       await page.goto(`/?mock=1&lang=en&chat=compare&theme=${theme}`)
       await openMember(page, 390)
+      await page.locator('.draft-plus').click()
       await page.getByRole('button', { name: 'Hand off to agent' }).click()
       const dialog = page.getByRole('dialog', { name: 'Hand off to another agent' })
       await expect(dialog).toBeVisible()
@@ -84,11 +93,13 @@ export function registerComposerLayoutTests() {
       })
       await expect(dialog).toHaveCSS('background-color', colors.backgroundColor)
       await expect(dialog).toHaveCSS('color', colors.color)
-      for (const name of ['Start session', 'Cancel', 'Restore original']) {
+      for (const name of ['Start session', 'Cancel']) {
         await expect(dialog.getByRole('button', { name })).toHaveClass(/ui-btn/)
         await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
       }
-      await expect(dialog.getByLabel('Preview context')).toHaveClass(/ui-input/)
+      await dialog.getByText('Full text to send').click()
+      await expect(dialog.getByRole('button', { name: 'Restore original' })).toHaveClass(/ui-btn/)
+      await expect(dialog.getByRole('textbox', { name: 'Full text to send' })).toHaveClass(/ui-input/)
     })
   }
 
@@ -121,7 +132,7 @@ export function registerComposerLayoutTests() {
       for (const draft of ['', 'one more']) {
         await box.locator('textarea').fill(draft)
         const outer = (await box.boundingBox())!
-        for (const name of ['파일 · 이미지 첨부', /^권한/, '음성 입력', draft ? '보내기' : /정지$/]) {
+        for (const name of ['추가', /^모델/, '음성 입력', draft ? '보내기' : /정지$/]) {
           const b = (await box.getByRole('button', { name, exact: true }).boundingBox())!
           expect(b.width).toBeGreaterThanOrEqual(36)
           expect(b.x + b.width).toBeLessThanOrEqual(outer.x + outer.width)

@@ -267,6 +267,17 @@ test('an approval is decided on its card, and a question still opens the chat', 
   t.close()
   expect(t.fake.sent).toContainEqual({ v: 1, type: 'asks.watch', on: false })
 })
+test('a card shows the question of its approval once', async () => {
+  const t = await open()
+  const title = 'Run deploy?'
+  const waiting = { ...session, status: 'attention' as const, lastMessage: title }
+  t.emit({ v: 1, type: 'agents.changed', hostId: 'h', sessions: [waiting], available: [] })
+  t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention', task: title })] })
+  const approval = { state: 'pending' as const, title, options: [{ id: 'yes', label: 'Allow', intent: 'allow_once' }] }
+  t.emit({ v: 1, type: 'asks.changed', asks: [{ ...ref, item: { id: 'p', revision: 1, kind: 'approval', approval } }] })
+  expect(screen.getAllByText(title)).toHaveLength(1)
+})
+
 test('an approval with its own review window is not offered twice', async () => {
   const t = await open()
   t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention' })] })

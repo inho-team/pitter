@@ -254,6 +254,7 @@ test('a request to control an app alerts once per card and leaves out the reason
       detail: 'Numbers · remote-mac',
       ask: 'use',
       chat: { hostId: 'h1', sessionId: 's1' },
+      computerAskId: 'c1',
       tag: 'computer-c1',
     },
   ])

@@ -37,7 +37,8 @@ export function Button({
   label: string
   /** 같은 이름의 단추가 여럿일 때 화면 낭독기가 구분해 읽을 말. */
   accessibilityLabel?: string
-  kind?: 'primary' | 'secondary' | 'danger'
+  /** text has no fill or line. It is for the actions beside the one main button. */
+  kind?: 'primary' | 'secondary' | 'danger' | 'text' | 'text-danger'
   busy?: boolean
   disabled?: boolean
   /** 여럿 가운데 하나를 고르는 단추에서만 준다. */
@@ -49,8 +50,11 @@ export function Button({
     primary: [colors.accentFill, 'accentOn' as const],
     secondary: [selected ? colors.control : colors.card, 'strong' as const],
     danger: [colors.dangerFill, 'dangerOn' as const],
-  }[kind] as [string, 'accentOn' | 'strong' | 'dangerOn']
+    text: ['transparent', 'accentText' as const],
+    'text-danger': ['transparent', 'need' as const],
+  }[kind] as [string, 'accentOn' | 'strong' | 'dangerOn' | 'accentText' | 'need']
   const off = disabled || busy
+  const bare = kind === 'text' || kind === 'text-danger'
   return (
     <Pressable
       accessibilityRole="button"
@@ -64,11 +68,12 @@ export function Button({
         paddingVertical: SIZES['space.2'],
         paddingHorizontal: SIZES['space.4'],
         borderRadius: SIZES['radius.control'],
-        backgroundColor: pressed && kind === 'secondary' ? colors.control : fill,
+        backgroundColor: !bare && (disabled || (pressed && kind === 'secondary')) ? colors.control : fill,
         borderWidth: 1,
-        borderColor: kind === 'secondary' ? (selected ? colors.accentText : colors.lineControl) : 'transparent',
+        borderColor:
+          kind === 'secondary' && !disabled ? (selected ? colors.accentText : colors.lineControl) : 'transparent',
         maxWidth: '100%',
-        opacity: disabled ? 0.45 : pressed ? PRESS.button.opacity : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -76,7 +81,7 @@ export function Button({
       })}
     >
       {busy && <ActivityIndicator size="small" color={colors[on]} />}
-      <Text kind="row-title" color={on} style={{ flexShrink: 1 }} center>
+      <Text kind="row-title" color={disabled ? 'muted' : on} style={{ flexShrink: 1 }} center>
         {label}
       </Text>
     </Pressable>

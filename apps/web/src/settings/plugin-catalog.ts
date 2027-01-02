@@ -58,7 +58,7 @@ export async function fileListings(file: File) {
 
 export async function fetchRevocations(signal: AbortSignal) {
   return boundedJson(
-    await fetch('https://raw.githubusercontent.com/inho-team/pitter/main/plugin-revocations.json', {
+    await fetch('https://raw.githubusercontent.com/inho-team/pitter-releases/main/plugin-revocations.json', {
       signal,
       credentials: 'omit',
       redirect: 'error',

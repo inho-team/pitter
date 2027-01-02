@@ -28,6 +28,7 @@ export class CliDevices extends EventEmitter {
   constructor(
     private readonly store: Store,
     private readonly hosts: Pick<HostsService, 'on' | 'summaries'>,
+    private readonly awaitingLogin?: (hostId: string) => boolean,
   ) {
     super()
   }
@@ -61,7 +62,7 @@ export class CliDevices extends EventEmitter {
     if (!token) return undefined
     const digest = hash(token)
     const d = this.saved().find((x) => sameToken(digest, x.tokenHash))
-    if (!d) return undefined
+    if (!d || this.awaitingLogin?.(d.hostId)) return undefined
     const now = Date.now()
     if (now - d.createdAt >= MAX_AGE_MS || now - (d.lastUsedAt ?? d.createdAt) >= MAX_IDLE_MS) return undefined
     if (d.lastUsedAt === null || now - d.lastUsedAt > TOUCH_MS) this.save({ ...d, lastUsedAt: now })
@@ -93,7 +94,7 @@ export class CliDevices extends EventEmitter {
     return this.codes.live || this.saved().length > 0
   }
 
-  /** Run only after the saved daemon links have been restored. */
+  /** A keychain prompt can leave a saved host absent from summaries. Keep its registration inactive. */
   private prune(): void {
     const known = new Set(
       this.hosts
@@ -104,7 +105,7 @@ export class CliDevices extends EventEmitter {
     const needed = this.needed
     this.codes.drop((h) => !known.has(h))
     if (needed && !this.needed) this.emit('changed')
-    for (const d of this.saved()) if (!known.has(d.hostId)) this.revoke(d.hostId)
+    for (const d of this.saved()) if (!known.has(d.hostId) && !this.awaitingLogin?.(d.hostId)) this.revoke(d.hostId)
   }
 
   private find(hostId: string): Saved | undefined {

@@ -1,10 +1,11 @@
-import { pickValue, select } from './pick.js'
+import { pickValue, select, showUsage } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 for (const width of [820, 1440])
   test(`linked AI cards have matching heights and bar positions (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('/?mock=1&lang=ko')
+    await showUsage(page, 'ko')
     await page.getByRole('button', { name: /^Claude Code · / }).click()
     await page.setViewportSize({ width, height: 1000 })
     const cards = page.locator('.usage-card:has(> .usage-slots)')
@@ -63,6 +64,7 @@ test('picks a device and period in usage and cost, and manages records per provi
   await pickValue(provider, 'claude')
   const total = d.locator('[data-setting=historyTokens] dd').first()
   const before = await total.innerText()
+  await d.getByText('기록 설정', { exact: true }).click()
   await pickValue(select(d, '집계 범위'), 'all')
   await expect(total).not.toHaveText(before)
   await expect(d.getByText('캐시 재사용률')).toBeVisible()
@@ -103,9 +105,12 @@ test('picks a device and period in usage and cost, and manages records per provi
   await d.getByText('기록 다시 집계', { exact: true }).click()
   await pickValue(select(d, '조회 기간'), '90d')
   await expect(days).toHaveCount(90)
+  // Another device starts the page over, with its options closed.
   await pickValue(select(d, '대상 기기'), 'mini')
+  await d.getByText('기록 설정', { exact: true }).click()
   await expect(track).not.toBeChecked()
   await pickValue(select(d, '대상 기기'), 'mac')
+  await d.getByText('기록 설정', { exact: true }).click()
   await expect(track).toBeChecked()
   page.once('dialog', (dialog) => dialog.accept())
   await track.uncheck()

@@ -5,7 +5,6 @@ const FilePath = z.string().trim().min(1).max(1024)
 
 /** Kinds of long-running jobs. render makes an MP4, and split divides one long recording into a WAV per sentence. */
 export const VIDEO_JOB_KINDS = ['render', 'split', 'synthesize', 'clip'] as const
-export type VideoJobKind = (typeof VIDEO_JOB_KINDS)[number]
 
 export const VideoJobStatus = z.enum(['queued', 'running', 'done', 'failed', 'canceled'])
 export type VideoJobStatus = z.infer<typeof VideoJobStatus>

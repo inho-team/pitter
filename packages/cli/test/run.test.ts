@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
-import { netError, rig, ticket, TOKEN } from './helpers.js'
+import { netError, REQUEST, rig, ticket, TOKEN } from './helpers.js'
 
 const BASE = 'http://127.0.0.1:47800/cli/v1/tickets'
 const page = {
@@ -84,6 +84,18 @@ test.each([
     `${BASE}/PIT-12`,
     { status: 'review', link: 'PR #52' },
   ],
+  [
+    ['ticket', 'create', '--title', 'X', '--worktree', 'r1::/p', '--host', 'mac'],
+    'POST',
+    BASE,
+    { title: 'X', worktreeId: 'r1::/p', host: 'mac' },
+  ],
+  [
+    ['ticket', 'update', 'PIT-12', '--title', 'New', '--worktree', 'r1::/p'],
+    'PATCH',
+    `${BASE}/PIT-12`,
+    { title: 'New', worktreeId: 'r1::/p' },
+  ],
   [['ticket', 'update', 'PIT-12', '--link', ''], 'PATCH', `${BASE}/PIT-12`, { link: '' }],
 ])('sends %j to the server', async (argv, method, url, body) => {
   const r = rig()
@@ -129,6 +141,67 @@ test('reads the body from a file or stdin', async () => {
   expect(stdin.calls[0]!.body).toEqual({ title: 'a', body: 'standard input' })
 })
 
+test('update replaces the body but never with an empty one', async () => {
+  const r = rig({ stdin: 'New body' })
+  expect(await run(['ticket', 'update', 'PIT-12', '--body-file', '-'], r.io)).toBe(0)
+  expect(r.calls[0]!.body).toEqual({ body: 'New body' })
+  const empty = rig({ stdin: ' \n' })
+  expect(await run(['ticket', 'update', 'PIT-12', '--body-file', '-'], empty.io)).toBe(1)
+  expect(empty.err()).toBe('The body is empty, so nothing was changed.\n')
+  expect(empty.calls).toEqual([])
+})
+
+test('show names the work location', async () => {
+  const workspace = { hostId: 'h1', host: 'mac', worktreeId: 'r1::/p/krill' }
+  const r = rig({ reply: { ticket: { ...ticket, workspace } } })
+  await run(['ticket', 'show', 'PIT-12'], r.io)
+  expect(r.out()).toContain('\nDevice: mac\nWorktree: r1::/p/krill\n')
+})
+
+test('create --file sends every ticket in one call, and a ticket overrides the shared flags', async () => {
+  const rows = [
+    { title: 'A', body: 'Goal' },
+    { title: 'B', tag: 'api', room: 'r2', team: 't2', worktree: 'r1::/p/b' },
+  ]
+  const r = rig({ stdin: JSON.stringify(rows), reply: { tickets: [ticket, { ...ticket, key: 'PIT-13' }] } })
+  const flags = ['--tag', 'dev', '--room', 'r1', '--status', 'todo', '--host', 'mac']
+  expect(await run(['ticket', 'create', '--file', '-', ...flags], r.io)).toBe(0)
+  const shared = { tag: 'dev', roomId: 'r1', status: 'todo' }
+  expect(r.calls).toMatchObject([{ method: 'POST', url: `${BASE}/set` }])
+  expect(r.calls[0]!.body).toEqual({
+    requestId: REQUEST,
+    rows: [
+      { ...shared, title: 'A', body: 'Goal' },
+      { ...shared, title: 'B', tag: 'api', roomId: 'r2', teamId: 't2', worktreeId: 'r1::/p/b', host: 'mac' },
+    ],
+  })
+  expect(r.out()).toBe('PIT-12  review  Fix sign-in  Seoha\nPIT-13  review  Fix sign-in  Seoha\n')
+})
+
+test.each(['not json', '{"title":"A"}', '[]', JSON.stringify(Array(21).fill({ title: 'A' })), '[{"title":"A"},"B"]'])(
+  'create --file refuses %s before sending',
+  async (stdin) => {
+    const r = rig({ stdin })
+    expect(await run(['ticket', 'create', '--file', '-'], r.io)).toBe(2)
+    expect(r.calls).toEqual([])
+  },
+)
+
+test('a lost answer to create --file gives a request ID, and --retry sends the same one', async () => {
+  const file = (r: ReturnType<typeof rig>) => {
+    const path = join(r.dir, 'tickets.json')
+    writeFileSync(path, '[{"title":"A"}]')
+    return path
+  }
+  const lost = rig({ fail: netError('ECONNRESET') })
+  expect(await run(['ticket', 'create', '--file', file(lost)], lost.io)).toBe(1)
+  expect(lost.err()).toContain(`--retry ${REQUEST}`)
+  const id = '7d0e1c2a-0000-4000-8000-00000000000f'
+  const again = rig({ reply: { tickets: [ticket] } })
+  expect(await run(['ticket', 'create', '--file', file(again), '--retry', id], again.io)).toBe(0)
+  expect(again.calls[0]!.body).toEqual({ requestId: id, rows: [{ title: 'A' }] })
+})
+
 test('does not create a ticket when the body file is missing', async () => {
   const r = rig()
   expect(await run(['ticket', 'create', '--title', 'a', '--body-file', join(r.dir, 'none.md')], r.io)).toBe(1)
@@ -156,7 +229,11 @@ test.each([
   [['ticket', 'create']],
   [['ticket', 'create', '--title', ' ']],
   [['ticket', 'update', 'PIT-1']],
-  [['ticket', 'update', 'PIT-1', '--title', 'x']],
+  [['ticket', 'update', 'PIT-1', '--title', ' ']],
+  [['ticket', 'update', 'PIT-1', '--host', 'mac']],
+  [['ticket', 'create', '--title', 'x', '--host', 'mac']],
+  [['ticket', 'create', '--title', 'x', '--retry', REQUEST]],
+  [['ticket', 'create', '--title', 'x', '--file', 'tickets.json']],
 ])('%j is a usage error', async (argv) => {
   const r = rig()
   expect(await run(argv, r.io)).toBe(2)

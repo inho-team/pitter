@@ -49,7 +49,7 @@ test('moves existing documents by kind only once, and keeps the sort order and u
       expect(store.assistantHome.list()).toEqual(['home'])
       expect(db.prepare('SELECT number FROM tickets ORDER BY id').all()).toEqual([{ number: 1 }, { number: 2 }])
       expect(db.prepare('SELECT * FROM docs').all()).toEqual([{ kind: 'future', id: 'a', value: '{}', created_at: 3 }])
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
     } finally {
       store.close()
     }
@@ -82,7 +82,7 @@ test('adds the tool tables to a version 1 DB, and stays the same when reopened',
       if (i === 0) store.botToolVersions.save('t:1', { toolId: 't', n: 1, files: { 'tool.json': '{}' } }, 1)
       expect(store.botTools.list()).toEqual([])
       expect(store.botToolVersions.list()).toHaveLength(1)
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
     } finally {
       store.close()
     }
@@ -120,7 +120,7 @@ test('adds the question record table to a version 5 DB; a failure is undone, and
       expect(store.knowledgeAnswers.list()).toEqual([answer])
       expect(store.tickets.list()).toHaveLength(1)
       expect(store.scenes.list()).toEqual([{ id: 's' }])
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
     } finally {
       store.close()
     }
@@ -160,7 +160,7 @@ test('adds the table of chat stop records to a version 6 DB and leaves the quest
       expect(store.sessionMarks.list()).toEqual([])
       expect(store.knowledgeAnswers.list()).toEqual([answer])
       expect(rows()).toEqual(saved)
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
     } finally {
       store.close()
     }
@@ -293,7 +293,7 @@ function replicaFixture() {
 
 test('fresh databases start at v12 with local lessons and no migration backup', () => {
   const { dir, db } = replicaFixture()
-  expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+  expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
   expect(db.prepare('SELECT * FROM lessons').all()).toEqual([])
   expect(readdirSync(dir)).toEqual(['pitter.db'])
 })
@@ -318,7 +318,7 @@ test('a populated v10 replica upgrades once and the backup retains the original 
   for (let i = 0; i < 2; i++) {
     const store = openStore(dir)
     try {
-      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
       expect(store.replica.identity()).toBe(author)
       expect(store.tickets.list()).toContainEqual(ticket)
       if (i === 0) store.lessons.save(lesson.id, lesson, lesson.createdAt)

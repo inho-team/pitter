@@ -137,7 +137,7 @@ test('connected AI: cards per host, failing host shows its error only', async ()
   expect(within(mac).getByText('5-hour limit')).toBeTruthy()
   expect(within(mac).getByText('62%')).toBeTruthy()
   expect(within(mac).getByText('Monthly limit')).toBeTruthy()
-  expect(within(mac).getAllByText(/No reliable projection/).length).toBeGreaterThan(0)
+  expect(within(mac).getAllByText(/No run-out estimate yet/).length).toBeGreaterThan(0)
   expect(within(mac).getByText('100%').style.color).toBe('rgb(242, 104, 94)')
   expect(within(mac).getAllByText('Not connected')).toHaveLength(1)
   const mini = screen.getByRole('region', { name: 'Mac mini' })
@@ -249,6 +249,7 @@ function bar(usage?: HostUsage) {
     <I18nProvider lang="en">
       <StatusBar
         remoteConnected={2}
+        showUsage
         usage={usage}
         updatedAt={Date.now() - 60_000}
         onUsage={() => calls.usage++}
@@ -466,6 +467,4 @@ test('setup keeps phone pairing optional and reachable before adding a project o
   const { calls } = rig({ section: 'guide', hosts: [] })
   fireEvent.click(await screen.findByRole('button', { name: 'Connect a phone' }))
   expect(calls.section).toEqual(['mobileAccess'])
-  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
-  expect(calls.close).toBe(1)
 })

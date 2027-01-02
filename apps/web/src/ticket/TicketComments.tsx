@@ -2,9 +2,11 @@ import { GitHubPullRequestUrl, type Ticket } from '@pitter/protocol'
 import { useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import './ticket-edits.css'
+import { useCommentDraft } from './comment-draft.js'
 import { TicketActivity } from './TicketActivity.js'
 import { useI18n } from '../i18n/index.js'
 
+const NO_STORE = {}
 type Jump = ((link: string) => void) | undefined
 function Reference({ link, jump }: { link: string; jump: Jump }) {
   const { t } = useI18n()
@@ -24,17 +26,18 @@ export function TicketComments({
   ticket: Ticket | undefined
 }) {
   const { t } = useI18n()
-  const [text, setText] = useState('')
+  const { text, write, restore } = useCommentDraft(store ?? NO_STORE, ticket?.id ?? '')
   const [active, setActive] = useState<string>()
   const [pending, setPending] = useState(false)
   async function post() {
     if (!ticket || !store || pending || !text.trim()) return
     setPending(true)
+    write('')
     try {
       await store.commentTicket(ticket.id, text.trim())
-      setText('')
     } catch {
-      /* The store reports the failure. Keep the draft for retry. */
+      // The store reports the failure. Keep the text for retry.
+      restore(text)
     } finally {
       setPending(false)
     }
@@ -92,7 +95,7 @@ export function TicketComments({
             maxLength={2000}
             disabled={pending}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => write(e.target.value)}
             rows={2}
             className="ui-input ticket-comment"
           />

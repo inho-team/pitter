@@ -18,6 +18,7 @@ import { settingsProjects } from './settings-projects.ko.js'
 import { settingsServices } from './settings-services.ko.js'
 import { studio } from './studio.ko.js'
 import { terminal } from './terminal.ko.js'
+import { trading } from './trading.ko.js'
 import { workflow } from './workflow.ko.js'
 import { workspace } from './workspace.ko.js'
 import type { MessageKey } from './en.js'
@@ -42,6 +43,7 @@ export const parts = [
   settingsProjects,
   settingsServices,
   terminal,
+  trading,
   workflow,
   workspace,
 ] as const
@@ -66,6 +68,7 @@ export const ko: Record<MessageKey, string> = {
   ...settingsServices,
   ...studio,
   ...terminal,
+  ...trading,
   ...workflow,
   ...workspace,
 }
