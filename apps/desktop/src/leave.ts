@@ -19,7 +19,7 @@ export function guardLeave(
     /** A question attached to a minimized window is not visible, so show the window first. */
     show: () => void
   },
-): { closing(): void; load(url: string): void } {
+): { deferClose(): boolean; load(url: string): void } {
   const wc = w.webContents
   let closing = false
   let going: string | undefined
@@ -42,12 +42,7 @@ export function guardLeave(
     discard = true
     redo?.()
   }
-  wc.on('will-prevent-unload', (e) => {
-    if (discard) {
-      discard = false
-      return e.preventDefault()
-    }
-    const asked = again !== undefined
+  const remember = () => {
     const url = going
     // If another action comes while asking, do the last one.
     if (opts.quitting()) again = opts.quit
@@ -57,6 +52,14 @@ export function guardLeave(
     opts.stay()
     closing = false
     going = undefined
+  }
+  wc.on('will-prevent-unload', (e) => {
+    if (discard) {
+      discard = false
+      return e.preventDefault()
+    }
+    const asked = again !== undefined
+    remember()
     if (!asked) void ask()
   })
   // If it passed without asking (saved in the meantime), do not discard text written later.
@@ -66,7 +69,14 @@ export function guardLeave(
     going = undefined
   })
   return {
-    closing: () => void (closing = true),
+    deferClose: () => {
+      closing = true
+      if (!again) return false
+      // A reload is already blocked. Electron may not send a second unload
+      // event, so save the close now and let the open dialog decide it.
+      remember()
+      return true
+    },
     load: (url) => {
       going = url
       void wc.loadURL(url).catch(() => {})
