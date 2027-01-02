@@ -28,15 +28,18 @@ export function settingsApi(ctx: MockContext): Pick<PitterClient, 'settings'> {
       history: mockHistory(),
       tools: async (id, page) => structuredClone(ctx.catalog(id)[page]),
       changeTool: toolChange(ctx),
-      quick: async (id) => ctx.quick(id),
-      changeQuick: async (id, { before, next }) => {
-        const current = ctx.quick(id)
-        const items = current.items.filter((item) => item.id !== before?.id)
-        if (next) items.push(next)
-        const lib = { ...current, items }
-        ctx.libraries.set(id, lib)
-        return lib
-      },
+      // Settings and the terminal read one list, as on a real server.
+      quick: async (id) => ({
+        items: (ctx.quickByHost.get(id) ?? []).map(({ repoId, ...item }) =>
+          item.kind === 'shell'
+            ? { ...item, kind: 'terminal', projectId: repoId ?? null }
+            : { ...item, projectId: repoId ?? null },
+        ),
+        agents: [
+          { id: 'codex', name: 'Codex' },
+          { id: 'claude', name: 'Claude' },
+        ],
+      }),
       cleanupReport: async () => ({
         running: false,
         nextRunAt: Date.now() + 3600000,

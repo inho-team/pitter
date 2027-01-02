@@ -10,6 +10,7 @@ export const files = {
   'edit.resumed': '저장하지 않은 글을 이어서 써요.',
   'edit.back': '편집으로 돌아가기',
   'edit.unknown': '저장됐는지 확인하지 못했어요. 다시 저장해도 안전해요.',
+  'edit.failed': '저장하지 못했어요. {detail}',
   'edit.blockBinary': '글 파일이 아니라 고칠 수 없어요.',
   'edit.blockLarge': '폰에서 고치기에는 너무 커요. 컴퓨터에서 고치세요.',
   'edit.blockEncoding': 'UTF-8이 아닌 파일이라 고치면 글자가 깨질 수 있어요. 컴퓨터에서 고치세요.',
