@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { HostSummary } from '@pitter/protocol'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import { ApiFailure } from '../src/api/client.js'
 import { createMockClient } from '../src/api/mock/index.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { INSTALL_COMMANDS } from '../src/settings/install-commands.js'
-import { DaemonLink } from '../src/settings/DaemonLink.js'
+import { DeviceDialog } from '../src/settings/DeviceDialog.js'
 import { connectedHost } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
@@ -32,7 +32,7 @@ function rig(daemon?: HostSummary['daemon'], lang: 'en' | 'ko' = 'en', host: Par
   }
   const view = (d?: HostSummary['daemon']) => (
     <I18nProvider lang={lang}>
-      <DaemonLink host={connectedHost(d ? { ...host, daemon: d } : host)} api={api} />
+      <DeviceDialog host={connectedHost(d ? { ...host, daemon: d } : host)} api={api} onClose={() => {}} />
     </I18nProvider>
   )
   const ui = render(view(daemon))
@@ -91,11 +91,11 @@ test('pressing the update button shows progress and it disappears when done', as
   expect(screen.queryByText(/new version/i)).toBeNull()
   let finish = () => {}
   state.hold = new Promise((r) => (finish = r))
-  fireEvent.click(screen.getByRole('button', { name: 'Update background app' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }))
   await flush()
   expect(calls).toEqual(['update:h1'])
   expect(screen.getByText('Updating the background app…')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
   // Stays in progress even if the connection drops briefly during the change.
   rerender({ state: 'disconnected', reason: 'unreachable', update: 'updating' })
   expect(screen.getByText('Updating the background app…')).toBeTruthy()
@@ -104,16 +104,16 @@ test('pressing the update button shows progress and it disappears when done', as
   finish()
   await flush()
   expect(screen.queryByText('Updating the background app…')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
 })
 
 test('a failure shows the reason and a retry button', async () => {
   const { state } = rig({ state: 'connected', update: 'available' })
   state.fail = new ApiFailure({ code: 'daemon_update_failed', message: 'server text' })
-  fireEvent.click(screen.getByRole('button', { name: 'Update background app' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }))
   await flush()
   expect(screen.getByRole('alert').textContent).toMatch(/current version is still running/)
-  expect(screen.getByRole('button', { name: 'Update background app' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy()
 })
 
 test('for a daemon that needs installing, explains how', () => {
@@ -126,7 +126,7 @@ test('for a daemon that needs installing, explains how', () => {
   rerender({ state: 'connected', update: 'manual', installer: 'mac' })
   expect(screen.getByText(/open the Terminal app/)).toBeTruthy()
   expect(screen.getByText(INSTALL_COMMANDS.mac)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
 })
 
 test('the install command can be copied, and says so when it cannot', async () => {
@@ -176,7 +176,8 @@ test.each(['en', 'ko'] as const)('no state of a screen-only device mentions term
   for (const daemon of SCREEN_ONLY) {
     const ui = render(
       <I18nProvider lang={lang}>
-        <DaemonLink
+        <DeviceDialog
+          onClose={() => {}}
           host={connectedHost({ daemon })}
           api={{ link: async () => undefined, unlink: async () => undefined, update: async () => undefined }}
         />
@@ -196,7 +197,7 @@ test('the update notice of a screen-only device says that the screen drops brief
 
 test('when the app is the older one, says to update the app instead of showing the update button', () => {
   rig({ state: 'connected', update: 'app_older' }, 'ko')
-  expect(screen.queryByRole('button', { name: '백그라운드 앱 업데이트' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '업데이트' })).toBeNull()
   expect(screen.getByText('백그라운드 앱이 이 앱에 든 버전보다 새로워요. Pitter 앱을 업데이트하세요.')).toBeTruthy()
 })
 
@@ -207,7 +208,7 @@ test.each([
 ] as const)('shows separate reasons for update failures: %s', async (code, text) => {
   const { state } = rig({ state: 'connected', update: 'available' }, 'ko')
   state.fail = new ApiFailure({ code, message: 'server text' })
-  fireEvent.click(screen.getByRole('button', { name: '백그라운드 앱 업데이트' }))
+  fireEvent.click(screen.getByRole('button', { name: '업데이트' }))
   await flush()
   expect(screen.getByRole('alert').textContent).toBe(text)
 })
@@ -223,6 +224,28 @@ test('disconnecting a remote computer names it and requires confirmation', async
   click('Yes, disconnect')
   await flush()
   expect(calls).toEqual(['unlink:studio'])
+})
+
+test('the dialog leads with the update, groups the tools and ends with disconnecting', () => {
+  render(
+    <I18nProvider lang="en">
+      <DeviceDialog
+        host={connectedHost({ name: 'Studio PC', latencyMs: 12, daemon: { state: 'connected', update: 'available' } })}
+        api={{ link: vi.fn(), unlink: vi.fn(), update: vi.fn() }}
+        onClose={() => {}}
+      >
+        <button>Tool</button>
+      </DeviceDialog>
+    </I18nProvider>,
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Studio PC' })
+  expect(dialog.textContent).toContain('Pitter terminals connected · 12ms')
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+  ).toEqual(['Close', 'Update', 'Tool', 'Disconnect'])
+  expect(within(screen.getByRole('region', { name: 'Tools' })).getByText('Tool')).toBeTruthy()
 })
 
 test('a newly registered computer appears in the list until disconnected', async () => {

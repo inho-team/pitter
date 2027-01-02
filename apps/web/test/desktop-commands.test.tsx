@@ -71,7 +71,8 @@ test('menu settings opens settings on General, pairing QR opens phone access', {
   // The header ⚙ opens the same dialog. The pairing QR in Daemons switches to the phone access dialog.
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
   fireEvent.click(screen.getByRole('button', { name: 'Devices · remote' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add a device' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Show pairing QR' }))
   expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Phone access' })).toBeTruthy()
 })

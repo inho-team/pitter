@@ -18,7 +18,11 @@ export const daemonLink = {
   'daemonLink.confirm': 'Disconnect Pitter terminals? They keep running on that device.',
   'daemonLink.confirmScreen': "Disconnect the Pitter background app? You won't be able to view this computer's screen.",
   'daemonLink.confirmYes': 'Yes, disconnect',
-  'daemonLink.update': 'Update background app',
+  'daemonLink.update': 'Update',
+  'daemonLink.updateReady': 'Update available',
+  'daemonLink.updateBanner': 'Update available for {name}',
+  'daemonLink.updateBannerMore': 'Updates available for {name} and {n} more',
+  'daemonLink.tools': 'Tools',
   'daemonLink.updateHelp':
     'This switches the background app to the version included in this app. Open terminals keep running.',
   'daemonLink.updateHelpScreen':

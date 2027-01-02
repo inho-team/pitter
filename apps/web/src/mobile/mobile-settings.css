@@ -164,9 +164,6 @@
   display: flex;
   align-items: center;
 }
-[data-admin] .phone-actions > div {
-  margin-block: 12px;
-}
 /* Break Korean between words. Long codes and addresses still wrap anywhere. */
 :is(.phone-page, [data-admin]) {
   word-break: keep-all;
@@ -174,10 +171,6 @@
 [data-admin] div:has(> .computer-pause) {
   flex-wrap: wrap;
   padding: 14px 16px 0 !important;
-}
-[data-admin] .mobile-shared-hint {
-  /* The padding and border of the cards around it. */
-  margin: 0 17px;
 }
 /* Fading a disabled control makes its label unreadable, so only the text color changes. */
 .kr [data-admin] button:disabled,

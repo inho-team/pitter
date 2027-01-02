@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import type { PitterClient } from '../api/client.js'
 import { useI18n, serverText } from '../i18n/index.js'
+import { InfoTip } from '../theme/InfoTip.js'
 
 type ComputerApi = Pick<PitterClient['computer'], 'status' | 'enable' | 'disable' | 'policy' | 'policies'>
 const supportsPolicies = (host: HostSummary, api: ComputerApi) => host.isLocal && !!api.policy && !!api.policies
@@ -44,6 +45,9 @@ export function HostComputer({
     }
   }, [api, host.id, t])
 
+  // Only its own Pitter window can turn it on, so elsewhere it is a state and not a switch.
+  const fixedOff = !!status && !status.on && !canEnable
+
   const toggle = async (on: boolean) => {
     setBusy(true)
     setError(undefined)
@@ -62,17 +66,25 @@ export function HostComputer({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <label style={{ ...note, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)' }}>
-        <input
-          type="checkbox"
-          role={compact ? 'switch' : undefined}
-          checked={status?.on ?? false}
-          disabled={busy || (!!status && !status.on && !canEnable)}
-          onChange={(e) => void toggle(e.target.checked)}
-        />
-        <span>{t('hostComputer.allow')}</span>
-      </label>
-      {!canEnable && !status?.on && <span style={note}>{t('hostComputer.localOnly')}</span>}
+      <div className="device-line">
+        <span className="device-label">
+          {t('hostComputer.name')}
+          <InfoTip text={t('hostComputer.meaning')} />
+        </span>
+        {fixedOff ? (
+          <span className="device-value">{t('screenSwitch.off')}</span>
+        ) : (
+          <input
+            type="checkbox"
+            role={compact ? 'switch' : undefined}
+            aria-label={t('hostComputer.allow')}
+            checked={status?.on ?? false}
+            disabled={busy}
+            onChange={(e) => void toggle(e.target.checked)}
+          />
+        )}
+      </div>
+      {fixedOff && <span style={note}>{t('hostComputer.localOnly')}</span>}
       {supportsPolicies(host, api) && <AppPolicies key={host.id} host={host.id} api={api} />}
       {status?.on && <ControlWarnings status={status} />}
       {error && (

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { isDeclined, isLocked } from '../admin/unlock.js'
 import { ApiFailure, type PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { ChevronLeft } from '../theme/icons.js'
 
 const REASONS = {
   cli_tailscale_missing: 'cliDevice.tailscaleMissing',
@@ -17,6 +18,40 @@ const POLL_MS = 2000
 
 const note = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 } as const
 const row = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } as const
+
+function CliLine(p: {
+  installed: boolean
+  open: boolean
+  busy: boolean
+  shown: boolean
+  toggle(): void
+  install(): Promise<void>
+}) {
+  const { t } = useI18n()
+  if (p.installed)
+    return (
+      <button type="button" className="device-line" aria-expanded={p.open} onClick={p.toggle}>
+        <span className="device-label">{t('cliDevice.name')}</span>
+        <span className="device-value">{t('cliDevice.installed')}</span>
+        <ChevronLeft size={16} />
+      </button>
+    )
+  return (
+    <div className="device-line">
+      <span className="device-label">{t('cliDevice.name')}</span>
+      {!p.shown && (
+        <ActionButton
+          size="small"
+          aria-label={t('cliDevice.install')}
+          disabled={p.busy}
+          onClick={() => void p.install()}
+        >
+          {t('cliDevice.installShort')}
+        </ActionButton>
+      )}
+    </div>
+  )
+}
 
 /** A device row in settings: installs the pitter command on that device, changes its allowed scope, and revokes it. */
 export function CliDevice({
@@ -33,6 +68,7 @@ export function CliDevice({
   /** The install command being shown. since is the registration time then; a different one means a new registration. */
   const [shown, setShown] = useState<CliInstall & { since: number | undefined }>()
   const [left, setLeft] = useState(0)
+  const [open, setOpen] = useState(false)
   const [ask, setAsk] = useState<'everywhere' | 'otherChats' | 'revoke'>()
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState<string>()
@@ -129,8 +165,16 @@ export function CliDevice({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={row}>
-        {device && (
+      <CliLine
+        {...{ installed: !!device, open, busy, shown: !!shown }}
+        toggle={() => {
+          setOpen(!open)
+          setAsk(undefined)
+        }}
+        install={install}
+      />
+      {device && open && (
+        <div style={row}>
           <span style={note}>
             {t('cliDevice.registered', { time: date(device.createdAt) })}
             {' · '}
@@ -138,18 +182,18 @@ export function CliDevice({
               ? t('cliDevice.unused')
               : t('cliDevice.lastUsed', { time: date(device.lastUsedAt) })}
           </span>
-        )}
-        {!shown && (
-          <ActionButton size="small" disabled={busy} onClick={() => void install()}>
-            {t(device ? 'cliDevice.reinstall' : 'cliDevice.install')}
-          </ActionButton>
-        )}
-        {device && ask !== 'revoke' && (
-          <ActionButton size="small" disabled={busy} onClick={() => setAsk('revoke')}>
-            {t('cliDevice.revoke')}
-          </ActionButton>
-        )}
-      </div>
+          {!shown && (
+            <ActionButton size="small" disabled={busy} onClick={() => void install()}>
+              {t('cliDevice.reinstall')}
+            </ActionButton>
+          )}
+          {ask !== 'revoke' && (
+            <ActionButton size="small" disabled={busy} onClick={() => setAsk('revoke')}>
+              {t('cliDevice.revoke')}
+            </ActionButton>
+          )}
+        </div>
+      )}
       {shown && (
         <>
           <span style={note}>
@@ -179,6 +223,7 @@ export function CliDevice({
         </div>
       )}
       {device &&
+        open &&
         local &&
         (['otherChats', 'everywhere'] as const).map((key) => (
           <label key={key} style={{ ...note, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)' }}>

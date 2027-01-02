@@ -20,7 +20,7 @@ function missingPermissions(daemon: NonNullable<HostSummary['daemon']>, t: Retur
 /** The longest wait for the notice that the state changed. */
 export const SCREEN_SWITCH_WAIT_MS = 10_000
 
-type ScreenProps = { host: HostSummary; api?: Pick<PitterClient['daemon'], 'setScreen'> | undefined }
+type ScreenProps = { compact?: boolean; host: HostSummary; api?: Pick<PitterClient['daemon'], 'setScreen'> | undefined }
 function useScreenChange({ host, api }: ScreenProps) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -72,7 +72,7 @@ function useScreenChange({ host, api }: ScreenProps) {
  * The screen viewing row in settings. On is shown only from the value the device summary reports.
  * Without `api` (a phone that is not unlocked), shows only the state, with no button or warning.
  */
-export function ScreenSwitch({ host, api }: ScreenProps) {
+export function ScreenSwitch({ compact, host, api }: ScreenProps) {
   const { t } = useI18n()
   const { idle, showConfirm, setConfirming, change, failedAt } = useScreenChange({ host, api })
   const screenState = host.daemon?.screen
@@ -89,21 +89,23 @@ export function ScreenSwitch({ host, api }: ScreenProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {api ? (
+        <label className="device-line">
+          <span className="device-label">{t('screenSwitch.name')}</span>
+          {!idle && <span style={note}>{t('screenSwitch.changing')}</span>}
+          <input
+            type="checkbox"
+            role={compact ? 'switch' : undefined}
+            checked={screenState.enabled}
+            disabled={!usable}
+            onChange={() => (screenState.enabled ? void change(false) : setConfirming(!showConfirm))}
+          />
+        </label>
+      ) : (
         <span style={{ ...note, color: 'var(--text)' }}>
           {`${t('screenSwitch.name')} · ${t(screenState.enabled ? 'screenSwitch.on' : 'screenSwitch.off')}`}
         </span>
-        {!idle && <span style={note}>{t('screenSwitch.changing')}</span>}
-        {api && !showConfirm && idle && (
-          <ActionButton
-            size="small"
-            disabled={!usable}
-            onClick={() => (screenState.enabled ? void change(false) : setConfirming(true))}
-          >
-            {t(screenState.enabled ? 'screenSwitch.turnOff' : 'screenSwitch.turnOn')}
-          </ActionButton>
-        )}
-      </div>
+      )}
       {api && showConfirm && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <span style={note}>{t(host.daemon.windows ? 'screen.windowsWait' : 'screenSwitch.warn')}</span>

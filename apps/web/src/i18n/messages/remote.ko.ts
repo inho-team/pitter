@@ -269,8 +269,6 @@ export const remote = {
   'screenSwitch.on': '켜짐',
   'screenSwitch.off': '꺼짐',
   'screenSwitch.changing': '바꾸는 중…',
-  'screenSwitch.turnOn': '켜기',
-  'screenSwitch.turnOff': '끄기',
   'screenSwitch.warn':
     '켜면 Pitter에 들어온 사람은 이 컴퓨터를 앞에 앉은 것처럼 쓸 수 있어요. 등록한 폰도 마찬가지예요. Mac에서 화면 기록과 손쉬운 사용을 허용하면 연결할 때마다 묻지 않고 화면을 보고 조작할 수 있어요.',
   'screenSwitch.confirmYes': '화면 켜기',

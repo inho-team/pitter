@@ -64,7 +64,15 @@ export function hostsApi(
           } else hosts.splice(i, 1)
           ctx.emit({ v: 1, type: 'hosts.changed', hosts: [...hosts] })
         }),
-      update: () => ctx.admin(() => undefined),
+      update: (hostId) =>
+        ctx.admin(() => {
+          const i = hosts.findIndex((h) => h.id === hostId)
+          const host = hosts[i]
+          if (!host?.daemon) return
+          const { update: _update, ...daemon } = host.daemon
+          hosts[i] = { ...host, daemon }
+          ctx.emit({ v: 1, type: 'hosts.changed', hosts: [...hosts] })
+        }),
       // 데몬이 알려 주듯 바로 기기 요약을 바꿔 보낸다.
       setScreen: (hostId, enabled) =>
         ctx.admin(() => {

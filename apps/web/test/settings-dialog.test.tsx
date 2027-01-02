@@ -153,14 +153,38 @@ test('connected AI: usage checkboxes patch settings', async () => {
   expect(fake.settingsCalls).toEqual([{ usage: { stopAt50: true } }])
 })
 
+/** Picks from the + menu in the header. */
+const addDevice = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add a device' }))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}
+const closeDevice = async (dialog: { getByRole: typeof screen.getByRole }) => {
+  fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+  await act(() => new Promise((r) => setTimeout(r, 300)))
+}
+/** Presses a device in the list, which opens its dialog. */
+const openDevice = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(This computer · )?${name}`) }))
+  await flush()
+  return within(screen.getByRole('dialog', { name }))
+}
+
 test('daemons: hosts with latency and pairing buttons', async () => {
   const { calls } = rig({ section: 'daemons' })
   await flush()
   expect(screen.getByText('Running')).toBeTruthy()
-  expect(screen.getByText('Connected · 12ms')).toBeTruthy()
-  expect(screen.getAllByRole('checkbox', { name: 'Allow app control' })).toHaveLength(2)
-  fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
-  fireEvent.click(screen.getByRole('button', { name: '+ Connect remote computer' }))
+  expect(screen.getByText('Connected')).toBeTruthy()
+  // The list only says the state. Nothing can be changed by accident there.
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  const mac = await openDevice('MacBook')
+  expect(mac.getByRole('checkbox', { name: 'Allow app control' })).toBeTruthy()
+  await closeDevice(mac)
+  const mini = await openDevice('Mac mini')
+  expect(mini.queryByRole('checkbox', { name: 'Allow app control' })).toBeNull()
+  expect(mini.getByText('You can turn this on only in Pitter settings on this computer.')).toBeTruthy()
+  await closeDevice(mini)
+  addDevice('Show pairing QR')
+  addDevice('Connect remote computer')
   expect([calls.pairing, calls.connect]).toEqual([1, 1])
 })
 
@@ -168,30 +192,32 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
   const { fake, calls } = rig({ section: 'daemons', device: true })
   await flush()
   expect(screen.getByText('Mac mini')).toBeTruthy()
-  const admin = [
-    'Add a computer with a code',
-    'Show pairing QR',
-    '+ Connect remote computer',
-    'Connect Pitter background app',
-  ]
-  for (const name of admin) expect(screen.queryAllByRole('button', { name })).toEqual([])
-  expect(screen.queryByRole('checkbox', { name: 'Allow app control' })).toBeNull()
+  const locked = () => {
+    expect(screen.queryByRole('button', { name: 'Add a device' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Mac mini/ })).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  }
+  locked()
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
   act(() => fake.client.unlock.gate.answer(false))
   await flush()
-  expect(screen.queryByRole('button', { name: 'Add a computer with a code' })).toBeNull()
+  locked()
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
   act(() => {
     fake.client.unlock.gate.save('token')
     fake.client.unlock.gate.answer(true)
   })
   await flush()
-  expect(screen.getByRole('button', { name: 'Add a computer with a code' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: '+ Connect remote computer' })).toBeNull()
-  await flush()
-  expect(screen.getAllByRole('button', { name: 'Connect Pitter background app' })).toHaveLength(2)
-  expect(screen.getAllByRole('checkbox', { name: 'Allow app control' })).toHaveLength(2)
-  fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
+  const mini = await openDevice('Mac mini')
+  expect(mini.getByRole('button', { name: 'Connect Pitter background app' })).toBeTruthy()
+  expect(mini.getByText('App control')).toBeTruthy()
+  await closeDevice(mini)
+  fireEvent.click(screen.getByRole('button', { name: 'Add a device' }))
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+    'Add a computer with a code',
+    'Show pairing QR',
+  ])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Show pairing QR' }))
   expect(calls.pairing).toBe(1)
 })
 
@@ -201,7 +227,7 @@ test('daemons: add a computer without a previous host and retry a rejected code'
     .spyOn(fake.client.daemon, 'register')
     .mockRejectedValueOnce(new ApiFailure({ code: 'daemon_bad_code', message: 'private server text' }))
   const link = vi.spyOn(fake.client.daemon, 'link')
-  fireEvent.click(screen.getByRole('button', { name: 'Add a computer with a code' }))
+  addDevice('Add a computer with a code')
   const name = screen.getByLabelText<HTMLInputElement>('Computer name')
   const code = screen.getByLabelText<HTMLInputElement>('Pairing code')
   const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Add computer' })
@@ -290,13 +316,13 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
   ]
   const { ui } = rig({ section: 'daemons', hosts: withScreen })
   await flush()
-  expect(screen.getByText('Screen viewing · off')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
+  const mini = await openDevice('Mac mini')
+  expect(mini.getByRole<HTMLInputElement>('checkbox', { name: 'Screen viewing' }).checked).toBe(false)
   ui.unmount()
   const phone = rig({ section: 'daemons', device: true, hosts: withScreen })
   await flush()
   expect(screen.getByText('Screen viewing · off')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Mac mini/ })).toBeNull()
   // 잠금을 풀면 맥 창과 같이 켜고 끈다.
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
   act(() => {
@@ -304,7 +330,8 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
     phone.fake.client.unlock.gate.answer(true)
   })
   await flush()
-  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
+  const unlocked = await openDevice('Mac mini')
+  expect(unlocked.getByRole<HTMLInputElement>('checkbox', { name: 'Screen viewing' }).disabled).toBe(false)
 })
 
 test.each([
@@ -328,6 +355,31 @@ test.each([
   await flush()
   expect(fake.settingsCalls).toEqual([expected])
   expect(fake.settings).toMatchObject(expected)
+})
+
+test('daemons: a banner shows only while an update can be installed and opens that computer', async () => {
+  const withUpdate = (update?: 'available' | 'manual') => [
+    baseHosts[0]!,
+    connectedHost({
+      id: 'win',
+      name: 'Windows PC',
+      isLocal: false,
+      daemon: { state: 'connected', ...(update ? { update } : {}) },
+    }),
+  ]
+  const none = rig({ section: 'daemons', hosts: withUpdate('manual') })
+  await flush()
+  expect(screen.queryByRole('button', { name: /^Update available for/ })).toBeNull()
+  // Nothing to press here, so the row says it instead.
+  expect(screen.getByText('Update available')).toBeTruthy()
+  none.ui.unmount()
+  rig({ section: 'daemons', hosts: withUpdate('available') })
+  await flush()
+  fireEvent.click(screen.getByRole('button', { name: 'Update available for Windows PC' }))
+  await flush()
+  expect(
+    within(screen.getByRole('dialog', { name: 'Windows PC' })).getByRole('button', { name: 'Update' }),
+  ).toBeTruthy()
 })
 
 test('saves both cursor settings', async () => {
