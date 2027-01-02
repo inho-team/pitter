@@ -1,9 +1,9 @@
 import type { Alert, AppPushInput } from '@pitter/protocol'
 import { pushJson, pushKeys } from './push-content.js'
+import { postHttp2, type Post } from './apns-http2.js'
 import { notificationChannel } from '@pitter/protocol'
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto'
 import { readdirSync, readFileSync } from '../diagnostics/sync-fs.js'
-import { connect, type ClientHttp2Session } from 'node:http2'
 import { join } from 'node:path'
 import * as z from 'zod'
 
@@ -19,6 +19,7 @@ const PUSH_TTL_MS = 5 * 60_000
 const expired = { kind: 'failed', why: 'Notification expired' } as const
 
 export type AppSub = AppPushInput & { deviceId: string; createdAt: number }
+type AppleSub = Extract<AppSub, { platform: 'ios' }>
 /** APNs reports invalidation in epoch milliseconds. A newer registration can reuse the token. */
 export type Sent = { kind: 'ok' } | { kind: 'gone'; invalidatedAt?: number } | { kind: 'failed'; why: string }
 
@@ -30,13 +31,6 @@ const ServiceAccount = z.object({
 })
 type FirebaseKey = { project: string; email: string; key: KeyObject }
 type GoogleToken = { id: string; token: string; until: number }
-
-export type Post = (
-  url: string,
-  headers: Record<string, string>,
-  body: string,
-  timeoutMs: number,
-) => Promise<{ status: number; body: string; retryAfter?: string }>
 
 export type NativePushOptions = {
   approvalPending?: (id: string) => boolean
@@ -111,12 +105,24 @@ function jwt(header: object, claims: object, key: KeyObject): string {
 
 export type NativeAlert = Alert & { notificationId?: string }
 
-export type NativeDismiss = { kind: 'dismiss'; notificationId: string }
+export type NativeDismiss = {
+  kind: 'dismiss'
+  notificationId: string
+  /** The Android tag this notification still occupies, or undefined once a newer one took its place. */
+  shownTag?: () => string | undefined
+}
 type NativeMessage = NativeAlert | NativeDismiss
 
 function dismissData({ kind, notificationId }: NativeDismiss) {
   if (!notificationId.trim()) throw new Error('Missing notification ID')
   return { kind, notificationId }
+}
+
+// Google's library draws notifications while the app is in the background and the app
+// can read back only their tag, so an Android dismissal names that too.
+function androidDismissData(a: NativeDismiss) {
+  const shownTag = a.shownTag?.()
+  return { ...dismissData(a), ...(shownTag ? { shownTag } : {}) }
 }
 
 function silentJson(payload: object) {
@@ -221,7 +227,7 @@ export class NativePush {
     }
   }
 
-  private async toApple(s: AppSub, a: NativeMessage, timeoutMs: number, attempt: Delivery): Promise<Sent> {
+  private async toApple(s: AppleSub, a: NativeMessage, timeoutMs: number, attempt: Delivery): Promise<Sent> {
     const k = readAppleKey(this.o.keyDir)
     if (!k) return { kind: 'failed', why: 'there is no APNs key' }
     const headers = {
@@ -245,8 +251,8 @@ export class NativePush {
             // expo-notifications passes what is under body to the app.
             body: alertData(a),
           }))
-    // A token from a development install works only on the test server. The app cannot reliably tell which it is, so try them in turn.
-    for (const host of [APNS.production, APNS.sandbox]) {
+    // A token from a development install works only on the test server. Try both in turn for an app that did not say which it is.
+    for (const host of s.environment ? [APNS[s.environment]] : [APNS.production, APNS.sandbox]) {
       const url = `${host}/3/device/${s.token}`
       while (true) {
         if (attempt.remaining() <= 0) return expired
@@ -285,7 +291,11 @@ export class NativePush {
     const payload = (seconds: number) => {
       if (a.kind === 'dismiss') {
         return silentJson({
-          message: { token: s.token, data: dismissData(a), android: { priority: 'NORMAL', ttl: `${seconds}s` } },
+          message: {
+            token: s.token,
+            data: androidDismissData(a),
+            android: { priority: 'NORMAL', ttl: `${seconds}s` },
+          },
         })
       }
       const data = alertData(a)
@@ -324,12 +334,14 @@ export class NativePush {
       const remaining = attempt.remaining()
       const seconds = Math.floor(remaining / 1000)
       if (remaining <= 0) return expired
+      // Write a dismissal again for every attempt. A newer notification may have taken its tag meanwhile.
+      const body = a.kind !== 'dismiss' && seconds === attempt.ttl / 1000 ? initial : payload(seconds)
       let r
       try {
         r = await this.fetch(url, {
           method: 'POST',
           headers: { authorization: `Bearer ${token.token}`, 'content-type': 'application/json' },
-          body: seconds === attempt.ttl / 1000 ? initial : payload(seconds),
+          body,
           signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
           redirect: 'error',
         })
@@ -337,9 +349,8 @@ export class NativePush {
         if (await attempt.retry(503)) continue
         throw error
       }
-      if (r.ok) return { kind: 'ok' }
-      if (r.status === 404 && isUnregistered(await r.text())) return { kind: 'gone' }
-      if (r.status !== 404) await r.body?.cancel().catch(() => {})
+      const result = await googleResult(r)
+      if (result) return result
       if (r.status === 401) {
         if (this.google === token) this.google = undefined
         if (!refreshed) {
@@ -392,14 +403,23 @@ class AuthFailure extends Error {
   }
 }
 
-function isUnregistered(body: string): boolean {
+/** Undefined for an answer that is neither a delivery nor a dead address. */
+async function googleResult(r: Response): Promise<Sent | undefined> {
+  if (r.ok) return { kind: 'ok' }
+  if (r.status === 404 || r.status === 400) return isDeadToken(r.status, await r.text()) ? { kind: 'gone' } : undefined
+  await r.body?.cancel().catch(() => {})
+  return undefined
+}
+
+type FcmError = { errorCode?: unknown; error?: { status?: unknown; message?: unknown; details?: unknown } }
+
+/** INVALID_ARGUMENT also covers mistakes in our own message, so it counts only when Google names the registration token. */
+function isDeadToken(status: number, body: string): boolean {
   try {
-    const data = JSON.parse(body) as {
-      errorCode?: unknown
-      error?: { details?: unknown }
-    }
-    if (data.error === undefined) return data.errorCode === 'UNREGISTERED'
-    const details = data.error?.details
+    const { error, errorCode } = JSON.parse(body) as FcmError
+    if (status === 400) return error?.status === 'INVALID_ARGUMENT' && /registration token/i.test(String(error.message))
+    if (error === undefined) return errorCode === 'UNREGISTERED'
+    const { details } = error
     return (
       Array.isArray(details) &&
       details.some(
@@ -432,55 +452,3 @@ function appleError(body: string): { reason: string; invalidatedAt?: number } {
     return { reason: '' }
   }
 }
-
-const sessions = new Map<string, ClientHttp2Session>()
-
-function appleSession(origin: string) {
-  const existing = sessions.get(origin)
-  if (existing && !existing.closed && !existing.destroyed) return existing
-  const session = connect(origin)
-  sessions.set(origin, session)
-  const forget = () => {
-    if (sessions.get(origin) === session) sessions.delete(origin)
-  }
-  session.once('close', forget)
-  session.on('error', forget)
-  session.once('goaway', () => {
-    forget()
-    session.close()
-  })
-  session.setTimeout(60_000, () => session.close())
-  session.unref()
-  return session
-}
-
-/** APNs accepts only HTTP/2. Node's fetch is HTTP/1.1, so send it separately. */
-export const postHttp2: Post = (url, headers, body, timeoutMs) =>
-  new Promise((resolve, reject) => {
-    const { origin, pathname } = new URL(url)
-    const session = appleSession(origin)
-    const req = session.request({ ...headers, ':method': 'POST', ':path': pathname })
-    const timer = setTimeout(() => req.destroy(new Error('APNs timed out')), timeoutMs)
-    req.on('error', reject)
-    req.once('close', () => {
-      clearTimeout(timer)
-      reject(new Error('APNs stream closed without a response'))
-    })
-    let status = 0
-    let text = ''
-    let retryAfter: string | undefined
-    req.setEncoding('utf8')
-    req.on('response', (h) => {
-      status = Number(h[':status'] ?? 0)
-      const header = h['retry-after']
-      if (typeof header === 'string') retryAfter = header
-    })
-    req.on('data', (d: string) => (text += d))
-    req.on('end', () => {
-      clearTimeout(timer)
-      if (req.rstCode) return reject(new Error('APNs stream reset'))
-      if (status) resolve({ status, body: text, ...(retryAfter === undefined ? {} : { retryAfter }) })
-      else reject(new Error('APNs did not answer'))
-    })
-    req.end(body)
-  })

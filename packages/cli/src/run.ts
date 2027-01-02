@@ -143,14 +143,14 @@ ${slotHelp}
   pitter computer windows --app app [--host device] [--json]
   pitter computer read --app app [--window ID] [--find text] [--element number] [--shot] [--host device] [--json]
   pitter computer wait --app app (--text text | --enabled text | --title text) [--window ID] [--timeout seconds] [--host device] [--json]
-  pitter computer click --app app (--element number | --at x,y) [--button right|middle] [--count 2|3] [--with key]
+  pitter computer click --app app (--element number | --at x,y [--frame id]) [--button right|middle] [--count 2|3] [--with key]
   pitter computer action --app app --element number --name name
   pitter computer set --app app --element number (the value comes from standard input)
   pitter computer type --app app [--element number] (the text comes from standard input)
   pitter computer paste --app app (the text comes from standard input)
   pitter computer key --app app --key CmdOrCtrl+A
-  pitter computer scroll --app app (--element number | --at x,y) --to up|down|left|right [--pages count]
-  pitter computer drag --app app (--from number --to number | --from-at x,y --to-at x,y)
+  pitter computer scroll --app app (--element number | --at x,y [--frame id]) --to up|down|left|right [--pages count]
+  pitter computer drag --app app (--from number --to number | --from-at x,y --to-at x,y [--frame id])
                       click through drag also accept [--window ID] [--front --reason "reason"] [--host device] [--json]
   pitter video studio open <episode.json> [--json]
   pitter video studio poll <episode.json> [--since seq] [--json]

@@ -9,6 +9,7 @@ import { MachineTools } from './chrome/MachineTools.js'
 import { TidyTool } from './worktree/TidyTool.js'
 import { UpdateBanner } from './chrome/UpdateBanner.js'
 import { StatusBar } from './chrome/StatusBar.js'
+import { LiveActivity } from './chrome/LiveActivity.js'
 import { primaryUsage } from './settings/appearance.js'
 import { UI_FONT } from './theme/fonts.js'
 import { type AppProps } from './chrome/app/shared.js'
@@ -50,7 +51,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     hosts,
     trees,
     leftTab,
-    setLeftTab,
     usage,
     setRemoteOpen,
     openSettings,
@@ -58,7 +58,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     inset,
     docked,
     drawer,
-    showPanel,
     openTerminals,
     floating,
     remoteConnected,
@@ -93,10 +92,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
             tools={model.enabledRailTools}
             autoHide={usage.settings.appRailAutoHide}
             panel={docked('left') || drawer === 'left' ? leftTab : undefined}
-            onPanel={(panel) => {
-              setLeftTab(panel)
-              showPanel('left')
-            }}
+            onPanel={model.openLeft}
             onSettings={() => openSettings()}
             onView={model.openView}
             onTool={model.toggleRailTool}
@@ -117,6 +113,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
         </div>
       </div>
       {who?.kind !== 'device' && floating.corner}
+      <LiveActivity store={store} channels={model.rooms.data} />
       <Recovery area="chrome">
         <UpdateBanner
           terminals={openTerminals}
