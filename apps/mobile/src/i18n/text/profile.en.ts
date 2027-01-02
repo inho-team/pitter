@@ -43,6 +43,7 @@ export const profile = {
   'draft.structured_report': 'Structured report',
   'draft.error': 'Could not load or save drafts. Reload and try again.',
   'usage.none': 'No costs recorded yet.',
+  'usage.title': 'Usage',
   'usage.dashboard': 'Usage and cost',
   'usage.today': 'Today',
   'usage.week': '7 days',
