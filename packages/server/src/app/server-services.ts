@@ -121,6 +121,18 @@ export function createServerServices(opts: PitterServerOptions, logging: ReturnT
   })
   configureMcp(store, opts.secrets)
   const sessions = new LocalSessions({
+    monitor: !opts.localProviders,
+    resources: (host) => {
+      const fleet = opts.fleetInbox
+      const seen = fleet?.router.observations(fleet.now?.() ?? Date.now()).find((row) => row.id === host)
+      return { build: seen?.build ?? null, device: seen?.device ?? null }
+    },
+    coordinator: (host, tree, session) => {
+      const router = opts.fleetInbox?.router
+      if (!router) return false
+      const project = hosts.usageProject(host, tree)
+      return !!project && router.isCoordinator(project.id, session)
+    },
     checkpoint,
     providerBusy: (host, agent, id) => terminals.providerBusy(host, agent, id),
     onQuota: (host, readings) => hosts.router?.set(host, readings),

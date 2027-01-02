@@ -3,6 +3,7 @@ import { archive } from './archive.js'
 import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
+import { slot, slotHelp } from './slot.js'
 import { agentUsage } from './agent-usage.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
@@ -88,6 +89,7 @@ export const USAGE = `Usage:
   pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
   pitter worktree-sweep [same options]
   pitter plan list [--json]
+${slotHelp}
   pitter usage report [--period day|month] [--date YYYY-MM-DD] [--json]
   pitter usage budget --period day|month --estimate-cents N [--warn-cents N] [--limit-cents N]
   pitter usage disable
@@ -263,6 +265,7 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    slot: { name: 'AI slots', run: slot },
     usage: { name: 'Agent usage', run: agentUsage },
     goal: { name: 'Goal', run: goal },
     kibitzer: { name: 'Kibitzer', run: kibitzer },

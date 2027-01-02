@@ -1,3 +1,4 @@
+import { mountSlots } from '../agents/slot-routes.js'
 import type { DriveService } from '../connections/drive-service.js'
 import { mountDrive } from '../connections/drive-routes.js'
 import { executionUpgrade } from './execution-tunnels.js'
@@ -433,6 +434,7 @@ export class ExternalAccess {
     mountReplyRoute(app, this.opts.review.agents, canExecute)
     mountReviewRoutes(app, this.opts.review)
     mountWorktreeRoutes(app, this.opts.worktrees, unlocked, canExecute)
+    mountSlots(app, this.opts.hosts, canExecute)
     mountAwakeRoutes(app, this.opts.awake)
     if (this.opts.logs) mountLogRoutes(app, this.opts.logs, { phone: true })
     mountMachineRoutes(app, this.opts.hosts, unlocked)
