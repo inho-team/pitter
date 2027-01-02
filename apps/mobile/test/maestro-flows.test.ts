@@ -26,7 +26,7 @@ const COMMANDS: Record<string, readonly string[]> = {
   pressKey: [],
   runFlow: [],
   runScript: [],
-  scrollUntilVisible: ['element', 'direction', 'timeout'],
+  scrollUntilVisible: ['element', 'direction', 'timeout', 'centerElement'],
   takeScreenshot: [],
   tapOn: SELECTOR,
   waitForAnimationToEnd: [],
