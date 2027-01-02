@@ -3,6 +3,8 @@ type Allowance = 'ok' | 'paused' | 'full'
 
 const minute = 60_000
 type Point = { at: number; used: number; reset: number | undefined }
+/** unreadable: the user saved a limit that cannot be read. */
+export type Limits = PitterSettings['usage'] & { unreadable?: boolean }
 type Engine = EngineUsage['engine']
 export type Switch = { agent: Engine; model?: string; notice: string }
 
@@ -15,7 +17,7 @@ export class UsageGate {
   private readonly samples = new Map<string, Point[]>()
 
   constructor(
-    private readonly settings: () => PitterSettings['usage'],
+    private readonly settings: () => Limits,
     private readonly now: () => number = Date.now,
     private readonly log: (line: string) => void = () => {},
     private readonly notify: (line: string, notify: boolean) => void = () => {},
@@ -118,6 +120,7 @@ export class UsageGate {
   allowance(host: string, agent: string): Allowance {
     const windows = this.fresh(host, agent) ?? []
     const s = this.settings()
+    if (s.unreadable) return 'paused'
     if (s.handoff && windows.some((w) => w.usedPercent >= 100)) return 'full'
     if (s.stopAt50 && windows.some((w) => w.kind === 'weekly' && w.usedPercent >= 50)) return 'paused'
     return 'ok'
@@ -141,10 +144,14 @@ export class UsageGate {
       !this.limit(host, target)
     )
   }
+  private readable() {
+    const s = this.settings()
+    if (s.unreadable) throw new Error('Usage limits could not be read. Choose them again in Settings.')
+    return s
+  }
   route(host: string, agent: string, available: string[], pinned = false, model?: string): Switch | undefined {
     if (isRetiredAgent(agent)) throw new Error('This agent is no longer available. Choose another agent.')
-    const s = this.settings(),
-      r = s.routing
+    const r = this.readable().routing
     const state = this.allowance(host, agent)
     const reason = this.limit(host, agent)
     if (!reason && state === 'ok') return

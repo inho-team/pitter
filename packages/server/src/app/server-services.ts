@@ -23,6 +23,7 @@ import { Transfers } from '../connections/transfers.js'
 import { MailService } from '../mail/mail.js'
 import { checkpointHosts } from '../git/checkpoint-hosts.js'
 import { HostsService } from '../hosts/hosts-service.js'
+import { usageLimits } from '../storage/assistant-rules.js'
 import { openStore } from '../storage/store.js'
 import { NotesService } from '../git/notes.js'
 import { TicketsService } from '../teams/tickets.js'
@@ -37,7 +38,6 @@ import { localLogcat } from '../devices/local-devices.js'
 import { LogService } from '../devices/logs.js'
 import { branchRecorder } from '../git/removed-branches.js'
 import { WorktreeService } from '../git/worktree-service.js'
-import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
 export function createServerLogging(output?: PitterServerOptions['log']) {
@@ -174,7 +174,7 @@ export function createServerServices(opts: PitterServerOptions, logging: ReturnT
   const usage = new EngineRouter(
     hosts,
     watcher,
-    () => readSettings(store).usage,
+    () => usageLimits(store),
     log,
     (line, notify) => workflows.emit('notice', line, notify),
   )

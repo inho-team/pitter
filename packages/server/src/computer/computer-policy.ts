@@ -1,27 +1,53 @@
 import type { ComputerPolicy, ComputerPolicyChange } from '@pitter/protocol'
+import * as z from 'zod'
 import type { Store } from '../storage/store.js'
 import { LookupError } from '../shared/errors.js'
 import { sensitiveApps } from '@pitter/protocol'
 import { matches, blockedApp } from './computer-apps.js'
 
-const priority = ['deny', 'exec-allow', 'read', 'exec-ask']
+const priority = ['deny', 'exec-allow', 'read', 'exec-ask'] as const
+const Rule = z.object({
+  appId: z.string().min(1),
+  mode: z.enum(priority),
+  title: z.string().optional(),
+  until: z.number().optional(),
+})
+const Named = z.object({ appId: z.string().min(1) })
+
+/** A rule that cannot be read blocks its app. Without the app's name it could be about any app, so nothing is returned. */
+function readRules(saved: unknown): ComputerPolicy[] | undefined {
+  if (!Array.isArray(saved)) return undefined
+  const rules: ComputerPolicy[] = []
+  for (const row of saved as unknown[]) {
+    const named = Named.safeParse(row)
+    if (!named.success) return undefined
+    rules.push(Rule.safeParse(row).success ? (row as ComputerPolicy) : { appId: named.data.appId, mode: 'deny' })
+  }
+  return rules
+}
+
 function effective(rule: ComputerPolicy, now: number): ComputerPolicy {
   return rule.mode === 'exec-allow' && !(rule.until && rule.until > now)
     ? { appId: rule.appId, mode: 'exec-ask' }
     : rule
 }
 export class ComputerPolicies {
-  private readonly rules = new Map<string, ComputerPolicy[]>()
+  /** undefined when the saved rules cannot be read. Every app stays blocked until the user saves a rule. */
+  private readonly rules = new Map<string, ComputerPolicy[] | undefined>()
   constructor(
     private store: Store,
     private log: (line: string) => void,
   ) {
-    for (const { hostId, rules } of store.computerPolicies.list()) this.rules.set(hostId, rules)
+    for (const { hostId, rules } of store.computerPolicies.list()) this.rules.set(hostId, readRules(rules))
+  }
+  unreadable(host: string) {
+    return this.rules.has(host) && !this.rules.get(host)
   }
   list(host: string, now = Date.now()) {
     return (this.rules.get(host) ?? []).map((rule) => effective(rule, now))
   }
-  resolve(host: string, app: string, now = Date.now()) {
+  resolve(host: string, app: string, now = Date.now()): ComputerPolicy | undefined {
+    if (this.unreadable(host)) return { appId: app.toLowerCase(), mode: 'deny' }
     return this.list(host, now)
       .filter((rule) => matches(rule.appId, app.toLowerCase()))
       .sort((a, b) => priority.indexOf(a.mode) - priority.indexOf(b.mode))[0]

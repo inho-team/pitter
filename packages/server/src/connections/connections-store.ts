@@ -50,8 +50,10 @@ export class ConnectionsStore extends EventEmitter<{ changed: []; removed: [id: 
   ) {
     super()
     for (const c of store.connections.list()) {
-      if (c.kind === 'db') this.databases.set(c.id, c)
-      else this.items.set(c.id, c)
+      // Protection that cannot be read stays on.
+      const production = c.production !== false
+      if (c.kind === 'db') this.databases.set(c.id, { ...c, production, readOnly: production || c.readOnly !== false })
+      else this.items.set(c.id, { ...c, production })
     }
     for (const s of store.connectionSecrets.list()) this.sealed.set(s.id, s)
     for (const k of store.connectionHostKeys.list()) this.hostKeys.set(k.id, k)
