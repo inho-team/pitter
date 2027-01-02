@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { t } from '../i18n'
 import { hapticsOn, saveHapticsOn } from '../state/device-prefs'
 import { Card } from './parts'
-import { Check } from './field'
+import { Toggle } from './field'
 import { Text } from './theme'
 
 export function HapticsCard() {
@@ -19,7 +19,7 @@ export function HapticsCard() {
   }
   return (
     <Card>
-      <Check first label={t('settings.haptics')} help={t('settings.hapticsHelp')} on={on} onPress={toggle} />
+      <Toggle first label={t('settings.haptics')} help={t('settings.hapticsHelp')} on={on} onPress={toggle} />
       {failed && (
         <Text color="need" accessibilityRole="alert">
           {t('settings.hapticsFailed')}

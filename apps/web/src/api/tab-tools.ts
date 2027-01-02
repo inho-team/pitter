@@ -210,6 +210,8 @@ export function createTabTools(d: Deps) {
     visited: (tabId: string | undefined) => {
       if (tabId && recent[0] !== tabId) recent = [tabId, ...recent.filter((id) => id !== tabId)].slice(0, 200)
     },
+    /** The tab among these that was viewed last, if any of them was viewed. */
+    lastViewed: (ids: string[]): string | undefined => recent.find((id) => ids.includes(id)),
     /** 지금 탭부터 최근에 본 순서. 아직 보지 않은 탭은 뒤에 탭 순서대로 둔다. */
     recentTabs: (): Tab[] => {
       const { tabs } = d.get()

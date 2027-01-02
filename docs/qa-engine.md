@@ -195,7 +195,7 @@ These defects were found in the demo by hand. Each test below fails if the defec
 
 [`apps/mobile/maestro`](../apps/mobile/maestro) holds [Maestro](https://docs.maestro.dev) flows for the practice screen, pairing, the tabs, tickets and answering a question from a phone that has to be unlocked first. They look for English texts, so set the device to English. CI also checks that every command, file and text in them exists.
 
-[`qa-phone.yml`](../.github/workflows/qa-phone.yml) builds the Android app and runs the flows on an emulator (Pixel 6, Android 15) that GitHub hosts. It runs when a pull request changes the flows or their scripts, once a week and on request, and takes about 20 minutes. The artifact `qa-phone-android` holds the bundle, the screenshots and the logs. The emulator has no Google services, so nothing here covers push notifications. **The flows have not run on iOS.**
+[`qa-phone.yml`](../.github/workflows/qa-phone.yml) builds the Android app and runs the flows on an emulator (Pixel 6, Android 15) that GitHub hosts. It runs when a pull request changes the flows or their scripts, once a week and on request, and takes about 20 minutes. The artifact `qa-phone-android` holds the bundle, the screenshots and the logs. Its `review` folder has the same six screens folded and unfolded, in the light theme and the default skin. Use that set for a design review. The run fails if a warning message covers one of them. The emulator has no Google services, so nothing here covers push notifications. **The flows have not run on iOS.**
 
 With one Android emulator started and a debug build of the app, the same script runs the flows on your computer. It needs `adb` and `maestro` in `PATH`, and macOS or Linux for the test server.
 

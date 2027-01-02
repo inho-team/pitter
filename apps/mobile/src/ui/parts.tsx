@@ -169,6 +169,8 @@ export function Screen(props: ScreenProps) {
   const offline = useConnection().phase.kind === 'offline'
   const edge = strips ? 20 : EDGE
   const pad = { paddingLeft: edge + insets.left, paddingRight: edge + insets.right }
+  // The last row has to scroll clear of the navigation bar, which is taller with three buttons.
+  const bottom = Math.max(SIZES['space.8'], insets.bottom + SIZES['space.2'])
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <StatusBar style={brand || strips ? headStatusBar(colors) : bodyStatusBar(colors)} />
@@ -200,7 +202,7 @@ export function Screen(props: ScreenProps) {
             rows={list}
             tail={listFooter}
             dim={linked && offline}
-            style={[pad, COLUMN, { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: SIZES['space.8'] }]}
+            style={[pad, COLUMN, { paddingTop: brand ? SIZES['space.4'] : 0, paddingBottom: bottom }]}
             banner={linked && <ConnectionBanner />}
           >
             {children}

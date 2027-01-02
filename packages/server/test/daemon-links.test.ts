@@ -1,20 +1,63 @@
+import { tokenBox } from './token-box.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { DaemonLinks } from '../src/hosts/daemon-links.js'
+import { retireAccess } from '../src/storage/upgrade-owner.js'
 import { openStore } from '../src/storage/store.js'
 import { fakeDaemon } from './fake-daemon.js'
 import { startTestServer } from './helpers.js'
 
 const until = (f: () => void) => vi.waitFor(f, { timeout: 5000, interval: 10 })
 
+test('startup and shutdown do not wait for saved daemon and tunnel logins', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'pitter-login-'))
+  const store = openStore(dataDir)
+  // Complete the one-time upgrade before saving current device registrations.
+  retireAccess(store)
+  const sealed = (name: string) => ({ sealed: Buffer.from(name).toString('base64') })
+  store.daemons.save('one', { hostId: 'one', address: '127.0.0.1', port: 1, token: sealed('daemon') }, 1)
+  store.setSetting('cloudflare.token', sealed('tunnel'))
+  store.close()
+  const opened: string[] = []
+  let closed = false
+  const prompt = Promise.withResolvers<void>()
+  const finished = startTestServer({
+    dataDir,
+    secrets: {
+      ...tokenBox,
+      open: async (bytes) => {
+        const label = bytes.toString()
+        if (label !== 'daemon' && label !== 'tunnel') return tokenBox.open(bytes)
+        opened.push(label)
+        await prompt.promise
+        throw Error('cancelled')
+      },
+    },
+  }).then(async ({ server, auth }) => {
+    try {
+      expect((await fetch(server.url + '/api/v1/hosts', { headers: auth })).ok).toBe(true)
+    } finally {
+      await server.close()
+      closed = true
+    }
+  })
+  try {
+    await until(() => expect(closed).toBe(true))
+    expect(opened).toEqual(expect.arrayContaining(['daemon', 'tunnel']))
+  } finally {
+    prompt.resolve()
+    await finished
+  }
+}, 15000)
+
 async function setup() {
   const daemon = await fakeDaemon()
   const store = openStore(mkdtempSync(join(tmpdir(), 'krill-links-')))
   const logs: string[] = []
   const links = () => {
-    const l = new DaemonLinks(store, (line) => logs.push(line))
+    const l = new DaemonLinks(store, (line) => logs.push(line), undefined, undefined, tokenBox)
     onTestFinished(() => l.stop())
     return l
   }
@@ -26,14 +69,15 @@ async function setup() {
 }
 
 test('registers with a code and attaches again after a server restart', async () => {
-  const { daemon, logs, links } = await setup()
+  const { daemon, logs, links, store } = await setup()
   const first = links()
   await first.link('h1', daemon.codeText())
   await until(() => expect(first.get('h1')?.state).toBe('connected'))
   expect(first.get('h2')).toBeUndefined()
+  expect(JSON.stringify(store.daemons.list())).not.toContain(daemon.state.token)
   first.stop()
   const second = links()
-  second.start()
+  await second.start()
   await until(() => expect(second.get('h1')?.state).toBe('connected'))
   for (const secret of [daemon.state.code, daemon.state.token]) expect(logs.join()).not.toContain(secret)
 })
@@ -153,4 +197,116 @@ test('when the daemon cannot be reached, keeps the screen state and gives daemon
   expect(res.status).toBe(400)
   expect(await res.json()).toMatchObject({ code: 'daemon_screen_failed' })
   expect(await daemonOf()).toMatchObject({ screen: { enabled: false } })
+})
+
+test('a failed daemon migration preserves the original, retries and binds ciphertext to the host', async () => {
+  const { store, logs, daemon } = await setup()
+  const box = { ...tokenBox }
+  const d = new DaemonLinks(store, (line) => logs.push(line), undefined, undefined, box)
+  const row = { hostId: 'h1', address: '127.0.0.1', port: daemon.port, token: daemon.state.token }
+  store.daemons.save('h1', row, 1)
+  try {
+    box.seal = async () => {
+      throw Error(row.token)
+    }
+    await d.start()
+    expect(store.daemons.list()).toEqual([row])
+    expect(logs.join()).not.toContain(row.token)
+    d.stop()
+    box.seal = tokenBox.seal
+    const write = vi.spyOn(store.daemons, 'save').mockImplementationOnce(() => {
+      throw Error(row.token)
+    })
+    await d.start()
+    write.mockRestore()
+    expect(store.daemons.list()).toEqual([row])
+    expect(d.get('h1')).toBeUndefined()
+    expect(logs.join()).not.toContain(row.token)
+    await d.start()
+    await until(() => expect(d.get('h1')?.state).toBe('connected'))
+    const saved = store.daemons.list()[0]
+    expect(saved).toMatchObject({ token: { sealed: expect.any(String) } })
+    expect(JSON.stringify(saved)).not.toContain(row.token)
+    await expect(d.reseal(async () => Buffer.from('bad'))).rejects.toThrow()
+    expect(store.daemons.list()).toEqual([saved])
+    d.stop()
+    if (!saved || typeof saved !== 'object') throw Error('Expected a daemon record')
+    store.daemons.save('h2', { ...saved, hostId: 'h2' }, 2)
+    await d.start()
+    expect(d.get('h2')).toBeUndefined()
+  } finally {
+    d.stop()
+  }
+})
+
+test('a late keychain reply cannot reconnect a stopped daemon', async () => {
+  const { store, daemon, links } = await setup()
+  const first = links()
+  await first.link('h1', daemon.codeText())
+  first.stop()
+  const wait = Promise.withResolvers<void>()
+  const open = vi.fn(async (bytes: Buffer) => {
+    await wait.promise
+    return tokenBox.open(bytes)
+  })
+  const next = new DaemonLinks(store, vi.fn(), undefined, undefined, { ...tokenBox, open })
+  const pending = next.start()
+  next.stop()
+  wait.resolve()
+  await pending
+  expect(open).toHaveBeenCalledOnce()
+  expect(next.get('h1')).toBeUndefined()
+})
+
+test('stopping during key rotation preserves the saved login and does not reconnect', async () => {
+  const { store, daemon, links } = await setup()
+  const d = links()
+  await d.link('h1', daemon.codeText())
+  const before = store.daemons.list()
+  const wait = Promise.withResolvers<void>()
+  const rotation = d.reseal(async (data) => {
+    await wait.promise
+    return data
+  })
+  d.stop()
+  wait.resolve()
+  await expect(rotation).rejects.toThrow()
+  expect(d.get('h1')).toBeUndefined()
+  expect(store.daemons.list()).toEqual(before)
+  await d.start()
+  await until(() => expect(d.get('h1')?.state).toBe('connected'))
+})
+
+test('new daemon links without secure storage never write a plaintext token', async () => {
+  const { store, daemon } = await setup()
+  const d = new DaemonLinks(store, vi.fn())
+  try {
+    await d.link('session', daemon.codeText())
+    await until(() => expect(d.get('session')?.state).toBe('connected'))
+    expect(store.daemons.list()).toEqual([])
+  } finally {
+    d.stop()
+  }
+})
+test('a daemon sealed under the previous key reconnects after rotation', async () => {
+  const { store, daemon, links } = await setup()
+  const original = links()
+  await original.link('h1', daemon.codeText())
+  original.stop()
+  const nextBox = {
+    seal: async (text: string) => Buffer.from('new' + text),
+    open: async (data: Buffer) => data.toString().slice(3),
+  }
+  const next = new DaemonLinks(store, vi.fn(), undefined, undefined, nextBox)
+  try {
+    await next.start()
+    expect(next.get('h1')).toBeUndefined()
+    await next.reseal(async (data) => nextBox.seal(await tokenBox.open(data)))
+    await until(() => expect(next.get('h1')?.state).toBe('connected'))
+    next.stop()
+    await next.start()
+    await until(() => expect(next.get('h1')?.state).toBe('connected'))
+  } finally {
+    next.stop()
+  }
 })

@@ -18,6 +18,12 @@
   gap: 8px;
   padding: 4px 0;
 }
+.turn-summary details {
+  font-size: inherit;
+}
+.turn-summary summary {
+  --fold-margin: 0 1px 2px 2px;
+}
 .turn-summary header {
   align-items: center;
 }
@@ -44,15 +50,6 @@
 }
 .turn-summary :is(button, summary):hover {
   color: var(--accent);
-}
-.turn-summary summary {
-  cursor: pointer;
-}
-.turn-summary summary::before {
-  content: '›';
-}
-.turn-summary details[open] summary::before {
-  transform: rotate(90deg);
 }
 .turn-summary .turn-counts {
   white-space: nowrap;

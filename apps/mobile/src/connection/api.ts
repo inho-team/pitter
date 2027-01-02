@@ -420,7 +420,6 @@ export function browser(doFetch: Fetch, c: Credentials) {
     act: (id: string, action: BrowserAct) => send(`${page(id)}/act`, action),
   }
 }
-export type BrowserApi = ReturnType<typeof browser>
 
 /** Hands over files to attach to a chat, and reads sent images back. */
 export function chat(doFetch: Fetch, c: Credentials) {

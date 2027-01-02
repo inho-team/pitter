@@ -113,10 +113,12 @@ test('in the Mac window the PIN must be entered twice the same to be set, and ca
   type('새 PIN 다시', '482913')
   await press('저장')
   expect(fake.lock.calls).toEqual(['setPin:482913'])
-  expect(screen.getByText('PIN을 정했어요. 폰과 태블릿에서 PIN으로 풀고 관리할 수 있어요.')).toBeTruthy()
+  expect(screen.getByText('원격 관리 PIN · 켜짐')).toBeTruthy()
   await press('PIN 없애기')
   await press('없애기')
   expect(fake.lock.calls.at(-1)).toBe('clearPin')
+  expect(screen.getByText('원격 관리 PIN · 꺼짐')).toBeTruthy()
+  expect(screen.getByText('PIN을 정하면 폰과 태블릿에서도 기기와 접속을 관리할 수 있어요.')).toBeTruthy()
 })
 
 test('the Mac window unlocks a phone whose PIN is locked out', async () => {

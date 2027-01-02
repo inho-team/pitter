@@ -9,7 +9,10 @@ test('native tickets are single use, studio only and revoked with the phone', as
   const { device, token } = remote.claim(remote.createCode().code, 'phone', 'phone-key')
   const app = new Hono(),
     access = studioAccess(remote)
-  access.mount(app, async (c) => c.req.header('dpop'))
+  access.mount(app, async (c) => {
+    const jkt = c.req.header('dpop')
+    return jkt === undefined ? undefined : { jkt, use: () => true }
+  })
   app.get('/studio', (c) => c.text('editor'))
   app.all('*', async (c) => c.text('', (await access.authorized(c)) ? 200 : 401))
   const issue = (headers: Record<string, string>) =>

@@ -67,6 +67,8 @@ vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box, log: [] }))
 vi.mock('../src/ui/awake', () => ({ AwakeCard: Empty }))
 vi.mock('../src/ui/skin', () => ({ SkinCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
+  useSide: () => false,
+  useWindowInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   WindowInsetsProvider: Box,
   StripProvider: Box,
   ColumnsProvider: ({ value, children }) => <div data-columns={value}>{children}</div>,
@@ -135,6 +137,7 @@ test.each([
   expect(routes()).toContain('(tabs)')
   expect(routes()).toContain('session/[host]/[id]')
   expect(routes()).toContain('approval/[id]')
+  expect(routes()).toContain('control/[id]')
   expect(routes()).toContain('reply/[host]/[id]')
   expect(routes()).not.toContain('connect')
   expect(routes()).not.toContain('pair')
@@ -173,14 +176,13 @@ test.each([true, false])(
     expect(content()).not.toContain('1.2.3')
     await click('settings.unpair')
     expect(leave).not.toHaveBeenCalled()
-    const [title, help, actions] = alert.mock.calls[0]
-    expect([title, help]).toEqual(['settings.unpairTitle', 'settings.unpairHelp'])
-    expect(actions[0]).toEqual({ text: 'settings.cancel', style: 'cancel' })
-    expect(actions[1]).toMatchObject({ text: 'settings.unpair', style: 'destructive' })
-    await act(async () => actions[1].onPress())
+    const sheet = document.querySelector('section')
+    expect(sheet.textContent).toContain('settings.unpairTitle')
+    expect(sheet.textContent).toContain('settings.unpairHelp')
+    await click('settings.unpair', sheet)
     expect(leave).toHaveBeenCalledOnce()
     expect(button('settings.unpair').disabled).toBe(true)
-    expect(alert).toHaveBeenCalledTimes(reachable ? 1 : 2)
+    expect(alert).toHaveBeenCalledTimes(reachable ? 0 : 1)
     if (!reachable)
       expect(alert).toHaveBeenLastCalledWith('settings.unpair', 'settings.unpairOffline', [{ text: 'settings.ok' }])
   },

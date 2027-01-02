@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,12 +11,12 @@ test('reconnects only the saved daemon and rejects legacy pairing', async () => 
   const daemon = await fakeDaemon()
   onTestFinished(() => daemon.stop())
   daemon.state.sessions = [session('s1')]
-  const first = await startTestServer({ dataDir })
+  const first = await startTestServer({ dataDir, secrets: tokenBox })
   const api = (url: string, path: string, body: object, method = 'POST') =>
     fetch(url + '/api/v1/hosts' + path, { method, headers: first.auth, body: JSON.stringify(body) })
   const host = await (await api(first.server.url, '/daemon', { name: 'test', code: daemon.codeText() })).json()
   await first.server.close()
-  const { server } = await startTestServer({ dataDir })
+  const { server } = await startTestServer({ dataDir, secrets: tokenBox })
   onTestFinished(() => server.close())
   expect((await api(server.url, '', { name: 'test', pairingCode: 'sample' })).status).toBe(404)
   const desk = await screen(server.url)
