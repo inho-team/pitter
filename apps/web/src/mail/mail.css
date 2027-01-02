@@ -358,7 +358,7 @@
   border: 1px solid var(--line2);
   border-radius: 8px;
   font-size: 13px;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   user-select: text;
 }
 /* With both side panels open: accounts on top, the list next to the message. */
