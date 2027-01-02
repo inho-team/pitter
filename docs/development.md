@@ -84,6 +84,8 @@ Link each new feature guide from the [documentation index](README.md). Link back
 
 For a new [design record](superpowers/specs/README.md), use a dated filename and record the title, date, status, and scope. Distinguish approved decisions from completed stages and link to verification when available. Preserve historical names in recorded commands and examples. Run `node --test docs/*.test.mjs` from the repository root after editing.
 
+The project rules live in [AGENTS.md](../AGENTS.md), and Claude Code reads them through [CLAUDE.md](../CLAUDE.md). Shared repo skills live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/<name>/SKILL.md` is a generated mirror. Edit the canonical file, run `node scripts/lint-agent-skills.mjs --write`, and run `pnpm lint` (which checks the skills and mirrors) after editing rules or skills.
+
 ## Try the static demo
 
 [Open the demo](https://inho-team.github.io/pitter/). The catalog in `apps/web/src/demo/scenarios.ts` supplies the desktop and mobile web examples. The preview uses the same React views as the app. Changing examples reloads the frame and discards the previous input. Use sample text only.
