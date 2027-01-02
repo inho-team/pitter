@@ -99,7 +99,8 @@ test('the chat link preview makes no request on a brief hover or when turned off
   await page.getByRole('button', { name: '팀', exact: true }).click()
   await page.locator('[data-member="m1"] button').first().click()
   const link = page.locator('.md a[href="https://example.com/report"]').first()
-  const card = page.getByRole('tooltip')
+  // Not any tooltip: the rail button names itself in one when the closed settings give it the focus back.
+  const card = page.locator('.chat-preview[role="tooltip"]')
   await link.scrollIntoViewIfNeeded()
   await link.hover()
   await page.mouse.move(2, 2)
