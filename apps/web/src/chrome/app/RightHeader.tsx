@@ -1,4 +1,4 @@
-import { ScopeButton } from '../../ticket/room-tickets.js'
+import { ScopeSwitch } from '../../ticket/room-tickets.js'
 import { FilePlus, FolderPlus } from 'lucide-react'
 import { displayKeys } from '../../settings/bindings.js'
 import { PlusIcon, SearchIcon } from '../../theme/icons.js'
@@ -69,7 +69,7 @@ export function RightHeader({ model }: { model: AppModel }) {
       >
         {rightTab === 'tickets' ? (
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <ScopeButton scope={ticketScope} />
+            <ScopeSwitch scope={ticketScope} />
             <button
               aria-label={t('ticket.new')}
               title={t('ticket.new')}

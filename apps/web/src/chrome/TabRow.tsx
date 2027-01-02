@@ -36,24 +36,15 @@ const tabHost = (tab: Tab) =>
         ? ''
         : tab.hostId
 
-/** 소리를 내거나 꺼 둔 탭의 표시. 누르면 바꾼다. */
+/** Mark on a tab that plays sound or is muted. Pressing it switches. Like the close button, it sits beside the tab button. */
 function TabSound({ page, onMute }: { page: BrowserPage | undefined; onMute: Props['onMute'] }) {
   const { t } = useI18n()
   if (!page?.audible && !page?.muted) return null
   const label = t(page.muted ? 'browser.unmute' : 'browser.mute')
   return (
-    <span
-      className="tab-sound"
-      role="img"
-      aria-label={label}
-      title={label}
-      onClick={(e) => {
-        e.stopPropagation()
-        onMute?.(page.id, !page.muted)
-      }}
-    >
+    <button className="tab-sound" aria-label={label} title={label} onClick={() => onMute?.(page.id, !page.muted)}>
       <SoundIcon size={12} off={page.muted === true} />
-    </span>
+    </button>
   )
 }
 
@@ -158,7 +149,10 @@ export function TabRow(props: Props) {
       const room = row.getBoundingClientRect().right - anchor.getBoundingClientRect().left
       anchor.style.setProperty('--menu-left', Math.min(0, room - popup.offsetWidth - 6) + 'px')
       // The bars above the tab row vary, so measure where the menu starts and end it 8px above the window bottom.
-      const height = Math.max(0, window.innerHeight - popup.getBoundingClientRect().top - 8)
+      // The menu is still sliding into place, so take its resting position instead of its current one.
+      const parent = popup.offsetParent
+      const top = parent ? parent.getBoundingClientRect().top + popup.offsetTop : popup.getBoundingClientRect().top
+      const height = Math.max(0, window.innerHeight - top - 8)
       row.style.setProperty('--menu-height', height + 'px')
     }
     align()
@@ -462,7 +456,6 @@ function renderTabs(
                 {terminalForegroundText(terminal, true)}
               </bdi>
             )}
-            <TabSound page={page} onMute={props.onMute} />
             <TabMarks
               tab={tab}
               server={server}
@@ -472,6 +465,7 @@ function renderTabs(
             />
           </button>
         )}
+        <TabSound page={page} onMute={props.onMute} />
         <button
           aria-label={t('tabs.close', { name })}
           onClick={() => onClose(tab.id)}

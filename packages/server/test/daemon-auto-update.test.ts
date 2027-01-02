@@ -1,3 +1,4 @@
+import { tokenBox } from './token-box.js'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +17,7 @@ async function setup(builds: { ours?: number; theirs?: number }, { signed = true
   const daemon = await fakeDaemon()
   Object.assign(daemon.state, { signedUpdates: signed, app: '000000000000', build: builds.theirs })
   const store = openStore(mkdtempSync(join(tmpdir(), 'krill-links-')))
-  const open = () => new DaemonLinks(store, () => undefined, daemonFile, 300)
+  const open = () => new DaemonLinks(store, () => undefined, daemonFile, 300, tokenBox)
   const links = open()
   onTestFinished(async () => {
     links.stop()
@@ -54,7 +55,7 @@ test('a skipped version stays skipped after a restart', async () => {
   links.stop()
   const again = open()
   onTestFinished(() => again.stop())
-  again.start()
+  await again.start()
   await until(() => expect(again.get('h1')?.state).toBe('connected'))
   expect(again.updateState('h1')).toBe('available')
   expect(again.outdated()).toEqual([])

@@ -5,6 +5,7 @@ import {
   type RunStatus,
   type RunStep,
   type WorkflowNode,
+  type WorkflowRun,
 } from '@pitter/protocol'
 
 /** Node kind colors (palette colors in mockup section 4.11). */
@@ -18,6 +19,12 @@ export const GROUP_COLOR: Record<NodeGroup, string> = {
 /** Mobile step glyphs (mockup section 5.15). */
 export const GROUP_GLYPH: Record<NodeGroup, string> = { trigger: '▶', agent: 'A', flow: '∥', human: '!', action: '→' }
 
+/** Only the step a live run is at. Finished steps belong to the run history, not to the definition. */
+export function currentSteps(run: WorkflowRun | undefined): Record<string, RunStep> {
+  if (run?.status !== 'running' && run?.status !== 'waiting') return {}
+  return Object.fromEntries(Object.entries(run.steps).filter(([, step]) => step === 'running' || step === 'waiting'))
+}
+
 /** Lines for the revert and failure sides (red dashed). */
 export const isBackLabel = (label?: string) => !!label && /^(reject|no|again|fail)/i.test(label)
 
@@ -29,9 +36,9 @@ export function nodeMember(n: WorkflowNode, members: Member[]): Member | undefin
 
 type Badge = { bg: string; fg: string; key: string }
 export const STEP_BADGE: Record<RunStep, Badge> = {
-  running: { bg: 'var(--tagamber)', fg: 'var(--hash)', key: 'wf.step.running' },
+  running: { bg: 'var(--status-work-bg)', fg: 'var(--status-work)', key: 'wf.step.running' },
   waiting: { bg: 'var(--redbg)', fg: 'var(--redtext)', key: 'wf.step.waiting' },
-  done: { bg: 'var(--tagblue)', fg: 'var(--blue)', key: 'wf.step.done' },
+  done: { bg: 'var(--status-done-bg)', fg: 'var(--status-done)', key: 'wf.step.done' },
   failed: { bg: 'var(--redbg)', fg: 'var(--redtext)', key: 'wf.step.failed' },
   skipped: { bg: 'var(--taggray)', fg: 'var(--text4)', key: 'wf.step.skipped' },
 }
@@ -51,10 +58,10 @@ export function BadgePill({ badge, label }: { badge: Badge; label: string }) {
   return (
     <span
       style={{
-        padding: '0 6px',
-        lineHeight: '17px',
+        padding: '0 7px',
+        lineHeight: '20px',
         borderRadius: 4,
-        fontSize: 10.5,
+        fontSize: 12,
         fontWeight: 600,
         background: badge.bg,
         color: badge.fg,

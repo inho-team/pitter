@@ -8,6 +8,7 @@ import { messageLine } from './RoomMessage.js'
 import { type Props, type RoomViewProps, useRoomView, type RoomViewModel } from './use-room-view.js'
 import { DagStarter } from './RoomWorkflows.js'
 import { EmptyState } from './EmptyState.js'
+import { StartExamples } from '../agent/StartExamples.js'
 import { Configure } from './ChannelSetup.js'
 import { isPending, memberLabel, defaultRecipient, mentions } from '@pitter/protocol'
 import type { ChannelMessage } from '@pitter/protocol'
@@ -83,7 +84,7 @@ export function RoomView(props: RoomViewProps) {
         hidden={tab !== 'chat'}
       >
         <ReferenceLayout model={model}>
-          {roomLog(model, title)}
+          {roomLog(model)}
           {roomComposer(model, title)}
         </ReferenceLayout>
       </div>
@@ -225,7 +226,7 @@ function roomDetails(model: RoomViewModel, panel: string) {
   )
 }
 
-export function roomLog(model: RoomViewModel, title: string) {
+export function roomLog(model: RoomViewModel) {
   const { p, thread, t, dm, lead, log, lines, stickRef, scrolled, messages, byThread, isShown, openThread } = model
   let previous: ChannelMessage | undefined
   const line = (msg: ChannelMessage) => {
@@ -252,19 +253,27 @@ export function roomLog(model: RoomViewModel, title: string) {
       }}
     >
       {!messages.length && (
-        <div className="room-intro">
-          <h2>{dm?.name ?? title}</h2>
-          {p.workflows.some(
-            (w) =>
-              w.on &&
-              w.chatRule &&
-              lead &&
-              (w.scope === 'member'
-                ? w.ownerId === lead.id
-                : p.teams.some((team) => team.id === w.ownerId && team.memberIds.includes(lead.id))),
-          ) && <p>{t('room.routeHelp')}</p>}
-          <p>{dm ? dm.role : t('room.help', { name: lead?.name ?? '…' })}</p>
-        </div>
+        <StartExamples
+          icon={(dm ?? lead) && <Avatar m={(dm ?? lead)!} size={40} font={17} />}
+          text={
+            <>
+              {dm ? dm.role && <p>{dm.role}</p> : <p>{t('room.help', { name: lead?.name ?? '…' })}</p>}
+              {p.workflows.some(
+                (w) =>
+                  w.on &&
+                  w.chatRule &&
+                  lead &&
+                  (w.scope === 'member'
+                    ? w.ownerId === lead.id
+                    : p.teams.some((team) => team.id === w.ownerId && team.memberIds.includes(lead.id))),
+              ) && <p>{t('room.routeHelp')}</p>}
+            </>
+          }
+          onPick={(text) => {
+            model.r.write(model.r.draft.trim() ? model.r.draft + '\n' + text : text)
+            model.input.current?.focus()
+          }}
+        />
       )}
       <div ref={lines}>
         {model.r.loadEarlier && (

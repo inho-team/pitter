@@ -99,8 +99,10 @@ test('turn summaries retain totals and use the same lazy patch view', () => {
       <TurnActivity summary={{ files: new Map([[path, file]]), opened: new Map() }} pr={undefined} />
     </I18nProvider>,
   )
-  expect(r.getAllByText('+4')).toHaveLength(2)
   expect(r.getByText('Partial diff')).toBeTruthy()
+  expect(r.queryByText(path)).toBeNull()
+  fireEvent.click(r.getByRole('button', { name: /^Files changed: 1/ }))
+  expect(r.getAllByText('+4')).toHaveLength(2)
   expect(r.queryByText('+after')).toBeNull()
   fireEvent.click(r.getByText(path))
   expect(r.getByText('+after').closest('[data-scroll-x]')).toBeTruthy()

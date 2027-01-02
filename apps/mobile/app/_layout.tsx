@@ -11,15 +11,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConnectionProvider, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
 import { useHinge, splitAtHinge } from '../src/state/fold'
-import { columnsOf, TABS, type Tab } from '../src/state/layout'
+import { columnsOf, listWidth } from '../src/state/layout'
+import { LISTS, type List } from '../src/state/menu'
 import { AppLockGate, appLock } from '../src/ui/app-lock'
 import { ColumnsProvider, SidePane, StripProvider, usePlace, WindowInsetsProvider, WorkPane } from '../src/ui/columns'
 import { PushListener } from '../src/ui/push'
-import { headStatusBar } from '../src/ui/parts'
 import { Rail } from '../src/ui/rail'
 import { useColors } from '../src/ui/theme'
 import { useFade } from '../src/ui/conversation-motion'
-import { MOTION, SIZES } from '../src/ui/tokens'
+import { bodyStatusBar, headStatusBar, MOTION } from '../src/ui/tokens'
 import { UpdateBanner } from '../src/ui/update-banner'
 import { UpdateRequired } from '../src/ui/update-required'
 import { useForegroundUpdate, useUpdatePrompt } from '../src/updates'
@@ -27,6 +27,7 @@ import Activity from './(tabs)/activity'
 import Dms from './(tabs)/dms'
 import Home from './(tabs)/index'
 import More from './(tabs)/more'
+import Tickets from './tickets'
 
 export default function Layout() {
   const colors = useColors()
@@ -163,13 +164,13 @@ function Pages() {
                       <NativeRecovery quiet>
                         <Rail />
                       </NativeRecovery>
-                      {columns === 'split' && <ListPane divided={!!band} />}
+                      <ListPane width={band ? undefined : listWidth(width)} />
                     </View>
                   )}
 
                   {/* 접고 펼 때 열어 둔 화면이 사라지지 않게 늘 같은 자리에 둔다. */}
                   <View style={{ flex: 1 }}>
-                    <Screens paired={paired} wide={wide} />
+                    <Screens paired={paired} underHead={wide || banner} />
                   </View>
                 </View>
               </View>
@@ -186,44 +187,51 @@ function Pages() {
   )
 }
 
-const LISTS: Record<Tab, () => React.JSX.Element> = { index: Home, dms: Dms, activity: Activity, more: More }
+const PAGES: Record<List, () => React.JSX.Element> = {
+  index: Home,
+  dms: Dms,
+  activity: Activity,
+  tickets: Tickets,
+  more: More,
+}
 
-function TabList({ name, active }: { name: Tab; active: boolean }) {
-  const List = LISTS[name]
+function PaneList({ name, active }: { name: List; active: boolean }) {
+  const Page = PAGES[name]
   const { opacity } = useFade(active, MOTION.change, 0, false)
   return (
     <Animated.View style={{ flex: 1, display: active ? 'flex' : 'none', opacity }}>
       <NativeRecovery>
-        <List />
+        <Page />
       </NativeRecovery>
     </Animated.View>
   )
 }
 
-/** 세 칸 배치의 목록. 한 번 연 탭은 남겨 두어 보던 자리와 찾던 말을 지킨다. */
-function ListPane({ divided }: { divided: boolean }) {
+/** The list column. Lists stay mounted once opened, so they keep their scroll position and search text. */
+function ListPane({ width }: { width: number | undefined }) {
   const colors = useColors()
-  const { tab } = usePlace()
-  const [seen, setSeen] = useState<Tab[]>([tab])
-  if (!seen.includes(tab)) setSeen([...seen, tab])
+  const { list } = usePlace()
+  const [seen, setSeen] = useState<List[]>([list])
+  if (!seen.includes(list)) setSeen([...seen, list])
   return (
     <View
       style={{
-        ...(divided ? { flex: 1 } : { width: SIZES['size.list'] }),
+        ...(width ? { width } : { flex: 1 }),
         borderRightWidth: 1,
         borderRightColor: colors.lineSubtle,
       }}
     >
       <SidePane>
-        {TABS.filter((x) => seen.includes(x)).map((x) => (
-          <TabList key={x} name={x} active={x === tab} />
+        {LISTS.filter((x) => seen.includes(x.name)).map(({ name }) => (
+          <PaneList key={name} name={name} active={name === list} />
         ))}
       </SidePane>
     </View>
   )
 }
 
-function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
+/** underHead means the head color is behind the clock on every screen, not only on the tabs. */
+function Screens({ paired, underHead }: { paired: boolean; underHead: boolean }) {
   const colors = useColors()
   const statusBarStyle = headStatusBar(colors)
   const { reduced } = useAccessibility()
@@ -233,7 +241,8 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         headerShown: false,
         ...(reduced ? { animation: 'fade' as const, animationDuration: MOTION.reduced } : {}),
         contentStyle: { backgroundColor: colors.canvas },
-        ...(wide ? { statusBarStyle } : {}),
+        // Android turns the icons white on a screen without its own style once any other screen has one.
+        statusBarStyle: underHead ? statusBarStyle : bodyStatusBar(colors),
       }}
       screenLayout={({ route, options, children }) => (
         <WorkPane id={route.key} modal={options.presentation === 'modal'}>
@@ -273,6 +282,7 @@ function Screens({ paired, wide }: { paired: boolean; wide: boolean }) {
         <Stack.Screen name="room-info/[id]" />
         <Stack.Screen name="session/[host]/[id]" />
         <Stack.Screen name="approval/[id]" />
+        <Stack.Screen name="control/[id]" />
         <Stack.Screen name="reply/[host]/[id]" />
         <Stack.Screen name="checks/[target]" />
         <Stack.Screen name="usage" />

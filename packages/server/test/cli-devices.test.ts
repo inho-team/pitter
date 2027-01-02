@@ -15,6 +15,22 @@ const make = async () => {
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
 afterEach(() => vi.useRealTimers())
 
+test('a pending login preserves the registration without allowing commands or renewing the token', async () => {
+  const { devices, mini, store, hosts } = await make()
+  const { token } = devices.claim(devices.createCode(mini).code)
+  let pending = true
+  const reopened = new CliDevices(
+    store,
+    { on: hosts.on.bind(hosts), summaries: () => (pending ? [] : hosts.summaries()) },
+    (id) => id === mini && pending,
+  )
+  reopened.start()
+  expect(reopened.verify(token)).toBeUndefined()
+  expect(reopened.list()).toMatchObject([{ hostId: mini, lastUsedAt: null }])
+  pending = false
+  expect(reopened.verify(token)?.hostId).toBe(mini)
+})
+
 test('a code works once, for 5 minutes, and for up to five tries', async () => {
   const { devices, mini } = await make()
   const { code, expiresAt } = devices.createCode(mini)

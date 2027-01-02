@@ -376,9 +376,13 @@ test('marks a tab that plays sound and mutes it', async ({ onTestFinished }) => 
   expect(await page(id)).toMatchObject({ muted: true })
   await say('void beep()')
   await expect.poll(async () => (await page(id))?.audible, { timeout: 10_000 }).toBe(true)
-  await win.locator(`[data-tab="browser-${id}"]`).getByRole('img', { name: 'Unmute tab' }).waitFor()
+  const tab = win.locator(`[data-tab="browser-${id}"]`)
+  await tab.getByRole('button', { name: 'Unmute tab' }).waitFor()
   await say('void hush()')
   await expect.poll(async () => (await page(id))?.audible, { timeout: 10_000 }).toBeUndefined()
+  // Silent now, so the keys can switch it without playing anything.
+  await tab.getByRole('button', { name: 'Unmute tab' }).press('Enter')
+  await expect.poll(async () => (await page(id))?.muted).toBeUndefined()
 })
 
 test('deletes the cookies and stored data of a site', async () => {

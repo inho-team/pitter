@@ -5,7 +5,6 @@ import { layers } from '../theme/layers.js'
 import type { ReviewPlugin } from './plugin-suggestions.js'
 import { UsageHistory } from './UsageHistory.js'
 import { Assistants } from './Assistants.js'
-import { AutomationIntro } from './AutomationPanel.js'
 import { ChatPermissionsPanel } from './ChatPermissionsPanel.js'
 import { EmulatorPanel } from './EmulatorPanel.js'
 import { SlotPanel } from './SlotPanel.js'
@@ -19,7 +18,6 @@ import { FontPanel } from './FontPanel.js'
 import { FirstChat } from './FirstChat.js'
 import { SetupGuide } from './SetupGuide.js'
 import { DeviceTools } from './DeviceTools.js'
-import { QuickCommands } from './QuickCommands.js'
 import { Cleanup } from './Cleanup.js'
 import { LaunchOptions } from './LaunchOptions.js'
 import { RemoteProjects } from './ProjectDefaultsPanel.js'
@@ -159,7 +157,6 @@ export function SettingsDialog(props: DialogProps) {
             }}
           >
             {section === 'general' && props.local && <ClosePrompts />}
-            {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
             {!props.local &&
               section === 'projects' &&
               hosts
@@ -185,6 +182,15 @@ function deviceScope(section: DialogProps['section'], t: ReturnType<typeof useI1
 }
 
 type Destination = { name: string; agent?: string }
+function HistoryPage(p: { id: string; hosts: DialogProps['hosts']; client: DialogProps['client']['settings'] }) {
+  return (
+    <>
+      <UsageOverview hosts={p.hosts.filter((h) => h.id === p.id && h.state === 'connected')} />
+      <UsageHistory id={p.id} client={p.client} />
+    </>
+  )
+}
+
 function SettingsPages({
   props,
   deviceId,
@@ -215,7 +221,12 @@ function SettingsPages({
         {section === 'advanced' && <Advanced />}
         {section === 'guide' && props.local && <FirstChat {...props} />}
         {section === 'mobileAccess' && props.local && <MobileAccess client={props.client} />}
-        {section === 'integrations' && props.local && <Assistants client={props.client} hosts={hosts} />}
+        {section === 'integrations' && props.local && (
+          <>
+            <Assistants client={props.client} hosts={hosts} />
+            <h3 className="settings-section">{t('settings.servicesTitle')}</h3>
+          </>
+        )}
         {section === 'general' && props.store && <MaintenanceCards store={props.store} settings onClose={onClose} />}
         {section === 'general' && <General {...props} />}
         {section === 'terminal' && <TerminalSettings />}
@@ -225,13 +236,11 @@ function SettingsPages({
   function workspacePages() {
     return (
       <>
-        {' '}
         {(section === 'general' ||
           section === 'linkRouting' ||
           section === 'editor' ||
           section === 'conversation' ||
           section === 'review' ||
-          section === 'emulator' ||
           section === 'terminal') && <PreferencePanel page={section} local={props.local} />}
         {section === 'conversation' && props.local && (
           <section className="prefs-group" data-setting="chatPermissions" style={{ display: 'grid', gap: 12 }}>
@@ -275,12 +284,12 @@ function SettingsPages({
   function devicePages() {
     return (
       <>
-        {' '}
         {props.local && (
           <>
             {section === 'launch' && <PreferencePanel page="launch" />}
-            {section === 'automations' && <AutomationIntro />}
-            {section === 'trends' && <TrendsPanel client={props.client.trends} />}
+            {section === 'trends' && (
+              <TrendsPanel client={props.client.trends} onDevices={() => onSection('daemons')} />
+            )}
           </>
         )}
         {section === 'fonts' && <FontPanel />}
@@ -345,7 +354,10 @@ function SettingsPages({
                       client={props.client.settings}
                     />
                   )
-                if (section === 'quick') return <QuickCommands key={id} id={id} client={props.client.settings} />
+                if (section === 'quick') {
+                  const host = hosts.find((h) => h.id === id)
+                  return props.store && host && <QuickSettings key={id} store={props.store} host={host} />
+                }
                 if (section === 'cleanup') return <Cleanup key={id} id={id} client={props.client.settings} />
                 if (section === 'launch')
                   return (
@@ -354,12 +366,7 @@ function SettingsPages({
                 if (section === 'projects')
                   return <Projects worktrees={props.client.worktrees} key={id} id={id} client={props.client.settings} />
                 if (section === 'history')
-                  return (
-                    <>
-                      <UsageOverview hosts={hosts.filter((h) => h.id === id && h.state === 'connected')} />
-                      <UsageHistory key={id} id={id} client={props.client.settings} />
-                    </>
-                  )
+                  return <HistoryPage key={id} id={id} hosts={hosts} client={props.client.settings} />
                 if (section === 'dictation')
                   return (
                     <Dictation

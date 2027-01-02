@@ -1,4 +1,5 @@
 import { toolLabels } from './tool-labels.js'
+import { dayLabel } from './day-label.js'
 import { Select } from '../theme/pick.js'
 import { McpActions } from './McpActions.js'
 import type { McpMode } from './mcp-mode.js'
@@ -108,7 +109,7 @@ export function ToolRows({
         data.items.map((i) =>
           row(
             i,
-            new Date(i.createdAt).toLocaleDateString(lang),
+            dayLabel(Date.parse(i.createdAt), lang),
             button({ kind: 'stopLink', id: i.id, createdAt: i.createdAt }, t('settings.stopLink')),
           ),
         )}

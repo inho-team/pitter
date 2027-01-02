@@ -17,7 +17,8 @@ import { displayWorkflow, originalLabels } from '../workflow/template-labels.js'
 import { branchLabel } from '../workflow/labels.js'
 import { useI18n } from '../i18n/index.js'
 import { BackIcon } from '../theme/icons.js'
-import { BadgePill, NodeIcon, STEP_BADGE, isBackLabel } from '../workflow/kinds.js'
+import { BadgePill, NodeIcon, STEP_BADGE, currentSteps, isBackLabel, runBadge } from '../workflow/kinds.js'
+import { InfoTip } from '../theme/InfoTip.js'
 import { Sheet } from './NewTabSheet.js'
 
 type Props = {
@@ -126,6 +127,7 @@ export function WorkflowScreen(p: Props) {
             {t('wf.subtitle', { owner, state: wf.on ? t('wf.onState') : t('wf.off') })}
           </span>
         </div>
+        <InfoTip text={t('wf.mobileHint')} />
         <button
           onClick={() => void p.onTest().catch(() => {})}
           style={{ height: 36, padding: '0 12px', borderRadius: 12, border: '1px solid var(--line2)', fontSize: 13 }}
@@ -180,9 +182,11 @@ export function WorkflowScreen(p: Props) {
         >
           {t('wf.addStep')}
         </button>
-        <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>
-          {t('wf.mobileHint')}
-        </p>
+        {run && (
+          <p style={{ margin: '14px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+            {t('wf.lastRun', { number: run.number, state: t(runBadge(run.status, run.queued).key as MessageKey) })}
+          </p>
+        )}
       </div>
       {adding && (
         <Sheet title={t('wf.pickKind')} onClose={() => setAdding(false)} zIndex={layers.dialog}>
@@ -251,11 +255,12 @@ function RunDecision({ p, run, wf }: RunProps) {
 }
 function StepList({ p, run, wf, steps }: RunProps & { steps: ReturnType<typeof orderSteps> }) {
   const { t } = useI18n()
+  const current = currentSteps(run)
   const title = (id: string) => wf.nodes.find((n) => n.id === id)?.title ?? id
   return (
     <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {steps.map((n, i) => {
-        const step = run?.steps[n.id]
+        const step = current[n.id]
         const back = wf.edges.filter((e) => e.from === n.id && isBackLabel(e.label))
         return (
           <li key={n.id} style={{ display: 'flex', gap: 12 }}>

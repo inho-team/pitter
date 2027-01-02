@@ -45,7 +45,15 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
         </IconButton>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{t(`mobile.admin.${kind}`)}</h1>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 16px 24px' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          padding: '12px 16px calc(24px + env(safe-area-inset-bottom))',
+          borderTop: '1px solid var(--line)',
+        }}
+      >
         {kind === 'hosts' ? (
           <DaemonsPanel
             compact={!local}
@@ -56,7 +64,16 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
             onConnectRemote={() => setAdding(true)}
           />
         ) : (
-          <AdminGate unlock={client.unlock} local={local}>
+          <AdminGate
+            unlock={client.unlock}
+            local={local}
+            intro={
+              <>
+                <h2>{t('remote.lockedTitle')}</h2>
+                <p>{t('remote.lockedBody')}</p>
+              </>
+            }
+          >
             <RemotePanel client={client} local={local} compact />
           </AdminGate>
         )}

@@ -88,29 +88,9 @@ export function Segment<T extends string>({
   big?: boolean
 }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        padding: 3,
-        borderRadius: 8,
-        background: 'var(--bg)',
-        border: '1px solid var(--line2)',
-      }}
-    >
+    <div className={big ? 'ui-seg large' : 'ui-seg'}>
       {options.map((o) => (
-        <button
-          key={o.value}
-          aria-pressed={o.value === value}
-          onClick={() => onPick(o.value)}
-          style={{
-            height: big ? 32 : 28,
-            padding: big ? '0 14px' : '0 12px',
-            borderRadius: 8,
-            fontSize: big ? 13 : 12,
-            background: o.value === value ? 'var(--active)' : 'transparent',
-            color: o.value === value ? 'var(--text)' : 'var(--text4)',
-          }}
-        >
+        <button key={o.value} aria-pressed={o.value === value} onClick={() => onPick(o.value)}>
           {o.label}
         </button>
       ))}

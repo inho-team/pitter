@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { isDeclined } from '../admin/unlock.js'
 import { ApiFailure, type PitterClient } from '../api/client.js'
 import { useI18n } from '../i18n/index.js'
+import { DaemonInstall } from './DaemonInstall.js'
 
 const REASONS = {
   daemon_bad_code: 'daemonLink.badCode',
@@ -183,7 +184,7 @@ function updateHint(daemon: HostSummary['daemon'], available: boolean, t: Return
           {t(daemon?.terminals === false ? 'daemonLink.updateHelpScreen' : 'daemonLink.updateHelp')}
         </span>
       )}
-      {daemon?.update === 'manual' && <span style={note}>{t('daemonLink.updateManual')}</span>}
+      {daemon?.update === 'manual' && <DaemonInstall installer={daemon.installer} />}
       {daemon?.update === 'app_older' && <span style={note}>{t('daemonLink.appOlder')}</span>}
     </>
   )

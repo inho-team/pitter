@@ -172,6 +172,12 @@
   border: 1px solid color-mix(in oklab, var(--chat-table-edge) 60%, transparent);
   border-radius: 8px;
 }
+.md .md-table-hint {
+  margin: 12px 0 4px;
+}
+.md .md-table-hint + .md-table {
+  margin-top: 0;
+}
 .md table {
   font-size: 0.9285714286em;
   min-width: 100%;
@@ -924,7 +930,7 @@
 .composer-toolbar[data-wrap] > * {
   margin: 0 !important;
 }
-.kr .composer-toolbar [aria-haspopup='dialog'] {
+.kr .composer-toolbar .composer-more {
   width: 24px;
   height: 24px;
   display: grid;
@@ -932,7 +938,7 @@
   color: var(--chat-faint);
   border-radius: 8px;
 }
-.kr .composer-toolbar [aria-haspopup='dialog']:hover {
+.kr .composer-toolbar .composer-more:hover {
   background: var(--hover);
 }
 .composer-overflow {

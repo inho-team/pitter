@@ -25,6 +25,7 @@ export function services(
   | 'channels'
   | 'teams'
   | 'trends'
+  | 'paperTrades'
   | 'calendar'
   | 'schedule'
   | 'notes'
@@ -97,6 +98,10 @@ export function services(
           method: 'POST',
           body: JSON.stringify({ summary }),
         }),
+    },
+    paperTrades: {
+      list: () => ctx.call('/api/v1/paper-trades'),
+      add: (order) => ctx.call('/api/v1/paper-trades', { method: 'POST', body: JSON.stringify(order) }),
     },
     trends: {
       state: (change) => ctx.admin('/api/v1/trends', change ? { method: 'POST', body: JSON.stringify(change) } : {}),

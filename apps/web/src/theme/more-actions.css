@@ -1,0 +1,67 @@
+.ui-overflow {
+  position: relative;
+  flex: none;
+}
+.kr .ui-overflow > .ui-btn {
+  width: 36px;
+  padding: 0;
+}
+.ui-overflow > [role='menu'] {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-dropdown);
+  display: grid;
+  width: max-content;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--line3);
+  border-radius: 12px;
+  background: var(--menu);
+  box-shadow: var(--popover-shadow);
+}
+.kr .ui-overflow [role='menuitem'] {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+.kr .ui-overflow [role='menuitem'].danger {
+  color: var(--redtext);
+}
+.kr .ui-overflow [role='menuitem']:enabled:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.kr .ui-overflow [role='menuitem']:disabled {
+  color: var(--muted);
+}
+/* The question replaces the footer, so Save is never the strongest button while deletion is being confirmed. */
+.ui-ask {
+  flex: 1 1 160px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.kr .ui-btn.danger.confirm,
+.kr .ui-btn.danger.confirm:hover:not(:disabled) {
+  min-width: 72px;
+  border-color: transparent;
+  background: var(--redtext);
+  color: var(--bg);
+}
+@media (pointer: coarse) {
+  .kr .ui-overflow > .ui-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .kr .ui-overflow [role='menuitem'] {
+    min-height: 44px;
+    font-size: 15px;
+  }
+}

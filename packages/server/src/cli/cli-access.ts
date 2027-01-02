@@ -1,4 +1,4 @@
-import { mountTickets } from './cli-tickets.js'
+import { mountTickets, type RoomOf } from './cli-tickets.js'
 import { mountGoals } from './cli-goals.js'
 import { runBatch, type Templates } from './cli-batch.js'
 import { randomUUID } from 'node:crypto'
@@ -100,11 +100,15 @@ export type CliServices = {
   scenes: SceneCli
   drive?: DriveService
   trendsRoutes?: Hono
+  /** Simulated orders. The command only reads them. */
+  paperTrades: import('../trading/paper-trades.js').PaperTrades
   knowledgeRoutes?: Hono
   design: DesignChecks
   capture: Captures
   /** Tools made by bots. The bot is found from the calling session. */
   tools?: { service: BotTools; botOf: BotOf }
+  /** The channel of the calling session. New tickets are connected to it. */
+  roomOf?: RoomOf
 }
 
 function authenticate(
@@ -143,7 +147,7 @@ function authenticate(
 
 /**
  * Routes only for the pitter command. Uses a token separate from the screen API. auth decides the calling device from the token.
- * Only these are possible: reading and creating tickets and commenting and changing status, links, tags and assignees (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
+ * Only these are possible: reading, creating and editing tickets and commenting on them (no deleting), looking up devices, worktrees and sessions, starting chats and messaging, stopping and closing, handing out work,
  * terminals, agent browser spaces, and permitted app control. Other devices follow the permission table in the design (krill-cli-remote).
  */
 export function createCliRoutes(
@@ -160,6 +164,7 @@ export function createCliRoutes(
     computer,
     approvals,
     tools,
+    roomOf,
     video,
     scenes,
     design,
@@ -209,7 +214,7 @@ export function createCliRoutes(
   mountDoctor(cli, teams)
   mountProfiles(cli, teams)
   mountGoals(cli, teams, lookup)
-  mountTickets(cli, tickets, teams, tools?.botOf)
+  mountTickets(cli, { tickets, teams, lookup, botOf: tools?.botOf, roomOf })
   cli.get('/hosts', (c) => c.json({ hosts: lookup.hosts(c.get('caller')) }))
   cli.get('/worktrees/current', async (c) => {
     const here = CliHere.safeParse(c.req.query())

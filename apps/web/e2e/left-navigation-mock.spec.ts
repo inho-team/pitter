@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select, showSettingsPages } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -24,6 +24,7 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
   await left.getByRole('button', { name: 'Add device' }).click()
   await expect(page.getByRole('dialog', { name: 'Add device' })).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Add device' })).toBeHidden()
   await expect(left.getByRole('button', { name: 'Work floor' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
@@ -48,7 +49,46 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
   await expect(left.getByRole('button', { name: 'Activity' })).toBeVisible()
   await expect(tree).toHaveCount(0)
   await left.getByRole('button', { name: 'Activity' }).click()
-  await expect(left.getByText('Recent notifications and activity')).toBeVisible()
+  await expect(page.locator('.activity-panel').getByText('Recent notifications and activity')).toBeVisible()
+  await expect(left.getByRole('button', { name: 'Activity' })).toBeVisible()
+})
+
+test('activity rows keep the preview below the title and settings outside the list', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en&threadPrompt=1')
+  const bell = page.locator('.ch-top .notification-bell')
+  await bell.click()
+  const panel = page.locator('.activity-panel')
+  const anchor = (await bell.boundingBox())!
+  const popup = (await panel.boundingBox())!
+  expect(anchor.x).toBeGreaterThan(page.viewportSize()!.width - 100)
+  expect(popup.y).toBeGreaterThanOrEqual(anchor.y + anchor.height)
+  expect(popup.x + popup.width).toBeGreaterThanOrEqual(anchor.x + anchor.width)
+  const row = panel.locator('button.activity-row').filter({ hasText: 'Check the report' }).first()
+  await expect(row).toBeVisible()
+  const profiles = row.locator('.activity-avatar > *')
+  await expect(profiles).toHaveCount(2)
+  const front = (await profiles.first().boundingBox())!
+  const back = (await profiles.last().boundingBox())!
+  expect(back.x).toBeGreaterThan(front.x)
+  expect(back.x).toBeLessThan(front.x + front.width)
+  expect(back.y).toBeLessThan(front.y + front.height)
+  const title = (await row.locator('strong').boundingBox())!
+  const preview = (await row.locator('small').boundingBox())!
+  const bounds = (await row.boundingBox())!
+  expect(title.y - bounds.y).toBeGreaterThanOrEqual(8)
+  expect(preview.y).toBeGreaterThanOrEqual(title.y + title.height)
+  expect(bounds.y + bounds.height - preview.y - preview.height).toBeGreaterThanOrEqual(8)
+  const list = (await panel.locator('.activity-scroll').boundingBox())!
+  const settings = (await panel.locator(':scope > .activity-action').boundingBox())!
+  expect(settings.y).toBeGreaterThanOrEqual(list.y + list.height)
+  expect(settings.height).toBeGreaterThanOrEqual(40)
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(bell).toBeFocused()
+  await bell.click()
+  await expect(panel).toBeVisible()
+  await bell.click()
+  await expect(panel).toBeHidden()
 })
 
 test('the short landscape drawer scrolls from chat actions to terminal rows', async ({ page }) => {
@@ -85,13 +125,16 @@ test('switching modes keeps the active chat and restores advanced tools', async 
   await setAdvanced(page, false)
   await expect(tools.getByRole('tab', { name: /Tickets/ })).toHaveAttribute('aria-selected', 'true')
   await expect(tools.getByRole('tab', { name: /Files|Git|Checks|Past sessions/ })).toHaveCount(0)
-  await expect(page.locator('.ch-actions')).toHaveCount(0)
+  // Only the notification bell stays in basic mode.
+  await expect(page.locator('.ch-actions button')).toHaveCount(1)
+  await expect(page.locator('.ch-actions .notification-bell')).toBeVisible()
   await newTab.click()
   await expect(menu.getByText('Kanban board')).toBeVisible()
   await expect(menu.getByText(/^(Terminal|Worktree board|Start agent)$/)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await setAdvanced(page, true)
   await expect(git).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.ch-actions button[title="Git"]')).toBeVisible()
   await newTab.click()
   for (const label of ['Terminal', 'Worktree board', 'Start agent']) {
     await expect(menu.getByText(label, { exact: true })).toBeVisible()
@@ -105,9 +148,9 @@ test('floating terminals follow advanced mode without losing the saved launcher 
   await setAdvanced(page, true)
   const settings = page.getByRole('button', { name: 'Settings', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Settings' })
-  const floating = page.getByRole('button', { name: 'Floating workspace', exact: true })
+  const floating = page.locator('.float-launch')
   await settings.click()
-  await dialog.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await openPage(dialog, 'Floating workspace')
   await dialog.getByLabel('Enable floating workspace').check()
   await pickValue(select(dialog, 'Starting workspace'), { index: 1 })
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
@@ -129,10 +172,11 @@ test('workspace names and selection survive reload and removal preserves the fol
   const manage = () => rail.getByRole('button', { name: 'Workspaces' }).click()
   await manage()
   await left.getByRole('button', { name: 'Register workspace' }).click()
-  const folder = left.getByRole('combobox', { name: 'Folder' })
-  const original = await folder.inputValue()
-  await left.getByRole('textbox', { name: 'Name' }).fill('Release notes')
-  await left.getByRole('button', { name: 'Save', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Register workspace' })
+  const folder = form.locator('.ui-pick')
+  const original = (await folder.getAttribute('data-value'))!
+  await form.getByRole('textbox', { name: 'Name' }).fill('Release notes')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
   await left.getByRole('button', { name: /^Release notes/ }).click()
   await page.reload()
   await expect(left.getByRole('button', { name: 'Release notes', exact: true })).toBeVisible()
@@ -140,10 +184,13 @@ test('workspace names and selection survive reload and removal preserves the fol
   await left.getByRole('button', { name: /^Release notes/ }).hover()
   await left.getByRole('button', { name: 'More: Release notes' }).click()
   await page.getByRole('menuitem', { name: 'Unregister workspace' }).click()
-  await left.getByRole('button', { name: 'Unregister workspace' }).click()
+  await page
+    .getByRole('dialog', { name: 'Unregister workspace' })
+    .getByRole('button', { name: 'Unregister workspace' })
+    .click()
   await expect(left.getByText('Release notes')).toHaveCount(0)
   await left.getByRole('button', { name: 'Register workspace' }).click()
-  await expect(folder).toHaveValue(original)
+  await expect(folder).toHaveAttribute('data-value', original)
 })
 
 for (const [width, height, theme] of [
@@ -159,13 +206,15 @@ for (const [width, height, theme] of [
       await button.hover()
       await expect(page.locator('.rail-tip')).toBeVisible()
     }
-    await buttons.first().click()
-    await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true')
+    const bell = page.locator('.ch-top .notification-bell')
+    await bell.click()
+    await expect(bell).toHaveAttribute('aria-expanded', 'true')
     const panel = page.locator('.activity-panel')
     await expect(panel).toBeVisible()
     await expect(panel).not.toContainText(/\d{4,}d/)
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await expect(panel).toBeHidden()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
     await dialog.getByRole('button', { name: theme, exact: true }).click()
     const links = dialog.locator('.settings-links')
@@ -190,8 +239,10 @@ for (const theme of ['다크', '라이트']) {
     const dialog = page.getByRole('dialog', { name: '설정' })
     await dialog.getByRole('button', { name: theme, exact: true }).click()
     const nav = dialog.locator('.settings-links')
+    await showSettingsPages(dialog)
     const links = nav.getByRole('button')
-    await expect(links).toHaveCount(38)
+    // The advanced page is only in the desktop app.
+    await expect(links).toHaveCount(37)
     const remote = nav.getByRole('button', { name: '기기 · 원격', exact: true })
     await remote.focus()
     await expect(remote).toBeInViewport({ ratio: 1 })

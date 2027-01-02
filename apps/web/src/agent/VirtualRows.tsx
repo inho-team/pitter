@@ -163,6 +163,7 @@ export function VirtualRows({
           <div
             key={id}
             data-index={index}
+            data-row={id}
             ref={virtual.measureElement}
             style={{ position: 'absolute', top: start - margin, left: 0, right: 0, display: 'flow-root' }}
             onFocusCapture={() => setFocus(id)}

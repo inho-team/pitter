@@ -29,7 +29,7 @@ export const common = {
   'maintenance.body': 'You can check your bot instructions against the new model. Nothing changes until you review it.',
   'maintenance.open': 'Check instructions',
   'maintenance.later': 'Later',
-  'maintenance.mute': 'Don’t ask again for this model',
+  'maintenance.mute': 'Don’t ask again',
   'maintenance.models': 'Models',
   'maintenance.unmute': 'Show reminder',
   'maintenance.changed': '{name} changed models. Review MEMORY.md for duplicate or outdated entries?',
@@ -58,7 +58,7 @@ export const common = {
   'report.warning':
     'inho-team/pitter-releases is public. Anyone can see submitted issues and attachments. Copies may remain in search results or mirrors after deletion.',
   'report.attachment':
-    'Check for missed secrets. To attach a screenshot, remove private details and location metadata first, then select it on GitHub.',
+    'Check for secrets, website addresses and device names that may still be visible. To attach a screenshot, remove private details and location metadata first, then select it on GitHub.',
   'report.long':
     'This report is too long for a link. Copy the body first, then paste it into the report field on GitHub. Only the title opens in the link.',
   'report.copy': 'Copy body',
@@ -110,7 +110,7 @@ export const common = {
   'link.offline': 'Connection lost.',
   'link.asOf': 'As of {time}',
   'link.retry': 'Reconnect',
-  'offline.title': 'Connection lost',
+  'offline.title': 'Can’t connect',
   'offline.reach': 'Could not reach your computer',
   'offline.last': 'Last connected: {time}',
   'offline.check': 'Check these in order',
@@ -125,8 +125,7 @@ export const common = {
   'more.schedule': 'To-dos, scheduled work, Google Calendar',
   'more.workflows': 'Step-by-step automation and approvals',
   'skin.title': 'Skin',
-  'skin.help':
-    'Changes navigation, the top bar, buttons, and highlights together. The content background follows your device’s light or dark mode.',
+  'skin.help': 'Changes accents. The background follows your device.',
   'update.banner.title': 'A new version is available',
   'update.restartNow': 'Reopen now',
   'update.later': 'Later',
@@ -156,7 +155,7 @@ export const common = {
   'new.title': 'New task',
   'new.text': 'Task',
   'starter.hint': 'Name the target, scope and how to check it.',
-  'starter.gate': 'Use --gate with --option to ask for a decision.',
+  'starter.gate': 'The agent will pause for your approval before continuing.',
   'starter.refine': 'Refine with agent',
   'starter.dismiss': 'Dismiss hint',
   'new.placeholder': 'Write freely. The agent can organize it.',
@@ -204,7 +203,6 @@ export const common = {
   'more.computers': 'Connection and activity',
   'floor.title': 'Work floor',
   'floor.help': 'See what agents are doing and answer requests',
-  'floor.open': 'View cards',
   'floor.empty': 'No agents are working now. Assign work to see it here.',
   'floor.none': 'No work matches this filter.',
   'floor.chat': 'Open chat',

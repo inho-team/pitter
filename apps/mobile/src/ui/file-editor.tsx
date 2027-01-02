@@ -28,7 +28,7 @@ export type EditSource = {
   /** If why is given, the file cannot be edited. */
   read(path: string, signal?: AbortSignal): Promise<FileContent & { why?: string }>
   write(q: { path: string; content: string; version: string; recreate?: true; inPlace?: true }): Promise<EditResult>
-  problem(e: unknown): string
+  problem(e: unknown, action?: 'save'): string
   /** Whether the error may mean the file was deleted. */
   gone(e: unknown): boolean
 }
@@ -206,7 +206,7 @@ function useEditor({ source, draftKey, path, server = false }: EditorProps) {
     } catch (e) {
       // Saving the same text again does not overwrite, so it is safe to repeat.
       const lost = e instanceof RequestFailed && (e.reason === 'unreachable' || e.code === 'outcome_unknown')
-      setProblem(lost ? t('edit.unknown') : source.problem(e))
+      setProblem(lost ? t('edit.unknown') : source.problem(e, 'save'))
     } finally {
       setBusy(false)
     }

@@ -14,7 +14,7 @@ import { AppState, Modal, StyleSheet, View, type ModalProps } from 'react-native
 import { t, type TextKey } from '../i18n'
 import { AppLock } from '../state/app-lock'
 import { lockSettings, saveAppLock } from '../state/device-prefs'
-import { Check } from './field'
+import { Toggle } from './field'
 import { Button, Card, Note, Screen } from './parts'
 import { Text, useColors } from './theme'
 import { SIZES } from './tokens'
@@ -153,7 +153,7 @@ export function AppLockCard() {
   }
   return (
     <Card>
-      <Check first label={t('lock.title')} help={t('lock.help')} on={on} disabled={busy} onPress={() => void turn()} />
+      <Toggle first label={t('lock.title')} help={t('lock.help')} on={on} disabled={busy} onPress={() => void turn()} />
       {problem !== '' && (
         <Text
           kind="support"

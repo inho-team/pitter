@@ -461,10 +461,17 @@
   font-size: 12px;
 }
 .kr .tab-sound {
+  position: absolute;
+  right: 28px;
   display: flex;
-  flex: none;
+  align-items: center;
+  height: 24px;
   padding: 2px;
   border-radius: 4px;
+}
+/* Room for the sound button: its 16px and the 6px gap of the tab. */
+.kr .tab-strip [role='tab']:has(+ .tab-sound) {
+  padding-right: 50px;
 }
 .kr .browser-split {
   display: flex;

@@ -479,7 +479,8 @@ export class VideoService extends EventEmitter {
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (d: string) => {
       const lines = (rest + d).split('\n')
-      rest = lines.pop() ?? ''
+      // Engine lines are short. Keep only the end of one that never stops, so that it cannot fill the memory.
+      rest = (lines.pop() ?? '').slice(-MESSAGE_MAX * 16)
       for (const line of lines) this.onLine(job, run, line)
     })
     // If it cannot run (ENOENT, EACCES), only error arrives, without exit. Treat it like an end (once).
