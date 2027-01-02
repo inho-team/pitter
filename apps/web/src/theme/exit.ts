@@ -5,6 +5,10 @@ export function cancelExit(node: HTMLElement | null) {
   if (node) closing.get(node)?.()
 }
 
+/** Finds an element that still takes input. One that is only fading out after being closed does not count. */
+export const isShowing = (selector: string) =>
+  [...document.querySelectorAll(selector)].some((node) => !node.closest('[data-closing]'))
+
 export function dismissAfterExit(node: HTMLElement | null, dismiss: () => void) {
   if (node && closing.has(node)) return
   if (
@@ -23,10 +27,12 @@ export function dismissAfterExit(node: HTMLElement | null, dismiss: () => void) 
   )
   const cancel = () => {
     closing.delete(node)
+    delete node.dataset.closing
     window.clearTimeout(timer)
     animation.cancel()
   }
   closing.set(node, cancel)
+  node.dataset.closing = ''
   const finish = () => {
     if (closing.get(node) !== cancel) return
     cancel()
