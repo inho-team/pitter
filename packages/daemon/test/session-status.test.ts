@@ -124,6 +124,7 @@ function daemons(onFinished: OnFinished) {
   return { dir, start }
 }
 const stateIn = async (d: Driver) => (await d.list())[0]!.agent?.state
+const completionsIn = async (d: Driver) => (await d.list())[0]!.completionSeq
 
 test('the status continues after the daemon is killed and restarted, and changes made meanwhile are known too', async ({
   onTestFinished,
@@ -138,6 +139,7 @@ test('the status continues after the daemon is killed and restarted, and changes
 
   const b = await start()
   expect(await stateIn(b)).toBe('working')
+  expect(await completionsIn(b)).toBe(0)
   await b.write(s.id, whileAway(agentProgram(dir, 'done', `say('state=done')`)))
   await b.text(s.id)
   await b.kill()
@@ -145,6 +147,13 @@ test('the status continues after the daemon is killed and restarted, and changes
 
   const c = await start()
   await waitFor(async () => expect(await stateIn(c)).toBe('done'))
+  // The turn that ended while the daemon was away counts once. Starting again adds nothing.
+  expect(await completionsIn(c)).toBe(1)
+  await waitFor(() => expect(savedSession(dir, s.id)).toMatchObject({ completionSeq: 1 }))
+  await c.kill()
+  const d = await start()
+  await d.text(s.id)
+  expect([await stateIn(d), await completionsIn(d)]).toEqual(['done', 1])
 })
 
 test('even if killed before the status is saved, recovers it from the terminal records', async ({ onTestFinished }) => {

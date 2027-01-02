@@ -21,6 +21,7 @@ import {
   byPty,
   checkSize,
   disposeEntry,
+  endEntry,
   joinReplay,
   lostDuringSpawn,
   notify,
@@ -35,6 +36,7 @@ import {
   type SessionSink,
 } from './session-entry.js'
 import { recoverEntry, recoveryWindow } from './keep.js'
+import { AgentActivity } from './agent-activity.js'
 import { TitleStatus } from './title-status.js'
 import { SessionForeground, type ForegroundReader } from './session-foreground.js'
 export type { SessionInfo, SavedSession } from './session-types.js'
@@ -217,6 +219,12 @@ export class SessionManager {
     return !entry.saved.shellPath && entry.saved.alive && entry.screen.agentPrompt(pasted)
   }
 
+  /** Submits a prompt that was already typed, then tells whether the agent started on it. */
+  submitPrompt(id: string) {
+    this.write(id, '\r')
+    return this.get(id).activity.promptStart()
+  }
+
   history(id: string, limit: number) {
     const entry = this.get(id)
     this.flush(entry)
@@ -226,7 +234,8 @@ export class SessionManager {
   write(id: string, data: string, automatic?: 'reply' | 'note'): void {
     const entry = this.get(id)
     const { saved } = entry
-    if (automatic === 'note' && !entry.agent) return
+    // A note typed while the agent waits for a person could answer its question.
+    if (automatic === 'note' && (!entry.agent || entry.agent.state === 'blocked')) return
     if (automatic) return this.automatic(entry, { kind: 'automatic', data })
     if (!saved.alive) throw new DaemonError('terminal_ended', `The terminal has ended: ${id}`)
     this.host(saved).write(saved.ptyId, Buffer.from(data))
@@ -290,6 +299,8 @@ export class SessionManager {
     this.listeners.clear()
     for (const entry of this.entries.values()) {
       this.flush(entry)
+      // The records can restore a status that was not saved yet, but not how many turns ended.
+      if (entry.statusTimer) this.update(entry)
       disposeEntry(entry)
     }
     this.entries.clear()
@@ -425,6 +436,7 @@ export class SessionManager {
   private add(saved: SavedSession, screen: Screen, log?: SessionLog, scope?: string): Entry {
     const entry: Entry = {
       hint: new TitleStatus(() => this.changed()),
+      activity: new AgentActivity(saved),
       saved,
       scope,
       screen,
@@ -451,6 +463,7 @@ export class SessionManager {
 
   private agentChanged(entry: Entry, agent: AgentState | undefined): void {
     const { saved, screen } = entry
+    entry.activity.observe(screen.status)
     const status = screen.status.saved
     if (
       !saved.alive ||
@@ -493,18 +506,8 @@ export class SessionManager {
 
   private exited(entry: Entry, code: number | undefined): void {
     if (!entry.saved.alive) return
-    entry.recovery?.stop()
-    entry.hint.reset()
-    entry.saved.alive = false
-    if (entry.scope) discardScope(this.sessionDir(entry.saved.id), entry.saved)
-    delete entry.scope
-    if (entry.saved.foreground) entry.saved.foreground = null
+    endEntry(entry, code, this.sessionDir(entry.saved.id))
     const host = this.pool.hosts.get(entry.saved.hostPid)
-    // If the shell ended, the agent inside it ended too.
-    delete entry.agent
-    delete entry.saved.status
-    delete entry.saved.agentInputGuard
-    if (code !== undefined) entry.saved.exitCode = code
     this.update(entry)
     if (host?.hello.holder && !entry.retry)
       void host.call({ op: 'ackExit', ptyId: entry.saved.ptyId }).catch(() => undefined)
