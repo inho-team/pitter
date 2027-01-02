@@ -30,8 +30,6 @@ export function settings(ctx: Transport): Pick<PitterClient, 'settings'> {
       changeTool: (id, edit) =>
         ctx.call(`${ctx.host(id)}/device-tools`, { method: 'PATCH', body: JSON.stringify(edit) }),
       quick: (id) => ctx.call(`${ctx.host(id)}/quick-commands`),
-      changeQuick: (id, change) =>
-        ctx.call(`${ctx.host(id)}/quick-commands`, { method: 'PATCH', body: JSON.stringify(change) }),
       cleanupReport: (id) => ctx.call(`${ctx.host(id)}/cleanup-rules/report`),
       cleanup: (id) => ctx.call(`${ctx.host(id)}/cleanup-rules`),
       previewCleanup: (id, draft) =>

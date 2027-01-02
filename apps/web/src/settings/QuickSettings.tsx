@@ -1,4 +1,3 @@
-import { Select } from '../theme/pick.js'
 import type { HostSummary, SavedQuickCommand } from '@pitter/protocol'
 import { Check, Copy, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -8,31 +7,10 @@ import { useI18n } from '../i18n/index.js'
 import { QuickDialog } from '../terminal/QuickDialog.js'
 import './quick-settings.css'
 
-export function QuickSettings({ store, hosts }: { store: PitterStore; hosts: HostSummary[] }) {
-  const { t } = useI18n()
-  const [selected, select] = useState(() => hosts.find((h) => h.state === 'connected')?.id)
-  const host = hosts.find((h) => h.id === selected) ?? hosts.find((h) => h.state === 'connected')
-  if (!hosts.length) return <p>{t('machine.none')}</p>
+export function QuickSettings({ store, host }: { store: PitterStore; host: HostSummary }) {
   return (
     <div className="quick-settings">
-      {hosts.length > 1 && (
-        <label className="quick-host">
-          {t('quick.host')}
-          <Select
-            compact
-            aria-label={t('quick.host')}
-            value={host?.id ?? ''}
-            onChange={select}
-            placeholder={t('quick.host')}
-            options={hosts.map((h) => ({ value: h.id, label: h.name, disabled: h.state !== 'connected' }))}
-          />
-        </label>
-      )}
-      {host?.state === 'connected' ? (
-        <Commands key={host.id} store={store} host={host} />
-      ) : (
-        <p>{t('host.disconnected')}</p>
-      )}
+      <Commands store={store} host={host} />
     </div>
   )
 }

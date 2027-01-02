@@ -18,7 +18,6 @@ import { FontPanel } from './FontPanel.js'
 import { FirstChat } from './FirstChat.js'
 import { SetupGuide } from './SetupGuide.js'
 import { DeviceTools } from './DeviceTools.js'
-import { QuickCommands } from './QuickCommands.js'
 import { Cleanup } from './Cleanup.js'
 import { LaunchOptions } from './LaunchOptions.js'
 import { RemoteProjects } from './ProjectDefaultsPanel.js'
@@ -160,7 +159,6 @@ export function SettingsDialog(props: DialogProps) {
             }}
           >
             {section === 'general' && props.local && <ClosePrompts />}
-            {section === 'quick' && props.local && props.store && <QuickSettings store={props.store} hosts={hosts} />}
             {!props.local &&
               section === 'projects' &&
               hosts
@@ -358,7 +356,10 @@ function SettingsPages({
                       client={props.client.settings}
                     />
                   )
-                if (section === 'quick') return <QuickCommands key={id} id={id} client={props.client.settings} />
+                if (section === 'quick') {
+                  const host = hosts.find((h) => h.id === id)
+                  return props.store && host && <QuickSettings key={id} store={props.store} host={host} />
+                }
                 if (section === 'cleanup') return <Cleanup key={id} id={id} client={props.client.settings} />
                 if (section === 'launch')
                   return (
