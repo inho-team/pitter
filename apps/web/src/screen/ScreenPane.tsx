@@ -130,6 +130,7 @@ export function ScreenPane(props: ScreenPaneProps) {
             fontSize: 12.5,
             lineHeight: 1.5,
             wordBreak: 'keep-all',
+            overflowWrap: 'anywhere',
             color: 'var(--text3)',
             background: 'var(--menu)',
             borderBottom: '1px solid var(--line)',

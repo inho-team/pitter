@@ -64,7 +64,7 @@ function ChangesBody({
     commit,
     open,
   } = useChanges(store, onOpened)
-  const button = { height: 36, padding: '0 10px', borderRadius: 8, fontSize: 12 } as const
+  const button = { height: 44, padding: '0 10px', borderRadius: 8, fontSize: 12 } as const
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>

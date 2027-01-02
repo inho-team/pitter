@@ -63,6 +63,16 @@ export function DeviceSheet({
 
 function Note({ children }: { children: string }) {
   return (
-    <div style={{ padding: '4px 8px 8px', fontSize: 13, color: 'var(--muted)', wordBreak: 'keep-all' }}>{children}</div>
+    <div
+      style={{
+        padding: '4px 8px 8px',
+        fontSize: 13,
+        color: 'var(--muted)',
+        wordBreak: 'keep-all',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {children}
+    </div>
   )
 }

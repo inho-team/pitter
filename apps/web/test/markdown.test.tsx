@@ -162,3 +162,18 @@ test.each([
     vi.unstubAllGlobals()
   }
 })
+
+test.each(['ko', 'en'] as const)('marks emphasis by its own text, not the page language: %s', (lang) => {
+  const { container } = render(
+    <I18nProvider lang={lang}>
+      <Markdown text={'*강조* and *stress* and *the `설정` **file*** and ***둘 다***'} />
+    </I18nProvider>,
+  )
+  const marked = [...container.querySelectorAll('em')].map((em) => [em.textContent, em.hasAttribute('data-hangul')])
+  expect(marked).toEqual([
+    ['강조', true],
+    ['stress', false],
+    ['the 설정 file', true],
+    ['둘 다', true],
+  ])
+})

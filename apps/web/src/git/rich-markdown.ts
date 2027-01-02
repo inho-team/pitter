@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import type { Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view'
+import { hasHangul } from '../agent/hangul.js'
 
 // Keeps the source text and undo history, and folds formatting marks everywhere except the line being edited.
 const styles: Record<string, string> = {
@@ -28,7 +29,11 @@ function decorate(view: EditorView) {
         if (node.to <= node.from) return
         const heading = /^(?:ATX|Setext)Heading([1-6])$/.exec(name)
         const style = heading ? 'h' + heading[1] : styles[name]
-        if (style) result.push(Decoration.mark({ class: 'md-edit-' + style }).range(node.from, node.to))
+        if (style) {
+          const hangul = style === 'em' && hasHangul(state.sliceDoc(node.from, node.to))
+          const mark = { class: 'md-edit-' + style, ...(hangul && { attributes: { 'data-hangul': 'true' } }) }
+          result.push(Decoration.mark(mark).range(node.from, node.to))
+        }
         if (!marks.has(name) || active.some(([a, b]) => a <= node.to && b >= node.from)) return
         if (name === 'CodeMark' && node.node.parent?.name !== 'InlineCode') return
         const line = state.doc.lineAt(node.from)

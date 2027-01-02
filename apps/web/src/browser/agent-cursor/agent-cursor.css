@@ -14,7 +14,7 @@
 .agent-cursor-glyph {
   --agent-cursor-fill: var(--text);
   --agent-cursor-outline: var(--surface);
-  transition: opacity 0.6s ease;
+  transition: opacity var(--dur-normal) ease;
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 85%, transparent))
     drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 45%, transparent));
 }
@@ -40,7 +40,7 @@
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
     inset 0 0 32px color-mix(in srgb, var(--accent) 30%, transparent);
   opacity: 0;
-  transition: opacity 0.3s ease-out;
+  transition: opacity var(--dur-exit) ease-out;
 }
 .agent-cursor-layer[data-driving]::before {
   opacity: 1;

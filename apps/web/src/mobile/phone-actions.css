@@ -43,6 +43,7 @@
   line-height: 16px;
   color: var(--text3);
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .kr [role='dialog']:has(> .phone-ticket) {
   position: relative;
