@@ -11,12 +11,14 @@ export function UsageLimit({ item, session }: { item: AgentItem; session: Sessio
   const { live } = useConnection()
   const talk = useTalk(session)
   const [state, setState] = useState<'busy' | 'sent' | 'failed'>()
-  const when = item.resetsAt ? formatDateTime(item.resetsAt, lang) : t('limit.unknown')
+  const resuming = state === 'sent' ? 'sent' : item.recovery
   return (
     <Card>
       <Text>{t('limit.title', { engine: item.engine ?? '' })}</Text>
-      <Text>{t('limit.reset', { when })}</Text>
-      <Text>{t(`limit.${state === 'sent' ? 'sent' : (item.recovery ?? 'off')}`)}</Text>
+      <Text>
+        {item.resetsAt ? t('limit.reset', { when: formatDateTime(item.resetsAt, lang) }) : t('limit.unknown')}
+      </Text>
+      {resuming && resuming !== 'off' && <Text>{t(`limit.${resuming}`)}</Text>}
       {item.retryLimit && !item.historical && state !== 'sent' && (
         <Button
           label={t('limit.retry')}

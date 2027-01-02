@@ -28,8 +28,8 @@ export function RemotePanel(props: RemotePanelProps & { compact?: boolean }) {
       )}
       {props.local && props.computersFirst && <Computers client={props.client} status={status} />}
       {pairingSection(model, props.compact)}
-      {registeredDevices(model, props.computersFirst)}
-      {!settingsPage && (
+      {registeredDevices(model, props.computersFirst, props.compact)}
+      {!settingsPage && props.compact && (
         <>
           <label style={row}>
             <input
@@ -269,7 +269,7 @@ function PracticeApproval({ model }: { model: RemotePanelModel }) {
   )
 }
 
-function registeredDevices(model: RemotePanelModel, computersFirst = false) {
+function registeredDevices(model: RemotePanelModel, computersFirst = false, compact = false) {
   const { client, local, settingsPage, t, lang, devices, refreshing, revoke, refreshDevices, label, row } = model
   return (
     <>
@@ -285,7 +285,6 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
           </button>
         </div>
         {devices.length === 0 && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{t('remote.noDevices')}</span>}
-        {local && devices.length > 0 && <PracticeApproval model={model} />}
         {devices.map((d) => (
           <div key={d.id} data-device style={{ ...row, paddingLeft: 2 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>
@@ -332,7 +331,8 @@ function registeredDevices(model: RemotePanelModel, computersFirst = false) {
         ))}
       </div>
       {local && !computersFirst && <Computers client={client} status={model.status} />}
-      {local && (
+      {local && settingsPage && devices.length > 0 && <PracticeApproval model={model} />}
+      {local && (settingsPage || compact) && (
         <AdminLockSection api={client.adminLock} names={Object.fromEntries(devices.map((d) => [d.id, d.name]))} />
       )}
     </>

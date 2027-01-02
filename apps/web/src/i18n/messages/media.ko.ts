@@ -46,8 +46,7 @@ export const media = {
   'voice.localModels': '이 기기',
   'voice.cloudModels': '클라우드',
   'voice.compareLanguage': '비교할 언어',
-  'voice.comparisonHint':
-    '비교할 언어는 기기의 인식 언어를 바꾸지 않아요. 오류율은 Pitter의 시험 결과이며 낮을수록 정확해요. 추천 표시는 기기 설정을 따라요.',
+  'voice.comparisonHint': '인식 언어는 바뀌지 않아요.',
   'voice.unknownModel': '모델 정보 없음',
   'voice.languageUnsupported': '선택한 언어 미지원',
   'voice.unmeasured': '오류율 미측정',
@@ -63,6 +62,7 @@ export const media = {
   'voice.batch': '녹음 후 인식',
   'voice.unpacking': '압축 푸는 중',
   'voice.quality': '인식 품질',
+  'voice.testDetails': '시험 결과 자세히',
   'voice.needsKey': '키 필요',
   'voice.emptySource': '이 기기에서 제공하는 모델이 없어요.',
   'voice.download': '내려받기',

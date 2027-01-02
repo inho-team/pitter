@@ -159,6 +159,9 @@ export const settingsServices = {
   'settings.mcpCreate': 'Add to device',
   'settings.mcpAdd': 'Add MCP server',
   'settings.mcpFiles': 'Manage agent files',
+  'settings.mcpImport': 'Import and manage',
+  'settings.mcpAgents': '{count} agents connected',
+  'settings.toolCount': '{count}',
   'settings.mcpFilesInfo':
     'Allow Pitter to maintain its servers in the agent’s MCP configuration. Revoking access removes entries added by Pitter.',
   'settings.mcpKeyMissing': 'Enter the key again.',
@@ -262,12 +265,13 @@ export const settingsServices = {
   'settings.toolFiles': 'Only authorized agents can be changed.',
   'settings.privacy': 'Privacy and diagnostics',
   'settings.telemetry': 'Anonymous usage data',
-  'settings.telemetryScope':
-    'Diagnostics are never sent automatically. Opening GitHub with your consent shares the preview. You can submit on GitHub or connect GitHub and publish here. A direct report includes your masked title, preview and GitHub username. Manage usage sharing in Pitter on each connected device.',
+  'settings.telemetryScope': 'You see what will be sent first.',
+  'settings.telemetryMore': 'Details',
+  'settings.telemetryDetails':
+    'Diagnostics are never sent automatically. A report on GitHub shows the title and text with sensitive details hidden, and your GitHub username. Change sharing for another computer in Pitter on that computer.',
   'settings.diagnostics': 'Connection diagnostics',
   'settings.createReport': 'Create diagnostic file',
-  'settings.diagnosticsHint':
-    'The file contains the Pitter version, device and background app counts by connection state, and the number of unverified devices. Review it before saving or discarding the preview.',
+  'settings.diagnosticsHint': 'Includes the version and device connection states.',
   'settings.discardReport': 'Discard preview',
   'settings.downloadReport': 'Save JSON file',
   'settings.dev': 'Dev tools',

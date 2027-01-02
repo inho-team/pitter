@@ -42,6 +42,20 @@ export function scheduleTime(timestamp: number, zone: string, lang: string, now 
   }
   return messageCalendar(lang, now, known).label(timestamp, 'dated') + ' (' + known + ')'
 }
+/** The time people read at a glance. The full time with its zone stays in `scheduleTime`, for a tooltip. */
+export function shortScheduleTime(timestamp: number, zone: string, lang: string) {
+  try {
+    return new Date(timestamp).toLocaleString(lang, {
+      timeZone: zone,
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+  } catch {
+    return scheduleTime(timestamp, zone, lang)
+  }
+}
 export function localStart(now = new Date()) {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }

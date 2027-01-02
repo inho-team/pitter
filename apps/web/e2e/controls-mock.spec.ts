@@ -1,3 +1,4 @@
+import { openPage } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 
 /** Focuses every visible control and returns the ones whose focus style breaks their shape. */
@@ -44,7 +45,7 @@ test('focus keeps the shape of every control on the home screen and in settings'
   expect(await misfits(page)).toEqual([])
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   for (const name of ['Terminal', 'Quick commands', 'Editor', 'Chat']) {
-    await page.locator('.settings-links').getByRole('button', { name, exact: true }).click()
+    await openPage(page.getByRole('dialog'), name)
     await expect(page.getByRole('dialog').locator('select, input').nth(1)).toBeVisible()
     await page.keyboard.press('Shift')
     expect(await misfits(page), name).toEqual([])

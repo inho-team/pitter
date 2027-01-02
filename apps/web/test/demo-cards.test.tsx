@@ -21,7 +21,7 @@ function card(name: string) {
 
 test('the limit is shown as a failed turn with a retry action', () => {
   const view = card('usage-limit')
-  expect(view.getByText(/Usage limit reached/)).toBeTruthy()
+  expect(view.getByText(/limit reached/)).toBeTruthy()
   expect(view.getByRole('button', { name: 'Try again now' })).toBeTruthy()
 })
 
@@ -45,5 +45,6 @@ test('low memory asks before stopping the task instead of reading like a reply',
 
 test('the guide approval summarizes only the edits being proposed', () => {
   const view = card('approval')
-  expect(view.getByText('+2 −2')).toBeTruthy()
+  const files = [...view.container.querySelectorAll('.approval-files li')].map((row) => row.textContent)
+  expect(files).toEqual(['guide.md+1−1', 'quickstart.md+1−1'])
 })

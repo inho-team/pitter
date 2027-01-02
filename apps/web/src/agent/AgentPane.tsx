@@ -399,8 +399,9 @@ export function AgentPane(props: PaneProps) {
                   tools: i.handoff.tools,
                 })}
               </summary>
-              {t('control.omitted', i.handoff.omitted)} · {t(`control.${i.handoff.strategy}`)}{' '}
-              {i.handoff.edited && t('control.edited')}
+              {(i.handoff.omitted.turns > 0 || i.handoff.omitted.tools > 0) &&
+                `${t('handoff.omitted', i.handoff.omitted)} · `}
+              {t(`control.${i.handoff.strategy}`)} {i.handoff.edited && t('control.edited')}
               <button
                 type="button"
                 onClick={() =>

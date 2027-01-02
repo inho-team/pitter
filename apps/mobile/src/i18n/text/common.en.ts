@@ -110,7 +110,7 @@ export const common = {
   'link.offline': 'Connection lost.',
   'link.asOf': 'As of {time}',
   'link.retry': 'Reconnect',
-  'offline.title': 'Connection lost',
+  'offline.title': 'Can’t connect',
   'offline.reach': 'Could not reach your computer',
   'offline.last': 'Last connected: {time}',
   'offline.check': 'Check these in order',
