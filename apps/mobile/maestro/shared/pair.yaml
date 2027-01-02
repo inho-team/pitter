@@ -3,8 +3,10 @@ appId: dev.pitter.mobile
 ---
 - runFlow: launch.yaml
 - runScript: pairing-code.js
+# On a wide, short screen this first shows up behind the navigation bar, where a tap does not reach it.
 - scrollUntilVisible:
     element: Type it instead
+    centerElement: true
 - tapOn: Type it instead
 - tapOn: 'Example: mac\.tail1234\.ts\.net:47843'
 - inputText: http://127.0.0.1:47991

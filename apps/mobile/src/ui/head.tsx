@@ -1,7 +1,7 @@
 import { Surface } from './press'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
-import { Pressable, useColorScheme, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { t } from '../i18n'
 import { useColumns, useEdge, useGo } from './columns'
@@ -93,13 +93,12 @@ export function FloatButton({
   onPress(): void
 }) {
   const colors = useColors()
-  const light = useColorScheme() === 'light'
   const insets = useSafeAreaInsets()
   // Without the tab bar, avoid the home indicator here.
   const edge = useEdge()
   const bottom = useColumns() === 'one' ? 0 : insets.bottom
-  const fill = light ? colors.strong : colors.accentFill
-  const on = light ? colors.canvas : colors.accentOn
+  const fill = colors.accentFill
+  const on = colors.accentOn
   return (
     <Surface
       accessibilityRole="button"
