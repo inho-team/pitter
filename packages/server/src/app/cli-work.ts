@@ -111,5 +111,5 @@ export function createCliWork({ terminals, hosts, lookup, log, teams, watcher, s
       await requireLocalWork(hosts, host).sendToAgent(args)
     },
   })
-  return { messaging: { messages, sessions }, tasks, taskWatch, botOf, roomOf, kibitzer }
+  return { messaging: { messages, sessions, roomOf }, tasks, taskWatch, botOf, kibitzer }
 }
