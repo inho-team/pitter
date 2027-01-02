@@ -3,7 +3,8 @@ import { pick } from './pick.js'
 test('create, switch and remove an independent multi-team process', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Team', exact: true }).click()
-  await page.getByRole('button', { name: 'Release workflow' }).click()
+  await page.getByRole('button', { name: 'More: Release' }).click()
+  await page.getByRole('menuitem', { name: 'Team workflow' }).click()
   await page.getByRole('button', { name: /Add process/ }).click()
   const d = page.getByRole('dialog', { name: 'Add process', exact: true })
   await d.getByRole('textbox').first().fill('Design handoff')

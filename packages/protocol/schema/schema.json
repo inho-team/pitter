@@ -1955,6 +1955,32 @@
       }
     ]
   },
+  "CheckpointEntry": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string" },
+      "at": { "type": "number" },
+      "label": { "default": "manual", "type": "string", "enum": ["manual", "turn", "undo"] },
+      "baseOid": { "type": "string" },
+      "sessionId": { "type": "string" },
+      "turnId": { "type": "string" }
+    },
+    "required": ["id", "at", "label", "baseOid"]
+  },
+  "CheckpointFile": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "path": { "type": "string" },
+      "oldPath": { "type": "string" },
+      "kind": { "type": "string", "enum": ["added", "deleted", "modified", "renamed"] },
+      "added": { "type": ["number", "null"] },
+      "removed": { "type": ["number", "null"] },
+      "committed": { "type": "boolean" }
+    },
+    "required": ["path", "kind", "added", "removed", "committed"]
+  },
   "CheckpointRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -1968,6 +1994,38 @@
       "token": { "type": "string", "maxLength": 128 }
     },
     "required": ["worktree", "action"]
+  },
+  "CheckpointResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "checkpointDrift": { "type": "number" },
+      "selected": { "type": "string" },
+      "entries": { "type": "array", "items": {} },
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": { "type": "string" },
+            "oldPath": { "type": "string" },
+            "kind": { "type": "string", "enum": ["added", "deleted", "modified", "renamed"] },
+            "added": { "type": ["number", "null"] },
+            "removed": { "type": ["number", "null"] },
+            "committed": { "type": "boolean" }
+          },
+          "required": ["path", "kind", "added", "removed", "committed"]
+        }
+      },
+      "token": { "type": "string" },
+      "commits": { "type": "number" },
+      "error": {
+        "default": "failed",
+        "type": "string",
+        "enum": ["busy", "conflict", "missing", "changed", "limit", "unsupported", "failed"]
+      }
+    },
+    "required": ["entries", "files", "token", "commits"]
   },
   "ClaimRequest": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5108,6 +5166,15 @@
         "maxLength": 200,
         "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/issues\\/[1-9]\\d*$"
       },
+      "workspace": {
+        "type": "object",
+        "properties": {
+          "hostId": { "type": "string" },
+          "host": { "type": "string" },
+          "worktreeId": { "type": "string" }
+        },
+        "required": ["hostId", "host", "worktreeId"]
+      },
       "key": { "type": "string" },
       "title": { "type": "string" },
       "body": { "type": "string" },
@@ -5125,29 +5192,87 @@
     "properties": {
       "title": { "type": "string", "minLength": 1, "maxLength": 200 },
       "body": { "type": "string", "maxLength": 8000 },
-      "issue": {
-        "type": "string",
-        "maxLength": 200,
-        "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/issues\\/[1-9]\\d*$"
-      },
       "tag": { "type": "string", "maxLength": 24 },
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
       "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "host": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "issue": {
+        "type": "string",
+        "maxLength": 200,
+        "pattern": "^https:\\/\\/github\\.com\\/[a-zA-Z0-9][a-zA-Z0-9-]*\\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\\/issues\\/[1-9]\\d*$"
+      },
       "me": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "required": ["title"],
+    "additionalProperties": false
+  },
+  "CliTicketRow": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "body": { "type": "string", "maxLength": 8000 },
+      "tag": { "type": "string", "maxLength": 24 },
+      "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
+      "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "host": { "type": "string", "minLength": 1, "maxLength": 256 }
+    },
+    "required": ["title"],
+    "additionalProperties": false
+  },
+  "CliTicketSet": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "requestId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "me": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "rows": {
+        "minItems": 1,
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "body": { "type": "string", "maxLength": 8000 },
+            "tag": { "type": "string", "maxLength": 24 },
+            "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
+            "roomId": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "teamId": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "host": { "type": "string", "minLength": 1, "maxLength": 256 }
+          },
+          "required": ["title"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["requestId", "rows"],
     "additionalProperties": false
   },
   "CliTicketUpdate": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "body": { "type": "string", "maxLength": 8000 },
       "status": { "type": "string", "enum": ["todo", "progress", "review", "done"] },
       "link": { "type": "string", "maxLength": 200 },
       "tag": { "type": "string", "maxLength": 24 },
       "assignee": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "worktreeId": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "host": { "type": "string", "minLength": 1, "maxLength": 256 },
       "me": { "type": "string", "minLength": 1, "maxLength": 256 }
     },
     "additionalProperties": false
@@ -9860,6 +9985,12 @@
     },
     "required": ["worktree", "action"]
   },
+  "GitActionResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": { "ok": { "type": "boolean", "const": true }, "note": { "type": "string" } },
+    "required": ["ok"]
+  },
   "GitBlame": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "anyOf": [
@@ -12644,6 +12775,7 @@
       "ctrlTabOrderMode": { "type": "string", "enum": ["mru", "sequential"] },
       "showTitlebarAppName": { "type": "boolean" },
       "reduceVisualEffects": { "type": "boolean" },
+      "showUsageInStatusBar": { "default": false, "type": "boolean" },
       "checkAgentCliUpdates": { "type": "boolean" },
       "updateLinkedComputers": { "default": false, "type": "boolean" },
       "terminalShortcutPolicy": { "type": "string", "enum": ["pitter-first", "terminal-first"] },
@@ -14841,6 +14973,7 @@
       "ctrlTabOrderMode": { "type": "string", "enum": ["mru", "sequential"] },
       "showTitlebarAppName": { "type": "boolean" },
       "reduceVisualEffects": { "type": "boolean" },
+      "showUsageInStatusBar": { "type": "boolean" },
       "checkAgentCliUpdates": { "type": "boolean" },
       "updateLinkedComputers": { "type": "boolean" },
       "terminalShortcutPolicy": { "type": "string", "enum": ["pitter-first", "terminal-first"] },
@@ -19856,6 +19989,27 @@
     },
     "required": ["worktree", "path", "content", "version"],
     "additionalProperties": false
+  },
+  "WriteFileResult": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "const": "saved" },
+          "version": { "type": "string", "minLength": 1 }
+        },
+        "required": ["state", "version"]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "const": "conflict" },
+          "reason": { "type": "string", "enum": ["changed", "missing", "not-utf8"] }
+        },
+        "required": ["state", "reason"]
+      }
+    ]
   },
   "WslDistro": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -102,6 +102,7 @@ test('Milling Studio compares an MCP edit against the original and renders the 6
   await page.locator('[data-kind="worktree"]').first().click()
   await page.locator('[data-new-tab]').click()
   await page.getByRole('menuitem', { name: '스튜디오', exact: true }).click()
+  await page.getByText('고급: 파일 경로로 열기').click()
   await page.getByLabel('프로젝트 경로').fill(episode)
   await page.locator('.st-path button').click()
   await page.locator('.st-toolbar button').last().click()

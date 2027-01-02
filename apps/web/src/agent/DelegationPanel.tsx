@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { PitterStore } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
 
+import './delegation.css'
 import type { PaneModel } from './use-agent-pane.js'
 export function DelegationPanel({ data }: { data: PaneModel }) {
   const { sessionId, hostId, active, offline, ended, tab, store } = data
@@ -41,7 +42,7 @@ function Controls({ store, hostId, sessionId }: { store: PitterStore; hostId: st
   const setting = status?.setting
   return (
     <details
-      style={{ padding: '4px 12px', fontSize: 13 }}
+      className="delegation"
       onToggle={(e) => {
         expand(e.currentTarget.open)
         fail(false)
@@ -68,23 +69,30 @@ function Controls({ store, hostId, sessionId }: { store: PitterStore; hostId: st
               .finally(() => setBusy(false))
           }}
         >
-          <fieldset
-            disabled={busy}
-            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, border: 0 }}
-          >
-            <label>
+          <fieldset disabled={busy} className="delegation-form">
+            <label className="ui-check">
               <input name="enabled" type="checkbox" defaultChecked={!!setting} />
               {t('delegation.enable')}
             </label>
-            <label>
-              {t('delegation.max')}{' '}
-              <input name="max" type="number" required min={1} max={DELEGATION_MAX} defaultValue={setting?.max ?? 6} />
+            <label className="ui-check">
+              {t('delegation.max')}
+              <input
+                className="ui-input"
+                name="max"
+                type="number"
+                required
+                min={1}
+                max={DELEGATION_MAX}
+                defaultValue={setting?.max ?? 6}
+              />
             </label>
-            <label>
+            <label className="ui-check">
               <input name="nested" type="checkbox" defaultChecked={setting?.depth === 2} />
               {t('delegation.nested')}
             </label>
-            <button type="submit">{t('delegation.save')}</button>
+            <button type="submit" className="ui-btn small">
+              {t('delegation.save')}
+            </button>
           </fieldset>
         </form>
       )}

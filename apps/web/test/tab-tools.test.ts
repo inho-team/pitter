@@ -49,6 +49,35 @@ test('a closed tab returns to its place and reattaches to the live terminal', as
   expect(await store.reopenTab()).toBe(false)
 })
 
+test('closing a tab returns to the tab viewed before it', async () => {
+  const { store, open } = await setup('a', 'b', 'c', 'diff')
+  const [a, b, c] = [open('a'), open('b'), open('c')]
+  store.activate(b)
+  store.activate(a)
+  const diff = open('diff')
+  store.closeTab(diff)
+  expect(store.get().activeTabId).toBe(a)
+  store.closeTab(a)
+  expect(store.get().activeTabId).toBe(b)
+  // Closing a tab in the background keeps the current one.
+  store.closeTab(c)
+  expect(store.get().activeTabId).toBe(b)
+})
+
+test('closing a tab in a split stays in that split', async () => {
+  const { store, open } = await setup('a', 'b', 'c', 'd')
+  const [a, b, c, d] = [open('a'), open('b'), open('c'), open('d')]
+  store.splitTab(b, 'right')
+  const group = store.get().groups.of[b]!
+  store.joinTab(c, group)
+  store.joinTab(d, group)
+  store.activate(b)
+  store.activate(a)
+  store.activate(d)
+  store.closeTab(d)
+  expect(store.get().activeTabId).toBe(b)
+})
+
 test('an ended terminal reopens in its last folder and is not reattached even if it is still listed', async () => {
   const { store, open, panes, opens, answer } = await setup('a')
   open('a')

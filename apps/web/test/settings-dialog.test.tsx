@@ -249,6 +249,7 @@ function bar(usage?: HostUsage) {
     <I18nProvider lang="en">
       <StatusBar
         remoteConnected={2}
+        showUsage
         usage={usage}
         updatedAt={Date.now() - 60_000}
         onUsage={() => calls.usage++}

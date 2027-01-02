@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { installProcessErrorLogging } from '@pitter/server'
+import { installProcessErrorLogging, restrictFolder } from '@pitter/server'
 
 export function prepareDesktopProcess() {
   installProcessErrorLogging()
@@ -13,6 +13,12 @@ export function configureControlHelper(here: string, packaged: boolean) {
   if (!packaged && process.platform === 'darwin') {
     process.env.PITTER_CONTROL_HELPER = join(here, 'native/pitter-control')
   }
+}
+
+/** PowerShell takes a few hundred milliseconds to start, so the window does not wait for it. */
+export function privateData(path: string): string {
+  restrictFolder(path).catch(() => console.error('Could not limit the data folder to this account.'))
+  return path
 }
 
 // Let the first window render before launching the CLI probes. Discovery still runs if the renderer fails.

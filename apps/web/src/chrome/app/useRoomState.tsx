@@ -176,4 +176,3 @@ export function useRoomState(model: HeaderModel) {
     remoteConnected,
   }
 }
-export type RoomStateModel = ReturnType<typeof useRoomState>

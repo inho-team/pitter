@@ -4,7 +4,56 @@ import { setImmediate } from 'node:timers/promises'
 import { expect, test, vi } from 'vitest'
 import { setup, site } from './host-fixture.js'
 import { webContents } from 'electron'
-import { jarOf, baseOf, type Opening } from '../src/browser-host/contracts.js'
+import { jarOf, baseOf, CLOSE_READ_MS, type Opening } from '../src/browser-host/contracts.js'
+
+async function closingTab() {
+  const seal = vi.fn(async (_text: string) => Buffer.from('fixture'))
+  const { api, runtime, p, wc } = setup('user', undefined, { seal, open: async () => '' })
+  const ses: Partial<Electron.Session> = { cookies: Object.assign({} as Electron.Cookies, { get: async () => [] }) }
+  runtime.sessions.set(p.jar, { ses: ses as Electron.Session, items: new Set() })
+  const login = runtime.loginOf(p.jar)
+  await login.ready()
+  login.storage[site] = [['theme', 'old']]
+  const read = Promise.withResolvers<unknown>()
+  wc.executeJavaScriptInIsolatedWorld.mockReturnValueOnce(read.promise)
+  api.close(p.id)
+  expect(runtime.pages.has(p.id)).toBe(false)
+  const flushing = api.flush()
+  await setImmediate()
+  return { seal, read, flushing, wc, runtime, ses }
+}
+
+test('quitting immediately after closing a tab saves its last storage read', async () => {
+  const { seal, read, flushing, wc } = await closingTab()
+  expect(seal).not.toHaveBeenCalled()
+  read.resolve([['theme', 'new']])
+  await flushing
+  expect(wc.close).toHaveBeenCalledOnce()
+  expect(JSON.parse(seal.mock.calls[0]![0]).storage[site]).toEqual([['theme', 'new']])
+})
+
+test('a frozen closing tab keeps the previous value at the existing close deadline', async () => {
+  const { seal, flushing, wc } = await closingTab()
+  await vi.advanceTimersByTimeAsync(CLOSE_READ_MS)
+  await flushing
+  expect(wc.close).toHaveBeenCalledOnce()
+  expect(JSON.parse(seal.mock.calls[0]![0]).storage[site]).toEqual([['theme', 'old']])
+})
+
+test('a pending close does not delay a different profile or copy its storage', async () => {
+  const { seal, read, flushing, runtime, ses } = await closingTab()
+  const jar = jarOf('second')
+  runtime.sessions.set(jar, { ses: ses as Electron.Session, items: new Set() })
+  const other = runtime.loginOf(jar)
+  await other.ready()
+  const saved = other.flush()
+  await setImmediate()
+  expect(seal).toHaveBeenCalledOnce()
+  expect(JSON.parse(seal.mock.calls[0]![0]).storage).toEqual({})
+  read.resolve([['theme', 'new']])
+  await Promise.all([saved, flushing])
+  expect(other.storage).toEqual({})
+})
 
 test('concurrent media requests share one prompt and system denial still applies to remembered grants', async () => {
   const { p, runtime: r, events, systemMedia } = setup()

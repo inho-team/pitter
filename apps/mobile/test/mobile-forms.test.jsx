@@ -152,6 +152,7 @@ vi.mock('../src/updates', () => ({ applyUpdate: vi.fn() }))
 
 test('screen keeps the pressable title, navigation and footer in order', async () => {
   vi.doMock('../src/ui/columns', () => ({
+    useSide: () => false,
     useColumns: () => 'one',
     useFirst: () => false,
     useWindowInsets: () => ({ top: 0 }),
