@@ -91,6 +91,7 @@ export const CLI_RISK = {
   'kibitzer status': 'read',
   'trade holdings': 'read',
   'trade list': 'read',
+  'trade quote': 'read',
   'trends list': 'read',
   'trends summary': 'read',
   'trends show': 'read',

@@ -99,6 +99,7 @@ export function services(
     },
     paperTrades: {
       list: () => ctx.call('/api/v1/paper-trades'),
+      quotes: (symbols) => ctx.call('/api/v1/paper-trades/quotes?symbols=' + encodeURIComponent(symbols.join(','))),
       add: (order) => ctx.call('/api/v1/paper-trades', { method: 'POST', body: JSON.stringify(order) }),
     },
     trends: {
