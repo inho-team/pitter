@@ -100,10 +100,9 @@ export function UsageCard({ e, compact = false, said }: { e: EngineUsage; compac
   return (
     <div className="usage-card">
       <EngineHead e={e} size={36} steady={!compact} />
-      {!compact && ((stale && !said?.stale) || e.status === 'error') && (
-        <small>
-          {stale && !said?.stale && t('usage.stale')} {e.status === 'error' && t('usage.readError')}
-        </small>
+      {/* A card that could not be read already says so beside its name. */}
+      {!compact && !e.error && (e.status === 'error' || (stale && !said?.stale)) && (
+        <small>{t(e.status === 'error' ? 'usage.readError' : 'usage.stale')}</small>
       )}
       <div className="usage-slots">
         {slots.some(Boolean) ? (
