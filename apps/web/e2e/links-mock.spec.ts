@@ -127,3 +127,41 @@ test('the chat link preview makes no request on a brief hover or when turned off
   await expect(card).toHaveCount(0)
   await expect(page.locator('body')).toHaveAttribute('data-preview-count', '1')
 })
+test('the sound button of a browser tab works with Tab, Enter, Space and the mouse', async ({ page }) => {
+  // The mock has no desktop browser, so its page is made to play sound here and the commands it gets are recorded.
+  await page.route('**/src/api/mock/services.ts*', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text())
+      .replace('canGoBack: false', 'canGoBack: false, audible: true')
+      .replace('act: async () => ({})', 'act: async (id, a) => (document.body.dataset.acts += `${a.do} ${a.on};`, {})')
+    await route.fulfill({ response, body })
+  })
+  await page.addInitScript(() =>
+    Object.assign(window, {
+      pitter: {
+        browser: { place() {}, capture: async () => '' },
+        platform: 'darwin',
+        sessionToken: '',
+        appVersion: 'test',
+      },
+    }),
+  )
+  await page.goto('/?mock=1&lang=en')
+  await page.locator('[data-kind="terminal"]').first().click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Browser/ }).click()
+  const sound = page.getByLabel('Mute tab')
+  const tab = page.locator('.tab-strip [data-tab]').filter({ has: sound })
+  await expect(sound).toBeVisible()
+  await page.evaluate(() => (document.body.dataset.acts = ''))
+  await tab.getByRole('tab').focus()
+  await page.keyboard.press('Tab')
+  await expect(sound).toBeFocused()
+  const acts = page.locator('body')
+  await page.keyboard.press('Enter')
+  await expect(acts).toHaveAttribute('data-acts', 'mute true;')
+  await page.keyboard.press('Space')
+  await expect(acts).toHaveAttribute('data-acts', 'mute true;'.repeat(2))
+  await sound.click()
+  await expect(acts).toHaveAttribute('data-acts', 'mute true;'.repeat(3))
+})
