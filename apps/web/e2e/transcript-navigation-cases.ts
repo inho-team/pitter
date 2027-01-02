@@ -148,4 +148,29 @@ export function registerTranscriptNavigationTests() {
     await expect(row).toHaveCount(0)
     expect(await mounted.count()).toBeLessThan(60)
   })
+
+  test('a long chat opened again on a phone shows the same message within 1px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/?mock=1&lang=en&chat=history')
+    await openMember(page, 390)
+    const last = page.locator('[data-prompt-id="u999"]')
+    await expect(last).toBeInViewport()
+    await page.locator('[role=log]').hover()
+    await page.mouse.wheel(0, -30_000)
+    await expect(last).toHaveCount(0)
+    await page.waitForTimeout(400)
+    const reading = () =>
+      page.locator('[data-message-id]').evaluateAll((rows) => {
+        const edge = document.querySelector('.transcript-viewport')!.getBoundingClientRect().top
+        const row = rows.find((el) => el.getBoundingClientRect().bottom > edge)!
+        return { id: row.getAttribute('data-message-id')!, y: row.getBoundingClientRect().top }
+      })
+    const before = await reading()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(page.locator('.transcript-viewport')).toHaveCount(0)
+    await page.locator('[data-member="m1"]').click()
+    const row = page.locator(`[data-message-id="${before.id}"]`)
+    await expect(row).toBeInViewport()
+    await expect.poll(async () => Math.abs((await row.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1)
+  })
 }

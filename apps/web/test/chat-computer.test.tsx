@@ -180,3 +180,10 @@ test('future app access includes the host, pending request and expiry', async ()
   await click('30분 동안 조작 허용')
   expect(change).toEqual({ host: 'h2', rule: { appId: where.app.id, askId: 'c1', mode: 'exec-allow', minutes: 30 } })
 })
+
+test('writes when a permission ends in the app language', async () => {
+  const t = await rig()
+  t.push({ uses: [used({ policy: { mode: 'exec-allow', until: new Date(2026, 0, 2, 15, 4).getTime() } })] })
+  expect(document.body.textContent).toContain('1월 2일')
+  expect(document.body.textContent).toContain('오후 3:04')
+})

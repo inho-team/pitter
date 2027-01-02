@@ -50,12 +50,16 @@ export function ExtensionsDialog({
 
   const load = useCallback(async () => {
     const mine = ++turn.current
-    const list = await api.act({ do: 'list', profile })
-    if (mine === turn.current) setGot({ profile, list })
+    const list = await api.act({ do: 'list', profile }).catch(() => undefined)
+    if (mine !== turn.current) return
+    // On failure, say so instead of leaving the window empty. Keep a list that is already shown.
+    setGot((old) =>
+      list || old?.profile !== profile ? { profile, list: list ?? { on: false, extensions: [], broken: true } } : old,
+    )
   }, [api, profile])
   useEffect(() => {
-    void load().catch(() => {})
-    return api.onNews((n) => n.kind === 'list' && void load().catch(() => {}))
+    void load()
+    return api.onNews((n) => n.kind === 'list' && void load())
   }, [api, load])
 
   const run = async (a: Run, kind: 'use' | 'add' | 'one', done: (name?: string) => string = () => '') => {
@@ -69,7 +73,7 @@ export function ExtensionsDialog({
     setBusy(undefined)
     setFailed(failOf(r, t))
     if (r.ok) setSaid(done(r.name))
-    await load().catch(() => {})
+    await load()
     return r.ok
   }
   const list = got?.profile === profile ? got.list : undefined

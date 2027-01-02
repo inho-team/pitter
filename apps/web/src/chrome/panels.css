@@ -33,6 +33,20 @@
   height: 28px;
   -webkit-app-region: no-drag;
 }
+.tool-actions .ui-seg {
+  padding: 2px;
+}
+.kr .tool-actions .ui-seg > button {
+  width: auto;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .kr .tool-actions .ui-seg > button {
+    height: 38px;
+  }
+}
 .tool-strip [role='tab'] {
   min-width: 32px;
   width: auto;
@@ -304,7 +318,6 @@
 }
 .kr .recent-tabs-shade button[aria-current='true'] {
   background: var(--active);
-  box-shadow: inset 3px 0 var(--accent);
 }
 .prompt-cache-timer {
   display: inline-flex;

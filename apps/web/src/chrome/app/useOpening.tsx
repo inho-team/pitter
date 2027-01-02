@@ -4,6 +4,7 @@ import type { AgentSummary } from '@pitter/protocol'
 import { shownPane, worktreeOptions, type ViewName, type WorktreeRef } from '../../api/store.js'
 import { browserErrorText } from '../../browser/AddressBar.js'
 import { tabTarget, workspaceKey } from '../panel-routing.js'
+import { isShowing } from '../../theme/exit.js'
 import { VIEWS } from '../../views/view-look.js'
 import { worktreeTitle } from './shared.js'
 import { type PanelsModel } from './usePanels.js'
@@ -97,7 +98,7 @@ export function useOpening(model: PanelsModel) {
     if (!ref) return showMenu()
     const choices = await store.client.settings.launch(ref.hostId)
     const state = store.get()
-    if (launch.launchTarget() !== ref || document.querySelector('[role="dialog"]:not(aside[data-region])')) return
+    if (launch.launchTarget() !== ref || isShowing('[role="dialog"]:not(aside[data-region])')) return
     const agent = requested ?? choices.defaultAgent
     if (!agent || agent === 'blank') return showMenu()
     const row = choices.agents.find((a) => a.id === agent)

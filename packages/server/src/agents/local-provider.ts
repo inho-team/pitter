@@ -2,6 +2,7 @@ import { profileEnvironment, type ProfileHome } from '../hosts/local-profile-fil
 import type { AgentQuestion, AgentAnswer, AgentItem, AgentModel, UsageWindow } from '@pitter/protocol'
 
 export type ProviderTurn = {
+  waitKey?: string
   profile?: ProfileHome
   mcpServers?: { name: string; url: string }[]
   cwd: string
@@ -21,7 +22,7 @@ export type ProviderTurn = {
   started(turnId: string): void
   // Each update contains the complete item, including a monotonically increasing revision.
   item(item: AgentItem): void
-  approve(item: AgentItem): Promise<string>
+  approve(item: AgentItem, toolId?: string): Promise<string>
   quota?(windows: UsageWindow[]): void
   usage(tokens: { input: number; output: number }): void
 }
@@ -40,6 +41,7 @@ export function providerEnvironment(turn?: ProviderTurn, profile = turn?.profile
   const env = profileEnvironment(profile?.())
   if (turn?.visualDir) env.PITTER_CHAT_SCRATCH_DIR = turn.visualDir
   if (turn) env.PITTER_AGENT_SESSION_ID = turn.sessionId
+  if (turn?.waitKey) env.PITTER_WAIT_KEY = turn.waitKey
   if (turn?.dataDir) env.PITTER_USER_DATA = turn.dataDir
   return env
 }
