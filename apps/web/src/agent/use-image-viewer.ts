@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../theme/exit.js'
 import { useNoteHistory } from './use-note-history.js'
 import type { Edit } from './ImageNotesPanel.js'
 import { useImageZoom } from './use-image-zoom.js'
@@ -85,7 +86,7 @@ export function useImageViewer({ gallery, offset, onClose, onSave }: ImageViewer
       cancelEdit()
     }
     if (!notes.length) {
-      onClose()
+      dismissAfterExit(dialog.current, onClose)
       return
     }
     if (!photo.current) return
