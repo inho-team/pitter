@@ -12,6 +12,7 @@ import { useContext, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { appVersion, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
+import { SlotCard } from '../src/ui/slot-card'
 import { AppLockCard } from '../src/ui/app-lock'
 import { Button, Card, Fact, Screen, Row } from '../src/ui/parts'
 import { PushCard } from '../src/ui/push'
@@ -137,6 +138,7 @@ function ConnectionSettings() {
           <Fact first name={t('settings.server')} value={origin.replace(/^https:\/\//, '')} />
           <Fact name={t('settings.device')} value={deviceName} />
         </Card>
+        <SlotCard />
         <View style={{ gap: SIZES['space.3'] }}>
           <Text kind="support" color="muted">
             {t('settings.failover')}

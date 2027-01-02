@@ -8,6 +8,7 @@ import { Assistants } from './Assistants.js'
 import { AutomationIntro } from './AutomationPanel.js'
 import { ChatPermissionsPanel } from './ChatPermissionsPanel.js'
 import { EmulatorPanel } from './EmulatorPanel.js'
+import { SlotPanel } from './SlotPanel.js'
 import { DesktopPanel } from './DesktopPanel.js'
 import { TaskFilters } from './TaskFilters.js'
 import { Privacy } from './Privacy.js'
@@ -205,7 +206,12 @@ function SettingsPages({
         {section === 'floating' && props.floating}
         {section === 'privacy' && props.local && <Privacy hosts={hosts} version={version} />}
         {import.meta.env.DEV && section === 'dev' && props.local && <DevTools />}
-        {section === 'desktop' && props.local && <DesktopPanel />}
+        {section === 'desktop' && props.local && (
+          <>
+            <DesktopPanel />
+            <SlotPanel api={props.client.settings.slots} />
+          </>
+        )}
         {section === 'advanced' && <Advanced />}
         {section === 'guide' && props.local && <FirstChat {...props} />}
         {section === 'mobileAccess' && props.local && <MobileAccess client={props.client} />}

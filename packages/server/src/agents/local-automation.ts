@@ -61,6 +61,7 @@ function read(history: LocalHistory, key: string): AutomationResult {
   if (outcome) return { sessionId, ...outcome }
   const session = history.sessions.get(sessionId)
   if (session?.queue?.messages.some((m) => m.automation === key)) return { sessionId, status: 'queued' }
+  if (session?.automation === key && session.awaitingSlot) return { sessionId, status: 'queued' }
   if (session?.automation !== key) return { sessionId, status: 'uncertain' }
   return {
     sessionId,

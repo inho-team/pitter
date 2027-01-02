@@ -61,6 +61,10 @@ export class ClusterRouter {
 
   constructor(private readonly fleet?: FleetPolicy) {}
 
+  isCoordinator(project: string, session: string) {
+    return this.fleet?.coordinator(project, session) === true
+  }
+
   decision(id: string) {
     const choice = this.jobs.get(id)?.choice
     return choice && { ...choice }
