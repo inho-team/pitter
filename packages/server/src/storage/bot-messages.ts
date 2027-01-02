@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { linkSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from '../diagnostics/sync-fs.js'
 import { transactions } from './transactions.js'
 
 export type Address = { hostId: string; sessionId: string }
@@ -31,7 +32,18 @@ export type Message = Letter & {
   review?: string
 }
 export type Scope = (m: Pick<Letter, 'project' | 'recipient' | 'sender'>) => boolean
-export type Event = { at: number; action: string; detail?: string }
+export type Event = {
+  at: number
+  action: string
+  detail?: string
+  sender?: Address
+  recipient?: Address
+  text_len?: number
+  text_hmac?: string
+  send_id?: string
+  attempt?: number
+  diagnostic?: 'duplicate resend suspected'
+}
 export const address = (a: Address) => JSON.stringify([a.hostId, a.sessionId])
 const final = (m: Message) => ['completed', 'failed', 'cancelled'].includes(m.phase)
 const statusOnly = (m: Message) => !['accepted', 'stored'].includes(m.phase)
@@ -52,6 +64,7 @@ function matches(m: Message, q: Letter) {
 
 /** One authoritative server per message. All competing devices claim through this connection or another connection to the same database. */
 export class Mailbox {
+  private journalKey?: Buffer
   private readonly tx
   constructor(
     protected readonly db: DatabaseSync,
@@ -73,6 +86,9 @@ export class Mailbox {
         id TEXT NOT NULL, event TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS bot_history ON bot_events(id);
+      CREATE INDEX IF NOT EXISTS bot_repeats ON bot_events(
+        json_extract(event,'$.text_hmac'),json_extract(event,'$.action'),json_extract(event,'$.at')
+      ) WHERE json_extract(event,'$.text_hmac') IS NOT NULL;
       CREATE TABLE IF NOT EXISTS bot_wakes(project TEXT NOT NULL, thread TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS bot_wake_time ON bot_wakes(at);
       CREATE TABLE IF NOT EXISTS bot_effects(
@@ -94,6 +110,66 @@ export class Mailbox {
     return row && JSON.parse(String(row.data))
   }
 
+  // BEGIN IMMEDIATE serializes first use across connections to this mailbox.
+  private loadJournalKey() {
+    try {
+      const file = this.db.location()
+      if (!file) return randomBytes(32)
+      const path = file + '.send-text.key'
+      const stat = lstatSync(path, { throwIfNoEntry: false })
+      if (!stat) {
+        // Publish a complete key without replacing an existing one.
+        const temp = path + '.' + randomUUID()
+        writeFileSync(temp, randomBytes(32), { mode: 0o600, flag: 'wx', flush: true })
+        try {
+          linkSync(temp, path)
+        } finally {
+          unlinkSync(temp)
+        }
+      } else if (!stat.isFile() || stat.size !== 32) return
+      const key = readFileSync(path)
+      return key.length === 32 ? key : undefined
+    } catch {
+      // Delivery must still work without diagnostics. Retry key access on the next event.
+      return
+    }
+  }
+
+  private journal(m: Message, event: Event) {
+    event.sender = { hostId: m.sender.hostId, sessionId: m.sender.sessionId }
+    event.recipient = { hostId: m.recipient.hostId, sessionId: m.recipient.sessionId }
+    event.text_len = Buffer.byteLength(m.body)
+    if (event.action !== 'accepted') {
+      event.send_id = m.id
+      event.attempt = m.attempts
+    }
+    const key = this.journalKey ?? this.loadJournalKey()
+    if (!key) return
+    this.journalKey = key
+    const hash = createHmac('sha256', key).update(m.body).digest('hex').slice(0, 16)
+    event.text_hmac = hash
+    // Compare different messages at the same stage, excluding scheduler retries.
+    const repeated = this.db
+      .prepare(
+        `
+      SELECT 1 FROM bot_events WHERE json_extract(event,'$.text_hmac') IS NOT NULL
+      AND json_extract(event,'$.text_hmac')=? AND json_extract(event,'$.action')=?
+      AND json_extract(event,'$.at')>? AND json_extract(event,'$.at')<=?
+      AND id<>? AND json_extract(event,'$.sender')=? AND json_extract(event,'$.recipient')=? LIMIT 1
+    `,
+      )
+      .get(
+        hash,
+        event.action,
+        event.at - 60_000,
+        event.at,
+        m.id,
+        JSON.stringify(event.sender),
+        JSON.stringify(event.recipient),
+      )
+    if (repeated) event.diagnostic = 'duplicate resend suspected'
+  }
+
   protected record(m: Message, action: string, detail?: string) {
     if (m.inbox && m.kind === 'request' && (m.phase !== 'stored' || m.review))
       this.db.prepare('DELETE FROM bot_queue WHERE id=?').run(m.id)
@@ -104,7 +180,9 @@ export class Mailbox {
       ON CONFLICT(id) DO UPDATE SET data=excluded.data, due=excluded.due, waiting=excluded.waiting`,
       )
       .run(m.id, address(m.recipient), m.sequence, m.due, Number(waiting), JSON.stringify(m))
-    this.db.prepare('INSERT INTO bot_events VALUES(?,?)').run(m.id, JSON.stringify({ at: this.now(), action, detail }))
+    const event: Event = { at: this.now(), action, detail }
+    if (action === 'accepted' || action === 'send' || (action === 'processing' && m.inbox)) this.journal(m, event)
+    this.db.prepare('INSERT INTO bot_events VALUES(?,?)').run(m.id, JSON.stringify(event))
     return m
   }
 

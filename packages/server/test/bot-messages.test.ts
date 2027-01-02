@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { createHash, createHmac } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -406,4 +407,95 @@ test('turns stop at twenty and preserve the next ticket across a competing claim
   expect(peer.start(recipient, yes, yes)).toBeUndefined()
   box.closeBatch(batch.id)
   expect(peer.start(recipient, yes, yes)?.messages.map((m) => m.id)).toEqual(ids.slice(20))
+})
+
+test('delivery journal survives restart and distinguishes retries from slot refusals', () => {
+  const { db, box, close, connect, advance } = fixture()
+  const body = 'continue!'
+  box.accept({ ...letter, body })
+  box.take(letter.id, () => 'busy')
+  box.take(letter.id, ready)
+  const key = readFileSync(db.location() + '.send-text.key')
+  close()
+  const peer = connect().box
+  advance(30_000)
+  peer.take(letter.id, ready)
+  const events = peer.inspect(letter.id, yes)!.history
+  expect(JSON.stringify(events)).not.toContain(body)
+  const sends = events.filter((e) => e.action === 'send')
+  expect(sends).toHaveLength(2)
+  const hash = sends[0]!.text_hmac
+  expect(key).toHaveLength(32)
+  expect(hash).toBe(createHmac('sha256', key).update(body).digest('hex').slice(0, 16))
+  expect(hash).toMatch(/^[0-9a-f]{16}$/)
+  expect(hash).not.toBe(createHash('sha256').update(body).digest('hex').slice(0, 16))
+  expect(sends[0]).toMatchObject({ sender: letter.sender, text_len: 9, send_id: letter.id, attempt: 1 })
+  expect(sends[0]!.diagnostic).toBeUndefined()
+  expect(sends[1]).toMatchObject({ text_hmac: hash, attempt: 2, send_id: letter.id })
+  expect(sends[1]!.diagnostic).toBeUndefined()
+  peer.receipt(letter.id, recipient, 'delivered')
+  const next = { ...letter, body, id: 'second' }
+  peer.accept(next)
+  peer.take(next.id, ready)
+  expect(peer.inspect(next.id, yes)!.history.find((e) => e.action === 'send')).toMatchObject({
+    send_id: next.id,
+    attempt: 1,
+    diagnostic: 'duplicate resend suspected',
+  })
+  const other = fixture().box
+  other.accept({ ...letter, body })
+  const second = other.inspect(letter.id, yes)!.history[0]!.text_hmac
+  expect(second).toMatch(/^[0-9a-f]{16}$/)
+  expect(second).not.toBe(hash)
+})
+
+test('a damaged journal key leaves delivery intact and fingerprints resume after repair', () => {
+  const { db, box } = fixture()
+  const path = db.location() + '.send-text.key'
+  writeFileSync(path, 'incomplete')
+  box.accept(letter)
+  box.take(letter.id, ready)
+  const history = box.inspect(letter.id, yes)!.history
+  expect(history.find((e) => e.action === 'send')).toMatchObject({ send_id: letter.id, attempt: 1, text_len: 8 })
+  expect(history.every((e) => !e.text_hmac && !e.diagnostic)).toBe(true)
+  expect(JSON.stringify(history)).not.toContain(letter.body)
+  expect(readFileSync(path, 'utf8')).toBe('incomplete')
+  writeFileSync(path, Buffer.alloc(32, 1))
+  box.accept({ ...letter, id: 'next' })
+  expect(box.inspect('next', yes)!.history[0]!.text_hmac).toMatch(/^[0-9a-f]{16}$/)
+})
+
+test('direct sends separate addresses, text and the rolling minute', () => {
+  const { box, advance } = fixture()
+  function send(id: string, changes: Partial<Letter> = {}) {
+    box.accept({ ...letter, kind: 'status', body: 'yes ✓', id, ...changes })
+    return box.inspect(id, yes)!.history[0]!
+  }
+  const first = send('a')
+  expect(first.text_len).toBe(7)
+  expect(first).not.toHaveProperty('send_id')
+  expect(send('b', { body: 'yes' }).text_hmac).not.toBe(first.text_hmac)
+  expect(send('c', { sender: { ...letter.sender, hostId: 'other' } }).diagnostic).toBeUndefined()
+  expect(send('d', { recipient: { ...recipient, sessionId: 'other' } }).diagnostic).toBeUndefined()
+  expect(send('e').diagnostic).toBe('duplicate resend suspected')
+  advance(60_000)
+  expect(send('f').diagnostic).toBeUndefined()
+})
+
+test('a restarted batch worker journals the queued sender and individual ids', () => {
+  const { send, close, connect } = inboxFixture()
+  const ids = [send('a'), send('b')]
+  close()
+  const peer = connect()
+  expect(peer.start(recipient, yes, yes)?.messages).toHaveLength(2)
+  for (const id of ids) {
+    const history = peer.inspect(id, yes)!.history
+    expect(history.at(-1)).toMatchObject({
+      action: 'processing',
+      sender,
+      send_id: id,
+      attempt: 1,
+      text_hmac: history[0]!.text_hmac,
+    })
+  }
 })

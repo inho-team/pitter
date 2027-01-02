@@ -142,6 +142,7 @@ export class BotInbox extends Mailbox {
         }
         m.phase = 'read'
         this.record(m, 'read')
+        m.attempts++
         m.owner = id
         m.phase = 'processing'
         messages.push(this.record(m, 'processing', id))

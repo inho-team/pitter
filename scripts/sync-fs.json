@@ -45,6 +45,7 @@
   "remote/native-push.ts": 2,
   "remote/tailscale.ts": 1,
   "scenes/scenes.ts": 14,
+  "storage/bot-messages.ts": 5,
   "storage/recovery.ts": 15,
   "storage/store.ts": 14,
   "tasks/team-git.ts": 21,
