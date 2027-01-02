@@ -80,6 +80,7 @@
   line-height: 1.5;
   text-align: center;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .empty-state[data-layout='page'] > svg {
   width: 40px;
