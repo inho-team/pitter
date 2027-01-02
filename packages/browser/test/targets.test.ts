@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { ax, evaluate, fakeClock, invoke, mouse, save, setup } from './action-page.js'
+import { ax, evaluate, fakeClock, invoke, mouse, pending, save, setup } from './action-page.js'
 
 fakeClock()
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms)
@@ -167,6 +167,63 @@ it.each([
   await check
   expect(p.calls(invoke)).toHaveLength(3)
   expect(p.calls(mouse)).toEqual([])
+})
+
+const covered = { result: { value: { error: 'covered', by: 'aside#banner' } } }
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+it('keeps the reason of the last check when time runs out during a slower one', async () => {
+  const p = await setup({
+    [invoke]: async () => {
+      await pause(300)
+      return covered
+    },
+  })
+  const check = expect(p.run({ do: 'click', target: save, timeout: 600 })).rejects.toMatchObject({
+    code: 'not_actionable',
+    message: expect.stringContaining('covers it (aside#banner)'),
+    timedOut: true,
+  })
+  await tick(600)
+  await check
+  expect(p.calls(invoke)).toHaveLength(2)
+  expect(p.calls(mouse)).toEqual([])
+})
+
+it('says that an element is missing when time runs out during a later search', async () => {
+  const p = await setup({
+    [ax]: async () => {
+      await pause(250)
+      return tree(['Other'])
+    },
+  })
+  const check = expect(p.run({ do: 'click', target: save, timeout: 600 })).rejects.toMatchObject({
+    code: 'not_found',
+    timedOut: true,
+  })
+  await tick(600)
+  await check
+  expect(p.calls(ax)).toHaveLength(2)
+})
+
+it('reports a timeout when no check finished in time', async () => {
+  const p = await setup({ [invoke]: pending })
+  const check = expect(p.run({ do: 'click', target: save, timeout: 300 })).rejects.toMatchObject({ code: 'timeout' })
+  await tick(300)
+  await check
+})
+
+it.each([
+  ['a cover', { [invoke]: [covered] }],
+  ['a missing element', { [ax]: [tree([])] }],
+])('does not blame %s that is gone when the click itself stalls', async (_name, first) => {
+  const [[method, queue]] = Object.entries(first) as [[string, unknown[]]]
+  const ready = method === ax ? tree(['Save']) : { result: { objectId: 'o', value: { x: 5, y: 5 } } }
+  const p = await setup({ [method]: () => queue.shift() ?? ready, [mouse]: pending })
+  const check = expect(p.run({ do: 'click', target: save, timeout: 600 })).rejects.toMatchObject({ code: 'timeout' })
+  await tick(600)
+  await check
+  expect(p.calls(mouse).length).toBeGreaterThan(0)
 })
 
 it('abandons an element whose box keeps moving', async () => {

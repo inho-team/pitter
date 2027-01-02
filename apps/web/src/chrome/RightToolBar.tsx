@@ -1,10 +1,10 @@
 import { useBindings, displayKeys } from '../settings/bindings.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
-import { BranchIcon, ClockIcon, DotsIcon, FileIcon, SidePanelIcon, TicketsIcon } from '../theme/icons.js'
+import { BranchIcon, ClockIcon, DotsIcon, FileIcon, SidePanelIcon } from '../theme/icons.js'
 import { visibleTools, type Tool } from './panel-routing.js'
 
-const allTools: Tool[] = ['files', 'git', 'checks', 'history', 'tickets']
+const allTools: Tool[] = ['files', 'git', 'checks', 'history']
 function ChecksIcon({ size }: { size: number }) {
   return (
     <svg
@@ -21,21 +21,19 @@ function ChecksIcon({ size }: { size: number }) {
     </svg>
   )
 }
-const icons = { history: ClockIcon, checks: ChecksIcon, files: FileIcon, git: BranchIcon, tickets: TicketsIcon }
+const icons = { history: ClockIcon, checks: ChecksIcon, files: FileIcon, git: BranchIcon }
 export function RightToolBar(p: {
-  ticketsOnly?: boolean
   supportsGit: boolean
   active: Tool
   onPick(tool: Tool): void
   onClose(): void
   title: string
   pathLine?: ReactNode
-  tickets: number
   gitBadge: string | undefined
   children: ReactNode
 }) {
   const bindings = useBindings()
-  const tools: Tool[] = p.ticketsOnly ? ['tickets'] : p.supportsGit ? allTools : ['files', 'history', 'tickets']
+  const tools: Tool[] = p.supportsGit ? allTools : ['files', 'history']
   const { t } = useI18n()
   const bar = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(360)
@@ -48,7 +46,7 @@ export function RightToolBar(p: {
     observer.observe(bar.current)
     return () => observer.disconnect()
   }, [])
-  const reserve = Math.min(68, (p.gitBadge?.length ?? 0) * 6) + (p.tickets ? 16 : 0)
+  const reserve = Math.min(68, (p.gitBadge?.length ?? 0) * 6)
   const shown = visibleTools(width - reserve, tools, p.active)
   const hidden = tools.filter((id) => !shown.includes(id))
   const choose = (tool: Tool) => {
@@ -85,14 +83,14 @@ export function RightToolBar(p: {
               e.key === 'Home'
                 ? tools[0]!
                 : e.key === 'End'
-                  ? 'tickets'
+                  ? tools.at(-1)!
                   : tools[(index + tools.length) % tools.length]!,
             )
           }}
         >
           {shown.map((id) => {
             const Icon = icons[id]
-            const badge = id === 'git' ? p.gitBadge : id === 'tickets' ? p.tickets : undefined
+            const badge = id === 'git' ? p.gitBadge : undefined
             return (
               <button
                 type="button"

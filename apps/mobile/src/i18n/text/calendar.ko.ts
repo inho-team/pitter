@@ -32,6 +32,7 @@ export const calendar = {
   'cal.timeHint': '930이나 15:00처럼 적어요. 비우면 종일이에요.',
   'cal.repeat': '반복',
   'cal.alert': '시작할 때 알리기',
+  'cal.alertTime': '시간을 정하면 알림을 켤 수 있어요.',
   'cal.note': '메모',
   'cal.ticket': '연결할 티켓',
   'cal.noTicket': '없음',

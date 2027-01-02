@@ -7,6 +7,7 @@ import type {
   TimelineEvent,
 } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
+import { FrameStale } from './computer-errors.js'
 import type { Work } from './computer-permissions.js'
 import type { ComputerTimeline } from './computer-timeline.js'
 
@@ -39,13 +40,13 @@ function failure(event: TimelineEvent, error: unknown) {
     event.result = 'not_verified'
     event.resultCode = 'unconfirmed'
   } else {
-    event.result = status === 403 ? 'refused' : 'failed'
+    event.result = status === 403 || error instanceof FrameStale ? 'refused' : 'failed'
     event.resultCode =
       event.reason !== 'privacy'
         ? event.reason
         : status === 403
           ? 'permission'
-          : status === 400
+          : status === 400 || error instanceof FrameStale
             ? 'stale'
             : 'unavailable'
   }

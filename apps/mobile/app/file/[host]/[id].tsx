@@ -15,9 +15,11 @@ import { codeFont, codeWrap, saveCodeFont, saveCodeWrap } from '../../../src/sta
 import { dirOf, extOf, formatSize, kindOf, nameOf, pickLine, quoteFor, type Lines } from '../../../src/state/files'
 import { findWorktree } from '../../../src/state/views'
 import { CodeView, lineHeightOf, type CodeList } from '../../../src/ui/code-view'
+import { Choice, Toggle } from '../../../src/ui/field'
 import { Markdown } from '../../../src/ui/markdown'
 import { Button, EDGE, Note, openEdit, Screen, Waiting } from '../../../src/ui/parts'
 import { useShare } from '../../../src/ui/share-file'
+import { Sheet } from '../../../src/ui/sheet'
 import { Text, useColors } from '../../../src/ui/theme'
 import { SIZES } from '../../../src/ui/tokens'
 import { useFiles, useTextFile, type TextDoc } from '../../../src/ui/use-files'
@@ -228,7 +230,7 @@ function useTextTools({ source, path, line, edit, toChat }: TextFileProps, doc: 
   const [picked, setPicked] = useState<Lines | undefined>(line > 0 ? { from: line, to: line } : undefined)
   const [fontSize, setFontSize] = useState(codeFont)
   const [wrap, setWrap] = useState(codeWrap)
-  const [options, setOptions] = useState(false)
+  const [menu, setMenu] = useState(false)
   const [pretty, setPretty] = useState(false)
   const [copied, setCopied] = useState(false)
   const markdown = ['md', 'markdown', 'mdx'].includes(extOf(path)) && doc.next === undefined
@@ -242,40 +244,13 @@ function useTextTools({ source, path, line, edit, toChat }: TextFileProps, doc: 
     void Clipboard.setStringAsync(doc.lines.slice(picked.from - 1, picked.to).join('\n')).then(() => setCopied(true))
   }
 
+  const choose = (run: () => void) => () => {
+    setMenu(false)
+    run()
+  }
+
   const footer = (
     <Bar {...(note ? { note } : {})} {...(doc.problem || shareProblem ? { problem: doc.problem || shareProblem } : {})}>
-      {options && (
-        <View style={{ paddingHorizontal: EDGE, gap: SIZES['space.2'] }}>
-          <Option name={t('term.size')}>
-            {([12, 13, 14] as const).map((n) => (
-              <Button
-                key={n}
-                label={String(n)}
-                kind={n === fontSize ? 'primary' : 'secondary'}
-                selected={n === fontSize}
-                onPress={() => {
-                  setFontSize(n)
-                  saveCodeFont(n)
-                }}
-              />
-            ))}
-          </Option>
-          <Option name={t('file.wrap')}>
-            {[true, false].map((on) => (
-              <Button
-                key={String(on)}
-                label={t(on ? 'file.wrapOn' : 'file.wrapOff')}
-                kind={on === wrap ? 'primary' : 'secondary'}
-                selected={on === wrap}
-                onPress={() => {
-                  setWrap(on)
-                  saveCodeWrap(on)
-                }}
-              />
-            ))}
-          </Option>
-        </View>
-      )}
       <Tools>
         {picked && doc.state === 'ready' ? (
           <>
@@ -286,43 +261,53 @@ function useTextTools({ source, path, line, edit, toChat }: TextFileProps, doc: 
         ) : (
           <>
             <Button label={t('file.toChat')} onPress={() => toChat()} />
-            {(doc.state === 'ready' || edit.unsaved) && (
-              <Button label={t(edit.unsaved ? 'edit.resume' : 'edit.open')} onPress={edit.open} />
-            )}
-            {markdown && (
-              <Button
-                label={t(pretty ? 'file.source' : 'file.pretty')}
-                onPress={() => {
-                  setPretty(!pretty)
-                  setOptions(false)
-                }}
-              />
-            )}
-            <Button label={t('file.share')} busy={busy} onPress={share} />
-            {doc.state === 'ready' && !pretty && (
-              <Button
-                label={t(options ? 'file.viewClose' : 'file.view')}
-                selected={options}
-                onPress={() => setOptions(!options)}
-              />
+            {doc.state === 'ready' || edit.unsaved ? (
+              <Button label={t('file.menu')} busy={busy} onPress={() => setMenu(true)} />
+            ) : (
+              <Button label={t('file.share')} busy={busy} onPress={share} />
             )}
           </>
         )}
       </Tools>
+      {menu && (
+        <Sheet visible title={t('file.menu')} onClose={() => setMenu(false)} detents={['content-fit', 'large']}>
+          <Button label={t(edit.unsaved ? 'edit.resume' : 'edit.open')} onPress={choose(edit.open)} />
+          {markdown && (
+            <Button label={t(pretty ? 'file.source' : 'file.pretty')} onPress={choose(() => setPretty(!pretty))} />
+          )}
+          <Button label={t('file.share')} onPress={choose(share)} />
+          {doc.state === 'ready' && !pretty && (
+            <>
+              <Text kind="section">{t('term.size')}</Text>
+              <View accessibilityRole="radiogroup">
+                {([12, 13, 14] as const).map((n, i) => (
+                  <Choice
+                    key={n}
+                    first={i === 0}
+                    label={String(n)}
+                    on={n === fontSize}
+                    onPress={() => {
+                      setFontSize(n)
+                      saveCodeFont(n)
+                    }}
+                  />
+                ))}
+              </View>
+              <Toggle
+                label={t('file.wrap')}
+                on={wrap}
+                onPress={() => {
+                  setWrap(!wrap)
+                  saveCodeWrap(!wrap)
+                }}
+              />
+            </>
+          )}
+        </Sheet>
+      )}
     </Bar>
   )
   return { footer, pretty, fontSize, wrap, picked, pick }
-}
-
-function Option({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SIZES['space.2'] }}>
-      <Text kind="support" color="muted" style={{ minWidth: 72 }}>
-        {name}
-      </Text>
-      {children}
-    </View>
-  )
 }
 
 /** A file that is not text. If it cannot be drawn, offer to pass it to another app. */

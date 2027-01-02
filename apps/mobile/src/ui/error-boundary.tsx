@@ -2,7 +2,7 @@ import { FIXED } from './tokens'
 import { BugReport } from './bug-report'
 import * as Clipboard from 'expo-clipboard'
 import { Component, useState, type ReactNode } from 'react'
-import { Button, Share, ScrollView, Text, View } from 'react-native'
+import { Alert, Button, Platform, Share, ScrollView, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import Constants from 'expo-constants'
 import { File, Paths } from 'expo-file-system'
@@ -37,6 +37,32 @@ if (utils) {
   })
 }
 
+const logText = () => JSON.stringify(log.read(), null, 2)
+
+/** Uses the system dialog because the app's own sheet may be what failed. */
+function askLogAction(done: (ok: boolean) => void, cleared: () => void) {
+  const attempt = (work: () => Promise<boolean>) => () => void work().then(done, () => done(false))
+  Alert.alert(
+    t('errors.log'),
+    undefined,
+    [
+      { text: t('errors.copy'), onPress: attempt(() => Clipboard.setStringAsync(logText())) },
+      { text: t('errors.share'), onPress: attempt(() => Share.share({ message: logText() }).then(() => true)) },
+      {
+        text: t('errors.clear'),
+        style: 'destructive',
+        onPress: () => {
+          done(log.clear())
+          cleared()
+        },
+      },
+      // Android shows at most three buttons and closes on Back or a tap outside.
+      ...(Platform.OS === 'ios' ? [{ text: t('settings.cancel'), style: 'cancel' as const }] : []),
+    ],
+    { cancelable: true },
+  )
+}
+
 function ErrorScreen({ root, retry }: { root: boolean; retry(): void }) {
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -57,39 +83,19 @@ function ErrorScreen({ root, retry }: { root: boolean; retry(): void }) {
       <BugReport area={root ? 'root' : 'screen'} log={log} />
       <Button title={t('errors.view')} onPress={() => setOpen(!open)} />
       {open && (
-        <>
-          <Button
-            title={t('errors.copy')}
-            onPress={async () => {
-              try {
-                setFailed(!(await Clipboard.setStringAsync(JSON.stringify(log.read(), null, 2))))
-              } catch {
-                setFailed(true)
-              }
-            }}
-          />
-          <Button
-            title={t('report.share')}
-            onPress={async () => {
-              try {
-                await Share.share({ message: JSON.stringify(log.read(), null, 2) })
-              } catch {
-                setFailed(true)
-              }
-            }}
-          />
-          <Button
-            title={t('errors.clear')}
-            onPress={() => {
-              setFailed(!log.clear())
-              setOpen(false)
-            }}
-          />
-          <Text selectable style={{ color: FIXED.recoveryInk }}>
-            {JSON.stringify(log.read(), null, 2)}
-          </Text>
-        </>
+        <Text selectable style={{ color: FIXED.recoveryInk }}>
+          {logText()}
+        </Text>
       )}
+      <Button
+        title={t('errors.actions')}
+        onPress={() =>
+          askLogAction(
+            (ok) => setFailed(!ok),
+            () => setOpen(false),
+          )
+        }
+      />
       {failed && <Text style={{ color: FIXED.recoveryInk }}>{t('errors.failed')}</Text>}
     </ScrollView>
   )

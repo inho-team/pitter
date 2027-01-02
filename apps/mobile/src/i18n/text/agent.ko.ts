@@ -60,7 +60,6 @@ export const agent = {
   'bot.effortHint': '예: high. 비워 두면 에이전트의 기본값을 써요.',
   'bot.assistantHint': '바꾼 설정은 다음에 시작하는 대화부터 써요. 지금 대화는 그대로 이어져요.',
   'bot.rules': '바탕 지시문 보기',
-  'bot.rulesHide': '바탕 지시문 접기',
   'bot.renew': '새 대화로 시작',
   'bot.renewTitle': '비서와 새 대화로 시작할까요?',
   'bot.renewBody': '지금 대화는 닫지 않고 목록에 남겨 둬요.',

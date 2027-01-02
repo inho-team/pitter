@@ -20,7 +20,7 @@ The next notification uses them. You do not need to restart the server.
 
 ## iPhone and iPad
 
-Before prebuilding, set `EAS_BUILD_PROFILE=development` for sandbox APNs. Preview, production and builds without a profile use production APNs.
+Before prebuilding, set `EAS_BUILD_PROFILE=development` for sandbox APNs. Preview, production and builds without a profile use production APNs. The app tells the server which of the two its address belongs to, and the server sends only there. If the app cannot tell, the server tries production first and then sandbox.
 
 1. In [Keys on Apple Developer](https://developer.apple.com/account/resources/authkeys/list), create a new key and turn on **Apple Push Notifications service (APNs)**. Select both the Sandbox and Production environments.
 2. Download the `.p8` file. You can only download it once, so create a new key if you lose it.
@@ -38,6 +38,14 @@ The team that signed the app and the team that created the key must be the same.
 
 On the phone, turn on **More → Settings → Notifications** and choose **Send a test notification**. Which events to announce and the quiet hours are shared with the computer's settings. If a notification could not be sent, the reason is in the Pitter log on the computer.
 
+The phone registers its address again whenever it connects, when you return to the app, every 15 minutes while it is connected and as soon as Apple or Google changes the address.
+
+## When a notification expires or disappears
+
+Apple and Google keep trying to deliver a notification for 5 minutes, or 10 minutes for an approval. After that it is dropped, so a phone that was off does not receive old questions later.
+
+When you open the conversation on another device, or a newer notification for the same conversation is sent, the computer asks the phone to remove the earlier question or completion notification. Approval notifications stay until you remove them. The phone needs an app build that includes this feature, and the system decides when a sleeping phone handles the request. iOS limits how often it wakes an app, and does not wake an app that you closed from the app switcher. An Android phone that was offline can keep a notification when it and the removal arrive together.
+
 ## What Apple and Google can see
 
 Apple or Google can read the title and body of native notifications. Choose **Lock screen previews** under Settings → Notifications. This shared setting controls what Pitter sends to all phones and web push subscriptions. Your device's lock screen settings control whether it displays previews.
@@ -46,7 +54,7 @@ Apple or Google can read the title and body of native notifications. Choose **Lo
 - **Summary (default)** adds the project and branch (or a conversation title or bot name), the agent, and one line of the result or question. Workflow notifications add the workflow name, the step, and the first line of the question or error. PR check notifications add the repository, branch, PR number, up to three failed check names and the counts. Browser and app requests name the site or app, bells name the worktree and terminal, and usage alerts name the computer, the limit and its reset time. The preview is limited to 200 characters.
 - **Detail** allows up to three lines and 300 characters for the preview. Titles are limited to 120 characters at every level.
 
-The server removes recognized credentials, contact details, URLs, absolute paths, fenced code and diff lines before sending. Automatic filtering cannot identify every sensitive phrase. Choose Minimal for confidential work. Approval notifications always use generic wording and an opaque request ID. Commands, diffs, file lists and decision tokens from approvals are never included. PR links and descriptions, check output and local paths are never included. Routing data contains identifiers, an optional question revision and, except at Minimal, the PR number. It has no preview text.
+The server removes recognized credentials, contact details, URLs, absolute paths, fenced code and diff lines before sending. Automatic filtering cannot identify every sensitive phrase. Choose Minimal for confidential work. Approval notifications always use generic wording and an opaque request ID. Commands, diffs, file lists and decision tokens from approvals are never included. PR links and descriptions, check output and local paths are never included. A request to remove a notification contains only its random ID and, on Android, the group it was shown under. Routing data contains identifiers, an optional question revision and, except at Minimal, the PR number. It has no preview text.
 
 iOS groups sessions by worktree. Android keeps the newest notification of each kind in a worktree and offers separate channels for questions, completions, failures, approvals, PR checks, workflows, usage limits and terminal bells. Android keeps the sound and importance you set for each channel. Tapping opens the latest represented conversation. If the server supplied a question or turn ID, the app opens that question or locates the result in the loaded conversation.
 

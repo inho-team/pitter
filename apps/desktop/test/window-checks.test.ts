@@ -37,8 +37,8 @@ const screens: Opened[] = [
   {
     screen: 'window-tickets',
     steps: [
-      { do: 'click', target: 'loc=css:[data-opener="right"]' },
-      { do: 'waitForSelector', target: 'loc=css:[data-region="right"] [role="tab"]' },
+      { do: 'click', target: 'loc=css:.rail [data-screen=tickets]' },
+      { do: 'waitForSelector', target: 'loc=css:[data-region="left"] .tool-actions h2' },
     ],
   },
 ]

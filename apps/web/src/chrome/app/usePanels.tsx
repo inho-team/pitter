@@ -9,7 +9,7 @@ import { PanelGrip } from '../PanelGrip.js'
 import { type DialogsModel } from './useDialogs.js'
 
 export function usePanels(model: DialogsModel) {
-  const { store, t, collapsed, fold } = model
+  const { store, t, collapsed, fold, hasRight } = model
 
   const inset = useKeyboardInset()
   const layout = usePanelLayout()
@@ -28,7 +28,7 @@ export function usePanels(model: DialogsModel) {
   /** 열린 서랍. 폭이 넓어져 패널이 고정되면 닫아, 다시 좁아져도 저절로 열리지 않는다. */
   const [drawer, setDrawer] = useState<'left' | 'right'>()
   const closeDrawer = useCallback(() => setDrawer(undefined), [])
-  if (drawer && layout[drawer] === 'docked') setDrawer(undefined)
+  if (drawer && (layout[drawer] === 'docked' || (drawer === 'right' && !hasRight))) setDrawer(undefined)
 
   const caller = useRef<HTMLElement | null>(null)
   const panelFor = (side: 'left' | 'right') => document.querySelector<HTMLElement>(`aside[data-region="${side}"]`)

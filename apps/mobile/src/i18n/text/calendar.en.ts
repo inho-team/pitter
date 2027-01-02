@@ -32,6 +32,7 @@ export const calendar = {
   'cal.timeHint': 'Type 930 or 15:00. Leave empty for all day.',
   'cal.repeat': 'Repeat',
   'cal.alert': 'Notify when it starts',
+  'cal.alertTime': 'Set a time to turn this on.',
   'cal.note': 'Note',
   'cal.ticket': 'Linked ticket',
   'cal.noTicket': 'None',
