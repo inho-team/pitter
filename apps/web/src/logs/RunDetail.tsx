@@ -66,7 +66,7 @@ function useRead({ initial, project, debug, active, refresh }: Detail) {
 
 export function RunDetail(props: Detail) {
   const { store, debug, pick, runs, busy, start, profiles } = props
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { run, lines, gap, failed, working, control } = useRead(props)
   const [query, setQuery] = useState('')
   const [errors, setErrors] = useState(false)
@@ -91,13 +91,13 @@ export function RunDetail(props: Detail) {
         >
           {runs.map((r) => (
             <option key={r.id} value={r.id}>
-              {describe(r.id === run.id ? run : r, t)}
+              {describe(r.id === run.id ? run : r, t, lang)}
             </option>
           ))}
         </select>
         {parent && (
           <button className="ui-btn small" onClick={() => pick(parent.id)}>
-            {t('debug.previous')} · {describe(parent, t)}
+            {t('debug.previous')} · {describe(parent, t, lang)}
           </button>
         )}
         <Controls run={run} control={control} busy={working} />
@@ -108,7 +108,7 @@ export function RunDetail(props: Detail) {
         )}
         <button
           className="ui-btn small"
-          onClick={() => setDraftError(!store.draftAssistant(evidence(run, shown, point, index, t)))}
+          onClick={() => setDraftError(!store.draftAssistant(evidence(run, shown, point, index, t, lang)))}
         >
           {t('debug.ask')}
         </button>
@@ -176,6 +176,7 @@ export function RunDetail(props: Detail) {
 }
 
 function Output({ shown, empty, open }: { shown: DebugLine[]; empty: string; open: (point: DebugBreakpoint) => void }) {
+  const { lang } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const last = shown.at(-1)?.seq
@@ -195,7 +196,7 @@ function Output({ shown, empty, open }: { shown: DebugLine[]; empty: string; ope
     >
       {shown.map((l) => (
         <div className="log-line" data-level={l.channel === 'stderr' ? 'error' : 'info'} key={l.seq}>
-          <time>{new Date(l.at).toLocaleTimeString()}</time>
+          <time>{new Date(l.at).toLocaleTimeString(lang)}</time>
           <span className="log-text">
             {l.text}{' '}
             {l.location && (
@@ -261,12 +262,19 @@ function Source({
 }
 
 const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
-function evidence(run: DebugRun, shown: DebugLine[], point: DebugBreakpoint | undefined, index: number, t: Translate) {
+function evidence(
+  run: DebugRun,
+  shown: DebugLine[],
+  point: DebugBreakpoint | undefined,
+  index: number,
+  t: Translate,
+  lang: string,
+) {
   const args = quote(run.project) + ' ' + quote(run.id)
   const frame = run.frames[index]
   return [
     t('debug.question'),
-    describe(run, t),
+    describe(run, t, lang),
     'pitter debug read ' + args,
     point && 'pitter debug source ' + args + ' ' + quote(point.file) + ' ' + point.line,
     t('debug.untrusted'),
@@ -281,7 +289,7 @@ function evidence(run: DebugRun, shown: DebugLine[], point: DebugBreakpoint | un
     .slice(0, 6000)
 }
 
-export function describe(run: DebugRun, t: Translate) {
+export function describe(run: DebugRun, t: Translate, lang: string) {
   const status =
     run.phase === 'ended'
       ? run.code === 0
@@ -290,7 +298,7 @@ export function describe(run: DebugRun, t: Translate) {
           ? t('debug.stopped')
           : t('debug.failedExit', { code: run.code })
       : t(`debug.${run.phase}`)
-  return [run.profile.label, new Date(run.startedAt).toLocaleString(), status].join(' · ')
+  return [run.profile.label, new Date(run.startedAt).toLocaleString(lang), status].join(' · ')
 }
 
 export function Controls({

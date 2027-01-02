@@ -1,7 +1,7 @@
 import * as Updates from 'expo-updates'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import { useUpdateAction } from '../updates'
 import { Button } from './parts'
 import { Text, useColors } from './theme'
@@ -41,7 +41,7 @@ export function UpdateBanner({ update, later, onHeight }: Props) {
         </Text>
         {date && (
           <Text kind="caption" color="muted">
-            {date.toLocaleDateString()}
+            {date.toLocaleDateString(lang)}
           </Text>
         )}
       </View>
