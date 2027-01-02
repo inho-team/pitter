@@ -10,6 +10,7 @@ import {
 } from '../../settings/bindings.js'
 import { useEffect } from 'react'
 import { browserErrorText } from '../../browser/AddressBar.js'
+import { isShowing } from '../../theme/exit.js'
 import { tabTarget, workspaceKey } from '../panel-routing.js'
 import { type OpeningModel } from './useOpening.js'
 
@@ -236,8 +237,7 @@ const unavailable = ({ advanced, who, active, simulatorEnabled, supportsGit }: O
 }
 const editing = ({ usage }: OpeningModel, e: KeyboardEvent, action: Action, pressed: string) => {
   const target = e.target instanceof Element ? e.target : null
-  if (target?.closest('[data-screen-pane]') || document.querySelector('[role="dialog"]:not(aside[data-region])'))
-    return true
+  if (target?.closest('[data-screen-pane]') || isShowing('[role="dialog"]:not(aside[data-region])')) return true
   if (
     target?.closest('.xterm') &&
     usage.settings.terminalShortcutPolicy === 'terminal-first' &&
