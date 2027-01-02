@@ -64,11 +64,12 @@ export function Button({
         paddingVertical: SIZES['space.2'],
         paddingHorizontal: SIZES['space.4'],
         borderRadius: SIZES['radius.control'],
-        backgroundColor: pressed && kind === 'secondary' ? colors.control : fill,
+        backgroundColor: disabled || (pressed && kind === 'secondary') ? colors.control : fill,
         borderWidth: 1,
-        borderColor: kind === 'secondary' ? (selected ? colors.accentText : colors.lineControl) : 'transparent',
+        borderColor:
+          kind === 'secondary' && !disabled ? (selected ? colors.accentText : colors.lineControl) : 'transparent',
         maxWidth: '100%',
-        opacity: disabled ? 0.45 : pressed ? PRESS.button.opacity : 1,
+        opacity: pressed ? PRESS.button.opacity : 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -76,7 +77,7 @@ export function Button({
       })}
     >
       {busy && <ActivityIndicator size="small" color={colors[on]} />}
-      <Text kind="row-title" color={on} style={{ flexShrink: 1 }} center>
+      <Text kind="row-title" color={disabled ? 'muted' : on} style={{ flexShrink: 1 }} center>
         {label}
       </Text>
     </Pressable>

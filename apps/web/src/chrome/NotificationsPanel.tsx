@@ -101,6 +101,7 @@ function Row({
   now,
   open,
   Icon,
+  unread,
   profiles = [],
 }: {
   profiles?: Member[]
@@ -110,6 +111,7 @@ function Row({
   now: number
   open: (() => void) | undefined
   Icon: typeof BellIcon
+  unread?: boolean
 }) {
   const { t, lang } = useI18n()
   const content = (
@@ -123,7 +125,10 @@ function Row({
           <Icon size={18} />
         )}
       </span>
-      <strong>{title}</strong>
+      <strong>
+        {unread && <span className="sr-only">{t('rail.unread')} </span>}
+        {title}
+      </strong>
       {detail && <small>{detail}</small>}
       {at !== undefined && at <= now && new Date(at).getFullYear() > 1970 && (
         <time title={new Date(at).toLocaleString(lang)}>
@@ -133,15 +138,18 @@ function Row({
     </>
   )
   return open ? (
-    <button className="activity-row" onClick={open}>
+    <button className="activity-row" data-unread={unread || undefined} onClick={open}>
       {content}
     </button>
   ) : (
-    <div className="activity-row">{content}</div>
+    <div className="activity-row" data-unread={unread || undefined}>
+      {content}
+    </div>
   )
 }
 
-function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; now: number }) {
+function Recent(p: { model: AppModel; event: ActivityEvent; now: number; unread: boolean }) {
+  const { model, event, now, unread } = p
   const { t, allSessions, browserSpaces, runs, workflows, opening, setOverview } = model
   const session = allSessions.find((s) => s.hostId === event.hostId && s.sessionId === event.sessionId)
   const space = browserSpaces.find((s) => s.id === event.space)
@@ -161,6 +169,7 @@ function Recent({ model, event, now }: { model: AppModel; event: ActivityEvent; 
       at={event.at}
       now={now}
       Icon={icon(event.kind)}
+      unread={unread}
       profiles={activityProfiles(model, event)}
       open={
         open &&
@@ -226,7 +235,7 @@ function PendingNotifications({
   now: number
   events: readonly ActivityEvent[]
 }) {
-  const { store, t, pendingSessions, waiting, opening, setOverview } = model
+  const { store, t, allSessions, pendingSessions, waiting, opening, setOverview } = model
   return (
     <>
       {!model.inboxCount && <EmptyState title={t('rail.needsNone')}>{t('activity.hint')}</EmptyState>}
@@ -235,6 +244,10 @@ function PendingNotifications({
           key={'approval-' + request.id}
           title={t('approval.review')}
           detail={request.summary}
+          at={
+            allSessions.find((s) => s.hostId === request.session?.hostId && s.sessionId === request.session.sessionId)
+              ?.updatedAt
+          }
           now={now}
           Icon={BellIcon}
           profiles={activityProfiles(model, {
@@ -415,6 +428,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                     at={event.at}
                     now={now}
                     Icon={AgentIcon}
+                    unread={!read.has(id)}
                     profiles={messageProfiles(model, event)}
                     open={() => {
                       model.openRoom(event.roomId)
@@ -423,7 +437,7 @@ export function NotificationsPanel({ model }: { model: AppModel }) {
                     }}
                   />
                 ) : (
-                  <Recent model={model} event={event} now={now} />
+                  <Recent model={model} event={event} now={now} unread={!read.has(id)} />
                 )}
               </div>
             ))}

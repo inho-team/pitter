@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CliCaptureShot, checkSceneFiles, DESIGN_RULES, parsePlan } from '@pitter/protocol'
+import { CliCaptureShot, CliTicketSet, checkSceneFiles, DESIGN_RULES, parsePlan } from '@pitter/protocol'
 import { expect, test } from 'vitest'
 import { run } from '../src/run.js'
-import { rig, sceneFolder, toolFolder } from './helpers.js'
+import { REQUEST, rig, sceneFolder, toolFolder } from './helpers.js'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 
@@ -16,6 +16,12 @@ test('prints the skill list and bodies (even when the app is not running)', asyn
   const get = rig({ noFile: true })
   expect(await run(['skills', 'get', 'pitter-tickets'], get.io)).toBe(0)
   expect(get.out().startsWith(read('../src/skills/pitter-tickets.md'))).toBe(true)
+})
+
+test('the ticket file in the guide is one the server accepts', () => {
+  const example = read('../src/skills/pitter-tickets.md').split('```json\n')[1]!.split('```')[0]!
+  const request = { requestId: REQUEST, rows: JSON.parse(example) as unknown }
+  expect(CliTicketSet.parse(request).rows).toHaveLength(2)
 })
 
 test('the offline UX review includes the full rubric and an optional report draft', async () => {
@@ -202,21 +208,25 @@ test.each(SKILLS)('every command in the %s body is really accepted', async (name
     writeFileSync(steps, '[]')
     const body = join(r.dir, 'body.md')
     writeFileSync(body, name === 'pitter-browser' ? 'await space.pages()' : 'body')
+    const tickets = join(r.dir, 'tickets.json')
+    writeFileSync(tickets, '[{"title":"A"}]')
     expect(
       await run(
         argv.map((a) =>
           a === '/path/to/body.md'
             ? body
-            : a === '/path/to/steps.json'
-              ? steps
-              : // A folder with a tool when uploading, an empty place when receiving.
-                a === '/path/to/scene-folder'
-                ? sceneFolder(r.dir)
-                : a === '/path/to/tool-folder' || (a === '/path/to/new-folder' && argv[1] === 'save')
-                  ? toolFolder(r.dir)
-                  : a === '/path/to/new-folder' || a === '/tmp/settings-before'
-                    ? join(r.dir, 'pulled')
-                    : a,
+            : a === '/path/to/tickets.json'
+              ? tickets
+              : a === '/path/to/steps.json'
+                ? steps
+                : // A folder with a tool when uploading, an empty place when receiving.
+                  a === '/path/to/scene-folder'
+                  ? sceneFolder(r.dir)
+                  : a === '/path/to/tool-folder' || (a === '/path/to/new-folder' && argv[1] === 'save')
+                    ? toolFolder(r.dir)
+                    : a === '/path/to/new-folder' || a === '/tmp/settings-before'
+                      ? join(r.dir, 'pulled')
+                      : a,
         ),
         r.io,
       ),

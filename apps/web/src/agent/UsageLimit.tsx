@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { formatDateTime, type AgentItem } from '@pitter/protocol'
+import { ENGINES, formatDateTime, type AgentItem } from '@pitter/protocol'
+import { TriangleAlert } from 'lucide-react'
 import { useI18n } from '../i18n/index.js'
+import './limit-card.css'
 
 export function UsageLimit({
   item,
@@ -13,17 +15,20 @@ export function UsageLimit({
 }) {
   const { t, lang } = useI18n()
   const [state, setState] = useState<'busy' | 'sent' | 'failed'>()
-  const when = item.resetsAt ? formatDateTime(item.resetsAt, lang) : t('limit.unknown')
+  const engine = ENGINES.find((id) => id === item.engine)
+  const resuming = state === 'sent' ? 'sent' : item.recovery
   return (
-    <aside style={{ border: '1px solid var(--line)', padding: 12, borderRadius: 12 }}>
-      <strong>{t('limit.title', { engine: item.engine ?? '' })}</strong>
-      <div>{t('limit.reset', { when })}</div>
-      <div>{t(`limit.${state === 'sent' ? 'sent' : (item.recovery ?? 'off')}`)}</div>
+    <aside className="limit-card">
+      <strong>
+        <TriangleAlert size={16} aria-hidden="true" />
+        {t('limit.title', { engine: engine ? t(`engine.${engine}`) : (item.engine ?? '') })}
+      </strong>
+      <div>{item.resetsAt ? t('limit.reset', { when: formatDateTime(item.resetsAt, lang) }) : t('limit.unknown')}</div>
+      {resuming && resuming !== 'off' && <div>{t(`limit.${resuming}`)}</div>}
       {item.retryLimit && retry && !item.historical && state !== 'sent' && (
         <button
           type="button"
-          className="ui-btn"
-          style={{ minHeight: 44, marginTop: 10 }}
+          className="ui-btn primary"
           disabled={disabled || state === 'busy'}
           onClick={() => {
             setState('busy')

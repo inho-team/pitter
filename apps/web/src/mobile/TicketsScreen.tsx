@@ -87,7 +87,7 @@ export function TicketsScreen({ store, onOpen, onSettings, onTab }: Props) {
         {shown.length === 0 && (
           <p style={{ padding: '14px 0', fontSize: 13, color: 'var(--muted)' }}>
             {t('ticket.empty')}{' '}
-            <button className="ui-btn" onClick={() => setSheet({})}>
+            <button className="ui-btn touch" onClick={() => setSheet({})}>
               {t('ticket.create')}
             </button>
           </p>

@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { expectValue, inList, pickValue, select } from './pick.js'
+import { expectValue, inList, openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 import { closeChannelTab } from './channel-tab.js'
 import { openView } from './open-view.js'
@@ -82,7 +82,7 @@ test('SSH 호스트를 진단하고 추가, 수정, 제거한다', async ({ page
   const d = page.getByRole('dialog', { name: '설정' })
   const b = (name: string) => d.getByRole('button', { name, exact: true })
   const field = (name: string) => d.getByLabel(name, { exact: true })
-  await b('SSH 호스트').click()
+  await openPage(d, 'SSH 호스트')
   const filter = field('이름 검색')
   await filter.fill('unmatched')
   await expect(d.getByText('일치하는 호스트가 없어요.')).toBeVisible()
@@ -209,7 +209,7 @@ test('일정 탭의 자동화 단추에서 반복 일정을 등록하고 기록 
   const skip = field('일시 중지한 자동화를 삭제할 때 확인 생략')
   await expect(skip).not.toBeChecked()
   await skip.check()
-  await nav('자동화').click()
+  await openPage(d, '자동화')
   await b('자동화 추가').click()
   await field('자동화 이름').fill('삭제 확인 시험')
   await pickValue(select(d, '작업 공간'), 'existing')
@@ -229,7 +229,7 @@ test('플러그인 설치 전에 출처와 권한을 검토하고 취소한 요�
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: '플러그인', exact: true }).click()
+  await openPage(d, '플러그인')
   const click = async (name: string) => d.getByRole('button', { name, exact: true }).click()
   await click('플러그인 설치')
   const key = d.getByLabel('플러그인 ID', { exact: true })
@@ -274,7 +274,7 @@ test('MCP 서버를 검토하고 프로젝트에 등록한 뒤 로그인, 편집
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: 'MCP 서버', exact: true }).click()
+  await openPage(d, 'MCP 서버')
   const click = async (name: string) => d.getByRole('button', { name, exact: true }).click()
   const field = (name: string) => d.getByLabel(name, { exact: true })
   const row = d.locator('.tool-row').filter({ hasText: 'MyDocs' })
@@ -285,7 +285,7 @@ test('MCP 서버를 검토하고 프로젝트에 등록한 뒤 로그인, 편집
   await pickValue(select(d, '사용할 작업 공간'), 'demo')
   await d.screenshot({ path: 'test-results/settings-ko-mcpAdd.png' })
   await click('MCP 서버 추가')
-  await row.locator('summary').click()
+  await row.locator('.mcp-projects summary').click()
   await expect(row.getByLabel('Demo', { exact: true })).toBeChecked()
   await expect(row.getByLabel('Design', { exact: true })).not.toBeChecked()
   await expect(row.getByLabel('앞으로 추가할 작업 공간')).not.toBeChecked()
@@ -331,7 +331,7 @@ test('MCP 서버를 검토하고 이동할 때 삭제 범위를 알리며 기존
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: 'MCP 서버', exact: true }).click()
+  await openPage(d, 'MCP 서버')
   const click = async (name: string) => d.getByRole('button', { name, exact: true }).click()
   await click('에이전트에서 가져오기')
   await expect(d.locator('.tool-row').filter({ hasText: 'Shared' }).getByRole('button')).toHaveCount(0)
@@ -357,7 +357,7 @@ test('추천 MCP 서버를 검색하고 지역과 사용 범위를 정해 등록
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: 'MCP 서버', exact: true }).click()
+  await openPage(d, 'MCP 서버')
   const b = (name: string) => d.getByRole('button', { name, exact: true })
   const field = (name: string) => d.getByLabel(name, { exact: true })
   await b('추천 MCP 서버').click()
@@ -392,7 +392,7 @@ test('추천 MCP 서버의 GitLab 주소와 GitHub 토큰을 분리하고 Interc
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: 'MCP 서버', exact: true }).click()
+  await openPage(d, 'MCP 서버')
   const b = (name: string) => d.getByRole('button', { name, exact: true })
   const field = (name: string) => d.getByLabel(name, { exact: true })
   await b('추천 MCP 서버').click()

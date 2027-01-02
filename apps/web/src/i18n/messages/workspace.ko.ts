@@ -18,7 +18,7 @@ export const workspace = {
   'checkpoint.missing': '체크포인트가 없거나 손상되었어요.',
   'checkpoint.changed': '파일이나 Git 상태가 바뀌었어요. 미리보기를 다시 확인해 주세요.',
   'checkpoint.conflict': '충돌을 해결하거나 브랜치와 파일 형식을 확인해 주세요.',
-  'checkpoint.unsupported': '지원되는 로컬 Git 작업 트리에서만 체크포인트를 사용할 수 있어요.',
+  'checkpoint.unsupported': '이 폴더에서는 작업 전으로 되돌릴 수 없어요. 로컬 Git 폴더에서만 쓸 수 있어요.',
   'checkpoint.failed': '결과를 확인할 수 없어요. 파일과 체크포인트를 확인한 후 다시 시도해 주세요.',
   'checkpoint.limit': '스냅샷이 로컬 저장 용량 한도를 초과해요.',
   'checkpoint.added': '추가',

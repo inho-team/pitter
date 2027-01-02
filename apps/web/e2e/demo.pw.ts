@@ -21,7 +21,6 @@ test('the first formatted reply never exposes markup while the renderer loads', 
   try {
     await open(page, byKey('empty'), 'mobile', 'light')
     await expect.poll(() => requested).toBe(true)
-    await app.getByRole('button', { name: '첫 메시지 쓰기' }).click()
     await app.locator('[data-composer] textarea').first().fill('릴리스 노트 초안 써 줘')
     await app.locator('[data-composer-action="send"]').click()
     await expect(answer).toBeVisible()
@@ -123,7 +122,7 @@ async function ready(page: Page, scenario: Scenario, viewport: Viewport) {
       await expect(app.locator('.kr input').first()).toBeVisible()
       await expect(app.locator('.kr')).toHaveCSS(
         'background-color',
-        display.theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(17, 24, 39)',
+        display.theme === 'light' ? 'rgb(247, 248, 249)' : 'rgb(23, 32, 51)',
       )
     } else await expect(app.locator(viewport === 'desktop' ? '.kr.ch-mode' : '.kr[data-layout="mobile"]')).toBeVisible()
     await expect(root).toHaveAttribute('data-skin', display.skin!)
@@ -149,8 +148,10 @@ for (const scenario of scenarios) {
         await expect(app.locator('body')).not.toContainText(/401 Unauthorized|GET usage failed|NaN일|20818일/)
         if (viewport === 'mobile' && scenario.key === 'empty') {
           await expect(app.locator('[data-mobile-tab]')).toHaveCount(0)
-          await app.getByRole('button', { name: '첫 메시지 쓰기' }).click()
+          const example = app.locator('.start-examples button').first()
+          await example.click()
           await expect(app.locator('[data-composer] textarea').first()).toBeFocused()
+          await expect(app.locator('[data-composer] textarea').first()).toHaveValue(await example.innerText())
         }
         if (scenario.key === 'stream' || scenario.key === 'stream-mobile') {
           const code = app.locator('.md-code').first()
@@ -287,25 +288,22 @@ for (const viewport of ['desktop', 'mobile'] as const) {
   })
 }
 
-test('mobile draft actions share the toolbar with send', async ({ page }) => {
+test('mobile draft actions open from one button beside send', async ({ page }) => {
   await open(page, byKey('changes'), 'mobile')
   const app = frame(page)
   const bar = app.locator('.composer-toolbar')
-  const stash = bar.getByRole('button', { name: 'Draft stash' })
-  const handoff = bar.getByRole('button', { name: 'Hand off to agent' })
-  await expect(stash.locator('svg')).toBeVisible()
-  await expect(handoff.locator('svg')).toBeVisible()
-  await expect(bar).not.toContainText('Draft stash', { useInnerText: true })
-  const send = bar.locator('[data-composer-action]')
-  for (const action of [stash, handoff]) {
-    const box = await action.boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(44)
-    expect(box?.y).toBeCloseTo((await send.boundingBox())!.y, 0)
-  }
-  await stash.click()
-  await expect(bar.getByRole('textbox')).toBeVisible()
-  await stash.click()
-  await expect(bar.getByRole('textbox')).toBeHidden()
+  const add = bar.getByRole('button', { name: 'Add', exact: true })
+  const box = (await add.boundingBox())!
+  const send = (await bar.locator('[data-composer-action]').boundingBox())!
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  expect(box.y + box.height / 2).toBeCloseTo(send.y + send.height / 2, 0)
+  await add.click()
+  await expect(bar.getByRole('button', { name: 'Hand off to agent' })).toBeVisible()
+  await bar.getByRole('button', { name: 'Draft stash' }).click()
+  await expect(bar.getByText('No saved drafts')).toBeVisible()
+  await add.click()
+  await bar.getByRole('button', { name: 'Draft stash' }).click()
+  await expect(bar.getByText('No saved drafts')).toBeHidden()
 })
 
 test('answer both questions in the sample conversation', async ({ page }) => {

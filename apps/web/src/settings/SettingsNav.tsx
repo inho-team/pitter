@@ -90,7 +90,7 @@ export function SettingsNav({
         {results.map(({ name, rows }) => (
           <details
             key={name + (q ? '-search' : '')}
-            open
+            open={!!q || !rarelyOpened.has(name) || rows.some((row) => row.id === section)}
             className="settings-cluster"
             onToggle={(event) => {
               if (!event.currentTarget.open && links.current) setTabStop(links.current)
@@ -109,7 +109,7 @@ export function SettingsNav({
                   aria-current={section === id ? 'page' : undefined}
                   onClick={() => pick(id, target)}
                 >
-                  <Icon size={16} stroke={1.8} />
+                  <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
                   <span>
                     {title}
                     {match !== title && <small>{match}</small>}
@@ -191,6 +191,9 @@ function useSearchInput() {
   }, [])
   return input
 }
+
+/** Groups that start closed. Searching, or opening one of their pages, opens them. */
+const rarelyOpened = new Set<string>(['advanced', 'tools'])
 
 export const fold = (s: string) => s.toLowerCase().replace(/\s/g, '')
 function aliasMatch(id: SettingsSection, title: string, q: string, t: Translate, other: Translate) {
@@ -364,6 +367,8 @@ export function searchSettings(
       name,
       rows: ids.flatMap((id) => {
         if (id === 'dev' && (!import.meta.env.DEV || !local)) return []
+        // Only the desktop app can change these. Elsewhere the page would hold a single sentence.
+        if (id === 'advanced' && !window.pitter?.network) return []
         if (
           !local &&
           !(phone && id === 'launch') &&

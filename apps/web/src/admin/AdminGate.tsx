@@ -6,14 +6,25 @@ import { useI18n } from '../i18n/index.js'
 export function AdminGate({
   unlock,
   local,
+  intro,
   children,
 }: {
   unlock: PitterClient['unlock']
   local: boolean
+  /** Says what unlocking shows. Used where the locked section is the whole screen. */
+  intro?: ReactNode
   children: ReactNode
 }) {
   const [open, setOpen] = useState(() => local || !!unlock.gate.token())
-  return open ? children : <UnlockButton unlock={unlock} onOpen={() => setOpen(true)} />
+  if (open) return children
+  const button = <UnlockButton unlock={unlock} onOpen={() => setOpen(true)} />
+  if (!intro) return button
+  return (
+    <section className="settings-notice">
+      {intro}
+      {button}
+    </section>
+  )
 }
 
 export function UnlockButton({ unlock, onOpen }: { unlock: PitterClient['unlock']; onOpen(): void }) {
