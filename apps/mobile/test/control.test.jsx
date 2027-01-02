@@ -12,10 +12,7 @@ const permit = vi.fn()
 let connection
 let tapped
 vi.mock('../src/connection/provider', () => ({ useConnection: () => connection }))
-vi.mock('../src/connection/api', async (original) => ({
-  ...(await original()),
-  appControl: () => ({ answer, permit }),
-}))
+vi.mock('../src/connection/app-control', () => ({ appControl: () => ({ answer, permit }) }))
 vi.mock('../src/ui/app-lock', () => ({
   LockedDoor: ({ approval, children }) => (approval ? children : 'unprotected'),
 }))
