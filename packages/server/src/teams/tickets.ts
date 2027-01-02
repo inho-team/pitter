@@ -16,12 +16,18 @@ import { ticketChanges } from '../storage/ticket-activity.js'
 import { activityActor, commentActivity, type Activity } from '../storage/ticket-events.js'
 import type { Store } from '../storage/store.js'
 import { stage, type Actor } from './ticket-delivery.js'
+import { LookupError } from '../shared/errors.js'
 import { TeamBadInput, TeamNotFound } from './teams.js'
 
 type DocStore = Pick<
   Store,
   'tickets' | 'ticketEvents' | 'counters' | 'transaction' | 'afterCommit' | 'getSetting' | 'setSetting'
 >
+/** A command that may be repeated when its answer was lost. digest tells whether it still asks for the same tickets. */
+type Request = { id: string; digest: string }
+type Filed = Request & { tickets: string[] }
+const filedSetting = 'tickets.filed.v1'
+const FILED_MAX = 200
 /** Checks the assignee (whether the member exists). */
 type Members = { member(id: string): unknown; snapshot?(): TeamsSnapshot }
 
@@ -73,23 +79,73 @@ export class TicketsService extends EventEmitter {
   create(input: TicketInput, actor: Actor = { authorKind: 'user' }): TicketsSnapshot {
     if (input.issue && this.tickets.some((t) => t.issue?.toLowerCase() === input.issue?.toLowerCase()))
       return this.snapshot()
-    return this.insert(input, true, actor)
+    this.insert([input], true, actor)
+    return this.snapshot()
+  }
+
+  /** Creates all of them or none. Repeating a request gives the tickets of the first time. */
+  createSet(inputs: TicketInput[], actor: Actor, request: Request): Ticket[] {
+    return this.filed(request) ?? this.insert(inputs, true, actor, request)
+  }
+
+  /** The tickets this request already created. undefined if it created none. */
+  filed(request: Request): Ticket[] | undefined {
+    const known = this.store.getSetting<Filed[]>(filedSetting, []).find((f) => f.id === request.id)
+    if (!known) return undefined
+    if (known.digest !== request.digest)
+      throw new LookupError(400, 'Same request ID, but the tickets differ from the first time. No ticket was created.')
+    const found = known.tickets.flatMap((id) => this.find(id) ?? [])
+    if (found.length !== known.tickets.length)
+      throw new LookupError(
+        409,
+        'This request already created its tickets, and some were deleted since. Check the ticket list.',
+      )
+    return found
   }
 
   /** The signed relay dispatches its own task. Do not start another workflow on its behalf. */
   trackExternal(title: string, source: string): Ticket {
-    return this.insert({ title, source: 'external', body: 'External assistant: ' + source }, false).tickets.at(-1)!
+    return this.insert([{ title, source: 'external', body: 'External assistant: ' + source }], false)[0]!
   }
 
-  private insert(input: TicketInput, trigger: boolean, actor: Actor = { authorKind: 'external' }): TicketsSnapshot {
-    this.checkAssignee(input.assigneeId)
+  private insert(
+    inputs: TicketInput[],
+    trigger: boolean,
+    actor: Actor = { authorKind: 'external' },
+    request?: Request,
+  ): Ticket[] {
+    for (const input of inputs) this.checkAssignee(input.assigneeId)
+    const made: Ticket[] = []
+    for (const input of inputs) made.push(this.draft(input, this.next + made.length, [...this.tickets, ...made]))
+    const silent = new Set<Ticket>()
+    this.store.transaction(() => {
+      for (const ticket of made) {
+        if (this.members.snapshot && !stage(this.store, this.members.snapshot(), ticket, undefined, actor))
+          silent.add(ticket)
+        this.save(ticket, ticketChanges(undefined, ticket, activityActor(actor)))
+      }
+      this.store.counters.save('ticket', { id: 'ticket', next: this.next + made.length }, 0)
+      if (request) this.remember({ ...request, tickets: made.map((t) => t.id) })
+    })
+    this.next += made.length
+    this.tickets.push(...made)
+    this.changed()
+    for (const ticket of made) {
+      if (silent.has(ticket)) continue
+      if (trigger) this.emit('ticketEvent', { kind: 'created', ticket })
+      if (ticket.assigneeId && actor.authorId !== ticket.assigneeId)
+        this.emit('ticketEvent', { kind: 'assigned', ticket })
+    }
+    // Pickup may already have moved them.
+    return made.map((t) => this.find(t.id) ?? t)
+  }
+
+  private draft(input: TicketInput, number: number, others: Ticket[]): Ticket {
     const at = this.now()
     const status = input.status ?? 'todo'
-    // A new ticket goes to the bottom of its column.
-    const order = Math.max(-1, ...this.tickets.filter((t) => t.status === status).map((t) => t.order)) + 1
-    const ticket: Ticket = {
+    return {
       id: this.newId(),
-      number: this.next,
+      number,
       ...(input.workspace ? { workspace: input.workspace } : {}),
       ...(input.issue ? { issue: input.issue } : {}),
       ...(input.roomId ? { roomId: input.roomId } : {}),
@@ -101,23 +157,16 @@ export class TicketsService extends EventEmitter {
       status,
       assigneeId: input.assigneeId ?? null,
       link: input.link ?? '',
-      order,
+      // A new ticket goes to the bottom of its column.
+      order: Math.max(-1, ...others.filter((t) => t.status === status).map((t) => t.order)) + 1,
       createdAt: at,
       updatedAt: at,
     }
-    let silent = false
-    this.store.transaction(() => {
-      if (this.members.snapshot) silent = !stage(this.store, this.members.snapshot(), ticket, undefined, actor)
-      this.store.counters.save('ticket', { id: 'ticket', next: this.next + 1 }, 0)
-      this.save(ticket, ticketChanges(undefined, ticket, activityActor(actor)))
-    })
-    this.next += 1
-    this.tickets.push(ticket)
-    this.changed()
-    if (trigger && !silent) this.emit('ticketEvent', { kind: 'created', ticket })
-    if (ticket.assigneeId && !silent && actor.authorId !== ticket.assigneeId)
-      this.emit('ticketEvent', { kind: 'assigned', ticket })
-    return this.snapshot()
+  }
+
+  private remember(filed: Filed) {
+    const all = [...this.store.getSetting<Filed[]>(filedSetting, []), filed]
+    this.store.setSetting(filedSetting, all.slice(-FILED_MAX))
   }
 
   dispatchState(id: string, state: Pick<Ticket, 'thread' | 'session' | 'dispatch' | 'runId'>) {
