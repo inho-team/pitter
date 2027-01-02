@@ -1,52 +1,53 @@
-.turn-activity {
+.turn-summary {
   display: grid;
   gap: 8px;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  font-size: 12px;
+  margin-top: 8px;
+  font-size: 13px;
 }
-.turn-activity section {
+.turn-summary section {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
   padding: 6px 12px;
   overflow-wrap: anywhere;
 }
-.turn-activity :is(header, summary, section > div) {
+.turn-summary :is(header, summary, section > div) {
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 5px 0;
 }
-.turn-activity details {
+.turn-summary details {
   font-size: inherit;
 }
-.turn-activity summary {
+.turn-summary summary {
   --fold-margin: 0 1px 2px 2px;
 }
-.turn-activity header {
+.turn-summary header {
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
 }
-.turn-activity button {
+.turn-summary button {
   margin-left: auto;
   font-size: inherit;
   color: var(--muted);
 }
-.turn-activity :is(button, summary):hover {
+.turn-summary :is(button, summary):hover {
   color: var(--accent);
 }
-.turn-activity .turn-counts {
+.turn-summary .turn-counts {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.turn-activity :is(summary, section > div) .turn-counts {
+.turn-summary :is(summary, section > div) .turn-counts {
   margin-left: auto;
 }
-.turn-activity a {
+.turn-summary a {
   color: var(--accent);
 }
-.turn-activity pre {
+.turn-summary pre {
   max-height: 240px;
   overflow: auto;
   padding: 8px;

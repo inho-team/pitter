@@ -4,7 +4,7 @@ import { PatchBody } from './DiffCard.js'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { Link } from './Link.js'
-import './turn-activity.css'
+import './turn-summary.css'
 
 function FilePatch({ patches, children }: { patches: string[]; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -41,7 +41,7 @@ export function TurnActivity({ summary, pr }: { summary: TurnSummary; pr: PullRe
   const opened = summary.opened.size > 0 && settings.nativeChatOpenedPullRequests
   if (!changes && !opened) return null
   return (
-    <div className="turn-activity">
+    <div className="turn-summary">
       {changes && (
         <section>
           <header>
