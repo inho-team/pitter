@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../../theme/exit.js'
 import { ActionButton } from '../../theme/ActionButton.js'
 import { DEFAULT_PROFILE, type BrowserProfile, type ExtensionInfo, type ExtensionList } from '@pitter/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -43,7 +44,9 @@ export function ExtensionsDialog({
   /** Things that need a second press: the id of the extension to turn off or remove. */
   const [sure, setSure] = useState<string>()
   const turn = useRef(0)
-  useEscape(onClose)
+  const backdrop = useRef<HTMLDivElement>(null)
+  const dismiss = () => dismissAfterExit(backdrop.current, onClose)
+  useEscape(dismiss)
 
   const load = useCallback(async () => {
     const mine = ++turn.current
@@ -73,11 +76,15 @@ export function ExtensionsDialog({
   const off = busy !== undefined
   const turnOff = turnOffText(busy === 'use', sure === 'use')
   return (
-    <div className="ui-backdrop browser-history" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      ref={backdrop}
+      className="ui-backdrop browser-history"
+      onMouseDown={(e) => e.target === e.currentTarget && dismiss()}
+    >
       <div role="dialog" aria-modal="true" aria-label={t('extensions')} className="ui-dialog browser-import">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8 }}>
           <h2 style={{ flex: 1, margin: 0, fontSize: 14 }}>{t('extensions')}</h2>
-          <BarButton label={t('extensions.close')} disabled={false} onClick={onClose}>
+          <BarButton label={t('extensions.close')} disabled={false} onClick={dismiss}>
             <CloseIcon size={14} />
           </BarButton>
         </div>

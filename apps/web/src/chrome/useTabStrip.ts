@@ -3,6 +3,29 @@ import { useLayoutEffect, useRef, useState } from 'react'
 /** Scrolls the selected tab into view only when the tab or the window size changes. */
 export function useTabStrip(activeId: string | undefined, activeIndex: number, count: number) {
   const strip = useRef<HTMLDivElement>(null)
+  const previous = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const from = previous.current
+    const to = strip.current?.querySelector<HTMLElement>('[data-active=true]') ?? null
+    previous.current = to
+    if (!from?.isConnected || !to || from === to || to.closest('.reduce-effects')) return
+    const line = to.querySelector<HTMLElement>('.tab-indicator')
+    if (!line?.animate || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
+    // Both tabs scroll together. Measure before reveal() scrolls the strip.
+    const delta = from.offsetLeft + from.offsetWidth / 2 - (to.offsetLeft + to.offsetWidth / 2)
+    const slide = line.animate(
+      [
+        { transform: `translateX(${delta}px)`, opacity: 0 },
+        { opacity: 1, offset: 0.35 },
+        { transform: 'none', opacity: 0 },
+      ],
+      {
+        duration: 200,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    )
+    return () => slide.cancel()
+  }, [activeId])
   const [edges, setEdges] = useState({ left: false, right: false })
   const overflow = edges.left || edges.right
   useLayoutEffect(() => {
