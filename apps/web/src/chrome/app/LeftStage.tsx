@@ -8,7 +8,6 @@ import { Channels } from '../Channels.js'
 import { ASSISTANT_ID } from '@pitter/protocol'
 import { type WorktreeRef } from '../../api/store.js'
 import { DefaultBotRow } from '../../agent/Assistant.js'
-import { NotificationsPanel } from '../NotificationsPanel.js'
 import { AgentsPanel } from '../AgentsPanel.js'
 import { TicketList } from './TicketList.js'
 import { PersonPlusIcon, PlusIcon } from '../../theme/icons.js'
@@ -49,7 +48,7 @@ function useNavigation(model: AppModel) {
     advanced: model.advanced,
     toggleTree,
     work: () => model.openView('work'),
-    activity: () => model.setLeftTab('notifications'),
+    activity: model.showNotifications,
   }
 }
 
@@ -187,8 +186,6 @@ export function LeftStage({ model }: { model: AppModel }) {
                 />
               </SessionMenu.Provider>
             </Channels>
-          ) : leftTab === 'notifications' ? (
-            <NotificationsPanel model={model} />
           ) : leftTab === 'tickets' ? (
             <TicketList model={model} />
           ) : leftTab !== 'agents' ? (

@@ -1,4 +1,4 @@
-import { useRailTools, useRailMigration, railTools } from '../rail-tools.js'
+import { useRailTools, useRailMigration, railTools, type RailTool } from '../rail-tools.js'
 import { useAdvancedMode } from '../../settings/WorkspaceMode.js'
 import { panelTarget, panelWorkspace } from '../panel-routing.js'
 import { useRooms } from '../rooms.js'
@@ -26,7 +26,14 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const [treeMemory] = useState(() => new TreeMemory())
   const servers = usePitter(store, (s) => s.ssh.connections)
   useRailMigration(store)
-  const { enabled } = useRailTools()
+  const { enabled, toggle } = useRailTools()
+  const toggleRailTool = (tool: RailTool, on: boolean) => {
+    try {
+      toggle(tool, on)
+    } catch {
+      store.notify(t('space.saveFailed'))
+    }
+  }
   const [leftTab, setLeftTab] = useState<LeftPanel>('spaces')
   if (railTools.some((tool) => tool === leftTab && !enabled.includes(tool))) setLeftTab('spaces')
   const toolWaiting = usePendingTools(store.client.botTools)
@@ -74,6 +81,7 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     treeMemory,
     servers,
     enabledRailTools: enabled,
+    toggleRailTool,
     leftTab,
     setLeftTab,
     setRightTab,

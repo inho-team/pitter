@@ -1,3 +1,4 @@
+import { NotificationBell, NotificationsPanel } from '../NotificationsPanel.js'
 import { SessionLinks } from '../../ticket/ThreadLinks.js'
 import { RoomView } from '../RoomView.js'
 import { BackIcon, BranchIcon, TerminalIcon, FileIcon, SearchIcon } from '../../theme/icons.js'
@@ -55,6 +56,15 @@ export function ChannelHead({ model }: { model: AppModel }) {
 }
 
 export function ChannelTop({ model }: { model: AppModel }) {
+  return (
+    <div className="channel-header">
+      <TitleBar model={model} />
+      {model.notificationsOpen && <NotificationsPanel model={model} />}
+    </div>
+  )
+}
+
+function TitleBar({ model }: { model: AppModel }) {
   const {
     store,
     t,
@@ -130,40 +140,48 @@ export function ChannelTop({ model }: { model: AppModel }) {
           }}
         />
       </label>
-      {model.advanced && workspace && channel && (
-        <div className="ch-actions">
-          {model.panelRef && (
-            <button
-              onClick={() => {
-                setRightTab('files')
-                showPanel('right')
-              }}
-              title={t('right.files')}
-              aria-label={t('right.files')}
-            >
-              <FileIcon size={16} />
-              <span>{t('right.files')}</span>
+      <div className="ch-actions">
+        {model.advanced && workspace && channel && (
+          <>
+            {model.panelRef && (
+              <button
+                onClick={() => {
+                  setRightTab('files')
+                  showPanel('right')
+                }}
+                title={t('right.files')}
+                aria-label={t('right.files')}
+              >
+                <FileIcon size={16} />
+                <span>{t('right.files')}</span>
+              </button>
+            )}
+            {supportsGit && (
+              <button
+                onClick={() => {
+                  setRightTab('git')
+                  showPanel('right')
+                }}
+                title={t('right.git')}
+                aria-label={t('right.git')}
+              >
+                <BranchIcon size={16} />
+                <span>{t('right.git')}</span>
+              </button>
+            )}
+            <button onClick={newTerminal} title={t('menu.terminal')} aria-label={t('menu.terminal')}>
+              <TerminalIcon size={16} />
+              <span>{t('menu.terminal')}</span>
             </button>
-          )}
-          {supportsGit && (
-            <button
-              onClick={() => {
-                setRightTab('git')
-                showPanel('right')
-              }}
-              title={t('right.git')}
-              aria-label={t('right.git')}
-            >
-              <BranchIcon size={16} />
-              <span>{t('right.git')}</span>
-            </button>
-          )}
-          <button onClick={newTerminal} title={t('menu.terminal')} aria-label={t('menu.terminal')}>
-            <TerminalIcon size={16} />
-            <span>{t('menu.terminal')}</span>
-          </button>
-        </div>
-      )}
+          </>
+        )}
+        <NotificationBell
+          buttonRef={model.notificationBell}
+          count={model.needsYou}
+          open={model.notificationsOpen}
+          onClick={() => (model.notificationsOpen ? model.setNotificationsOpen(false) : model.showNotifications())}
+        />
+      </div>
     </div>
   )
 }

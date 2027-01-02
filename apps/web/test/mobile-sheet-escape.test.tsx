@@ -58,3 +58,19 @@ test.each([true, false])('Esc closes only the worktree dialog above a sheet (pho
   fireEvent.keyDown(window, { key: 'Escape' })
   expect([back.mock.calls.length, front.mock.calls.length]).toEqual([1, 1])
 })
+
+test('a dialog keeps what was typed when the app root changes its layout', () => {
+  const screens = (kr: string) => (
+    <I18nProvider lang="en">
+      <div className={kr}>
+        <Frame title="Connection" phone={false} onClose={() => {}} footer={null}>
+          <input aria-label="Host" />
+        </Frame>
+      </div>
+    </I18nProvider>
+  )
+  const view = render(screens('kr'))
+  fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'db.example.com' } })
+  view.rerender(screens('kr ch-mode'))
+  expect(screen.getByLabelText<HTMLInputElement>('Host').value).toBe('db.example.com')
+})

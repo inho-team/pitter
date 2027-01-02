@@ -1,4 +1,4 @@
-import { useRailTools, railTools, toolLabels } from '../chrome/rail-tools.js'
+import { useRailTools, railTools, toolLooks } from '../chrome/rail-tools.js'
 import { HiddenProjects } from './HiddenProjects.js'
 import { NotificationLevel } from '../settings/NotificationLevel.js'
 import { QuietHours } from './QuietHours.js'
@@ -63,11 +63,11 @@ export function General({ hosts, store, focusAgentMenu = false, local, lang, onL
       <div style={{ ...card, marginTop: 12 }}>
         <h3 className="settings-caption">{t('rail.label')}</h3>
         {railTools.map((id) => (
-          <Row key={id} title={t(toolLabels[id])}>
+          <Row key={id} title={t(toolLooks[id].title)}>
             <input
               type="checkbox"
               style={{ accentColor: 'var(--accent)' }}
-              aria-label={t(toolLabels[id])}
+              aria-label={t(toolLooks[id].title)}
               checked={rail.enabled.includes(id)}
               onChange={(e) => {
                 try {

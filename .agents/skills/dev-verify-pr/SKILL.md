@@ -1,6 +1,6 @@
 ---
 name: dev-verify-pr
-description: Run the right checks before committing and opening or merging a pull request in Pitter — affected tests, static checks, gitleaks, protocol schema check, lint ratchets (lint-limits, sync-fs, type-escapes), coverage floors, guard registration, docs tests, PR body, and post-merge worktree and branch cleanup. Use when preparing a commit or PR, when a ratchet fails, when editing docs or rules, or when merging.
+description: Run the right checks before committing and opening or merging a pull request in Pitter — affected tests, static checks, gitleaks, protocol schema check, lint ratchets (lint-limits, video-engine, sync-fs, type-escapes), coverage floors, guard registration, docs tests, PR body, and post-merge worktree and branch cleanup. Use when preparing a commit or PR, when a ratchet fails, when editing docs or rules, or when merging.
 ---
 
 # Verify and prepare a PR
@@ -8,7 +8,7 @@ description: Run the right checks before committing and opening or merging a pul
 ## When to use
 
 - Before any commit or push, and before opening or merging a PR.
-- A ratchet failed (`lint-limits`, `lint-sync-fs`, `lint-type-escapes`) or you add a lint script.
+- A ratchet failed (`lint-limits`, `lint-video-engine`, `lint-sync-fs`, `lint-type-escapes`) or you add a lint script.
 - You edited docs, guides, README, AGENTS.md, skills or release files.
 - You are the agent merging a PR (cleanup is part of done).
 
@@ -37,17 +37,19 @@ Without `core.hooksPath` the guard and affected tests never run on commit or pus
 | Coverage | `node scripts/coverage.mjs` (floors: protocol 89, server 93, daemon 91, cli 93, browser 89, scene 80, mobile 55, desktop 80, web 60) |
 | New guard script | list it in `scripts/guards.json` |
 
-Electron desktop tests open windows and are reliable on macOS. CI runs Linux jobs on PRs and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
+Electron desktop tests open windows and are reliable on macOS. The pre-commit hook skips them, and the `desktop` CI job runs the whole desktop suite on PRs that affect the app. CI runs the other PR jobs on Linux and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
 
 ## What test-affected picks
 
-Changed packages plus every workspace consumer (a web source change also runs the desktop build). `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
+Changed packages plus every workspace consumer (a web source change also runs the desktop tests). With `--staged`, as in the hook, the desktop part is `test:quick`, without the tests that open windows. `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
 
 ## Lint ratchets (never grow a baseline silently)
 
 - **lint-limits** — `.oxlintrc.limits.json`: max-lines 500 (blank/comment lines skipped), max-lines-per-function 200, complexity 20. Exceptions in `scripts/lint-limits.json` (production only; production budget 30, test/script budget 0). New violation fails. After reducing: `node scripts/lint-limits.mjs --ratchet` (or `--prune`). To grow an exception: `node scripts/lint-limits.mjs --raise '<exact key>'`, add a separate PR body line `--raise <exact key>: <reason>`, and remove another exception in the same PR. Touch rules → `node --test scripts/lint-limits.test.mjs`.
+- **video-engine** — `scripts/video-engine-limits.json` holds the Rust ceilings for `packages/video-engine`: files over 500 lines of code (blank and comment lines skipped) and functions excused from `clippy::too_many_lines` per file. `lint-limits` runs it; no cargo needed. A listed file has 100 to 149 lines of room when its ceiling is recorded, so small edits pass; a new file over 500 or a new excused function fails. After a reduction: `node scripts/lint-video-engine.mjs --ratchet`. Raise a number only by hand, with the reason in the PR description.
 - **sync-fs** — `scripts/sync-fs.json` counts synchronous `node:fs` calls per file in `packages/server/src`. A file may shrink, never grow; new files use `node:fs/promises`. After removing calls run `node scripts/lint-sync-fs.mjs --ratchet`. An unavoidable call goes through `packages/server/src/diagnostics/sync-fs.ts`, its number is raised by hand, and the PR description gives the reason. `packages/server/src/storage` is synchronous by design.
-- **type-escapes** — `scripts/type-escapes.json`: `as unknown as` and `@ts-ignore` need a reviewed entry with a non-empty `reason`; remove obsolete entries or the lint fails.
+- **type-escapes** — `scripts/type-escapes.json`: `as unknown as` outside tests needs a reviewed entry with a non-empty `reason`. So do `@ts-ignore`, `@ts-nocheck` and an `@ts-expect-error` without a reason, in tests as well; write `// @ts-expect-error <reason>` instead. Remove obsolete entries or the lint fails.
+- **empty blocks** — oxlint `no-empty` rejects an empty block, including `catch {}`. Handle the error or say in a comment why it is safe to ignore. There is no baseline.
 
 ## Adding a guard script
 
@@ -75,6 +77,10 @@ The task owner cleans up dedicated worktrees when work finishes, including inves
 2. Investigate a dirty status. Compare staged, unstaged and untracked changes, including deletions and file modes, with the actual merged files and current main. Inspect ignored assets and local patches too. For squash merges, rebases or later edits, compare the relevant hunks and history. An ancestor check alone says nothing about uncommitted edits.
 3. If every change is already integrated, do not create another backup or defer cleanup just because Git reports changes. Recheck the exact paths and contents immediately before clearing only verified duplicates and disposable task outputs. Never use a blanket reset, clean or forced removal. Preserve unique work and identify the specific remaining difference or dependency.
 4. Remove the released worktree with `orca worktree rm` for Orca or `git worktree remove` for ordinary linked worktrees. Verify the path and applicable Git and Orca lists. Report removals and concrete blockers, then revisit deferred worktrees when released.
+
+## Before merging a pull request
+
+Read the `desktop` job for the latest head SHA. It is not a required check, so GitHub does not block the merge. Do not merge while it is failed, cancelled or running. A skipped job means that no desktop input changed.
 
 ## After merging a pull request
 

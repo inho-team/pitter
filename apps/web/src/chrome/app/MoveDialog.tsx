@@ -116,8 +116,8 @@ export function MoveDialog({ model }: { model: AppModel }) {
                 ...(who?.kind !== 'device'
                   ? ([
                       ['menu.logs', '', () => store.openLog({ kind: 'app' }, t('logs.appTab'))],
-                      ['settings.openAutomations', '', () => openSettings('automations')],
-                      ['settings.openPlugins', '', () => openSettings('plugins')],
+                      ['settings.automations', '', () => openSettings('automations')],
+                      ['settings.plugins', '', () => openSettings('plugins')],
                     ] as const)
                   : []),
                 ...(scenesReady

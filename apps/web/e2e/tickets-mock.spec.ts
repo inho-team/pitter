@@ -86,6 +86,25 @@ test.describe('phone', () => {
     await expect(dialog).toBeHidden()
   })
 
+  test('every control on the phone ticket list is easy to tap', async ({ page }) => {
+    await page.goto('/?mock=1&device=1&lang=en')
+    await page.getByRole('button', { name: 'Tickets', exact: true }).click()
+    await expect(page.locator('[data-ticket]').first()).toBeVisible()
+    const short = () =>
+      page
+        .locator('button:visible, select:visible')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((n) => n.getBoundingClientRect().height < 44)
+            .map((n) => `${n.textContent} ${n.getBoundingClientRect().height}px`),
+        )
+    expect.soft(await short()).toEqual([])
+    // A conversation without tickets offers a button to create one.
+    await page.getByLabel('This conversation').selectOption({ label: '@태오' })
+    await expect(page.getByRole('button', { name: 'Create ticket' })).toBeVisible()
+    expect.soft(await short()).toEqual([])
+  })
+
   test('tickets screen, sheet and board', async ({ page }) => {
     await page.goto('/?mock=1&device=1&lang=en')
     await page.getByRole('button', { name: 'Tickets' }).click()

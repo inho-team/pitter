@@ -149,6 +149,14 @@ function picker(
   }
 }
 
+async function forgetCopied(password: string) {
+  try {
+    if ((await clipboard.readText()) === password) await clipboard.clear()
+  } catch {
+    // Another app can hold the clipboard. Clearing it is best effort.
+  }
+}
+
 export function createPasswords(o: Options) {
   const stores = new Map<string, Vault>()
   let prefs = loadPasswordPrefs(o.prefsFile, o.ko)
@@ -279,11 +287,7 @@ export function createPasswords(o: Options) {
     if (!item) throw new VaultError('gone')
     if (a.do === 'show') return { password: item.password, note: item.note ?? '' }
     await clipboard.writeText(item.password)
-    setTimeout(async () => {
-      try {
-        if ((await clipboard.readText()) === item.password) await clipboard.clear()
-      } catch {}
-    }, 60000)
+    setTimeout(() => forgetCopied(item.password), 60000)
     return {}
   }
   async function manage(a: Extract<PasswordAct, { profile: string }>): Promise<PasswordReply> {

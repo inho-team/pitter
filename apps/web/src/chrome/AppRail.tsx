@@ -1,53 +1,42 @@
 import { createPortal } from 'react-dom'
-import { toolLabels, type RailTool } from './rail-tools.js'
+import { isRailView, toolLooks, type RailPanel, type RailTool, type RailView } from './rail-tools.js'
+import { inRailPicker, RailPicker } from './RailPicker.js'
 import { useState, useRef, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
-import {
-  HashIcon,
-  TeamIcon,
-  DatabaseIcon,
-  TerminalIcon,
-  FolderIcon,
-  BellIcon,
-  GearIcon,
-  LayersIcon,
-  SearchIcon,
-  ServerIcon,
-  TicketsIcon,
-  WorkIcon,
-} from '../theme/icons.js'
+import { HashIcon, TeamIcon, GearIcon, LayersIcon, PlusIcon, SearchIcon, TicketsIcon } from '../theme/icons.js'
 
 /** 레일이 차지하는 폭(테두리 포함). tokens.css의 .rail과 같은 값이다. */
 export const RAIL_WIDTH = 48
 
-const icons = { db: DatabaseIcon, sftp: FolderIcon, ssh: TerminalIcon, drive: ServerIcon, work: WorkIcon }
-export type LeftPanel =
-  'workspaces' | Exclude<RailTool, 'work'> | 'spaces' | 'agents' | 'tickets' | 'connections' | 'notifications'
+export type LeftPanel = 'workspaces' | RailPanel | 'spaces' | 'agents' | 'tickets' | 'connections'
 
 type Props = {
   /** 지금 왼쪽에 보이는 패널. 서랍이 닫혀 있으면 없다. */
   panel: LeftPanel | undefined
   tools?: RailTool[]
   autoHide?: boolean
-  needsYou: number
   onPanel(panel: LeftPanel): void
-  onWork(): void
+  /** Opens a tool that has its own tab. */
+  onView(view: RailView): void
+  /** Puts a tool on the rail or takes it off. */
+  onTool(tool: RailTool, on: boolean): void
   onSettings(): void
   /** 빠른 이동(⌘K). */
   onMove(): void
 }
 
-/** Panel buttons toggle the sidebar. Work opens its own tab, even with the sidebar closed. */
+/** Panel buttons toggle the sidebar. Tools with their own tab open it, even with the sidebar closed. */
 export function AppRail(p: Props) {
   const { t } = useI18n()
   const [shown, reveal] = useState(false)
+  const [picker, setPicker] = useState<HTMLButtonElement>()
   const root = useRef<HTMLDivElement>(null)
   const edge = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!shown) return
     const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) reveal(false)
+      if (!root.current?.contains(e.target as Node) && !inRailPicker(e.target)) reveal(false)
     }
     document.addEventListener('pointerdown', outside, true)
     return () => document.removeEventListener('pointerdown', outside, true)
@@ -55,15 +44,6 @@ export function AppRail(p: Props) {
   const rail = (
     <nav className="rail" aria-label={t('rail.label')}>
       <div className="rail-items">
-        <RailButton
-          label={p.needsYou > 0 ? t('header.needsYou', { count: p.needsYou }) : t('rail.notifications')}
-          accessibleName={p.needsYou > 0 ? undefined : t('rail.openNotifications')}
-          on={p.panel === 'notifications'}
-          onClick={() => p.onPanel('notifications')}
-        >
-          <BellIcon size={20} stroke={1.75} />
-          {p.needsYou > 0 && <span className="rail-badge">{p.needsYou > 99 ? '99+' : p.needsYou}</span>}
-        </RailButton>
         <RailButton label={t('rail.workspaces')} on={p.panel === 'workspaces'} onClick={() => p.onPanel('workspaces')}>
           <LayersIcon size={20} stroke={1.75} />
         </RailButton>
@@ -85,19 +65,27 @@ export function AppRail(p: Props) {
           <span role="separator" style={{ width: 22, flex: '0 0 1px', background: 'var(--muted)', opacity: 0.38 }} />
         )}
         {p.tools?.map((id) => {
-          const Icon = icons[id]
+          const { title, Icon } = toolLooks[id]
           return (
             <RailButton
               key={id}
               {...(id === 'ssh' ? { screen: 'connections' } : {})}
-              label={t(toolLabels[id])}
-              {...(id === 'work' ? {} : { on: p.panel === id })}
-              onClick={() => (id === 'work' ? p.onWork() : p.onPanel(id))}
+              label={t(title)}
+              {...(isRailView(id) ? {} : { on: p.panel === id })}
+              onClick={() => (isRailView(id) ? p.onView(id) : p.onPanel(id))}
             >
               <Icon size={20} stroke={1.75} />
             </RailButton>
           )
         })}
+        <RailButton
+          screen="rail-tools"
+          label={t('rail.addTools')}
+          expanded={!!picker}
+          onClick={(button) => setPicker(picker ? undefined : button)}
+        >
+          <PlusIcon size={20} stroke={1.75} />
+        </RailButton>
         <span style={{ flex: 1 }} />
         <RailButton screen="search" label={t('move.title')} onClick={p.onMove}>
           <SearchIcon size={20} stroke={1.75} />
@@ -106,6 +94,9 @@ export function AppRail(p: Props) {
           <GearIcon size={20} stroke={1.75} />
         </RailButton>
       </div>
+      {picker && (
+        <RailPicker anchor={picker} enabled={p.tools ?? []} onTool={p.onTool} onClose={() => setPicker(undefined)} />
+      )}
     </nav>
   )
   if (!p.autoHide) return rail
@@ -114,10 +105,10 @@ export function AppRail(p: Props) {
       className="rail-auto"
       ref={root}
       onMouseLeave={() => {
-        if (!root.current?.querySelector(':focus-visible')) reveal(false)
+        if (!picker && !root.current?.querySelector(':focus-visible')) reveal(false)
       }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) reveal(false)
+        if (!e.currentTarget.contains(e.relatedTarget) && !inRailPicker(e.relatedTarget)) reveal(false)
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -149,8 +140,9 @@ function RailButton(p: {
   screen?: string
   label: string
   on?: boolean
-  accessibleName?: string | undefined
-  onClick(): void
+  /** Set on a button that opens a menu. */
+  expanded?: boolean
+  onClick(button: HTMLButtonElement): void
   children: ReactNode
 }) {
   const [anchor, setAnchor] = useState<DOMRect>()
@@ -169,12 +161,13 @@ function RailButton(p: {
         if (e.key === 'Escape') setAnchor(undefined)
       }}
       data-screen={p.screen}
-      aria-label={p.accessibleName ?? p.label}
-      onClick={() => {
+      aria-label={p.label}
+      onClick={(e) => {
         setAnchor(undefined)
-        p.onClick()
+        p.onClick(e.currentTarget)
       }}
       {...(p.on === undefined ? {} : { 'aria-pressed': p.on })}
+      {...(p.expanded === undefined ? {} : { 'aria-haspopup': 'menu' as const, 'aria-expanded': p.expanded })}
     >
       {p.children}
       {anchor &&
