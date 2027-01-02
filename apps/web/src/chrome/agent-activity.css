@@ -95,7 +95,7 @@
 .activity-track span {
   display: block;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--panel);
   overflow: hidden;
   margin-top: 6px;

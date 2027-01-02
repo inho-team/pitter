@@ -10,7 +10,7 @@
 }
 
 [data-terminal] .xterm-scrollbar > .xterm-slider {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* Keep the DOM and canvas renderers on the same grid for CJK punctuation. */

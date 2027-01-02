@@ -72,7 +72,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 1px 5px;
-  border-radius: 1px 4px 4px;
+  border-radius: 0 var(--radius-xs) var(--radius-xs);
   margin: 9px 0 0 -5px;
 }
 .st-live-pin[data-end='true'] {
@@ -88,7 +88,7 @@
   box-sizing: border-box;
   height: 25%;
   border: 2px solid var(--agent);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--agent) 12%, transparent);
 }
 .st-live-move {

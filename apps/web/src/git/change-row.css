@@ -42,7 +42,7 @@
   place-items: center;
   color: var(--text3);
   font-size: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .change-actions button:hover {
   background: var(--active);

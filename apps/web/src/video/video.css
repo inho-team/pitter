@@ -73,7 +73,7 @@
 .kr .video-bar {
   display: block;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--line2);
   overflow: hidden;
 }

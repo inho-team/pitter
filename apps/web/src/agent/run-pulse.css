@@ -95,7 +95,7 @@
   width: 4px;
   height: var(--height);
   background: currentColor;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   animation: pulse-arrive 180ms ease-out;
 }
 .pulse-tape button[aria-pressed='true']::after {

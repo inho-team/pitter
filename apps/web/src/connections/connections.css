@@ -1,7 +1,7 @@
 .db-risk {
   background: var(--redbg);
   color: var(--redtext);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 2px 6px;
 }
 .cn-list {
@@ -98,13 +98,13 @@
   width: 8px;
   height: 8px;
   flex: none;
-  border-radius: 2px;
+  border-radius: 0;
 }
 /* Production servers. Looks the same in the list and the tabs. */
 .cn-prod {
   flex: none;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--redbg);
   color: var(--redtext);
   font-size: 12px;
@@ -326,7 +326,7 @@
   min-width: 1.4em;
   margin-right: 6px;
   border: 1px solid var(--line2);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
   text-align: center;
   font-family: monospace;

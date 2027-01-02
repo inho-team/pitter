@@ -144,7 +144,7 @@
   height: 5px;
   margin: 6px 0;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--taggray);
 }
 .kr .status-meter > span {

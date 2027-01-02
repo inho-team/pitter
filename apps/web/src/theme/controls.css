@@ -135,7 +135,7 @@
   flex: none;
   place-content: center;
   border: 1.5px solid var(--muted2);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   cursor: pointer;
 }

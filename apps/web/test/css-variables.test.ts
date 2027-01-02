@@ -37,3 +37,16 @@ test('CSS custom properties have a declaration or a runtime provider', () => {
   )
   expect(missing).toEqual([])
 })
+
+test('corners use the shared steps', () => {
+  const src = join(process.cwd(), 'src')
+  const stray = readdirSync(src, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.css'))
+    .flatMap((path) =>
+      Array.from(readFileSync(join(src, path), 'utf8').matchAll(/border(?:-[a-z]+)*-radius:\s*([^;]+);/g))
+        .filter((m) => /(?<![\w.])[1-79]px/.test(m[1]!))
+        .map((m) => path + ' ' + m[1]),
+    )
+  // Write 4px as var(--radius-xs) and round the other small values to it or to 8px.
+  expect(stray).toEqual([])
+})

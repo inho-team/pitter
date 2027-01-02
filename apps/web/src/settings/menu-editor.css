@@ -46,7 +46,7 @@
   place-items: center;
   min-width: 28px;
   min-height: 28px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--text3);
   font-size: 12px;
 }
@@ -92,7 +92,7 @@
   font-size: 12px;
   padding: 0 4px;
   min-height: 34px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .start-agent-actions button:hover {
   background: var(--active);
