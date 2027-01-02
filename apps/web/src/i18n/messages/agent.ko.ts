@@ -357,6 +357,7 @@ export const agent = {
   'agent.fileUnavailable': '이 워크트리에서 파일을 열 수 없어요.',
   'agent.code.copyBlock': '코드 복사',
   'agent.code.scroll': '옆으로 밀어 나머지 코드를 보세요.',
+  'agent.tableScroll': '옆으로 밀어 나머지 표를 보세요.',
   'agent.code.wrap': '줄바꿈 켜기',
   'agent.code.unwrap': '줄바꿈 끄기',
   'agent.code.copy': '복사',

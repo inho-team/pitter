@@ -23,6 +23,7 @@
     "./team": "./src/domains/team.ts",
     "./terminal": "./src/domains/terminal.ts",
     "./ticket": "./src/ticket.ts",
+    "./trading": "./src/paper-trades.ts",
     "./workflow": "./src/domains/workflow.ts"
   },
   "scripts": {

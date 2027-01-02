@@ -262,7 +262,6 @@ export const settingsGeneral = {
   'settings.pinGroup': '고정 워크트리',
   'settings.pinWorkspace': '워크트리 고정',
   'settings.unpinWorkspace': '워크트리 고정 해제',
-  'settings.openPlugins': '플러그인 열기',
   'settings.taskBoard': '칸반 보드 열기',
   'settings.openAutomations': '자동화 열기',
   'settings.autoCreate': '자동화 추가',
