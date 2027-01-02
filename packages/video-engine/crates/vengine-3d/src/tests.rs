@@ -86,8 +86,9 @@ fn part(mut extra: Value) -> Value {
 }
 
 fn renderer(body: Value, dir: &Path) -> gpu::Renderer {
-    let cfg = Config::parse(&body).unwrap();
+    let mut cfg = Config::parse(&body).unwrap();
     let mesh = mesh::build(&cfg, dir).unwrap();
+    crate::terrain::place(&mut cfg, &mesh).unwrap();
     gpu::Renderer::at(SIZE, &cfg, &mesh, dir).unwrap()
 }
 
@@ -396,6 +397,15 @@ fn embedded_maps_and_uv_orientation() {
         let rgb = [p.red(), p.green(), p.blue()];
         assert_eq!(rgb[channel], *rgb.iter().max().unwrap(), "{x},{y} {rgb:?}");
     }
+
+    // External orthoimages use the same base-color sampler as embedded GLB maps.
+    let (dir, mut body) = terrain_fixture();
+    body["parts"].as_array_mut().unwrap().truncate(1);
+    body["camera"] = json!({"eye":[0,-40,140],"target":[0,0,0],"ortho_height":120});
+    let terrain = renderer(body, dir.path());
+    let frame = shot(&terrain, 0.);
+    let center = frame.pixel(SIZE.0 / 2, SIZE.1 / 2).unwrap();
+    assert!(center.red() > center.green() && center.red() > center.blue());
 }
 
 /// A frame that could not be drawn does not pass as a success, and its reason is kept.
@@ -625,5 +635,87 @@ fn clear_part_draws_only_its_front_and_casts_no_shadow() {
         "{} {}",
         at(&clear),
         at(&solid)
+    );
+}
+
+fn terrain_fixture() -> (tempfile::TempDir, Value) {
+    let dir = folder();
+    image::ImageBuffer::from_fn(2, 2, |x, y| {
+        image::Luma([if x == 1 && y == 1 { 65535u16 } else { 0 }])
+    })
+    .save(dir.path().join("dem.png"))
+    .unwrap();
+    image::RgbImage::from_pixel(4, 4, image::Rgb([240, 5, 5]))
+        .save(dir.path().join("photo.png"))
+        .unwrap();
+    let body = json!({
+        "approximate_terrain": true,
+        "parts": [
+            {"file":"dem.png", "id":"hill", "rights":"test DEM",
+             "terrain":{"size_mm":[100,100,10], "texture":"photo.png",
+                        "texture_rights":"test image", "resolution":2}},
+            part(json!({"node":"a","snap_to":"hill","at":[25,-25,0]}))
+        ]
+    });
+    (dir, body)
+}
+
+#[test]
+fn terrain_mesh_and_prop_share_the_same_triangles() {
+    let (dir, body) = terrain_fixture();
+    let mut cfg = Config::parse(&body).unwrap();
+    let mesh = mesh::build(&cfg, dir.path()).unwrap();
+    crate::terrain::place(&mut cfg, &mesh).unwrap();
+    assert_eq!(mesh.pieces[0].range, 0..6);
+    assert_eq!(mesh[0].pos, [-50., 50., 0.]);
+    assert_eq!(mesh[0].uv, [0., 0.]);
+    assert_eq!(mesh[0].map, 1);
+    assert!(mesh.iter().take(6).all(|v| v.normal[2] > 0.));
+    assert_eq!(mesh.maps[1].images[0].as_ref().unwrap().size, (4, 4));
+    assert!((cfg.parts[1].at[2] - 10.).abs() < 0.001);
+    let (packed, _, batches) = crate::batches::pack(&mesh, |_| false);
+    assert_eq!(batches.len(), 2);
+    assert_eq!(packed.len(), 42);
+}
+
+#[test]
+fn terrain_limits_and_placement_errors_are_explicit() {
+    let (dir, mut body) = terrain_fixture();
+    body["parts"][0]["terrain"]["resolution"] = json!(1024);
+    assert!(Config::parse(&body).is_err());
+    body["parts"][0]["terrain"]["resolution"] = json!(2);
+    body["parts"][1]["at"] = json!([55, 0, 0]);
+    let mut cfg = Config::parse(&body).unwrap();
+    let mesh = mesh::build(&cfg, dir.path()).unwrap();
+    assert!(crate::terrain::place(&mut cfg, &mesh).is_err());
+    image::GrayImage::new(2, 2)
+        .save(dir.path().join("dem.png"))
+        .unwrap();
+    assert!(mesh::build(&cfg, dir.path()).is_err());
+}
+
+#[test]
+fn terrain_signed_elevations_lod_and_resolution_limit() {
+    let (dir, mut body) = terrain_fixture();
+    body["parts"][0]["file"] = json!("elevations.tif");
+    let write = |width: u32, data: &[f32]| {
+        let out = std::fs::File::create(dir.path().join("elevations.tif")).unwrap();
+        tiff::encoder::TiffEncoder::new(out)
+            .unwrap()
+            .write_image::<tiff::encoder::colortype::Gray32Float>(width, 2, data)
+            .unwrap();
+    };
+    write(3, &[-50., 0., 50., 0., 0., 0.]);
+    let cfg = Config::parse(&body).unwrap();
+    let mesh = mesh::build(&cfg, dir.path()).unwrap();
+    assert_eq!(mesh.pieces[0].range, 0..6);
+    assert_eq!(mesh[2].pos, [50., 50., 10.]);
+    assert_eq!(mesh[2].uv, [1., 0.]);
+    write(4097, &vec![0.; 4097 * 2]);
+    assert!(
+        mesh::build(&cfg, dir.path())
+            .err()
+            .unwrap()
+            .contains("4096")
     );
 }

@@ -2167,8 +2167,10 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tiff",
  "tiny-skia",
  "vengine-core",
+ "vengine-text",
  "wgpu",
 ]
 

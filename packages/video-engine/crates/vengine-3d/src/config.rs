@@ -20,6 +20,8 @@ pub struct Part {
     #[serde(default)]
     pub animation: Vec<crate::motion::Key>,
     pub file: String,
+    pub terrain: Option<crate::terrain::Settings>,
+    pub snap_to: Option<String>,
     /// Name of the GLB node to use, including the nodes below it
     pub node: Option<String>,
     /// Nodes to switch between over time. Not used together with `node`
@@ -85,6 +87,8 @@ impl Default for Orbit {
 pub struct Config {
     pub cinema: Option<crate::cinema::Cinema>,
     pub parts: Vec<Part>,
+    #[serde(default)]
+    pub approximate_terrain: bool,
     pub camera_path: Option<crate::direction::CameraPath>,
     #[serde(default)]
     assembly: Vec<crate::direction::Assembly>,
@@ -171,11 +175,36 @@ impl Part {
         Ok(())
     }
     fn check(&self) -> Result<(), String> {
-        if !self.file.to_lowercase().ends_with(".glb") {
+        if let Some(t) = &self.terrain {
+            t.check()?;
+            if self.node.is_some()
+                || self.rig.is_some()
+                || !self.stages.is_empty()
+                || self.snap_to.is_some()
+                || self.rotation != [0.; 3]
+            {
+                return Err("terrain needs an unrotated height map without GLB options".into());
+            }
+        } else if !self.file.to_lowercase().ends_with(".glb") {
             return Err("file must be a .glb file".into());
         }
+        if (self.terrain.is_some() || self.snap_to.is_some())
+            && (self.parent.is_some()
+                || self.move_by != [0.; 3]
+                || !self.animation.is_empty()
+                || self.rig.is_some()
+                || !self.stages.is_empty()
+                || self.rotation[..2] != [0.; 2])
+        {
+            return Err("use static, upright parts for terrain and ground placement".into());
+        }
         if self.rights.as_deref().unwrap_or("").trim().is_empty() {
-            return Err("a GLB file needs rights".into());
+            return Err(if self.terrain.is_some() {
+                "a DEM needs rights"
+            } else {
+                "a GLB file needs rights"
+            }
+            .into());
         }
         if self.node.as_deref().is_some_and(|n| n.trim().is_empty()) {
             return Err("node must be the name of a GLB node".into());
@@ -245,6 +274,14 @@ impl Config {
         }
         crate::direction::expand(&mut cfg.parts, &cfg.assembly)?;
         for (i, p) in cfg.parts.iter().enumerate() {
+            if let Some(id) = &p.snap_to
+                && !cfg
+                    .parts
+                    .iter()
+                    .any(|other| other.id.as_ref() == Some(id) && other.terrain.is_some())
+            {
+                return Err(format!("parts[{i}] snap_to needs a terrain id"));
+            }
             p.check().map_err(|e| format!("parts[{i}] {e}"))?;
         }
         crate::motion::Motion::new(&cfg.parts)?;
