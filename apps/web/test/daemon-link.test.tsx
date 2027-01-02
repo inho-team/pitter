@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { HostSummary } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiFailure } from '../src/api/client.js'
 import { createMockClient } from '../src/api/mock/index.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { INSTALL_COMMANDS } from '../src/settings/DaemonInstall.js'
 import { DaemonLink } from '../src/settings/DaemonLink.js'
 import { connectedHost } from './fake-client.js'
 
@@ -114,9 +117,38 @@ test('a failure shows the reason and a retry button', async () => {
 })
 
 test('for a daemon that needs installing, explains how', () => {
-  rig({ state: 'connected', update: 'manual' })
-  expect(screen.getByText(/daemon\.mjs install/)).toBeTruthy()
+  const { rerender } = rig({ state: 'connected', update: 'manual' })
+  expect(screen.getByText(/Update Pitter on that computer/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Copy command' })).toBeNull()
+  rerender({ state: 'connected', update: 'manual', installer: 'windows' })
+  expect(screen.getByText(/open PowerShell/)).toBeTruthy()
+  expect(screen.getByText(INSTALL_COMMANDS.windows)).toBeTruthy()
+  rerender({ state: 'connected', update: 'manual', installer: 'mac' })
+  expect(screen.getByText(/open the Terminal app/)).toBeTruthy()
+  expect(screen.getByText(INSTALL_COMMANDS.mac)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Update background app' })).toBeNull()
+})
+
+test('the install command can be copied, and says so when it cannot', async () => {
+  const writeText = vi.fn(async (_text: string) => undefined)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  onTestFinished(() => void vi.unstubAllGlobals())
+  rig({ state: 'connected', update: 'manual', installer: 'mac' })
+  fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
+  await flush()
+  expect(writeText).toHaveBeenCalledWith(INSTALL_COMMANDS.mac)
+  expect(screen.getByRole('status').textContent).toBe('Command copied.')
+  writeText.mockRejectedValueOnce(new Error('denied'))
+  fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
+  await flush()
+  expect(screen.getByRole('status').textContent).toMatch(/Could not copy/)
+})
+
+test('the install commands use files that a release publishes', () => {
+  const workflow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/release.yml'), 'utf8')
+  const published = /BACKGROUND_FILES: (.+)/.exec(workflow)![1]!.trim().split(' ')
+  const used = Object.values(INSTALL_COMMANDS).map((c) => /releases\/latest\/download\/(\S+)/.exec(c)![1])
+  expect(used.toSorted()).toEqual(published.toSorted())
 })
 
 test('a screen-only device does not use terminal wording', () => {

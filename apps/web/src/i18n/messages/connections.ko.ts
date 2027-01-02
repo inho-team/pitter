@@ -350,7 +350,14 @@ Pitter가 먼저 알려 주지 않으니 내가 물어보면 작업을 확인해
   'daemonLink.updateReverted': '새 버전이 켜지지 않아 앞 버전으로 돌아갔어요.',
   'daemonLink.updateTimeout': '새 버전이 켜졌는지 확인하지 못했어요. 잠시 뒤 상태를 다시 확인하세요.',
   'daemonLink.updateManual':
-    '이 백그라운드 앱은 여기서 업데이트할 수 없어요. 그 기기에서 설치 묶음을 풀고 .\\node.exe daemon.mjs install을 실행하세요.',
+    '백그라운드 앱 버전이 다른데 여기서는 업데이트할 수 없어요. 그 컴퓨터에서 Pitter를 업데이트하세요.',
+  'daemonLink.updateManualWindows':
+    '백그라운드 앱 버전이 다른데 여기서는 업데이트할 수 없어요. 그 컴퓨터에서 PowerShell을 열고 이 명령을 실행하세요.',
+  'daemonLink.updateManualMac':
+    '백그라운드 앱 버전이 다른데 여기서는 업데이트할 수 없어요. 그 Mac에서 터미널 앱을 열고 이 명령을 실행하세요. Apple 칩이 있는 Mac에서만 돼요.',
+  'daemonLink.copyCommand': '명령 복사',
+  'daemonLink.commandCopied': '명령을 복사했어요.',
+  'daemonLink.commandCopyFailed': '복사하지 못했어요. 명령을 직접 선택해서 복사하세요.',
   'daemonLink.badCode': 'Pitter 백그라운드 앱 등록 코드가 아니에요.',
   'daemonLink.notTailnet': '테일넷 주소의 백그라운드 앱에만 연결할 수 있어요.',
   'daemonLink.refused': '코드가 맞지 않거나 만료됐어요. 새 코드를 만들어 주세요.',

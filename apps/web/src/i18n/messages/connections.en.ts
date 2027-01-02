@@ -354,7 +354,14 @@ Pitter does not notify you, so check the task when I ask. If status is needs_inp
   'daemonLink.updateReverted': 'The new version did not start, so the background app went back to the previous one.',
   'daemonLink.updateTimeout': 'Could not confirm that the new version started. Check the status again in a moment.',
   'daemonLink.updateManual':
-    'This background app cannot be updated from here. Unpack the installer on that device and run .\\node.exe daemon.mjs install.',
+    'This background app is a different version and cannot be updated from here. Update Pitter on that computer.',
+  'daemonLink.updateManualWindows':
+    'This background app is a different version and cannot be updated from here. On that computer, open PowerShell and run this command.',
+  'daemonLink.updateManualMac':
+    'This background app is a different version and cannot be updated from here. On that Mac, open the Terminal app and run this command. It needs Apple silicon.',
+  'daemonLink.copyCommand': 'Copy command',
+  'daemonLink.commandCopied': 'Command copied.',
+  'daemonLink.commandCopyFailed': 'Could not copy. Select the command and copy it yourself.',
   'daemonLink.badCode': 'This is not a Pitter background app pairing code.',
   'daemonLink.notTailnet': 'Only background apps with a tailnet address can be connected.',
   'daemonLink.refused': 'The code is wrong or has expired. Create a new one.',
