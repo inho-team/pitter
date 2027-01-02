@@ -1,4 +1,6 @@
-import type { GitIgnored } from '@pitter/protocol'
+import { CheckpointResult, GitActionResult, WriteFileResult, type GitIgnored } from '@pitter/protocol'
+import { uiText } from '../../i18n/server-text.js'
+import { checked } from '../response.js'
 import type { PitterClient } from './types.js'
 import { type Transport } from './transport.js'
 
@@ -68,12 +70,20 @@ export function files(
           )
         return found
       },
-      checkpoints: (h, a) => ctx.call(`${ctx.host(h)}/git/checkpoints`, { method: 'POST', body: JSON.stringify(a) }),
+      checkpoints: async (h, a) =>
+        checked(
+          CheckpointResult,
+          await ctx.call(`${ctx.host(h)}/git/checkpoints`, { method: 'POST', body: JSON.stringify(a) }),
+        ),
       discardable: (h, worktree) => ctx.call(`${ctx.host(h)}/git/discard?${ctx.q({ worktree })}`),
       discard: (h, a) => ctx.call(`${ctx.host(h)}/git/discard`, { method: 'POST', body: JSON.stringify(a) }),
       resolve: (h, a) => ctx.call(`${ctx.host(h)}/git/resolve`, { method: 'POST', body: JSON.stringify(a) }),
-      act: (h, worktree, action) =>
-        ctx.call(`${ctx.host(h)}/git/action`, { method: 'POST', body: JSON.stringify({ worktree, action }) }),
+      act: async (h, worktree, action) =>
+        checked(
+          GitActionResult,
+          await ctx.call(`${ctx.host(h)}/git/action`, { method: 'POST', body: JSON.stringify({ worktree, action }) }),
+          uiText('conflict.unknown'),
+        ),
     },
     review: {
       status: (h, worktree, fresh) =>
@@ -105,7 +115,11 @@ export function files(
       list: (h, worktree, path) => ctx.call(`${ctx.host(h)}/files/list?${ctx.q({ worktree, path })}`),
       read: (h, worktree, path) => ctx.call(`${ctx.host(h)}/files/read?${ctx.q({ worktree, path })}`),
       format: (h, a) => ctx.call(`${ctx.host(h)}/files/format`, { method: 'POST', body: JSON.stringify(a) }),
-      write: (h, a) => ctx.call(`${ctx.host(h)}/files/write`, { method: 'POST', body: JSON.stringify(a) }),
+      write: async (h, a) =>
+        checked(
+          WriteFileResult,
+          await ctx.call(`${ctx.host(h)}/files/write`, { method: 'POST', body: JSON.stringify(a) }),
+        ),
       create: (h, a) => ctx.call(`${ctx.host(h)}/files/create`, { method: 'POST', body: JSON.stringify(a) }),
       createFolder: (h, a) => ctx.call(`${ctx.host(h)}/files/createDir`, { method: 'POST', body: JSON.stringify(a) }),
       rename: (h, a) => ctx.call(`${ctx.host(h)}/files/rename`, { method: 'POST', body: JSON.stringify(a) }),
