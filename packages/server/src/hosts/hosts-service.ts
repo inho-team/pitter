@@ -25,6 +25,9 @@ import { localIdentity } from './local-identity.js'
 import { previewLink } from '../knowledge/link-preview.js'
 import type { AgentSummary } from '@pitter/protocol'
 
+/** The published install bundles of the background app, by the platform that the daemon reports. */
+const INSTALLERS: Partial<Record<string, 'windows' | 'mac'>> = { win32: 'windows', darwin: 'mac' }
+
 export type OpenAgent = AgentSummary & { kind: 'chat'; workspace: string; repo: string | null }
 export class HostsService extends EventEmitter {
   readonly terminalImages = new TerminalImages()
@@ -161,12 +164,14 @@ export class HostsService extends EventEmitter {
     const daemon = this.daemons?.get(host.id)
     if (!daemon) return host
     const update = this.daemons?.updateState(host.id)
+    const installer = INSTALLERS[daemon.platform ?? '']
     return {
       ...host,
       daemon: {
         state: daemon.state,
         ...(daemon.reason ? { reason: daemon.reason } : {}),
         ...(update ? { update } : {}),
+        ...(update === 'manual' && installer ? { installer } : {}),
         ...(host.isLocal || !daemon.terminals ? { terminals: false as const } : {}),
         ...(daemon.screen && daemon.platform === 'win32' ? { windows: true as const } : {}),
         ...(daemon.screen ? { screen: daemon.screen } : {}),

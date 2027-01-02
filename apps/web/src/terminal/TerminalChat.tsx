@@ -9,6 +9,7 @@ import { AgentItems, type VisualSource } from '../agent/AgentItems.js'
 import { engineOf } from '../agent/EngineMark.js'
 import { Transcript } from '../agent/Transcript.js'
 import type { Navigation } from '../agent/VirtualRows.js'
+import { measureReading, showReading } from '../agent/reading-position.js'
 import { useStick } from '../agent/use-stick.js'
 import { useI18n } from '../i18n/index.js'
 import { MessagesSquare, SquareTerminal } from 'lucide-react'
@@ -100,33 +101,16 @@ function useChatTranscript(chat: Chat, focus: boolean) {
       observer.disconnect()
     }
   }, [open, focus, problem, chat.offline, history])
-  const stick = useStick(scroller, log, open)
   const navigation = useRef<Navigation | null>(null)
+  const stick = useStick(scroller, log, open, navigation)
   const { memory } = chat
   const source = view?.source
   const ready = open && !!view
   const remember = useCallback(() => {
-    const el = scroller.current
-    if (!target || !el?.clientHeight) return
-    const top = el.scrollTop
-    if (el.scrollHeight - el.clientHeight - top <= 4) {
-      memory.saveReading()
-      return
-    }
-    // Keeps only the ID and position instead of the text, so the same message lands at the same height even if earlier history changes.
-    const edge = el.getBoundingClientRect().top
-    const item = Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]')).find(
-      (node) => node.getBoundingClientRect().bottom > edge,
-    )
+    const reading = measureReading(scroller.current)
+    if (!target || reading === undefined) return
     const { sessionId, incarnation, agent } = target
-    memory.saveReading({
-      identity: { sessionId, incarnation, agent },
-      source,
-      top,
-      ...(item?.dataset.messageId
-        ? { row: { id: item.dataset.messageId, offset: item.getBoundingClientRect().top - edge } }
-        : {}),
-    })
+    memory.saveReading(reading ? { identity: { sessionId, incarnation, agent }, source, ...reading } : undefined)
   }, [memory, target, source])
   const { restore, follow } = stick
   useLayoutEffect(() => {
@@ -135,22 +119,14 @@ function useChatTranscript(chat: Chat, focus: boolean) {
     const saved = memory.reading
     memory.saveReading()
     if (saved && same(saved.identity, target) && saved.source === source) {
-      const row = saved.row
-      const item =
-        row &&
-        Array.from(el.querySelectorAll<HTMLElement>('[data-message-id]')).find(
-          (node) => node.dataset.messageId === row.id,
-        )
-      const start = item
-        ? item.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
-        : row && navigation.current?.offsetOf(row.id)
-      const top = row && start !== undefined ? start - row.offset : saved.top
-      restore(top)
-      // In development mode, remounting the virtual list overwrites the initial position before the first scroll event.
-      if (navigation.current)
-        queueMicrotask(() => {
-          if (scroller.current === el && el.scrollTop === 0) restore(top)
-        })
+      if (!showReading(scroller, navigation, saved, restore)) {
+        restore(saved.top)
+        // In development mode, remounting the virtual list overwrites the initial position before the first scroll event.
+        if (navigation.current)
+          queueMicrotask(() => {
+            if (scroller.current === el && el.scrollTop === 0) restore(saved.top)
+          })
+      }
     } else follow()
     return remember
   }, [memory, ready, target, source, restore, follow, remember])

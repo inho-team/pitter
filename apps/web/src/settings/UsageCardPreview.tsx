@@ -9,11 +9,14 @@ export function UsageCardPreview({
   subtitle,
   metrics,
   days,
+  ends: [first, last],
 }: {
   title: string
   subtitle: string
   metrics: [string, string][]
   days: [string, number][]
+  /** The first and last day, as shown under the chart. */
+  ends: [string, string]
 }) {
   const { t } = useI18n()
   // The image is for showing to others, so it uses the skin's dark colors regardless of the theme.
@@ -52,9 +55,11 @@ export function UsageCardPreview({
     })
     ctx.fillStyle = c.muted
     ctx.font = '24px system-ui'
-    ctx.fillText(days[0]?.[0] ?? '', 64, 610)
-    ctx.fillText(days.at(-1)?.[0] ?? '', 985, 610)
-  }, [c, title, subtitle, metrics, days])
+    ctx.fillText(first, 64, 610)
+    ctx.textAlign = 'right'
+    ctx.fillText(last, 1136, 610)
+    ctx.textAlign = 'left'
+  }, [c, title, subtitle, metrics, days, first, last])
   async function copy() {
     const target = canvas.current
     if (!target) return
