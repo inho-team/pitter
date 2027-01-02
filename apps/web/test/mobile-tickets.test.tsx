@@ -158,7 +158,7 @@ test('an unsent comment stays with its ticket after the sheet closes', async () 
   const { fake } = await setup()
   const open = (n: number) => fireEvent.click(screen.getByRole('button', { name: new RegExp('Ticket ' + n) }))
   const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Comments' })
-  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   open(41)
   fireEvent.change(field(), { target: { value: 'Not sent yet' } })
   close()
@@ -187,7 +187,7 @@ async function reopenWhileSending() {
   const type = (value: string) => fireEvent.change(field(), { target: { value } })
   const open = () => fireEvent.click(screen.getByRole('button', { name: /Ticket 41/ }))
   const reopen = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     open()
   }
   const requests: { ok(): void; fail(): void }[] = []
