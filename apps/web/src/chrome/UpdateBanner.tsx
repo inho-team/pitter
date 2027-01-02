@@ -1,3 +1,4 @@
+import { dismissAfterExit } from '../theme/exit.js'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopUpdateAction } from '@pitter/protocol'
 import type { AppUpdate } from '../api/client.js'
@@ -64,17 +65,20 @@ function Card({
   store?: boolean
 }) {
   const { t } = useI18n()
+  const card = useRef<HTMLDivElement>(null)
+  const close = dismiss && (() => dismissAfterExit(card.current, dismiss))
   const content = (
     <div
+      ref={card}
       className="update-card"
       role="status"
       aria-live="polite"
       data-update-dismissible={dismiss && !store ? true : undefined}
       onKeyDown={(event) => {
-        if (!dismiss || event.key !== 'Escape' || event.repeat || event.nativeEvent.isComposing) return
+        if (!close || event.key !== 'Escape' || event.repeat || event.nativeEvent.isComposing) return
         event.preventDefault()
         event.stopPropagation()
-        dismiss()
+        close()
       }}
     >
       {!mandatory && <strong>{t('appUpdate.title')}</strong>}
@@ -84,7 +88,7 @@ function Card({
           data-update-action={store ? undefined : 'later'}
           aria-label={t('appUpdate.dismiss')}
           title={t('appUpdate.dismiss')}
-          onClick={dismiss}
+          onClick={close}
         >
           ×
         </button>

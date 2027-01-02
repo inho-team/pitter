@@ -15,6 +15,20 @@ const renderRow = () =>
     </I18nProvider>,
   )
 
+test('moves one selection marker without replacing the focused tab button', () => {
+  const row = renderRow()
+  const second = screen.getByRole('tab', { name: 'cargo build' })
+  second.focus()
+  row.rerender(
+    <I18nProvider lang="en">
+      <TabRow tabs={tabs} activeTabId="b" onActivate={noop} onClose={noop} onNewTab={noop} menu={null} />
+    </I18nProvider>,
+  )
+  expect(document.activeElement).toBe(second)
+  expect(row.container.querySelectorAll('.tab-indicator:not([hidden])')).toHaveLength(1)
+  expect(second.closest('[data-tab]')?.querySelector('.tab-indicator:not([hidden])')).toBeTruthy()
+})
+
 test('gives the close buttons of inactive tabs an accessible name too', () => {
   renderRow()
   expect(screen.getByLabelText('Close zsh · st tab')).toBeTruthy()
