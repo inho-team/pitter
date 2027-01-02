@@ -56,12 +56,11 @@
   opacity: 0.4;
   cursor: default;
 }
-.audit-dialog button:hover:not(:disabled),
-.audit-dialog button[aria-current] {
+.audit-dialog button:hover:not(:disabled) {
   background: var(--surface);
 }
 .audit-dialog button[aria-current] {
-  box-shadow: inset 3px 0 var(--accent);
+  background: var(--active);
 }
 .audit-dialog header,
 .audit-dialog nav {

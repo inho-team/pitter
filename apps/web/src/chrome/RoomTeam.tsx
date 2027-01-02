@@ -1,49 +1,36 @@
 import { useState } from 'react'
 import { TeamDialog } from '../team/TeamDialog.js'
-import { DialogFrame } from '../theme/DialogFrame.js'
-import { layers } from '../theme/layers.js'
 import { labelFor } from './RoomMessage.js'
 import type { RoomViewModel } from './use-room-view.js'
 
-export function RoomTeam({ model, initial }: { model: RoomViewModel; initial: 'team' | 'workers' }) {
-  const { p, members, spaces, t, settingsTeams, workers, direct, setSettingsTab } = model
-  const [selected, select] = useState(settingsTeams[0]?.id)
+export function RoomTeam({ id, model }: { id: string; model: RoomViewModel }) {
+  const { p, members, spaces, t, settingsTeams, tab, setTab } = model
+  const [selected, select] = useState<string>()
+  const [opened, setOpened] = useState(false)
+  if (tab === 'team' && !opened) setOpened(true)
   const team = settingsTeams.find((x) => x.id === selected) ?? settingsTeams[0]
-  const close = () => setSettingsTab(undefined)
-  const sessions = <RoomSessions model={model} />
-  if (!team)
-    return (
-      <DialogFrame title={t('room.sessions')} maxWidth={600} zIndex={layers.dialog} onClose={close}>
-        {sessions}
-      </DialogFrame>
-    )
+  if (!opened || !team) return null
   return (
-    <TeamDialog
-      key={team.id}
-      team={team}
-      members={members}
-      spaces={spaces}
-      channel={{
-        store: p.store,
-        teams: p.teams,
-        choices: settingsTeams,
-        select,
-        initial,
-        sessions,
-        count: workers.length + direct.length,
-      }}
-      onNewMember={() => p.editMember('new')}
-      onSave={(d) => p.store.patchTeam(team.id, d)}
-      onDelete={() => p.store.deleteTeam(team.id)}
-      onClose={close}
-    />
+    <div id={id} className="room-pane" role="tabpanel" aria-label={t('room.teamSettings')} hidden={tab !== 'team'}>
+      <TeamDialog
+        key={team.id}
+        team={team}
+        members={members}
+        spaces={spaces}
+        channel={{ store: p.store, teams: p.teams, choices: settingsTeams, select }}
+        onNewMember={() => p.editMember('new')}
+        onSave={(d) => p.store.patchTeam(team.id, d)}
+        onDelete={() => p.store.deleteTeam(team.id)}
+        onClose={() => setTab('chat')}
+      />
+    </div>
   )
 }
 
-function RoomSessions({ model }: { model: RoomViewModel }) {
-  const { p, members, spaces, data, t, direct, workers, setSettingsTab } = model
+export function RoomSessions({ model }: { model: RoomViewModel }) {
+  const { p, members, spaces, data, t, direct, workers, setTab } = model
   const open: typeof p.openSession = (s) => {
-    setSettingsTab(undefined)
+    setTab('chat')
     p.openSession(s)
   }
   return (

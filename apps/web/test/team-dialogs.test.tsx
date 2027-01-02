@@ -312,7 +312,7 @@ test('a session in the bot folder shows that name instead of an internal id', ()
   expect(screen.queryByText(/folder:abc/)).toBeNull()
 })
 
-test('channel team tabs keep team edits separate from workflow saves, test runs and canvas navigation', async () => {
+test('channel team views keep team edits separate from workflow saves, test runs and canvas navigation', async () => {
   const fake = fakeClient()
   const store = createPitterStore(fake.client)
   const docs = team('t', 'Docs')
@@ -331,28 +331,58 @@ test('channel team tabs keep team edits separate from workflow saves, test runs 
           choices: [docs],
           teams: [docs],
           select: vi.fn(),
-          initial: 'team',
-          sessions: <span>Worker session</span>,
-          count: 1,
         }}
       />
     </I18nProvider>,
   )
-  const tab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
+  const tab = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
   fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Editorial' } })
-  tab(/Workflow/)
+  tab(/^Workflow$/)
   fireEvent.change(await screen.findByLabelText('Workflow name'), { target: { value: 'Review copy' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(store.get().workflows[0]?.name).toBe('Review copy'))
   expect(onSave).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Test run' }))
   await waitFor(() => expect(fake.workflowCalls).toContain('run:wf-1'))
-  tab(/Delegated work/)
-  expect(screen.getByText('Worker session')).toBeTruthy()
   tab(/^Team$/)
   expect(screen.getByLabelText('Team name')).toHaveProperty('value', 'Editorial')
-  tab(/Workflow/)
+  tab(/^Workflow$/)
   fireEvent.click(screen.getByRole('button', { name: 'Edit on canvas' }))
   await waitFor(() => expect(store.get().editor?.workflowId).toBe('wf-1'))
   expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('team settings in a chat stay open after saving and keep changes made elsewhere', async () => {
+  const store = createPitterStore(fakeClient().client)
+  const onSave = vi.fn<(d: unknown) => Promise<void>>(async () => {})
+  const onClose = vi.fn()
+  const view = (docs: Team) => (
+    <I18nProvider lang="en">
+      <TeamDialog
+        team={docs}
+        members={[seoha]}
+        spaces={[]}
+        onSave={onSave}
+        onClose={onClose}
+        channel={{ store, choices: [docs], teams: [docs], select: vi.fn() }}
+      />
+    </I18nProvider>
+  )
+  const docs = team('t', 'Docs')
+  const { rerender } = render(view(docs))
+  const name = () => screen.getByLabelText<HTMLInputElement>('Team name')
+  const button = (label: string) => screen.getByRole<HTMLButtonElement>('button', { name: label })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(button('Save').disabled).toBe(true)
+  fireEvent.change(name(), { target: { value: 'Draft' } })
+  fireEvent.click(button('Cancel'))
+  expect(name().value).toBe('Docs')
+  fireEvent.change(name(), { target: { value: 'Editorial' } })
+  rerender(view({ ...docs, owns: 'Guides' }))
+  fireEvent.click(button('Save'))
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Editorial', owns: 'Guides' }))
+  rerender(view({ ...docs, name: 'Editorial', owns: 'Guides' }))
+  await waitFor(() => expect(button('Cancel').disabled).toBe(true))
+  expect(name().value).toBe('Editorial')
+  expect(onClose).not.toHaveBeenCalled()
 })
