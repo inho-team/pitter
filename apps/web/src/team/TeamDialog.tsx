@@ -91,7 +91,7 @@ export function TeamDialog({
             <ActionButton
               onClick={() => (confirm ? void onDelete().then(onClose, () => undefined) : setConfirm(true))}
               variant="danger"
-              style={{ marginRight: 'auto' }}
+              style={{ marginRight: 'auto', flex: '1 1 0', minWidth: 0, maxWidth: 'max-content' }}
             >
               {confirm ? t('teamDlg.deleteConfirm', { name: team.name }) : t('teamDlg.delete')}
             </ActionButton>
