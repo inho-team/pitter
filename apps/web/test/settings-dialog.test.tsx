@@ -439,7 +439,7 @@ test('the dashboard requires renewed consent after reordering providers', async 
   fireEvent.click(consent)
   fireEvent.change(screen.getByLabelText('Engine order 1'), { target: { value: 'codex' } })
   expect((consent as HTMLInputElement).checked).toBe(false)
-  fireEvent.click(screen.getByRole('button', { name: 'Save thresholds and permissions' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save switching settings' }))
   await flush()
   expect(fake.settingsCalls).toContainEqual({
     usage: {

@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-enum InputFailure: Error { case uncertain }
+enum InputFailure: Error { case uncertain, layoutStale }
 
 struct InputTarget {
   let app: NSRunningApplication
@@ -60,6 +60,8 @@ struct InputTarget {
     let press = a.kind == .click && a.button == nil && a.count == nil && a.with == nil && element != nil
     let ax = press || a.kind == .action || a.kind == .set || (a.kind == .type && element != nil)
     guard front || ax, valid() else { return false }
+    // A place on the screen is only good for the layout it was chosen from. Check before the window comes to the front.
+    if request.usesPoint && tree.layout(window) != request.expectedLayout { throw InputFailure.layoutStale }
     if front && !active() {
       guard valid(), confirmed(), app.activate(),
             valid(), confirmed(), AXUIElementPerformAction(window.node, kAXRaiseAction as CFString) == .success
@@ -88,6 +90,11 @@ struct InputTarget {
     }
     guard let events = InputEvents(request, window: window.identity, resolve: point),
           events.points.allSatisfy(hit) else { return false }
+    if request.usesPoint {
+      var now = Tree(pid: tree.pid)
+      now.visit(window.node)
+      guard now.layout(window) == request.expectedLayout else { throw InputFailure.layoutStale }
+    }
     let focus = focused()
     return try events.send(check: { position in
       guard valid(), active(), CGPreflightPostEventAccess(), confirmed(), active(), !app.isTerminated

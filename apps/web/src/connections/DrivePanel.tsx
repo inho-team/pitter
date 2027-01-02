@@ -42,35 +42,39 @@ export function DrivePanel({ store }: { store: PitterStore }) {
     }
   }
   return (
-    <div className="cn-list drive">
-      <h2>Google Drive</h2>
-      {!client ? (
-        <p>{t('drive.host')}</p>
-      ) : (
-        <button disabled={busy} onClick={() => void account('open')}>
-          {t('drive.open')}
-        </button>
-      )}
-      {client &&
-        status &&
-        !status.connected &&
-        (status.manage ? (
-          <button disabled={busy} onClick={() => void account('connect')}>
-            {t('drive.connect')}
-          </button>
-        ) : (
+    <>
+      <div className="workspace-heading cn-heading">
+        <h2>Google Drive</h2>
+      </div>
+      <div className="cn-list drive">
+        {!client ? (
           <p>{t('drive.host')}</p>
-        ))}
-      {error && <p role="alert">{error}</p>}
-      {status?.connected && client && (
-        <Browser
-          client={client}
-          manage={status.manage}
-          close={() => set(undefined)}
-          disconnect={() => void account('disconnect')}
-        />
-      )}
-    </div>
+        ) : (
+          <button disabled={busy} onClick={() => void account('open')}>
+            {t('drive.open')}
+          </button>
+        )}
+        {client &&
+          status &&
+          !status.connected &&
+          (status.manage ? (
+            <button disabled={busy} onClick={() => void account('connect')}>
+              {t('drive.connect')}
+            </button>
+          ) : (
+            <p>{t('drive.host')}</p>
+          ))}
+        {error && <p role="alert">{error}</p>}
+        {status?.connected && client && (
+          <Browser
+            client={client}
+            manage={status.manage}
+            close={() => set(undefined)}
+            disconnect={() => void account('disconnect')}
+          />
+        )}
+      </div>
+    </>
   )
 }
 

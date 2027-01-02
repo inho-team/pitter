@@ -35,11 +35,6 @@
   color: var(--ch-secondary);
 }
 .kr.ch-mode .pane-header {
-  --title: var(--ch-secondary);
-  --selected: var(--ch-ink);
-  --detail: var(--ch-secondary);
-  --edit: var(--ch-ink);
-  --fill: color-mix(in srgb, var(--ch-ink) 10%, transparent);
   background: var(--ch-side);
 }
 .kr.ch-mode .pane-header[data-selected='true'] {

@@ -129,7 +129,7 @@ function PersonalityDetails({ d, setD }: Edit) {
   const p = d.personality
   const setP = (x: Partial<Personality>) => setD({ ...d, personality: { ...p, ...x } })
   return (
-    <FieldGroup label={t('member.fineTune')}>
+    <div className="ui-field" role="group" aria-label={t('member.fineTune')}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         <Seg
           label={t('member.tone')}
@@ -217,7 +217,7 @@ function PersonalityDetails({ d, setD }: Edit) {
           />
         )}
       </div>
-    </FieldGroup>
+    </div>
   )
 }
 
