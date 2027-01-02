@@ -88,8 +88,14 @@ const text = (term: Terminal) =>
     .join('\n')
     .trimEnd()
 
-type Options = { terminals?: TreeTerminal[]; scrollback?: number; phone?: boolean; covered?: boolean }
-async function setup({ terminals = shells(A, B), scrollback, phone, covered = false }: Options = {}) {
+type Options = {
+  terminals?: TreeTerminal[]
+  scrollback?: number
+  phone?: boolean
+  covered?: boolean
+  showFirst?: boolean
+}
+async function setup({ terminals = shells(A, B), scrollback, phone, covered = false, showFirst }: Options = {}) {
   const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: tree(terminals) } })
   if (scrollback) fake.settings = { ...DEFAULT_SETTINGS, scrollback }
   const screens: Record<string, string> = { [A]: 'one\r\ntwo\r\n' + PROMPT, [B]: PROMPT }
@@ -114,6 +120,7 @@ async function setup({ terminals = shells(A, B), scrollback, phone, covered = fa
   await pass(0)
   for (const id of [A, B]) store.attachTerminal('h1', id, id, 'wt')
   const [a, b] = store.get().tabs.map((t) => t.id) as [string, string]
+  if (showFirst) store.activate(a)
   const view = (covered: boolean, float?: string) => (
     <I18nProvider lang="en">
       <SettingsProvider client={fake.client} hosts={store.get().hosts} notify={store.notify}>
@@ -413,11 +420,13 @@ test('open search keeps the tab until it is closed', async () => {
 })
 
 test.each(['Clear Screen', 'Reset Terminal'])('"%s" changes only this screen, so the tab stays', async (name) => {
-  const s = await setup()
-  act(() => s.store.activate(s.a))
+  const s = await setup({ showFirst: true })
   await pass(200)
   fireEvent.contextMenu(s.panel(s.a).querySelector('[data-terminal]')!, { clientX: 20, clientY: 20 })
-  fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(name) }))
+  // Only the visible command label matters. Computing every item's accessible name walks the whole menu.
+  const items = screen.getAllByRole('menuitem').filter((item) => item.textContent === name)
+  expect(items).toHaveLength(1)
+  fireEvent.click(items[0]!)
   act(() => s.store.activate(s.b))
   await pass(PARK_AFTER_MS * 2)
   expect(s.mounted()).toBe(2)
