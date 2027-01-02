@@ -11,8 +11,9 @@ export function changedFiles(existingOnly = false) {
 }
 
 function documentation(file) {
-  if (/^(README|DESIGN|CLAUDE|docs\/(contributing|development)|\.github\/PULL_REQUEST_TEMPLATE)\.md$/.test(file))
+  if (/^(README|DESIGN|CLAUDE|AGENTS|docs\/(contributing|development)|\.github\/PULL_REQUEST_TEMPLATE)\.md$/.test(file))
     return false
+  if (/^\.(agents|claude|codex)\//.test(file)) return false
   if (
     /^docs\/(superpowers\/(plans|specs)|architecture|security-review|release-compliance|video-production)\//.test(file)
   )
