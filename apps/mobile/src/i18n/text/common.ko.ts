@@ -202,7 +202,6 @@ export const common = {
   'more.computers': '연결 상태와 하는 일',
   'floor.title': '작업 현장',
   'floor.help': '진행 중인 작업 확인과 답변',
-  'floor.open': '카드 보기',
   'floor.empty': '지금 작업 중인 에이전트가 없어요. 일을 맡기면 여기에 표시돼요.',
   'floor.none': '조건에 맞는 작업이 없어요.',
   'floor.chat': '채팅 열기',
