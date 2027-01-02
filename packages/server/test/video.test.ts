@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Hono } from 'hono'
 import { VIDEO_JOBS_KEPT, type VideoJob } from '@pitter/protocol'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { mountVideoFileRoute, mountVideoRoutes } from '../src/video/video-routes.js'
 import { VideoError } from '../src/video/video.js'
 import { outputs, setup } from './fake-video.js'
@@ -108,6 +108,21 @@ test('a job waiting in line is cancelled without starting the engine', async () 
   expect(t.video.cancel(b.id).status).toBe('canceled')
   await t.children[0]!.exit(0)
   expect(t.children).toHaveLength(1)
+})
+
+test('a render message line that never ends keeps only its end, and the reason stays the same', async () => {
+  const t = setup()
+  const job = t.video.create({ kind: 'render', episode: t.episode })
+  const child = t.children[0]!
+  const onLine = vi.spyOn(
+    t.video as unknown as { onLine: (job: unknown, run: unknown, line: string) => void },
+    'onLine',
+  )
+  for (let i = 0; i < 50; i++) child.err('x'.repeat(10_000))
+  child.err('the reason')
+  await child.exit(2)
+  expect(onLine.mock.calls.map(([, , line]) => line.length)).toEqual([64_000])
+  expect(t.video.get(job.id).error).toEqual({ code: 2, message: 'x'.repeat(3990) + 'the reason' })
 })
 
 test('exit code 3 of a split counts as done and leaves a warning', async () => {
