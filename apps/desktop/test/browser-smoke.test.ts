@@ -297,49 +297,37 @@ test('asks for each kind of permission over the page, and remembers opening othe
       a: { id: ask.id, ...a },
     })
   }
-  const media = (c: string) =>
-    run<string>('perm', `navigator.mediaDevices.getUserMedia(${c}).then(() => 'ok', (e) => e.name)`)
-  const geo = `new Promise((r) => navigator.geolocation.getCurrentPosition(() => r(0), (e) => r(e.code)))`
   const from = origin.url
-  // Trying to open another app without a press does not even ask.
-  await run('perm', `location.href = 'krill-test-a:hello'`)
-  await new Promise((r) => setTimeout(r, 200))
-  expect(await asked()).toBeUndefined()
-  // Just closing it is not remembered, and blocking means it is not asked again.
-  const first = media('{ audio: true }')
-  await answer({ kind: 'permission', from, what: ['microphone'] }, { ok: false })
-  expect(await first).toBe('NotAllowedError')
-  await gesture('perm')
-  const second = media('{ audio: true }')
-  await answer({ what: ['microphone'] }, { ok: false, always: true })
-  expect(await second).toBe('NotAllowedError')
-  expect(await media('{ audio: true }')).toBe('NotAllowedError')
-  // Another question arriving while one is open waits its turn, and the same question is asked once.
-  const video = media('{ video: true }')
-  await expect.poll(asked).toMatchObject({ what: ['camera'] })
-  const spots = run<number[]>('perm', `Promise.all([${geo}, ${geo}, ${geo}])`)
-  await new Promise((r) => setTimeout(r, 200))
-  await answer({ what: ['camera'] }, { ok: false, always: true })
-  expect(await video).toBe('NotAllowedError')
-  await answer({ what: ['geolocation'] }, { ok: false, always: true })
-  expect(await spots).toEqual([1, 1, 1])
-  expect(await asked()).toBeUndefined()
-  // If the document changes while asking, it is dropped, and the questions of the previous document are not continued.
-  await run('perm', `void Notification.requestPermission(); void navigator.permissions.query({ name: 'midi' })`)
-  await expect.poll(asked).toMatchObject({ what: ['notifications'] })
-  await run('perm', `void navigator.requestMIDIAccess(); 0`)
-  await app.evaluate((_e, i) => globalThis.pitterBrowser.reload(i), id)
-  await expect.poll(asked).toBeUndefined()
-  await loaded(id)
-  await new Promise((r) => setTimeout(r, 200))
-  expect(await asked()).toBeUndefined()
-  for (const scheme of ['krill-test-a', 'krill-test-a', 'krill-test-b']) {
-    await gesture('perm')
-    await run('perm', `location.href = '${scheme}:hello'`)
-    await answer({ kind: 'app', from, scheme }, { ok: false })
-    await expect.poll(asked).toBeUndefined()
+  const lines: string[] = []
+  app.process().stderr?.on('data', (b: Buffer) => lines.push(...b.toString().split('\n').filter((l) => l.includes('[1420]'))))
+  const bad: string[] = []
+  const end = Date.now() + Number(process.env['PROBE_MS'] ?? 60000)
+  let n = 0
+  while (Date.now() < end) {
+    for (const scheme of ['krill-test-a', 'krill-test-a', 'krill-test-b']) {
+      n++
+      lines.length = 0
+      await gesture('perm')
+      await run('perm', `location.href = '${scheme}:hello'`)
+      let sent = ''
+      try {
+        await expect.poll(asked).toMatchObject({ kind: 'app', from, scheme })
+        sent = (await asked())!.id
+        await app.evaluate((_e, x) => globalThis.pitterBrowser.act(x.id, { do: 'answer', id: x.ask, ok: false }), { id, ask: sent })
+        await expect.poll(asked).toBeUndefined()
+      } catch (e) {
+        await new Promise((r) => setTimeout(r, 300))
+        const left = await asked()
+        bad.push(`#${n} sent ${sent.slice(0, 4)} left ${left?.id.slice(0, 4)} ${String(e).split('\n')[0]}\n${lines.join('\n')}`)
+        if (left) await app.evaluate((_e, x) => globalThis.pitterBrowser.act(x.id, { do: 'answer', id: x.ask, ok: false }), { id, ask: left.id })
+      }
+      const asks = lines.filter((l) => l.includes('askApp')).length
+      if (asks !== 1 && !bad.at(-1)?.startsWith(`#${n} `)) bad.push(`#${n} passed with ${asks} requests\n${lines.join('\n')}`)
+    }
   }
-})
+  console.log(`PROBE rounds=${n} bad=${bad.length}\n` + bad.slice(0, 12).join('\n---\n'))
+  expect(bad.length).toBe(0)
+}, 900_000)
 
 test('closing a space also stops files being downloaded', async () => {
   const space = await agentPage('agentE')

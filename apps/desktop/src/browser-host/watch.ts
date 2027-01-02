@@ -40,6 +40,7 @@ function inputs(p: Page, wc: WebContents, state: HostState, runtime: () => HostR
   const onInput = (type: string) => {
     if (type !== 'mouseDown' && type !== 'keyDown' && type !== 'rawKeyDown') return
     p.input = { at: Date.now(), popup: false }
+    console.error('[1420]', Date.now(), 'input', type, 'quiet', !!p.quiet)
     delete p.quiet
   }
   if (p.owner === 'user')
@@ -196,6 +197,7 @@ function navigation(
   wc.on('did-start-navigation', (d) => {
     if (!d.isMainFrame || d.isSameDocument) return
     failed = false
+    console.error('[1420]', Date.now(), 'start', d.url, 'initiator', !!d.initiator)
     // Navigation from the address bar was done by the user.
     if (!d.initiator) delete p.quiet
     if (p.ask?.view.kind === 'auth') runtime().settle(p, { ok: false })

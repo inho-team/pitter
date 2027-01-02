@@ -83,6 +83,7 @@ export function createPermissions(state: HostState, host: () => HostRuntime) {
   let askingApp = false
   const askApp = async (p: Page, from: string, target: string | undefined): Promise<boolean> => {
     const scheme = target && URL.parse(target)?.protocol
+    console.error('[1420]', Date.now(), 'askApp', target, 'asking', askingApp, 'placed', p.placed, 'recent', recent(p), 'quiet', !!p.quiet)
     if (!scheme || askingApp || !p.placed || !recent(p)) return false
     const kind = `app:${scheme.slice(0, -1)}`
     if (answered(p.spaceId, from, kind)) return true

@@ -61,8 +61,10 @@ export function createPrompts(state: HostState, runtime: () => HostRuntime) {
       p.ask.answer.push(answer)
       return true
     }
+    if (p.ask || p.quiet) console.error('[1420]', Date.now(), 'openRefused', !!p.ask, !!p.quiet, JSON.stringify(view))
     if (p.ask || p.quiet || runtime().pages.get(p.id) !== p) return false
     p.ask = { view: { ...view, id: randomUUID() }, key, answer: [answer] }
+    console.error('[1420]', Date.now(), 'open', p.ask.view.id.slice(0, 4), JSON.stringify(view))
     state.events?.state(p.id, { prompt: p.ask.view })
     return true
   }
@@ -70,6 +72,7 @@ export function createPrompts(state: HostState, runtime: () => HostRuntime) {
     const { ask } = p
     if (!ask) return
     delete p.ask
+    console.error('[1420]', Date.now(), 'settle', ask.view.id.slice(0, 4), JSON.stringify(a), new Error().stack?.split('\n')[2]?.trim())
     if (runtime().pages.get(p.id) === p) state.events?.state(p.id, { prompt: null })
     for (const f of ask.answer) f(a)
     for (const next of p.turns.splice(0)) next()
@@ -109,6 +112,7 @@ export function createPrompts(state: HostState, runtime: () => HostRuntime) {
       })
       if (!shown) e.returnValue = null
     })
+    wc.on('-cancel-dialogs', () => console.error('[1420]', Date.now(), 'cancel', p.ask?.view.id.slice(0, 4)))
     wc.on('-cancel-dialogs', () => p.ask?.view.kind !== 'auth' && settle(p, { ok: false }))
   }
 

@@ -23,6 +23,7 @@ export function createLifecycle(state: HostState, host: () => HostRuntime) {
     state.events?.state(p.id, { muted: on })
   }
   const answerAsk = (p: Page, a: Act<'answer'>) => {
+    console.error('[1420]', Date.now(), 'answer', a.id.slice(0, 4), 'open', p.ask?.view.id.slice(0, 4))
     if (p.ask?.view.id !== a.id) return
     // Keeps the user from being trapped by a page that keeps showing dialogs after cancelling. Pressing again lifts it.
     if (!a.ok && !a.always) p.quiet = true
