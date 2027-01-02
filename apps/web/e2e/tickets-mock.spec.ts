@@ -1,6 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { pick } from './pick.js'
 import { openView } from './open-view.js'
+
+/** Opens the message menu, searches for the ticket and links it. */
+async function linkTicket(page: Page, line: Locator, key: string) {
+  await line.hover()
+  await line.getByRole('button', { name: 'More actions for this message' }).click()
+  await page.getByRole('menuitem', { name: 'Link existing ticket' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Link existing ticket' })
+  await dialog.getByLabel('Search').fill(key)
+  await dialog.getByRole('button', { name: new RegExp(key) }).click()
+  await expect(dialog).toBeHidden()
+}
 
 const box = async (loc: import('@playwright/test').Locator) => (await loc.boundingBox())!
 
@@ -104,7 +115,10 @@ test('DM ticket creation, inline edits and room isolation', async ({ page }) => 
   await expect(panel.getByLabel('PIT-47 · Assignee').locator('option:checked')).toHaveText('서하')
   await dm('태오').click()
   await expect(panel.getByText('DM regression')).toHaveCount(0)
-  await panel.getByRole('button', { name: 'All tickets' }).click()
+  const scope = panel.getByRole('group', { name: 'Tickets shown' })
+  await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true')
+  await scope.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(scope.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.getByText('DM regression')).toBeVisible()
 })
 
@@ -113,14 +127,19 @@ test('a channel message can create a ticket and be quoted in an existing one', a
   await page.locator('.room-compose textarea').fill('Review migration\nCheck schema')
   await page.locator('.room-send').click()
   const line = page.locator('article.room-line').filter({ hasText: 'Review migration' }).first()
-  await line.locator('summary').filter({ hasText: 'Tickets' }).click()
-  await line.getByRole('button', { name: 'Create ticket from message' }).click()
+  await line.hover()
+  const more = line.getByRole('button', { name: 'More actions for this message' })
+  const bubble = await box(line.locator('.room-text'))
+  const beside = await box(more)
+  expect(bubble.x - (beside.x + beside.width)).toBeLessThan(12)
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Create ticket from message' }).click()
   const dlg = page.getByRole('dialog', { name: 'New ticket' })
   await expect(dlg.getByLabel('Title')).toHaveValue('Review migration')
   await expect(dlg.getByLabel('Description')).toHaveValue(/Check schema/)
   await dlg.getByRole('button', { name: 'Create ticket', exact: true }).click()
   await expect(line.getByRole('button', { name: /PIT-47/ })).toBeVisible()
-  await line.getByLabel('Link existing ticket').selectOption('k41')
+  await linkTicket(page, line, 'PIT-41')
   await line.getByRole('button', { name: /PIT-41/ }).click()
   await expect(page.getByRole('dialog').getByText(/Check schema/)).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Open message' }).click()
@@ -150,8 +169,7 @@ test('a linked thread opens the exact run and returns to the original message', 
   await page.locator('.room-compose textarea').fill('Review ticket trace')
   await page.locator('.room-send').click()
   const message = page.locator('article.room-line').filter({ hasText: 'Review ticket trace' }).first()
-  await message.locator('summary').filter({ hasText: 'Tickets' }).click()
-  await message.getByLabel('Link existing ticket').selectOption('k40')
+  await linkTicket(page, message, 'PIT-40')
   await message.getByRole('button', { name: /#11/ }).click()
   const editor = page.getByRole('dialog')
   await expect(editor.getByRole('button', { name: /#11/ })).toHaveAttribute('aria-pressed', 'true')
