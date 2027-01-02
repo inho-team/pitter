@@ -10,14 +10,17 @@ Use the [workflow](../.github/workflows/ci.yml) for current jobs and the [develo
 | --- | --- |
 | Push to main | `secrets`, `cargo-audit`, `check` and `smoke` on Linux |
 | Pull request with only unguarded documentation | `changes` only. The four Linux jobs report skipped, including the required `smoke` check. |
-| Other pull requests | `changes`, `secrets`, `check` and `smoke`. Rust changes also run `cargo-audit` and the engine steps in `check`. |
+| Other pull requests | `changes`, `secrets`, `check` and `smoke`. Rust changes also run `cargo-audit` and the engine steps in `check`. Changes that affect the desktop app also run `desktop` on macOS. |
 | Pull request that changes the web UI or a package it renders from | `demo` in [qa.yml](../.github/workflows/qa.yml) on Linux, described in [automated screen checks](qa-engine.md) |
 | Monday, Wednesday and Friday at 15:41 UTC, or by hand | All `ci.yml` jobs above, plus `mac`, `video-engine` and `windows` |
+| Pull request that changes the background app bundles, each release, or by hand | `pack` and `install` in [background-app.yml](../.github/workflows/background-app.yml), described in [background app bundles](desktop-release.md#background-app-bundles) |
 | Sunday at 16:17 UTC, or by hand | `monkey`, `network` and `perf` in [qa-stress.yml](../.github/workflows/qa-stress.yml) on Linux, described in [stress runs](qa-engine.md#stress-runs) |
 
 A new push to main cancels earlier push runs on main. Each PR also keeps only its latest run. Scheduled and manual runs are independent. Before publishing a [mobile update](../apps/mobile/UPDATES.md), wait for push CI to pass on the release commit. If that run was cancelled, choose a reviewed main commit with successful push CI. A scheduled or manual run cannot qualify a mobile update.
 
-Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. The desktop tests open Electron windows, so they run only in the `mac` job. A macOS or Windows problem can therefore reach main and stay unnoticed until the next scheduled run, up to three days later.
+Private repositories pay for each runner minute, and macOS costs about ten times as much as Linux. This repository is public, so its standard runners are free. The desktop tests open Electron windows, so they run only on macOS, in the `desktop` and `mac` jobs. Other macOS problems and any Windows problem can still reach main and stay unnoticed until the next scheduled run, up to three days later.
+
+The pre-commit hook skips the desktop tests that open windows, which took 693 of 698 seconds in [the scheduled run of January 1, 2027](https://github.com/inho-team/pitter/actions/runs/53204815201). The `desktop` job is then the only run of those tests before a merge. It is not a required check yet. Read its result for the latest commit before merging, and do not merge a pull request whose `desktop` job failed or was cancelled without an explanation in the pull request.
 
 Start a full run on a branch that changes the desktop app, native code, the video engine or an installer:
 
@@ -31,7 +34,7 @@ Do the same with `--ref main` before tagging a release. The scheduled runs do no
 
 ## Pull request scope
 
-[The path rules](../scripts/ci-paths.mjs) compare the test merge with its first parent. Ordinary docs and top-level Markdown can skip the Linux jobs. Guide tests, their inputs (including README, DESIGN and the PR template), and package sources still get checked. Missing path outputs keep the jobs enabled. The engine, trading probe, video engine, shared Rust configuration and CI workflow trigger Rust checks.
+[The path rules](../scripts/ci-paths.mjs) compare the test merge with its first parent. Ordinary docs and top-level Markdown can skip the Linux jobs. Guide tests, their inputs (including README, DESIGN and the PR template), and package sources still get checked. Missing path outputs keep the jobs enabled, including `desktop`. The engine, trading probe, video engine, shared Rust configuration and CI workflow trigger Rust checks.
 
 Gitleaks scans every commit in `HEAD^1..HEAD` on PRs that run checks, including intermediate commits. Other events scan all history. PRs run all lint rules and typecheck every project using TypeScript build information saved by main. Prettier checks existing changed paths, falling back to the whole repository for large changes or configuration updates. Main, scheduled and manual checks start without restored type information and check all formatting.
 
@@ -62,7 +65,7 @@ After merging, compare a cold and warm main run plus a docs and an app PR. Use `
 
 On a pull request, `node scripts/test-affected.mjs --pr` compares the checked-out merge with its first parent. It checks both sides of moves and runs tests for changed packages and their direct and transitive consumers. It also includes the cross-package voice tests. Use `--dry-run` to inspect the commands on a merge checkout.
 
-Root configuration, workflow or script changes, package manifests, protocol, app-core, core-runtime, unknown paths and an unavailable or empty comparison select the full Linux suite. Documentation alone needs no package tests. The separate documentation guards still run whenever the check job runs. Desktop Electron tests stay on macOS. Main pushes, scheduled checks and manual runs retain all Linux package tests.
+Root configuration, workflow or script changes, package manifests, protocol, app-core, core-runtime, unknown paths and an unavailable or empty comparison select the full Linux suite. Documentation alone needs no package tests. The separate documentation guards still run whenever the check job runs. Desktop Electron tests stay on macOS. The `desktop` job uses the same package selection. Main pushes, scheduled checks and manual runs retain all Linux package tests.
 
 ## Electron stability
 

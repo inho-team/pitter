@@ -1,4 +1,10 @@
-import { notificationChannels, notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
+import {
+  notificationChannels,
+  notificationLevels,
+  type NotificationChannel,
+  type NotificationLevel,
+  type AppPushStatus,
+} from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, useRootNavigationState, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,13 +34,20 @@ Notifications.setNotificationHandler({
   },
 })
 
+// Android keeps the first importance and vibration of a channel. Changing them later needs a new channel ID.
+function channelStyle(id: NotificationChannel): Omit<Notifications.NotificationChannelInput, 'name'> {
+  const { HIGH, DEFAULT, LOW } = Notifications.AndroidImportance
+  if (id === 'pr') return { importance: DEFAULT, enableVibrate: false }
+  return { importance: id === 'usage' ? LOW : HIGH }
+}
+
 /** The address Apple or Google gave this phone's app. Fails if the app was built without notifications. */
 async function pushToken() {
   if (platform === 'android')
     for (const id of notificationChannels)
       await Notifications.setNotificationChannelAsync(id, {
         name: id === 'default' ? 'Pitter' : t(id === 'failed' ? 'push.workflowFailed' : `push.${id}`),
-        importance: Notifications.AndroidImportance.HIGH,
+        ...channelStyle(id),
       })
   if (platform === 'ios') {
     const options = { isAuthenticationRequired: true, opensAppToForeground: true }
