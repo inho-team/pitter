@@ -38,6 +38,26 @@ export type VideoOptions = {
 }
 
 export const MESSAGE_MAX = 4000
+/**
+ * Most characters of standard output kept from one short command. The largest real answers stay far below it: a
+ * timeline has about 620 characters per sentence, and a 34-part Sculta model reports 0.3 million. That report grows with
+ * the square of the parts, so the limit leaves room for about 500 parts that all touch each other.
+ */
+export const QUICK_OUT_MAX = 64 * 1024 * 1024
+
+/** Collects text in pieces and returns what `all.trim().slice(-max)` would, without keeping the rest. */
+export function trimmedTail(max: number): (piece: string) => string {
+  let tail = ''
+  // White space after the tail. It counts only if more text follows.
+  let gap = ''
+  return (piece) => {
+    const all = tail ? tail + gap + piece : piece.trimStart()
+    const text = all.trimEnd()
+    gap = all.slice(text.length).slice(-max)
+    return (tail = text.slice(-max))
+  }
+}
+
 export function runQuick(
   bin: string,
   args: string[],
@@ -51,6 +71,7 @@ export function runQuick(
     const child = spawnEngine(bin, args, env)
     let out = ''
     let err = ''
+    const keepErr = trimmedTail(MESSAGE_MAX)
     let done = false
     const timeoutMs = quickMs ?? (args[0] === 'frame' ? 10 * 60_000 : 60_000)
     const timer = setTimeout(() => {
@@ -64,14 +85,27 @@ export function runQuick(
       fn()
     }
     child.stdout?.setEncoding('utf8')
-    child.stdout?.on('data', (d: string) => (out += d))
+    child.stdout?.on('data', (d: string) => {
+      // After the end, keep reading so that the process is not blocked on a full pipe, but drop the text.
+      if (done) return
+      if (out.length + d.length <= QUICK_OUT_MAX) {
+        out += d
+        return
+      }
+      // A cut answer must not be read as a whole one, so there is no result.
+      out = ''
+      kill(child)
+      settle(() =>
+        reject(new VideoError('bad_request', 'The result was too large to read. Make the file smaller and try again.')),
+      )
+    })
     child.stderr?.setEncoding('utf8')
-    child.stderr?.on('data', (d: string) => (err += d))
+    child.stderr?.on('data', (d: string) => {
+      if (!done) err = keepErr(d)
+    })
     child.once('error', (e: Error) => settle(() => reject(new VideoError('video_unavailable', e.message))))
     // exit may fire before all output has arrived. Wait for close so long JSON is not cut.
-    child.once('close', (code: number | null) =>
-      settle(() => resolve({ code, out, err: err.trim().slice(-MESSAGE_MAX) })),
-    )
+    child.once('close', (code: number | null) => settle(() => resolve({ code, out, err })))
   })
 }
 
