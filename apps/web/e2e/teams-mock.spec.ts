@@ -51,6 +51,37 @@ test('create a member and a team from the desktop dialogs', async ({ page }) => 
   await expect(page.getByRole('group', { name: 'QA' }).locator('[data-member]', { hasText: '보라' })).toBeVisible()
 })
 
+test.describe('phone team deletion', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('the team deletion question keeps Cancel and Delete in the same row', async ({ page }) => {
+    await page.goto('/?mock=1&device=1&lang=ko&theme=light')
+    await page.getByRole('button', { name: '더보기: Release' }).tap()
+    await page.getByRole('menuitem', { name: '팀 설정' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Release · 팀 설정' })
+    const save = sheet.getByRole('button', { name: '저장', exact: true })
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await sheet.getByRole('button', { name: '더보기', exact: true }).tap()
+    await sheet.getByRole('menuitem', { name: '팀 삭제' }).tap()
+    const question = sheet.getByText('Release 팀을 삭제할까요?')
+    const cancel = sheet.getByRole('button', { name: '취소', exact: true })
+    const remove = sheet.getByRole('button', { name: '삭제', exact: true })
+    for (const part of [question, cancel, remove]) await expect(part).toBeInViewport({ ratio: 1 })
+    await expect(save).toBeHidden()
+    const [ask, back, submit] = await Promise.all([box(question), box(cancel), box(remove)])
+    expect(ask.x + ask.width).toBeLessThanOrEqual(back.x)
+    expect(back.x + back.width).toBeLessThanOrEqual(submit.x)
+    expect(back.y).toBeCloseTo(submit.y, 0)
+    expect(ask.y + ask.height / 2).toBeCloseTo(back.y + back.height / 2, 0)
+    // Cancel only takes the question away. The team stays.
+    await cancel.tap()
+    await expect(save).toBeVisible()
+    await cancel.tap()
+    await expect(sheet).toBeHidden()
+    await expect(page.getByRole('group', { name: 'Release' })).toBeVisible()
+  })
+})
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 

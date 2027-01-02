@@ -1,10 +1,13 @@
+import { tokenBox } from './token-box.js'
+import { openStore } from '../src/storage/store.js'
+import { CloudflareAccess } from '../src/remote/cloudflare.js'
 import { phoneFetch, ticketUrl } from './socket-ticket.js'
 import { mkdtempSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CloudflareStatus, PairCode } from '@pitter/protocol'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import WebSocket from 'ws'
 import type { Cloudflared, CloudflaredState } from '../src/remote/cloudflared.js'
 import { startPitterServer } from '../src/index.js'
@@ -58,6 +61,7 @@ async function start(dataDir = mkdtempSync(join(tmpdir(), 'krill-cf-')), cloudfl
     localProviders: [],
     log: () => {},
     tailscale: null,
+    secrets: tokenBox,
     cloudflared: fake.cf,
     accessFetch: (async (url: string) => {
       certs.push(url)
@@ -322,4 +326,100 @@ test('the pairing QR address is chosen only from connection paths that are enabl
   expect(code.url).toBe('https://krill.example.com/pair?code=' + code.code)
   expect((await issue('tailscale')).status).toBe(400)
   expect((await issue('https://example.org')).status).toBe(400)
+})
+
+test('stopping during key rotation does not wait for the tunnel key or complete migration', async () => {
+  const store = openStore(mkdtempSync(join(tmpdir(), 'cf-rotate-')))
+  const cf = new CloudflareAccess({
+    store,
+    box: tokenBox,
+    log: vi.fn(),
+    port: 0,
+    cloudflared: fakeCloudflared().cf,
+    ext: {
+      setAltUrl() {},
+      listen: async () => {
+        throw Error()
+      },
+    },
+  })
+  const asked = Promise.withResolvers<void>()
+  const reply = Promise.withResolvers<Buffer>()
+  const before = { sealed: Buffer.from('old').toString('base64') }
+  store.setSetting('cloudflare.token', before)
+  const result = cf
+    .reseal(async () => {
+      asked.resolve()
+      return reply.promise
+    })
+    .then(
+      () => 'moved',
+      () => 'retry',
+    )
+  try {
+    await asked.promise
+    const closed = vi.fn()
+    void cf.close().then(closed)
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
+    expect(await result).toBe('retry')
+  } finally {
+    reply.resolve(await tokenBox.seal(JSON.stringify(['cloudflare.token', TUNNEL])))
+    await result
+    await cf.close()
+    const saved = store.getSetting('cloudflare.token', undefined)
+    store.close()
+    expect(saved).toEqual(before)
+  }
+})
+
+test('legacy tunnel tokens survive failed verification and retry even when disabled', async () => {
+  const store = openStore(mkdtempSync(join(tmpdir(), 'cf-migrate-')))
+  const logs: string[] = []
+  const box = { ...tokenBox, open: async () => 'different' }
+  const cf = new CloudflareAccess({
+    store,
+    box,
+    log: (line) => logs.push(line),
+    port: 0,
+    cloudflared: fakeCloudflared().cf,
+    ext: {
+      setAltUrl() {},
+      listen: async () => {
+        throw Error()
+      },
+    },
+  })
+  const read = () => store.getSetting<unknown>('cloudflare.token', undefined)
+  try {
+    store.setSetting('cloudflare.token', TUNNEL)
+    await cf.resume()
+    expect(read()).toBe(TUNNEL)
+    await expect(cf.patch({ token: TUNNEL + 'X' })).rejects.toThrow()
+    expect(read()).toBe(TUNNEL)
+    Object.assign(box, tokenBox)
+    const write = vi.spyOn(store, 'setSetting').mockImplementationOnce(() => {
+      throw Error(TUNNEL)
+    })
+    await cf.resume()
+    write.mockRestore()
+    expect(read()).toBe(TUNNEL)
+    await cf.resume()
+    expect(read()).toMatchObject({ sealed: expect.any(String) })
+    const before = read()
+    await expect(cf.reseal(async () => Buffer.from('bad'))).rejects.toThrow()
+    expect(read()).toEqual(before)
+    const nextBox = {
+      seal: async (text: string) => Buffer.from('new' + text),
+      open: async (data: Buffer) => data.toString().slice(3),
+    }
+    Object.assign(box, nextBox)
+    await cf.reseal(async (data) => nextBox.seal(await tokenBox.open(data)))
+    expect(read()).not.toEqual(before)
+    await cf.resume()
+    expect(logs).toHaveLength(2)
+    expect(JSON.stringify([before, logs, cf.status()])).not.toContain(TUNNEL)
+  } finally {
+    await cf.close()
+    store.close()
+  }
 })

@@ -4,7 +4,7 @@ export type Sent = { method: string; params: Record<string, unknown> }
 /** Imitates a page with one element (a button). answer replaces the reply to specific commands. */
 export function page(answer: Record<string, (p: never) => unknown> = {}) {
   const sent: Sent[] = []
-  let listener: Parameters<Cdp['on']>[0] = () => {}
+  const listeners = new Set<Parameters<Cdp['on']>[0]>()
   const replies: Record<string, (p: never) => unknown> = {
     'Page.getFrameTree': () => ({ frameTree: { frame: { id: 'f', loaderId: 'l', url: 'https://a.example/' } } }),
     'Page.createIsolatedWorld': () => ({ executionContextId: 7 }),
@@ -50,9 +50,12 @@ export function page(answer: Record<string, (p: never) => unknown> = {}) {
       return (await replies[method]?.(params as never)) ?? {}
     },
     on: (l) => {
-      listener = l
-      return () => {}
+      listeners.add(l)
+      return () => void listeners.delete(l)
     },
   }
-  return { cdp, sent, emit: (method: string, p: object, sessionId?: string) => listener(method, p, sessionId) }
+  const emit = (method: string, p: object, sessionId?: string) => {
+    for (const l of listeners) l(method, p, sessionId)
+  }
+  return { cdp, sent, emit }
 }

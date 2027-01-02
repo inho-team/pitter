@@ -1,6 +1,8 @@
 import type {
   AgentSummary,
   BrowserSpaceView,
+  ComputerAsk,
+  ComputerUse,
   HostSummary,
   ServerMessage,
   TerminalForegroundEvent,
@@ -31,6 +33,8 @@ export type Lists = {
   /** Browser spaces made by agents. If available is false, Pitter on this computer cannot run a browser. */
   videos?: import('@pitter/protocol').VideoJob[]
   browser?: { available: boolean; spaces: BrowserSpaceView[] }
+  /** App control requests to answer, and the apps each chat may or may not use. */
+  computer?: { asks: ComputerAsk[]; uses: ComputerUse[] }
 }
 
 export const EMPTY: Lists = { sessions: {}, available: {}, trees: {} }
@@ -106,6 +110,9 @@ export function applyMessage(l: Lists, m: ServerMessage): Lists {
     case 'browser.changed':
       need(Array.isArray(m.spaces))
       return { ...l, browser: { available: m.available, spaces: m.spaces } }
+    case 'computer.changed':
+      need(Array.isArray(m.asks) && Array.isArray(m.uses))
+      return { ...l, computer: { asks: m.asks, uses: m.uses } }
     default:
       return l
   }

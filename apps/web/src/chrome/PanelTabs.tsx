@@ -61,23 +61,3 @@ export function PanelTabs<T extends string>({
     </div>
   )
 }
-
-export function NextBundle({ body }: { body: string }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        padding: 24,
-        textAlign: 'center',
-        color: 'var(--muted)',
-      }}
-    >
-      <span className="lbl">{body}</span>
-    </div>
-  )
-}

@@ -663,23 +663,6 @@
   display: flex;
   align-items: center;
   font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-.ui-more summary::-webkit-details-marker {
-  display: none;
-}
-.ui-more summary::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  margin: 0 10px 0 3px;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-.ui-more[open] summary::before {
-  transform: translateY(-2px) rotate(45deg);
 }
 .ui-more summary small {
   margin-left: 6px;

@@ -121,7 +121,7 @@ describe('accounts', () => {
       status: 400,
       body: { message: expect.not.stringContaining('leak-me') as string },
     })
-    expect(JSON.stringify([added.body, (await s.call('/accounts')).body, s.logs])).not.toContain(PASSWORD)
+    expect(JSON.stringify([added.body, (await s.call('/messages')).body, s.logs])).not.toContain(PASSWORD)
     expect(s.logs.join()).not.toMatch(/example\.com|Mail 1/)
     s.stop()
     for (const f of readdirSync(s.dir)) expect(readFileSync(join(s.dir, f)).includes(PASSWORD)).toBe(false)

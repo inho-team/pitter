@@ -1,6 +1,5 @@
 import type { VisibilityFields } from '@pitter/protocol'
 import type {
-  QuickLibrary,
   CleanupRules,
   LaunchState,
   LaunchModelMenu,
@@ -14,18 +13,6 @@ import type {
 } from '@pitter/protocol'
 
 export function createLaunch() {
-  const libraries = new Map<string, QuickLibrary>()
-  function quick(id: string): QuickLibrary {
-    return (
-      libraries.get(id) ?? {
-        items: [],
-        agents: [
-          { id: 'codex', name: 'Codex' },
-          { id: 'claude', name: 'Claude' },
-        ],
-      }
-    )
-  }
   const rulesByHost = new Map<string, CleanupRules>()
   const legacyModes = new Map<string, import('@pitter/protocol').PermissionMode>()
   const defaults = new Map<string, LaunchPermission>()
@@ -174,8 +161,6 @@ export function createLaunch() {
   }
 
   return {
-    libraries,
-    quick,
     rulesByHost,
     legacyModes,
     defaults,

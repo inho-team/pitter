@@ -147,6 +147,7 @@ export function alertData(a: NativeAlert): Record<string, string> {
       : {}),
     ...(session && a.turnId ? { turnId: a.turnId } : {}),
     ...(session ? { hostId: session.hostId, sessionId: session.sessionId } : {}),
+    ...(a.computerAskId ? { computerAskId: a.computerAskId } : {}),
     ...checksData(a),
     ...(a.space ? { space: a.space } : {}),
     ...(a.run ? { run: a.run } : {}),

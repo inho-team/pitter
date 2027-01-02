@@ -127,7 +127,6 @@ export const workspace = {
   'tabs.color.gray': '회색',
   'quick.limit': '요청 내용이 256KB를 넘었어요. 내용을 줄여 주세요.',
   'quick.search': '명령 검색',
-  'quick.host': '저장 기기',
   'quick.all': '모든 범위',
   'quick.missing': '저장소를 찾을 수 없어요.',
   'quick.editTitle': '빠른 명령 수정',

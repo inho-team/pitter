@@ -272,6 +272,7 @@ export class Alerter extends EventEmitter {
         detail: `${app.name} · ${host}`,
         ask: kind,
         chat: session,
+        computerAskId: id,
         tag: `computer-${id}`,
       })
     }
