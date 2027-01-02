@@ -72,7 +72,7 @@ export function useWorkflowEditor(p: Props) {
     chatRule: wf.chatRule,
   }
   const dirty = draft !== null
-  const { runs, shownRun, assigneeId, panel, bar, startButton } = useRunPanel(p, dirty)
+  const { runs, shownRun, assigneeId, panel, ask, bar, startButton } = useRunPanel(p, dirty)
   const blocked = unrunnable(wf)
   const blockedNow = unrunnable(cur)
 
@@ -179,6 +179,7 @@ export function useWorkflowEditor(p: Props) {
     runs,
     shownRun,
     panel,
+    ask,
     bar,
     startButton,
     blocked,

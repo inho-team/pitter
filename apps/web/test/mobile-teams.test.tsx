@@ -1,3 +1,4 @@
+import { pick } from './fields.js'
 import { DEFAULT_PERSONALITY, type Member, type Team } from '@pitter/protocol'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -5,6 +6,7 @@ import { createPitterStore } from '../src/api/store.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { Notices } from '../src/chrome/Notices.js'
 import { TeamsScreen } from '../src/mobile/TeamsScreen.js'
+import { SettingsProvider } from '../src/settings/SettingsProvider.js'
 import { connectedHost, fakeClient, summary } from './fake-client.js'
 
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
@@ -72,10 +74,12 @@ test('teams screen lists teams and members, row opens the session', async () => 
   const row = group.querySelector('[data-member="m1"]') as HTMLElement
   expect(within(row).getByText('Needs you')).toBeTruthy()
   expect(within(row).getByText('Release notes')).toBeTruthy()
+  expect(within(row).queryByText('More')).toBeNull()
   fireEvent.click(within(row).getAllByRole('button')[0]!)
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', sessionId: 's1', title: '서하' })
   expect(onOpen).toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: /Usage/ }))
+  expect(screen.queryByText(/limit \d+%/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
   expect(onSettings).toHaveBeenCalled()
 })
 
@@ -107,8 +111,9 @@ test('new team sheet creates a team with members and a workflow', async () => {
   const create = within(sheet).getByRole('button', { name: 'Create team' }) as HTMLButtonElement
   expect(create.disabled).toBe(true)
   fireEvent.change(within(sheet).getByLabelText('Team name'), { target: { value: 'QA' } })
-  fireEvent.click(within(sheet).getByRole('button', { name: /도윤/ }))
-  fireEvent.click(within(sheet).getByRole('button', { name: /Release pipeline/ }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Choose bots' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: /^도윤/ }))
+  pick('Workflow template', /Release pipeline/)
   fireEvent.click(create)
   await flush()
   const call = fake.teamCalls.at(-1)!
@@ -147,13 +152,51 @@ test('holding a bot opens one menu without opening its chat, and team deletion r
     expect(screen.getAllByRole('menu')).toHaveLength(1)
     expect(onOpen).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete bot' }))
-    expect(screen.getByRole('button', { name: 'Delete 서하?' })).toBeTruthy()
+    expect(screen.getByText('Delete 서하?')).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'More: Release' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete team' }))
-    expect(screen.getByRole('button', { name: 'Delete Release?' })).toBeTruthy()
+    expect(screen.getByText('Delete Release?')).toBeTruthy()
     expect(fake.teamCalls).toEqual([])
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('a limit that is almost used up opens in place with the time it resets', async () => {
+  const fake = fakeClient({ hosts: [connectedHost()] })
+  const window = (kind: 'session' | 'weekly', usedPercent: number) => ({
+    kind,
+    usedPercent,
+    resetText: kind === 'session' ? '5pm' : 'Monday',
+  })
+  fake.usage.h1 = {
+    hostId: 'h1',
+    engines: [
+      { engine: 'claude', status: 'ok', windows: [window('session', 95), window('weekly', 41)], updatedAt: 1 },
+      { engine: 'codex', status: 'ok', windows: [window('weekly', 20)], updatedAt: 1 },
+    ],
+  }
+  const store = createPitterStore(fake.client)
+  store.start()
+  const onSettings = vi.fn()
+  render(
+    <I18nProvider lang="en">
+      <SettingsProvider client={fake.client} hosts={[connectedHost()]} notify={() => {}}>
+        <TeamsScreen store={store} onOpen={() => {}} onSettings={onSettings} onTab={() => {}} />
+      </SettingsProvider>
+    </I18nProvider>,
+  )
+  await flush()
+  const warning = screen.getByRole('button', { name: 'Claude Code limit 95%' })
+  const details = document.getElementById(warning.getAttribute('aria-controls')!)!
+  expect(details.hidden).toBe(true)
+  fireEvent.click(warning)
+  expect(details.hidden).toBe(false)
+  expect(within(details).getByText(/5pm/)).toBeTruthy()
+  expect(within(details).getByText('41%')).toBeTruthy()
+  expect(within(details).queryByText('20%')).toBeNull()
+  fireEvent.click(warning)
+  expect(details.hidden).toBe(true)
+  expect(onSettings).not.toHaveBeenCalled()
 })

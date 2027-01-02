@@ -2,7 +2,7 @@ import type { HostUsage } from '@pitter/protocol'
 import type { ReactNode } from 'react'
 import { EngineMark } from '../agent/EngineMark.js'
 import { useI18n } from '../i18n/index.js'
-import { clampPercent } from '../settings/appearance.js'
+import { clampPercent, nearLimit } from '../settings/appearance.js'
 import { useNow } from '../settings/useNow.js'
 import { agoText, chipTitle } from '../settings/usage-text.js'
 import { PhoneIcon, RefreshIcon, ServerIcon } from '../theme/icons.js'
@@ -14,6 +14,8 @@ type Props = {
   remoteConnected: number
   /** 칩에 보일 기기의 사용량(이 컴퓨터, 없으면 처음 연결된 기기). */
   usage?: HostUsage | undefined
+  /** Shows every engine all the time. Otherwise only the one that has nearly reached its limit appears. */
+  showUsage?: boolean
   updatedAt?: number | undefined
   refreshing?: boolean
   onUsage?(): void
@@ -28,6 +30,7 @@ export function StatusBar({
   tools,
   remoteConnected,
   usage,
+  showUsage,
   updatedAt,
   refreshing,
   onUsage,
@@ -46,6 +49,8 @@ export function StatusBar({
     gap: 6,
     color: 'var(--text3)',
   } as const
+  const near = nearLimit(usage)
+  const engines = (usage?.engines ?? []).filter((e) => showUsage || e.engine === near?.engine)
   const refreshTitle = updatedAt
     ? t('usage.updated', { ago: agoText(t, Math.max(0, now - updatedAt)) })
     : t('usage.refresh')
@@ -66,11 +71,11 @@ export function StatusBar({
         color: 'var(--muted)',
       }}
     >
-      {usage && usage.engines.length > 0 && (
+      {engines.length > 0 && (
         <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          {usage.engines.map((e) => {
+          {engines.map((e) => {
             const w = e.status === 'ok' ? e.windows[0] : undefined
-            const pct = w ? clampPercent(w.usedPercent) : undefined
+            const pct = showUsage ? w && clampPercent(w.usedPercent) : near?.percent
             const title = chipTitle(t, e)
             return (
               <button
@@ -97,23 +102,25 @@ export function StatusBar({
               </button>
             )
           })}
-          <button
-            title={refreshTitle}
-            aria-label={refreshTitle}
-            onClick={onRefresh}
-            disabled={refreshing}
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--muted)',
-            }}
-          >
-            <RefreshIcon size={13} />
-          </button>
+          {showUsage && (
+            <button
+              title={refreshTitle}
+              aria-label={refreshTitle}
+              onClick={onRefresh}
+              disabled={refreshing}
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--muted)',
+              }}
+            >
+              <RefreshIcon size={13} />
+            </button>
+          )}
         </span>
       )}
       <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
