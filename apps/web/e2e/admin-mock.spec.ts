@@ -18,25 +18,30 @@ const unlock = async (page: Page) => {
   await sheet.getByRole('button', { name: 'Unlock' }).tap()
   await expect(sheet).toHaveCount(0)
 }
+/** Opens a device from the list. */
+const openDevice = async (page: Page, name: string) => {
+  await page.locator('button.device-row').filter({ hasText: name }).tap()
+  const dialog = page.getByRole('dialog', { name, exact: true })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+const closeDevice = async (dialog: Locator) => {
+  await dialog.getByRole('button', { name: 'Close' }).tap()
+  await expect(dialog).toHaveCount(0)
+}
+const appControl = (page: Page) =>
+  page.getByRole(page.viewportSize()?.width === 390 ? 'switch' : 'checkbox', { name: 'Allow app control' })
 const checkAppControl = async (page: Page) => {
-  const controls = page.getByRole(page.viewportSize()?.width === 390 ? 'switch' : 'checkbox', {
-    name: 'Allow app control',
-  })
-  await expect(controls).toHaveCount(0)
+  await expect(page.locator('.device-row').first()).toBeVisible()
+  await expect(page.locator('button.device-row')).toHaveCount(0)
   await unlock(page)
-  const actions = page.locator('.device-fold > summary')
-  if (page.viewportSize()?.width === 390) {
-    await actions.nth(1).tap()
-    await expect(controls.first()).not.toBeChecked()
-    await expect(controls.first()).toBeDisabled()
-    await actions.first().tap()
-    await expect(controls.first()).toBeChecked()
-    return
-  }
-  for (const more of await page.locator('.device-more').all()) await more.tap()
-  await expect(controls.first()).toBeChecked()
-  await expect(controls.nth(1)).not.toBeChecked()
-  await expect(controls.nth(1)).toBeDisabled()
+  const mini = await openDevice(page, 'Mac mini')
+  await expect(mini.getByText('You can turn this on only in Pitter settings on this computer.')).toBeVisible()
+  await expect(appControl(page)).toHaveCount(0)
+  await closeDevice(mini)
+  const mac = await openDevice(page, 'MacBook')
+  await expect(appControl(page)).toBeChecked()
+  await closeDevice(mac)
   await expect(page.getByLabel('Pairing code', { exact: true })).toHaveCount(0)
 }
 /** 가로로 넘치지 않고, 보이는 단추가 모두 손가락 크기다. */
@@ -57,10 +62,22 @@ test('390: unlock to update the background app without inviting a computer', asy
   await page.getByRole('button', { name: 'Manage devices' }).tap()
   await checkAppControl(page)
   await fits(page, '[data-admin]')
-  await page.locator('.device-fold > summary').filter({ hasText: 'Windows PC' }).tap()
+  // The phone can only add a computer with a code, so + opens that at once.
+  await page.getByRole('button', { name: 'Add a computer with a code' }).tap()
+  const add = page.getByRole('dialog', { name: 'Add a computer with a code' })
+  await expect(add.getByLabel('Pairing code')).toBeVisible()
+  await closeDevice(add)
+  const banner = page.getByRole('button', { name: 'Update available for Windows PC' })
+  await banner.tap()
+  const sheet = page.getByRole('dialog', { name: 'Windows PC' })
+  // It rises from the bottom edge.
+  await expect
+    .poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height))
+    .toBe(844)
   await fits(page, '[data-admin]')
-  await page.getByRole('button', { name: 'Update background app' }).tap()
-  await expect(page.getByRole('button', { name: '+ Connect remote computer' })).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Update', exact: true }).tap()
+  await closeDevice(sheet)
+  await expect(banner).toHaveCount(0)
 })
 
 test('390: 잠금을 풀고 새 폰을 등록할 QR을 띄운다', async ({ page }) => {
@@ -90,7 +107,8 @@ test('820: 태블릿 설정에서 잠금을 풀고 관리한다', async ({ page 
   await page.getByRole('button', { name: 'Devices · remote' }).tap()
   await checkAppControl(page)
   await fits(page, '[role=dialog]')
-  await page.getByRole('button', { name: 'Show pairing QR' }).tap()
+  await page.getByRole('button', { name: 'Add a device' }).tap()
+  await page.getByRole('menuitem', { name: 'Show pairing QR' }).tap()
   await page.getByRole('button', { name: 'Add phone' }).tap()
   await expect(page.getByRole('img', { name: 'QR code' })).toBeVisible()
   await fits(page, '[role=dialog]')
@@ -104,13 +122,10 @@ for (const [width, height] of [
     await open(page, width, height)
     await page.getByRole('button', { name: 'Settings', exact: true }).tap()
     await page.getByRole('button', { name: width === 390 ? 'Manage devices' : 'Devices · remote' }).tap()
-    const control = page.getByRole(width === 390 ? 'switch' : 'checkbox', { name: 'Allow app control' }).first()
+    const control = appControl(page)
     await expect(control).toHaveCount(0)
     await unlock(page)
-    await page
-      .locator(width === 390 ? '.device-fold > summary' : '.device-more')
-      .first()
-      .tap()
+    const mac = await openDevice(page, 'MacBook')
     await expect(control).toBeChecked()
     await page.clock.setFixedTime(Date.now() + 601_000)
     await control.tap()
@@ -121,8 +136,9 @@ for (const [width, height] of [
     await sheet.getByLabel('PIN').fill('123456')
     await sheet.getByRole('button', { name: 'Unlock' }).tap()
     await expect(sheet).toHaveCount(0)
-    await expect(control).not.toBeChecked()
-    await expect(control).toBeDisabled()
+    // It can only be turned back on at the computer itself.
+    await expect(control).toHaveCount(0)
+    await expect(mac.getByText('You can turn this on only in Pitter settings on this computer.')).toBeVisible()
   })
 }
 
@@ -146,18 +162,21 @@ for (const theme of ['다크', '라이트']) {
     await pin.fill('123456')
     await unlock.getByRole('button', { name: '잠금 풀기', exact: true }).tap()
     await expect(unlock).toBeHidden()
-    const devices = admin.locator('.device-fold > summary')
+    const devices = admin.locator('button.device-row')
     await expect(devices.first()).toBeVisible()
     // Notices line up with the device rows, and Korean wraps between words.
     const left = async (target: Locator) => Math.round((await target.boundingBox())!.x)
-    const hint = admin.locator('.mobile-shared-hint')
-    expect(await left(hint)).toBe(await left(devices.first()))
+    const hint = admin.locator('.device-hint')
+    expect(await left(hint)).toBe(await left(devices.first().locator('.device-name')))
     expect(await left(admin.locator('div:has(> .computer-pause) > span'))).toBe(await left(hint))
     await expect(hint).toHaveCSS('word-break', 'keep-all')
     for (const device of await devices.all()) {
       await device.tap()
-      await expect(admin.locator('.device-fold[open]')).toHaveCount(1)
+      const sheet = admin.getByRole('dialog')
+      await expect(sheet).toHaveCount(1)
       await fits(page, '[data-admin]')
+      await sheet.getByRole('button', { name: '닫기' }).tap()
+      await expect(sheet).toHaveCount(0)
     }
     await admin.getByRole('button', { name: '뒤로', exact: true }).tap()
     await tap('폰 접속')

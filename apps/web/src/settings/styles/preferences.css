@@ -351,35 +351,3 @@
 * + .settings-section {
   margin-top: 10px;
 }
-/* One line per device: name, state, one button and More. */
-.device-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.device-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  min-width: 0;
-}
-.device-name.compact {
-  flex: 1;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-}
-.device-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-left: auto;
-}
-.device-panel:not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}

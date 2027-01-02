@@ -20,6 +20,12 @@
   background: var(--menu);
   box-shadow: var(--popover-shadow);
 }
+.ui-overflow.below > [role='menu'] {
+  top: calc(100% + 6px);
+  right: 0;
+  bottom: auto;
+  left: auto;
+}
 .kr .ui-overflow [role='menuitem'] {
   min-height: 36px;
   padding: 0 10px;

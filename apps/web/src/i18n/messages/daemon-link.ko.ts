@@ -17,8 +17,11 @@ export const daemonLink = {
   'daemonLink.confirm': 'Pitter 터미널 연결을 해제할까요? 터미널은 그 기기에서 계속 실행돼요.',
   'daemonLink.confirmScreen': 'Pitter 백그라운드 앱 연결을 해제할까요? 이 컴퓨터의 화면을 볼 수 없게 돼요.',
   'daemonLink.confirmYes': '해제',
-  'daemonLink.update': '백그라운드 앱 업데이트',
-  'daemonLink.updateReady': '업데이트 있음',
+  'daemonLink.update': '업데이트',
+  'daemonLink.updateReady': '업데이트 가능',
+  'daemonLink.updateBanner': '{name} 업데이트 가능',
+  'daemonLink.updateBannerMore': '{name} 외 {n}대 업데이트 가능',
+  'daemonLink.tools': '도구',
   'daemonLink.updateHelp': '이 앱에 든 버전과 달라요. 앱에 든 버전으로 바꿔도 열어 둔 터미널은 계속 실행돼요.',
   'daemonLink.updateHelpScreen':
     '이 앱에 든 버전과 달라요. 앱에 든 버전으로 바꾸면 보던 화면이 잠깐 끊겼다가 다시 이어져요.',

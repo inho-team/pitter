@@ -61,6 +61,8 @@ async function rig(devices: Device[] = [], local = true) {
   await pass()
   return { state, calls, copied }
 }
+/** The details of an installed command are behind its line. */
+const details = () => fireEvent.click(screen.getByRole('button', { name: /^pitter command/ }))
 const click = async (name: string, i = 0) => {
   fireEvent.click(screen.getAllByRole('button', { name })[i]!)
   await pass()
@@ -80,6 +82,8 @@ test('shows one line for each of two operating systems, and hides them once regi
   state.devices = [registered()]
   await pass(2_000)
   expect(screen.queryByText(/ABCD2345/)).toBeNull()
+  expect(screen.getByText('Installed')).toBeTruthy()
+  details()
   expect(screen.getByText(/Not used yet/)).toBeTruthy()
 })
 
@@ -94,6 +98,7 @@ test('removes the line when time runs out', async () => {
 
 test('when reinstalling, keeps the line until newly registered', async () => {
   const { state } = await rig([registered({ createdAt: NOW - 1000 })])
+  details()
   await click('Reinstall')
   await pass(4_000)
   expect(screen.getByText('curl mac ABCD2345')).toBeTruthy()
@@ -104,12 +109,14 @@ test('when reinstalling, keeps the line until newly registered', async () => {
 
 test('only the server window offers chat permissions', async () => {
   await rig([registered()], false)
+  details()
   expect(screen.getByText(/Not used yet/)).toBeTruthy()
   expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
 test('chat access requires confirmation and leaves execution off', async () => {
   const { calls } = await rig([registered()])
+  details()
   const box = screen.getByRole('checkbox', { name: 'Allow chats on other computers' }) as HTMLInputElement
   expect(box.checked).toBe(false)
   fireEvent.click(box)
@@ -125,6 +132,7 @@ test('chat access requires confirmation and leaves execution off', async () => {
 
 test('allowing every device is confirmed only when turning it on', async () => {
   const { calls } = await rig([registered({ lastUsedAt: NOW })])
+  details()
   const box = () => screen.getByRole('checkbox', { name: 'Allow running on every device' }) as HTMLInputElement
   expect(screen.getByText(/Last used/)).toBeTruthy()
   fireEvent.click(box())
@@ -147,6 +155,7 @@ test('allowing every device is confirmed only when turning it on', async () => {
 
 test('revoking is confirmed, and returns to the install button when done', async () => {
   const { calls } = await rig([registered()])
+  details()
   await click('Revoke')
   expect(calls).toEqual([])
   await click('Yes, revoke')
@@ -197,6 +206,7 @@ test('if it gets locked while waiting, one can unlock and check whether the inst
   // It is unknown whether it was registered, so it does not claim that time ran out.
   expect(screen.queryByRole('alert')).toBeNull()
   await click('Unlock to check again')
+  details()
   expect(screen.getByText(/Not used yet/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Unlock to check again' })).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()

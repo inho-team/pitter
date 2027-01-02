@@ -59,6 +59,7 @@ export function SettingsDialog(props: DialogProps) {
   useReturnFocus(root)
   const content = useRef<HTMLDivElement>(null)
   const [destination, setDestination] = useState<Destination>()
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   useEffect(() => {
     const panel = content.current
     if (!panel || !destination) return
@@ -141,6 +142,7 @@ export function SettingsDialog(props: DialogProps) {
         <section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <div className="ui-dialog-head">
             <h2 className="ui-dialog-title">{t(`settings.${section}`)}</h2>
+            <div ref={setHeaderSlot} className="device-header-slot" />
             <button type="button" className="ui-close" aria-label={t('add.close')} onClick={onClose}>
               <CloseIcon size={14} stroke={2.4} />
             </button>
@@ -165,7 +167,7 @@ export function SettingsDialog(props: DialogProps) {
                 .filter((h) => h.isLocal && h.state === 'connected')
                 .map((host) => <RemoteProjects key={host.id} client={props.client.settings} id={host.id} />)}
             <SettingsPages {...{ props, deviceId, selectDevice, destination, setDestination }} />
-            {section === 'daemons' && <DaemonsPanel {...props} />}
+            {section === 'daemons' && <DaemonsPanel {...props} headerSlot={headerSlot} />}
             {section === 'notifications' && <Notifications />}
           </div>
         </section>

@@ -38,6 +38,12 @@ async function rig(status: Status, { isLocal = true, local = true, unread = unde
   return { state, calls }
 }
 const box = () => screen.getByRole('checkbox', { name: '앱 조작 허용' }) as HTMLInputElement
+/** Shown instead of the switch where it cannot be turned on. */
+const fixedOff = () => {
+  expect(screen.queryByRole('checkbox', { name: '앱 조작 허용' })).toBeNull()
+  expect(screen.getByText('꺼짐')).toBeTruthy()
+  expect(screen.getByText('이 컴퓨터의 Pitter 설정에서만 켤 수 있어요.')).toBeTruthy()
+}
 const press = async (el: HTMLElement) => {
   fireEvent.click(el)
   await flush()
@@ -55,7 +61,7 @@ test('this computer turns on and off with just the switch', async () => {
 
 test.each([{ isLocal: false }, { local: false }])('cannot grant control remotely %j', async (options) => {
   const t = await rig({ on: false }, options)
-  expect(box().disabled).toBe(true)
+  fixedOff()
   expect(document.querySelector('input[type=password]')).toBeNull()
   expect(screen.queryAllByRole('textbox').map((field) => field.getAttribute('aria-label'))).toEqual(
     options.isLocal === false ? [] : ['앱 식별자'],
@@ -69,8 +75,7 @@ test('remote clients can stop control but cannot turn it back on', async () => {
   expect(screen.getByText('앱 권한')).toBeTruthy()
   await press(box())
   expect(screen.getByText('앱 권한')).toBeTruthy()
-  expect(box().checked).toBe(false)
-  expect(box().disabled).toBe(true)
+  fixedOff()
   expect(t.calls).toEqual(['off h1'])
 })
 
@@ -130,7 +135,8 @@ test.each([true, false])('edit and remove a temporary policy with app control of
     </I18nProvider>,
   )
   await flush()
-  expect(box().disabled).toBe(!local)
+  if (local) expect(box().disabled).toBe(false)
+  else fixedOff()
   await press(screen.getByText('앱 권한'))
   await press(await screen.findByText(/com.example.app/))
   await press(screen.getByText('권한 저장'))

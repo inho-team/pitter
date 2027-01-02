@@ -273,8 +273,6 @@ export const remote = {
   'screenSwitch.on': 'on',
   'screenSwitch.off': 'off',
   'screenSwitch.changing': 'Changing…',
-  'screenSwitch.turnOn': 'Turn on',
-  'screenSwitch.turnOff': 'Turn off',
   'screenSwitch.warn':
     'Once on, anyone who gets into Pitter can use this computer as if sitting in front of it. So can your registered phones. Once you grant Screen Recording and Accessibility on your Mac, viewers can see and control it without another prompt.',
   'screenSwitch.confirmYes': 'Turn on screen',

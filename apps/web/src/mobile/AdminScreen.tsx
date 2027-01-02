@@ -25,6 +25,7 @@ type Props = {
 export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
   const { t } = useI18n()
   const [adding, setAdding] = useState(false)
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const { client } = store
   return (
     <div
@@ -44,6 +45,7 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
           <BackIcon size={20} />
         </IconButton>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{t(`mobile.admin.${kind}`)}</h1>
+        <div ref={setHeaderSlot} className="device-header-slot" />
       </div>
       <div
         style={{
@@ -57,6 +59,7 @@ export function AdminScreen({ store, hosts, kind, local, onBack }: Props) {
         {kind === 'hosts' ? (
           <DaemonsPanel
             compact={!local}
+            headerSlot={headerSlot}
             store={store}
             hosts={hosts}
             local={local}

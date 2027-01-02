@@ -34,6 +34,7 @@ function rig(daemon: Daemon, opts: { phone?: boolean; fail?: Error } = {}) {
   const ui = render(view(daemon))
   return { calls, rerender: (d: Daemon) => ui.rerender(view(d)) }
 }
+const toggle = () => screen.getByRole('checkbox', { name: /^화면 보기/ }) as HTMLInputElement
 const flush = () => act(() => Promise.resolve())
 
 beforeEach(() => vi.useFakeTimers())
@@ -41,19 +42,19 @@ afterEach(() => vi.useRealTimers())
 
 test('turning on needs a second press after the warning, and turning off is immediate', async () => {
   const { calls, rerender } = rig(daemonOf())
-  expect(screen.getByText('화면 보기 · 꺼짐')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  expect(toggle().checked).toBe(false)
+  fireEvent.click(toggle())
   expect(calls).toEqual([])
   expect(screen.getByText(/연결할 때마다 묻지 않고/)).toBeTruthy()
   expect(screen.getByText(/앞에 앉은 것처럼 쓸 수 있어요\. 등록한 폰도 마찬가지예요\./)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '취소' }))
   expect(screen.queryByText(/앞에 앉은 것처럼/)).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   fireEvent.click(screen.getByRole('button', { name: '화면 켜기' }))
   await flush()
   expect(calls).toEqual([['h1', true]])
   rerender(daemonOf({ screen: { enabled: true, permission: { screen: true, input: true } } }))
-  fireEvent.click(screen.getByRole('button', { name: '끄기' }))
+  fireEvent.click(toggle())
   await flush()
   expect(calls).toEqual([
     ['h1', true],
@@ -63,20 +64,20 @@ test('turning on needs a second press after the warning, and turning off is imme
 
 test('does not show as on until the daemon reports it is on', async () => {
   const { rerender } = rig(daemonOf())
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   fireEvent.click(screen.getByRole('button', { name: '화면 켜기' }))
   await flush()
   expect(screen.getByText('바꾸는 중…')).toBeTruthy()
-  expect(screen.queryByText('화면 보기 · 켜짐')).toBeNull()
-  expect(screen.queryByRole('button', { name: '끄기' })).toBeNull()
+  expect(toggle().checked).toBe(false)
+  expect(toggle().disabled).toBe(true)
   rerender(daemonOf({ screen: { enabled: true } }))
-  expect(screen.getByText('화면 보기 · 켜짐')).toBeTruthy()
+  expect(toggle().checked).toBe(true)
   expect(screen.queryByText('바꾸는 중…')).toBeNull()
 })
 
 test('shows a failure when the state has not changed after 10 seconds', async () => {
   rig(daemonOf())
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   fireEvent.click(screen.getByRole('button', { name: '화면 켜기' }))
   await flush()
   act(() => void vi.advanceTimersByTime(9_900))
@@ -85,12 +86,12 @@ test('shows a failure when the state has not changed after 10 seconds', async ()
   expect(screen.getByRole('alert').textContent).toBe(
     '바꾸지 못했어요. 그 컴퓨터의 Pitter 백그라운드 앱이 켜져 있는지 확인하세요.',
   )
-  expect(screen.getByText('화면 보기 · 꺼짐')).toBeTruthy()
+  expect(toggle().checked).toBe(false)
 })
 
 test('shows the same message when the server answers with a failure, and does not stay in the changing state', async () => {
   rig(daemonOf(), { fail: new ApiFailure({ code: 'daemon_screen_failed', message: 'server text' }) })
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   fireEvent.click(screen.getByRole('button', { name: '화면 켜기' }))
   await flush()
   expect(screen.getByRole('alert').textContent).toMatch(/^바꾸지 못했어요\./)
@@ -122,8 +123,8 @@ test('a phone shows only the state, with no buttons', () => {
 
 test('shows the last state and disables the button while the daemon is disconnected', () => {
   rig(daemonOf({ state: 'disconnected', reason: 'unreachable', screen: { enabled: true } }))
-  expect(screen.getByText('화면 보기 · 켜짐')).toBeTruthy()
-  expect((screen.getByRole('button', { name: '끄기' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(toggle().checked).toBe(true)
+  expect(toggle().disabled).toBe(true)
 })
 
 test('draws nothing for a daemon without the screen module', () => {
@@ -135,7 +136,7 @@ test('draws nothing for a daemon without the screen module', () => {
 
 test('finishes without waiting when the summary already has the requested value as the PUT lands', async () => {
   const { rerender } = rig(daemonOf())
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   fireEvent.click(screen.getByRole('button', { name: '화면 켜기' }))
   // The summary turns on before the response arrives.
   rerender(daemonOf({ screen: { enabled: true } }))
@@ -143,23 +144,23 @@ test('finishes without waiting when the summary already has the requested value 
   expect(screen.queryByText('바꾸는 중…')).toBeNull()
   act(() => void vi.advanceTimersByTime(11_000))
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(screen.getByText('화면 보기 · 켜짐')).toBeTruthy()
+  expect(toggle().checked).toBe(true)
 })
 
 test('does not show a failure when another place turned it on first and the PUT finds the same value', async () => {
   const { rerender } = rig(daemonOf())
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   rerender(daemonOf({ screen: { enabled: true } }))
   // It is on now, so the confirm button is already gone and only turning off remains.
   expect(screen.queryByRole('button', { name: '화면 켜기' })).toBeNull()
-  expect(screen.getByRole('button', { name: '끄기' })).toBeTruthy()
+  expect(toggle().checked).toBe(true)
   act(() => void vi.advanceTimersByTime(11_000))
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
 test('the failure message disappears when the summary changes later', async () => {
   const { rerender } = rig(daemonOf())
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   fireEvent.click(screen.getByRole('button', { name: '화면 켜기' }))
   await flush()
   act(() => void vi.advanceTimersByTime(10_100))
@@ -170,13 +171,13 @@ test('the failure message disappears when the summary changes later', async () =
 
 test('an open confirmation collapses when it is turned on elsewhere, and does not reappear when it turns off later', () => {
   const { rerender } = rig(daemonOf())
-  fireEvent.click(screen.getByRole('button', { name: '켜기' }))
+  fireEvent.click(toggle())
   expect(screen.getByText(/앞에 앉은 것처럼/)).toBeTruthy()
   rerender(daemonOf({ screen: { enabled: true } }))
   expect(screen.queryByText(/앞에 앉은 것처럼/)).toBeNull()
   rerender(daemonOf())
   expect(screen.queryByText(/앞에 앉은 것처럼/)).toBeNull()
-  expect(screen.getByRole('button', { name: '켜기' })).toBeTruthy()
+  expect(toggle().checked).toBe(false)
 })
 
 test('a phone shows that the connection is lost instead of the last value when the daemon disconnects', () => {

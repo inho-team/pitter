@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/index.js'
 import { DotsIcon } from './icons.js'
 import { useMenuDismiss } from './menu-dismiss.js'
@@ -6,30 +6,35 @@ import './more-actions.css'
 
 export type MoreAction = { label: string; run(): void; danger?: boolean; disabled?: boolean }
 
-/** The "More" button of a dialog footer. Keeps rare and destructive actions away from Cancel and Save. */
-export function MoreActions({ items }: { items: MoreAction[] }) {
+/**
+ * The "More" button of a dialog footer. Keeps rare and destructive actions away from Cancel and Save.
+ * In a header, `below` opens the menu downward, and `label` and `icon` say what it adds.
+ */
+export function MoreActions(p: { items: MoreAction[]; label?: string; icon?: ReactNode; below?: boolean }) {
+  const { items } = p
   const { t } = useI18n()
+  const label = p.label ?? t('mobile.more')
   const root = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   useMenuDismiss(root, '[role=menu]', open, setOpen)
   if (!items.length) return null
   return (
-    <div className="ui-overflow" ref={root}>
+    <div className={p.below ? 'ui-overflow below' : 'ui-overflow'} ref={root}>
       <button
         type="button"
         className="ui-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t('mobile.more')}
-        title={t('mobile.more')}
+        aria-label={label}
+        title={label}
         onClick={() => setOpen(!open)}
       >
-        <DotsIcon size={16} />
+        {p.icon ?? <DotsIcon size={16} />}
       </button>
       {open && (
         <div
           role="menu"
-          aria-label={t('mobile.more')}
+          aria-label={label}
           onKeyDown={(e) => {
             const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
             if (!step) return

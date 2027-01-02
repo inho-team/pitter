@@ -1,0 +1,278 @@
+.device-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.device-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+.device-header-slot {
+  display: flex;
+  margin-left: auto;
+}
+.device-header-slot + .ui-close {
+  margin-left: 0;
+}
+.kr .device-add {
+  width: 36px;
+  padding: 0;
+}
+.device-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.device-list > li + li,
+.device-tools > * + * {
+  border-top: 1px solid var(--line);
+}
+.device-row,
+.kr button.device-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  text-align: left;
+}
+.device-row.locked {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.device-row.locked > :nth-child(3) {
+  flex-basis: 100%;
+}
+.kr button.device-row:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.device-list > li:first-child > button {
+  border-radius: 12px 12px 0 0;
+}
+.device-list > li:last-child > button {
+  border-radius: 0 0 12px 12px;
+}
+.device-list > li:only-child > button {
+  border-radius: 12px;
+}
+:is(.device-row, .device-banner) > svg {
+  flex: none;
+  color: var(--muted);
+  transform: rotate(180deg);
+}
+.device-name {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-name > b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.device-name > small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.device-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.device-state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted2);
+}
+.device-state[data-ok] {
+  color: var(--green);
+}
+.device-state[data-ok]::before {
+  background: var(--green);
+}
+.kr .device-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.device-banner::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.device-banner > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-hint {
+  margin: 0 17px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The dialog of one device. */
+.device-head {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.device-head > p {
+  grid-row: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.device-head > .device-state {
+  grid-area: 1 / 2;
+}
+.device-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 24px 24px;
+}
+.device-sheet h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.device-sheet p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.device-sheet .device-error {
+  color: var(--redtext);
+}
+.device-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+}
+div.device-block:has(> .device-line),
+form.device-block {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.device-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 32px;
+}
+.device-line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.device-line b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.device-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.device-tools > * {
+  padding: 10px 16px;
+}
+.device-tools .device-value {
+  color: var(--muted);
+  font-size: 13px;
+}
+.device-tools .device-label {
+  color: var(--text);
+  font-size: 14px;
+}
+.kr button.device-line {
+  text-align: left;
+}
+button.device-line > svg {
+  flex: none;
+  color: var(--muted);
+  transform: rotate(180deg);
+}
+button.device-line[aria-expanded='true'] > svg {
+  transform: rotate(270deg);
+}
+.kr .device-disconnect {
+  width: 100%;
+}
+
+/* On phones the dialog is a sheet at the bottom, and stays above the keyboard because its screen does. */
+[data-admin] .ui-backdrop:has(.device-sheet) {
+  position: absolute;
+  align-items: flex-end;
+  padding: 0;
+}
+[data-admin] .ui-dialog:has(.device-sheet) {
+  max-width: none !important;
+  max-height: 88%;
+  border-width: 1px 0 0;
+  border-radius: 18px 18px 0 0;
+}
+[data-admin] .ui-dialog:has(.device-sheet)::before {
+  content: '';
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: var(--line4);
+}
+[data-admin] .ui-dialog:has(.device-sheet) > .ui-dialog-head {
+  padding: 8px 8px 12px 20px;
+}
+[data-admin] .device-sheet {
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+}
+[data-admin] .device-line {
+  min-height: 44px;
+}
+[data-admin] .device-tools > * {
+  padding-block: 4px;
+}
+[data-admin] .device-tools > :has(> .device-line + *) {
+  gap: 2px !important;
+  padding-bottom: 12px;
+}
+.kr [data-admin] .device-add {
+  width: 44px;
+}
