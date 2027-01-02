@@ -6,6 +6,7 @@ import * as z from 'zod'
 import { SendOutcomeUnknown } from '@pitter/core-runtime/errors'
 import type { CliComputerLook } from '@pitter/protocol'
 import { LookupError } from '../shared/errors.js'
+import { FrameStale } from './computer-errors.js'
 
 const App = z.object({ id: z.string(), name: z.string(), pid: z.int().positive() })
 const Window = z.object({
@@ -24,6 +25,10 @@ const State = z.object({
   disabled: z.array(z.int()),
   shot: z.object({ jpeg: z.string(), width: z.number(), height: z.number(), scale: z.number() }).nullable(),
   shotFailed: z.string().optional(),
+  layout: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 })
 const Info = z.object({
   platform: z.enum(['darwin', 'win32']),
@@ -91,14 +96,21 @@ export type RunningApp = z.infer<typeof App>
 export type WindowState = z.infer<typeof State>
 export type WindowTarget = { app: string; window?: number; front?: boolean }
 export type NativeControl = ReturnType<typeof localComputer>
-type Approval = { bundle: string; expected?: string | undefined; expectedEnd?: string | undefined }
+type Approval = {
+  bundle: string
+  expected?: string | undefined
+  expectedEnd?: string | undefined
+  expectedLayout?: string | undefined
+}
 
 export function localComputer(run = invoke) {
   async function call<T>(op: string, schema: z.ZodType<T>, payload: object = {}, ready?: () => void): Promise<T> {
     try {
       const value = await run({ op, ...payload }, ready)
-      if (value && typeof value === 'object' && 'refused' in value && value.refused === true)
+      if (value && typeof value === 'object' && 'refused' in value && value.refused === true) {
+        if ('layoutStale' in value && value.layoutStale === true) throw new FrameStale()
         throw new LookupError(403, 'Check app permissions and read the window again before continuing.')
+      }
       return schema.parse(value)
     } catch (e) {
       if (e instanceof LookupError) throw e
@@ -137,7 +149,7 @@ export function localComputer(run = invoke) {
       return call(
         'act',
         Reply.refine(({ state }) => state.window.id === t.window && `pid:${state.app.pid}` === t.app),
-        { ...t, action: checked.data, bundle: c.bundle, expected: c.expected, expectedEnd: c.expectedEnd },
+        { ...t, ...c, action: checked.data },
         ready,
       )
     },

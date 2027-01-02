@@ -5,7 +5,7 @@ import KrillScreenCore
 
 struct Input: Decodable {
   let action: Action
-  let expected, expectedEnd: String?
+  let expected, expectedEnd, expectedLayout: String?
   let front: Bool?
 
   struct Point: Decodable {

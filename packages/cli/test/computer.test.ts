@@ -84,6 +84,31 @@ test.each<[string, object]>([
   expect(r.out()).toContain('1 button Save')
 })
 
+test('coordinates can name the read that they come from', async () => {
+  const r = await go(`click --at 10,20 --frame f1 ${A}`)
+  expect(r.calls.map((c) => c.body)).toEqual([{ ...on, frame: 'f1', action: { kind: 'click', at: { x: 10, y: 20 } } }])
+  const wrong = await go(`click --element 1 --frame f1 ${A}`)
+  expect(wrong.code).toBe(2)
+  expect(wrong.calls).toEqual([])
+})
+
+test('a capture shows its frame, and a changed window tells the agent to read again', async () => {
+  const layout = { id: 'frame-1', at: 0, digest: 'a'.repeat(64), ttlMs: 60_000 }
+  const r = await go(`read ${A} --shot`, { reply: { ...view, layout, shot } })
+  expect(r.out()).toContain('Frame: frame-1. Coordinates from this capture work for one action within 60 seconds.')
+  expect(r.out()).not.toContain(layout.digest)
+  const json = await go(`read ${A} --json`, { reply: { ...view, layout } })
+  expect(JSON.parse(json.out())).toMatchObject({ layout })
+
+  const reply = { code: 'frame_stale', message: 'Nothing was sent.' }
+  const stale = await go(`click --at 1,2 ${A} --json`, { status: 409, reply })
+  expect(stale.code).toBe(1)
+  expect(JSON.parse(stale.out()).error).toMatchObject({
+    code: 'frame_stale',
+    nextSteps: [expect.stringContaining('read --shot')],
+  })
+})
+
 test.each([
   'nope',
   'use --app Numbers',

@@ -20,7 +20,13 @@ export class ActionError extends Error {
   constructor(
     readonly code: ActionErrorCode,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
+  }
+
+  /** Time ran out. This also holds when the reason found before that is reported instead of the timeout. */
+  get timedOut(): boolean {
+    return this.code === 'timeout' || (this.cause instanceof ActionError && this.cause.code === 'timeout')
   }
 }
