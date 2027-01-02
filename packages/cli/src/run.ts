@@ -1,5 +1,6 @@
 import { settings, settingsHelp } from './settings.js'
 import { trends } from './trends.js'
+import { trade, tradeHelp } from './trade.js'
 import { archive } from './archive.js'
 import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
@@ -242,6 +243,7 @@ ${slotHelp}
   pitter trends interval <minutes> [--json]
   pitter trends filters <country> [--include word]... [--exclude word]... [--json]
   pitter trends show [--geo country] [--purpose video|market] [--limit 1-50] [--summary] [--json]
+${tradeHelp}
   pitter knowledge list [--json]
   pitter knowledge sources <topic> [--json]
   pitter knowledge search <text> [--topic name-or-id] [--limit 1-20] [--json]
@@ -269,6 +271,7 @@ const LOCAL = new Map(
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     trends: { name: 'Daily trends', run: trends },
+    trade: { name: 'Trading', run: trade },
     video: { name: 'Video', run: video },
     debug: { name: 'Debug', run: debug },
     project: { name: 'Project', run: project },

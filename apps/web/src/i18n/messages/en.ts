@@ -18,6 +18,7 @@ import { settingsProjects } from './settings-projects.en.js'
 import { settingsServices } from './settings-services.en.js'
 import { studio } from './studio.en.js'
 import { terminal } from './terminal.en.js'
+import { trading } from './trading.en.js'
 import { workflow } from './workflow.en.js'
 import { workspace } from './workspace.en.js'
 
@@ -41,6 +42,7 @@ export const parts = [
   settingsProjects,
   settingsServices,
   terminal,
+  trading,
   workflow,
   workspace,
 ] as const
@@ -65,6 +67,7 @@ export const en = {
   ...settingsServices,
   ...studio,
   ...terminal,
+  ...trading,
   ...workflow,
   ...workspace,
 } as const
