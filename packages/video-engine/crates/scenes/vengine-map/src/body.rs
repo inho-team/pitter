@@ -49,8 +49,12 @@ pub(crate) struct KeyJson {
     pub(crate) lon: f64,
     pub(crate) lat: f64,
     pub(crate) zoom: f64,
-    #[serde(default = "yes")]
-    pub(crate) ease: bool,
+    #[serde(default)]
+    pub(crate) ease: crate::camera::Easing,
+    #[serde(default)]
+    pub(crate) roll: f32,
+    #[serde(default)]
+    pub(crate) tilt: f32,
 }
 
 #[derive(Deserialize)]
@@ -346,6 +350,8 @@ pub(crate) fn camera_keys(
                 lat,
                 zoom,
                 ease: k.ease,
+                roll: k.roll,
+                tilt: k.tilt,
             }
         })
         .collect();
@@ -419,6 +425,25 @@ pub fn validate_body(kind: &str, body: &serde_json::Value) -> Vec<vengine_core::
             .cloned()
             .unwrap_or_default()
     };
+    for (i, key) in items("camera").iter().enumerate() {
+        for (name, min, max) in [("roll", -30., 30.), ("tilt", 0., 60.)] {
+            if let Some(v) = key.get(name) {
+                match v.as_f64() {
+                    Some(a) if (min..=max).contains(&a) => {
+                        if a != 0. && body["projection"] == "globe" {
+                            out.push(format!("camera[{i}].{name} is not supported on a globe"));
+                        }
+                    }
+                    _ => out.push(format!("camera[{i}].{name} must be {min} to {max} degrees")),
+                }
+            }
+        }
+        if let Some(v) = key.get("ease")
+            && serde_json::from_value::<crate::camera::Easing>(v.clone()).is_err()
+        {
+            out.push(format!("camera[{i}].ease needs a boolean or linear, cubic_in_out, ease_out_back, ease_in_cubic"));
+        }
+    }
     // Keep the coordinate's path even if serde cannot decode the pair.
     for (i, front) in body["fronts"].as_array().into_iter().flatten().enumerate() {
         for (k, key) in front["keys"].as_array().into_iter().flatten().enumerate() {

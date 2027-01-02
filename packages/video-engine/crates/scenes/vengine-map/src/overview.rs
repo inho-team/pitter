@@ -26,7 +26,9 @@ pub(crate) fn expand(
     let wide = CamKey {
         t: start,
         zoom: f64::from(size.0.min(size.1)) * 1.03,
-        ease: false,
+        ease: crate::camera::Easing::Legacy(false),
+        roll: 0.,
+        tilt: 0.,
         ..*target
     };
     let hold = (duration * 0.23).min(2.4);
@@ -39,7 +41,7 @@ pub(crate) fn expand(
         },
         CamKey {
             t: start + hold + travel,
-            ease: true,
+            ease: crate::camera::Easing::Legacy(true),
             ..*target
         },
     ]

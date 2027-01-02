@@ -210,7 +210,7 @@ pub(crate) struct LatitudeScale {
 
 pub(crate) fn draw_equator(
     pm: &mut Pixmap,
-    cam: &Cam,
+    (cam, view): (&Cam, Option<crate::view::View>),
     te: &TextEngine,
     label: &Layout,
     ink: [u8; 4],
@@ -222,8 +222,19 @@ pub(crate) fn draw_equator(
     if !(0.0..h).contains(&y) {
         return;
     }
-    stroke_styled(pm, &[(0., y), (w, y)], LineStyle::Dashed, 2., ink, 0.82);
+    let Some(left) = crate::view::project(view, (0., y)) else {
+        return;
+    };
+    let Some(right) = crate::view::project(view, (w, y)) else {
+        return;
+    };
+    stroke_styled(pm, &[left, right], LineStyle::Dashed, 2., ink, 0.82);
     let x = w * 0.07;
+    let y = if view.is_some() {
+        left.1 + (right.1 - left.1) * (x - left.0) / (right.0 - left.0)
+    } else {
+        y
+    };
     let y = (y - label.height - 10.).max(5.);
     if let Some(pill) =
         vengine_core::draw::rounded_rect(x - 8., y - 4., label.width + 16., label.height + 8., 6.)

@@ -296,3 +296,38 @@ fn glitch_effect_shifts_channels() {
     let split = pm.data().chunks_exact(4).any(|p| p[0] != p[2]);
     assert!(split);
 }
+
+#[test]
+fn whip_window_and_validation() {
+    use serde_json::json;
+    let tr = parse(&json!({"transition":{"type":"whip","dir":"left"}}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(tr.dur, 0.35);
+    assert_eq!(tr.whip.unwrap().blur, 0.6);
+    for bad in [
+        json!({"type":"whip"}),
+        json!({"type":"whip","dir":"side"}),
+        json!({"type":"slide","dir":"left"}),
+        json!({"type":"whip","dir":"up","dur":1.1}),
+        json!({"type":"whip","dir":"up","blur":-0.1}),
+        json!({"type":"whip","dir":"down","blur":1.1}),
+    ] {
+        assert!(parse(&json!({"transition":bad})).is_err());
+    }
+    for (dir, blue) in [
+        ("left", 200),
+        ("right", 0),
+        ("up", 200),
+        ("down", 0),
+        ("in", 100),
+        ("out", 100),
+    ] {
+        let kind = format!(r#"whip","dir":"{dir}"#);
+        assert_eq!(frame_at(&kind, -0.31).0, [200, 0, 0]);
+        let (mid, top, _) = frame_at(&kind, 0.);
+        assert_eq!(top, [255; 3]);
+        assert_eq!(mid, [200 - blue, 0, blue]);
+        assert_eq!(frame_at(&kind, 0.31).0, [0, 0, 200]);
+    }
+}

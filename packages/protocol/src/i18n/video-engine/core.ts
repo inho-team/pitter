@@ -232,14 +232,24 @@ export const core: Row[] = [
     'transition은 {"type": …, "dur": …} 객체여야 합니다 (현재: {0})',
   ],
   [
-    'transition: {0*} (type is one of dissolve, dip_black, dip_white, zoom, slide, glitch, page, book; fields are type, dur, part)',
-    'transition: {0} (type은 dissolve, dip_black, dip_white, zoom, slide, glitch, page, book 중 하나, 필드는 type·dur·part)',
+    'transition: {0*} (type is one of dissolve, dip_black, dip_white, zoom, slide, whip, glitch, page, book; fields are type, dur, part, dir, blur)',
+    'transition: {0} (type은 dissolve, dip_black, dip_white, zoom, slide, whip, glitch, page, book 중 하나, 필드는 type·dur·part·dir·blur)',
   ],
   [
     'transition.dur {0*} must be greater than 0 and at most {1*} seconds',
     'transition.dur {0}는 0보다 크고 {1}초 이하여야 합니다',
   ],
   ['transition.part can only be used when type is book', 'transition.part는 type이 book일 때만 쓸 수 있습니다'],
+  ['transition.dur must be a number', '전환 시간을 초 단위 숫자로 입력하세요'],
+  [
+    'transition.dir is required for whip (left, right, up, down, in, out)',
+    '휩 전환 방향을 left, right, up, down, in, out 중에서 선택하세요',
+  ],
+  ['transition.blur must be between 0 and 1', '전환 흐림 정도를 0에서 1 사이로 입력하세요'],
+  [
+    'transition.dir and transition.blur are only available for whip',
+    '방향과 흐림 정도는 휩 전환에서만 설정할 수 있습니다',
+  ],
   // vengine-core/src/model.rs
   ['unknown beat: {0*}', '알 수 없는 beat: {0}'],
   // vengine-core/src/render.rs

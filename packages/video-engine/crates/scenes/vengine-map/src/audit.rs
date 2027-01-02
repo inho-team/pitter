@@ -228,7 +228,8 @@ pub fn audit_scene(
                 .place(lon, lat)
                 .map(|(p, _)| p)
         } else {
-            Some(
+            crate::view::project(
+                crate::view::View::at(&keys, t, w, h),
                 interpolate(&keys, t)
                     .sized(w as f64, h as f64)
                     .geo_near(lon, lat),
@@ -277,6 +278,7 @@ pub fn audit_scene(
                 let dx = ((cam.cx - pts[0].0) / turn).round() * turn;
                 let screen: Vec<_> = pts.iter().map(|&(x, y)| cam.scr(x + dx, y)).collect();
                 marks::point_at(&screen, f)
+                    .and_then(|p| crate::view::project(crate::view::View::at(&keys, t, w, h), p))
             };
             if pos.is_none_or(|(x, y)| {
                 let top = y - 2. * r - 18.;
@@ -426,6 +428,9 @@ pub fn screen_point(
             .place(lon, lat)
             .map(|(p, _)| p)
     } else {
-        Some(interpolate(&keys, t).sized(w, h).geo_near(lon, lat))
+        crate::view::project(
+            crate::view::View::at(&keys, t, w as f32, h as f32),
+            interpolate(&keys, t).sized(w, h).geo_near(lon, lat),
+        )
     }
 }

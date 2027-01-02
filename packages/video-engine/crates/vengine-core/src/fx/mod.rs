@@ -4,3 +4,4 @@ pub mod camera;
 pub mod effects;
 pub mod grade;
 pub mod transition;
+pub mod whip;

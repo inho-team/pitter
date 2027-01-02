@@ -128,6 +128,22 @@ cd packages/video-engine/examples/model3d
 sculta eval --unit mm --scene --strict --out bracket.glb bracket.sculta
 ```
 
+## Map camera and whip transitions
+
+On an incoming scene, `"transition":{"type":"whip","dir":"left","dur":0.35,"blur":0.6}`
+moves the picture left. Choose left, right, up, down, in or out. In and out
+zoom through the cut. Duration defaults to 0.35 seconds (positive, at most
+one second). Blur ranges from 0 to 1 and defaults to 0.6. Eight samples
+span the motion during the transition only.
+
+Mercator camera keys accept clockwise `roll` (−30 to 30 degrees) and
+`tilt` (0 to 60 degrees, nearer at the bottom). Both default to zero and
+must stay zero on a globe. The view crops to fill the frame. Geographic
+anchors move with the map while labels stay upright at their original
+screen size. The destination key sets `ease` for the segment leading to it.
+Use `linear` (false), `cubic_in_out` (true, the default), `ease_in_cubic`
+or `ease_out_back`. Overshoot stays within the roll and tilt limits.
+
 ## Themes and fonts
 
 With `--themes <folder>`, `<channel>.toml` in that folder is used as the theme. Otherwise the built-in theme ([default.toml](crates/vengine-core/themes/default.toml)) is used. The theme file format is in `crates/vengine-core/src/theme.rs`.
