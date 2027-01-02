@@ -98,7 +98,7 @@ test('fullscreen resize listeners release on exit and restore the previous area'
   expect(view.setBounds).toHaveBeenLastCalledWith(p.area)
 })
 
-test('picker coordinates account for zoom and queue only the first press before registration', () => {
+test('picker spots are ratios of the page area and queue only the first press before registration', () => {
   const { api, p, wc, win } = setup('user')
   const hold = api.holdMouse(p.id, true)
   const press = vi.fn()
@@ -109,12 +109,13 @@ test('picker coordinates account for zoom and queue only the first press before 
   click(150)
   click(175)
   hold.onPress(press)
-  expect(press).toHaveBeenCalledExactlyOnceWith({ x: 15, y: 20, shift: true })
+  expect(press).toHaveBeenCalledExactlyOnceWith({ x: 0.15, y: 0.4, shift: true })
   click(150)
-  expect(e.preventDefault).toHaveBeenCalledTimes(2)
+  // No press reaches the page, including one after the picker is ready.
+  expect(e.preventDefault).toHaveBeenCalledTimes(3)
   wc.emit('before-mouse-event', e, { type: 'mouseMove', globalX: 180, globalY: 250 })
   wc.emit('before-input-event', e, { code: 'KeyS', type: 'keyDown' })
-  expect(press).toHaveBeenLastCalledWith({ x: 30, y: 20, key: 's' })
+  expect(press).toHaveBeenLastCalledWith({ x: 0.3, y: 0.4, key: 's' })
   hold.done()
   wc.emit('before-mouse-event', e, { type: 'mouseUp' })
   expect(wc.listenerCount('before-mouse-event')).toBe(0)

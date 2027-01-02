@@ -12,12 +12,12 @@ export function useFiles(hostId: string, worktreeId: string): Files | undefined 
   return useMemo(() => (c ? files(fetch, c, { hostId, worktreeId }) : undefined), [c, hostId, worktreeId])
 }
 
-/** Why a file request failed. */
-export function fileProblem(e: unknown): string {
+/** Why a file request failed. With save, the text says the save failed instead of the load. */
+export function fileProblem(e: unknown, action?: 'save'): string {
   if (!(e instanceof RequestFailed)) throw e
   if (e.code === 'host_not_found') return t('files.missingComputer')
   if (e.reason === 'unreachable') return t('files.offline')
-  return t('files.failed', { detail: e.detail ?? '' }).trim()
+  return t(action === 'save' ? 'edit.failed' : 'files.failed', { detail: e.detail ?? '' }).trim()
 }
 
 export type TextDoc = {
@@ -96,7 +96,8 @@ export function useTextFile(source: Files | undefined, path: string, until = 0) 
     doc,
     /** Reads the next page. If the first read failed, starts over from the beginning. */
     more: () => {
-      if (busy.current || (doc.lines.length > 0 && doc.next === undefined)) return
+      // Without a next page the file is read to the end, even if it has no lines. Only a failed read starts over.
+      if (busy.current || (doc.state !== 'failed' && doc.next === undefined)) return
       setDoc((d) => {
         const { problem: _problem, ...rest } = d
         return { ...rest, more: d.lines.length > 0, state: d.lines.length ? 'ready' : 'loading' }

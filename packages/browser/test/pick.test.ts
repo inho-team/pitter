@@ -63,26 +63,80 @@ test('counts the ratio of the box against the screen including the scroll bars',
   expect(await boxOf([1200, 600])).toBe(50 / 800)
 })
 
-test('when presses are reported, sends the move and press only after inspection is on, and does not send the release', async () => {
-  const p = page(answers)
-  let press: (at: { x: number; y: number }) => void = () => {}
-  const picking = pickOnce(p.cdp, new AbortController().signal, { onPress: (l) => (press = l) })
+/** Starts picking with presses reported, and returns how to press. */
+const pressing = async (p: ReturnType<typeof page>, signal = new AbortController().signal) => {
+  let press: ((at: Press) => void) | undefined
+  const picking = pickOnce(p.cdp, signal, { onPress: (l) => (press = l) })
   await sleep(20)
-  press({ x: 3, y: 4 })
-  await sleep(20)
-  const mouse = p.sent.filter((s) => s.method === 'Input.dispatchMouseEvent').map((s) => s.params)
-  expect(mouse).toEqual([
-    { type: 'mouseMoved', x: 3, y: 4 },
-    { type: 'mousePressed', x: 3, y: 4, button: 'left', clickCount: 1 },
-  ])
-  p.emit('Overlay.inspectNodeRequested', { backendNodeId: 5 })
+  return { picking, press: (at: Press) => press!(at) }
+}
+const hits = (sent: Sent[]) => sent.filter((s) => s.method === 'DOM.getNodeForLocation').map((s) => s.params)
+const button = { ...answers, 'DOM.getNodeForLocation': () => ({ backendNodeId: 5 }) }
+
+test('when presses are reported, looks up the element at the pressed spot and sends no input to the page', async () => {
+  const p = page(button)
+  const { picking, press } = await pressing(p)
+  press({ x: 0.5, y: 0.25 })
   const got = await picking
-  expect(got!.selector).toBe('#b')
+  expect(got).toMatchObject({ selector: '#b', ref: 'f:5' })
   expect(got).not.toHaveProperty('more')
-  // Does not send presses after it ended. Inspection is off, so the page would get them.
-  press({ x: 3, y: 4 })
+  expect(got).not.toHaveProperty('key')
+  expect(hits(p.sent)).toEqual([{ x: 400, y: 150 }])
+  expect(p.sent.filter((s) => s.method.startsWith('Input.'))).toEqual([])
+})
+
+test('keeps picking when nothing is at the pressed spot, and the first press of a double click decides', async () => {
+  const nodes: (number | undefined)[] = [undefined, 5]
+  const p = page({ ...answers, 'DOM.getNodeForLocation': () => ({ backendNodeId: nodes.shift() }) })
+  const { picking, press } = await pressing(p)
+  press({ x: 0.1, y: 0.1 })
   await sleep(20)
-  expect(p.sent.filter((s) => s.method === 'Input.dispatchMouseEvent')).toHaveLength(2)
+  expect(modes(p.sent)).toEqual(['searchForNode'])
+  press({ x: 0.5, y: 0.5 })
+  press({ x: 0.5, y: 0.5, shift: true })
+  expect(await picking).not.toHaveProperty('more')
+  expect(hits(p.sent)).toHaveLength(2)
+})
+
+test('looks inside a scaled cross-origin iframe, and at the whole screen of a zoomed-out page', async () => {
+  const nodes = [9, 5]
+  const p = page({
+    ...answers,
+    'DOM.getNodeForLocation': () => ({ backendNodeId: nodes.shift() }),
+    'DOM.getFrameOwner': () => ({ backendNodeId: 9 }),
+    // A 200x100 iframe with a border of 10, shown at half its size.
+    'DOM.getBoxModel': () => ({
+      model: {
+        width: 200,
+        height: 100,
+        border: [100, 100, 200, 100, 200, 150, 100, 150],
+        content: [105, 105, 195, 105, 195, 145, 105, 145],
+      },
+    }),
+    'Page.getLayoutMetrics': () => ({
+      cssLayoutViewport: { pageX: 0, pageY: 0, clientWidth: 400, clientHeight: 300 },
+      cssVisualViewport: { clientWidth: 800, clientHeight: 600 },
+    }),
+  })
+  const { picking, press } = await pressing(p)
+  p.emit('Target.attachedToTarget', { sessionId: 'S' })
+  await sleep(20)
+  press({ x: 125 / 800, y: 115 / 600 })
+  expect(await picking).toMatchObject({ selector: '#b' })
+  expect(hits(p.sent)).toEqual([
+    { x: 125, y: 115 },
+    { x: 40, y: 20 },
+  ])
+})
+
+test('ends on cancel while the pressed spot is looked up on a frozen page', async () => {
+  const p = page({ ...answers, 'DOM.getNodeForLocation': () => new Promise(() => {}) })
+  const stop = new AbortController()
+  const { picking, press } = await pressing(p, stop.signal)
+  press({ x: 0.5, y: 0.5 })
+  await sleep(20)
+  stop.abort()
+  expect(await Promise.race([picking, sleep(1500, 'stuck')])).toBeUndefined()
 })
 
 test('returns nothing on Esc, and turns off inspection when stopped', async () => {
@@ -160,23 +214,13 @@ test('when picking again in a space, turns on only after the previous pick is fu
 })
 
 test('picking with Shift held tells that more will be picked', async () => {
-  const p = page(answers)
-  let press: (at: { x: number; y: number; shift?: boolean }) => void = () => {}
-  const picking = pickOnce(p.cdp, new AbortController().signal, { onPress: (l) => (press = l) })
-  await sleep(20)
-  press({ x: 3, y: 4, shift: true })
-  p.emit('Overlay.inspectNodeRequested', { backendNodeId: 5 })
+  const { picking, press } = await pressing(page(button))
+  press({ x: 0.5, y: 0.5, shift: true })
   expect(await picking).toMatchObject({ selector: '#b', more: true })
 })
 
 test('when picked with a key, also tells which key', async () => {
-  const p = page(answers)
-  let press: (at: Press) => void = () => {}
-  const picking = pickOnce(p.cdp, new AbortController().signal, { onPress: (l) => (press = l) })
-  await sleep(20)
-  press({ x: 3, y: 4, key: 's' })
-  await sleep(20)
-  expect(p.sent.filter((s) => s.method === 'Input.dispatchMouseEvent')).toHaveLength(2)
-  p.emit('Overlay.inspectNodeRequested', { backendNodeId: 5 })
+  const { picking, press } = await pressing(page(button))
+  press({ x: 0.5, y: 0.5, key: 's' })
   expect(await picking).toMatchObject({ selector: '#b', key: 's' })
 })
