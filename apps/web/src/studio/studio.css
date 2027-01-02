@@ -58,6 +58,9 @@
   margin-right: 14px;
   letter-spacing: -0.4px;
 }
+.st-toolbar strong:lang(ko) {
+  letter-spacing: normal;
+}
 .st-jobs {
   margin-left: auto;
 }

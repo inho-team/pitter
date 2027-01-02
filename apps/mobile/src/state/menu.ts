@@ -7,9 +7,9 @@ interface Item {
   title: TextKey
   help?: TextKey
   /** Where the phone shows it. Left out if the phone reaches it another way. */
-  phone?: 'tab' | 'more' | 'advanced'
+  phone?: 'tab' | 'more'
   /** Where a wide screen shows it. `list` opens in the list column and `foot` sits at the bottom of the rail. */
-  wide: 'list' | 'foot' | 'more' | 'advanced'
+  wide: 'list' | 'foot' | 'more'
 }
 
 /** Every place in the app menu, in order. `name` is the screen's route. Both layouts pick their items from here. */
@@ -26,25 +26,25 @@ const MENU = [
   { name: 'knowledge', icon: 'book', title: 'knowledge.title', help: 'more.knowledge', phone: 'more', wide: 'more' },
   { name: 'more', icon: 'more', title: 'tab.more', phone: 'tab', wide: 'list' },
   { name: 'jump', icon: 'search', title: 'tab.search', wide: 'foot' },
-  { name: 'settings', icon: 'settings', title: 'common.settings', help: 'more.settings', phone: 'more', wide: 'foot' },
-  { name: 'floor', icon: 'bots', title: 'floor.title', help: 'floor.help', phone: 'advanced', wide: 'advanced' },
-  { name: 'spaces', icon: 'branch', title: 'tab.spaces', help: 'more.spaces', phone: 'advanced', wide: 'advanced' },
+  { name: 'floor', icon: 'bots', title: 'floor.title', help: 'floor.help', phone: 'more', wide: 'more' },
+  { name: 'spaces', icon: 'branch', title: 'tab.spaces', help: 'more.spaces', phone: 'more', wide: 'more' },
   {
     name: 'remote-projects',
     icon: 'computer',
     title: 'remote.projects',
     help: 'remote.help',
-    phone: 'advanced',
-    wide: 'advanced',
+    phone: 'more',
+    wide: 'more',
   },
   {
     name: 'connections',
     icon: 'server',
     title: 'ssh.title',
     help: 'more.connections',
-    phone: 'advanced',
-    wide: 'advanced',
+    phone: 'more',
+    wide: 'more',
   },
+  { name: 'settings', icon: 'settings', title: 'common.settings', help: 'more.settings', phone: 'more', wide: 'foot' },
 ] as const satisfies readonly Item[]
 
 type Entry = (typeof MENU)[number]
@@ -55,8 +55,8 @@ export const LISTS = MENU.filter((x) => x.wide === 'list') as Extract<Entry, { w
 export const FOOT = MENU.filter((x) => x.wide === 'foot') as Extract<Entry, { wide: 'foot' }>[]
 
 /** What the More list shows on a phone or a wide screen. */
-export const moreItems = (on: 'phone' | 'wide', group: 'more' | 'advanced'): Described[] =>
-  MENU.filter((x): x is Described => 'help' in x && x[on] === group)
+export const moreItems = (on: 'phone' | 'wide'): Described[] =>
+  MENU.filter((x): x is Described => 'help' in x && x[on] === 'more')
 
 export type Tab = (typeof TABS)[number]['name']
 /** A list the wide screen can show in its list column. */

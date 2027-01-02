@@ -250,7 +250,6 @@ export const remote = {
   'remote.restoreAfter': '데스크톱 크기로 복원까지',
   'remote.minuteUnit': '분',
   'remote.restoreMinutes': '데스크톱 크기로 복원까지(분)',
-  'remote.cf.title': 'CLOUDFLARE',
   'remote.cf.enable': 'Cloudflare로 폰 접속 허용',
   'remote.cf.hostname': '공개 호스트 이름',
   'remote.cf.team': '팀 이름',

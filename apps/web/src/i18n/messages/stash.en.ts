@@ -1,0 +1,18 @@
+export const stash = {
+  'stash.title': 'Draft stash',
+  'stash.name': 'Draft name',
+  'stash.save': 'Stash',
+  'stash.restore': 'Restore',
+  'stash.delete': 'Delete',
+  'stash.empty': 'No saved drafts',
+  'stash.hint': 'Keeps up to 20 drafts on this device. Attach files again when you restore one.',
+  'stash.occupied': 'Stash or clear the current draft first.',
+  'stash.error': 'Cannot access the draft stash. Check device storage and permissions.',
+  'stash.files': 'Reattach these files.',
+  'stash.sending': 'Wait for the message to finish sending before saving a draft.',
+  'stash.listening': 'Finish voice input before saving a draft.',
+  'stash.busy': 'Answer any pending request or wait for the bot to finish.',
+  'stash.reply': 'Send or cancel your reply before saving a draft.',
+  'stash.needName': 'Enter a draft name.',
+  'stash.full': 'Stash full. Delete a draft to make room.',
+}

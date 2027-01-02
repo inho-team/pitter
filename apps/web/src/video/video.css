@@ -81,7 +81,8 @@
   display: block;
   height: 100%;
   background: var(--accent);
-  transition: width 0.3s ease-out;
+  transform-origin: left;
+  transition: transform 0.3s ease-out;
 }
 .kr .video-main {
   flex: 1;

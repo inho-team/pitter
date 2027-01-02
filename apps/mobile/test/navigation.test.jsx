@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { starter } from '@pitter/protocol'
 import React, { act } from 'react'
 import { createRequire } from 'node:module'
 import { beforeEach, test, vi, expect } from 'vitest'
@@ -64,7 +63,6 @@ vi.mock('../src/ui/app-lock', () => ({
 }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
 vi.mock('../src/ui/error-boundary', () => ({ NativeRecovery: Box, log: [] }))
-vi.mock('../src/ui/awake', () => ({ AwakeCard: Empty }))
 vi.mock('../src/ui/skin', () => ({ SkinCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
   useSide: () => false,
@@ -306,38 +304,6 @@ test('privacy is available before and after pairing, but the tour is only availa
   expect(content()).toContain('1.2.3')
   await click('privacy.title')
   expect(router.push).toHaveBeenCalledWith('/privacy')
-})
-
-test('the phone reads drafts on demand without posting an edit', async () => {
-  const request = vi.fn(
-    async () =>
-      new Response(
-        JSON.stringify({ personal: { handoff: { language: 'ko', style: 'brief', body: 'next command' } } }),
-        { headers: { 'content-type': 'application/json' } },
-      ),
-  )
-  const locale = await import('../src/i18n')
-  const initial = locale.lang
-  Object.assign(locale, { lang: 'ko' })
-  vi.stubGlobal('fetch', request)
-  try {
-    const { TemplateCard } = await import('../src/ui/templates')
-    await render(<TemplateCard />)
-    await click('draft.title')
-    expect(request).not.toHaveBeenCalled()
-    await click('draft.personal')
-    expect(content()).toContain('next command')
-    expect(content()).toContain(starter('brief_share', 'ko').body.split('\n')[0])
-    expect(content()).toContain(starter('structured_report', 'ko').body.split('\n')[0])
-    expect(request).toHaveBeenCalledTimes(1)
-    expect(request).toHaveBeenCalledWith(
-      'https://host.invalid/api/v1/templates',
-      expect.objectContaining({ method: 'POST' }),
-    )
-  } finally {
-    Object.assign(locale, { lang: initial })
-    vi.unstubAllGlobals()
-  }
 })
 
 test('vibration is enabled by default and a failed save preserves the selection', async () => {

@@ -5,6 +5,8 @@ mod desktop;
 #[cfg(windows)]
 mod edit;
 #[cfg(windows)]
+mod layout;
+#[cfg(windows)]
 mod tree;
 
 #[cfg(any(windows, test))]

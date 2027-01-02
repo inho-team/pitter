@@ -1,7 +1,6 @@
-import { ScopeSwitch } from '../../ticket/room-tickets.js'
 import { FilePlus, FolderPlus } from 'lucide-react'
 import { displayKeys } from '../../settings/bindings.js'
-import { PlusIcon, SearchIcon } from '../../theme/icons.js'
+import { SearchIcon } from '../../theme/icons.js'
 import { RightToolBar } from '../RightToolBar.js'
 import { RefreshIcon, DotsIcon } from '../../theme/icons.js'
 import { headButton } from './shared.js'
@@ -31,8 +30,6 @@ export function RightHeader({ model }: { model: AppModel }) {
     setCtx,
     hidePanel,
     bindings,
-    ticketScope,
-    newRoomTicket,
   } = model
   const { rootPath, selectedFolder, store } = model
   const copyPath = async () => {
@@ -47,8 +44,7 @@ export function RightHeader({ model }: { model: AppModel }) {
   return (
     <>
       <RightToolBar
-        ticketsOnly={model.ticketsOnly}
-        supportsGit={model.showGitTools}
+        supportsGit={supportsGit}
         pathLine={
           rightTab === 'files' && rootPath ? (
             <button className="tool-path" title={rootPath} aria-label={t('files.copyPath')} onClick={copyPath}>
@@ -60,35 +56,9 @@ export function RightHeader({ model }: { model: AppModel }) {
         onPick={setRightTab}
         onClose={() => hidePanel('right')}
         gitBadge={gitBadge}
-        tickets={ticketScope.tickets.filter((k) => k.status !== 'done').length}
-        title={
-          rightTab === 'tickets' || rightTab === 'history'
-            ? t(`right.${rightTab}`)
-            : targetName || t(`right.${rightTab}`)
-        }
+        title={(rightTab !== 'history' && targetName) || t(`right.${rightTab}`)}
       >
-        {rightTab === 'tickets' ? (
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <ScopeSwitch scope={ticketScope} />
-            <button
-              aria-label={t('ticket.new')}
-              title={t('ticket.new')}
-              onClick={newRoomTicket}
-              style={{
-                width: 28,
-                height: 26,
-                borderRadius: 8,
-                border: '1px solid var(--ui-line)',
-                color: 'var(--text3)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <PlusIcon size={15} />
-            </button>
-          </span>
-        ) : rightTab === 'files' ? (
+        {rightTab === 'files' ? (
           <span style={{ display: 'flex', alignItems: 'center' }}>
             <button
               title={t('panel.collapse')}

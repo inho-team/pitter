@@ -86,6 +86,13 @@ export function describe(g: Seen, a: ComputerAction, window: number | undefined)
   return { print, on, window: numbered && typeof at === 'number' ? at : window }
 }
 
+/** What the device must still find under the element numbers of the action. */
+export function expectedLabels(g: Seen, a: ComputerAction, window: number) {
+  const label = (n: number | undefined) => (n === undefined ? undefined : g.seen.get(window)?.get(n))
+  if (a.kind === 'drag') return { expected: label(a.from), expectedEnd: label(a.to) }
+  return { expected: label('element' in a ? a.element : undefined) }
+}
+
 /** On Windows the name field holds the window title. Use only the process name. */
 export const refOf = (a: RunningApp, platform: string): ComputerAppRef => ({
   id: a.id!,

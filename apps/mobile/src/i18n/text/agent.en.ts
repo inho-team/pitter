@@ -59,7 +59,6 @@ export const agent = {
   'bot.effortHint': "For example, high. Leave empty for the agent's default.",
   'bot.assistantHint': 'Changes apply from the next chat. The current one carries on as it is.',
   'bot.rules': 'Show base instructions',
-  'bot.rulesHide': 'Hide base instructions',
   'bot.renew': 'Start a new chat',
   'bot.renewTitle': 'Start a new chat with your assistant?',
   'bot.renewBody': 'The current chat stays open in the list.',

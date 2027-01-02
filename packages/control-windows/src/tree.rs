@@ -1,7 +1,10 @@
 use serde_json::Value;
 use windows::{
     core::BSTR,
-    Win32::{Foundation::HWND, UI::Accessibility::*},
+    Win32::{
+        Foundation::{HWND, RECT},
+        UI::{Accessibility::*, WindowsAndMessaging::GetWindowRect},
+    },
 };
 
 type Element = IUIAutomationElement;
@@ -109,6 +112,18 @@ impl Tree {
                 .map(|(i, r)| format!("{}{i} {}", "\t".repeat(r.depth), r.label))
                 .collect::<Vec<_>>()
                 .join("\n"),
+        )
+    }
+
+    pub unsafe fn layout(&self, h: HWND) -> Option<String> {
+        let mut frame = RECT::default();
+        GetWindowRect(h, &mut frame).ok()?;
+        crate::layout::digest(
+            h.0 as usize,
+            frame,
+            self.rows
+                .iter()
+                .map(|r| (r.label.as_str(), r.element.CurrentBoundingRectangle().ok())),
         )
     }
 

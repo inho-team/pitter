@@ -2,7 +2,7 @@
 import { StackRouter } from 'expo-router/build/react-navigation/routers/StackRouter.js'
 import React, { act } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { Box, Empty, Modal, button, click, content, dispatch, findButton, render, route, router } from './native'
+import { Box, Empty, Modal, click, content, dispatch, findButton, render, route, router } from './native'
 import { tickets } from './fixture'
 
 // Runs the real rail, columns, Tickets and More over the router's own stack rules. Only the other screens are stand-ins.
@@ -213,16 +213,13 @@ const listed = () =>
     .filter((label) => label?.includes(', '))
     .map((label) => label.split(',')[0])
 const EVERYDAY = ['tab.computers', 'browser.title', 'studio.title', 'flow.title', 'cal.title', 'knowledge.title']
-const ADVANCED = ['floor.title', 'tab.spaces', 'remote.projects', 'ssh.title']
+const WORKPLACES = ['floor.title', 'tab.spaces', 'remote.projects', 'ssh.title']
 
-test('More on a phone keeps Tickets and Settings and ends with a collapsed Advanced group', async () => {
+test('More on a phone keeps Tickets and Settings and shows every screen without a collapsed group', async () => {
   await render(<More />)
-  const phone = [...EVERYDAY.slice(0, 3), 'tab.tickets', ...EVERYDAY.slice(3), 'common.settings']
-  expect(listed()).toEqual(phone)
-  expect(button('more.advanced').getAttribute('aria-expanded')).toBe('false')
-  await click('more.advanced')
-  expect(button('more.advanced').getAttribute('aria-expanded')).toBe('true')
-  expect(listed()).toEqual([...phone, ...ADVANCED])
+  const everyday = [...EVERYDAY.slice(0, 3), 'tab.tickets', ...EVERYDAY.slice(3)]
+  expect(listed()).toEqual([...everyday, ...WORKPLACES, 'common.settings'])
+  expect(document.querySelector('[aria-expanded]')).toBeNull()
   await click('tab.spaces, more.spaces')
   expect(router.push).toHaveBeenLastCalledWith('/spaces')
   await click('tab.tickets, more.tickets')
@@ -232,8 +229,7 @@ test('More on a phone keeps Tickets and Settings and ends with a collapsed Advan
 test('More on a wide screen leaves out what the rail already shows', async () => {
   open(tabsRoute(3))
   await show(1024, 768)
-  await click('more.advanced')
-  expect(listed()).toEqual([...EVERYDAY, ...ADVANCED])
+  expect(listed()).toEqual([...EVERYDAY, ...WORKPLACES])
   expect(findButton('tab.tickets, more.tickets')).toBeUndefined()
   await press('tab.spaces, more.spaces')
   expect(work().textContent).toContain('spaces screen')

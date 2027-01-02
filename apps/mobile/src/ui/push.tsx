@@ -1,27 +1,20 @@
-import {
-  notificationChannels,
-  notificationLevels,
-  type NotificationChannel,
-  type NotificationLevel,
-  type AppPushStatus,
-} from '@pitter/protocol'
+import { notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, useRootNavigationState, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, Linking, Platform, View } from 'react-native'
+import { Alert, AppState, Linking, View } from 'react-native'
 import { notificationDecision } from '../connection/approvals'
 import { appPush } from '../connection/push'
 import { RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
-import { lang, t, type TextKey } from '../i18n'
+import { t, type TextKey } from '../i18n'
 import { pushOn, savePushOn } from '../state/device-prefs'
 import { placeOfPush, showPush } from '../state/push'
 import { Choice, Toggle } from './field'
 import { Button, Card } from './parts'
+import { platform, pushToken, useRegistrationRenewal } from './push-registration'
 import { Text } from './theme'
 import { SIZES } from './tokens'
-
-const platform = Platform.OS === 'ios' ? 'ios' : 'android'
 
 /** The screen being viewed now. Its notifications are not shown while the app is in front. */
 let watching = ''
@@ -33,37 +26,6 @@ Notifications.setNotificationHandler({
     return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false }
   },
 })
-
-// Android keeps the first importance and vibration of a channel. Changing them later needs a new channel ID.
-function channelStyle(id: NotificationChannel): Omit<Notifications.NotificationChannelInput, 'name'> {
-  const { HIGH, DEFAULT, LOW } = Notifications.AndroidImportance
-  if (id === 'pr') return { importance: DEFAULT, enableVibrate: false }
-  return { importance: id === 'usage' ? LOW : HIGH }
-}
-
-/** The address Apple or Google gave this phone's app. Fails if the app was built without notifications. */
-async function pushToken() {
-  if (platform === 'android')
-    for (const id of notificationChannels)
-      await Notifications.setNotificationChannelAsync(id, {
-        name: id === 'default' ? 'Pitter' : t(id === 'failed' ? 'push.workflowFailed' : `push.${id}`),
-        ...channelStyle(id),
-      })
-  if (platform === 'ios') {
-    const options = { isAuthenticationRequired: true, opensAppToForeground: true }
-    const deny = { identifier: 'deny', buttonTitle: t('approval.deny'), options: { ...options, isDestructive: true } }
-    await Notifications.setNotificationCategoryAsync('approval', [
-      { identifier: 'review', buttonTitle: t('approval.review'), options },
-      deny,
-    ])
-    await Notifications.setNotificationCategoryAsync('approvalOnce', [
-      { identifier: 'approve', buttonTitle: t('approval.approve'), options },
-      deny,
-    ])
-  }
-  const { data } = await Notifications.getDevicePushTokenAsync()
-  return { platform, token: String(data), lang } as const
-}
 
 function opensPath(action: string, path: string) {
   return (
@@ -97,7 +59,7 @@ function usePushTap() {
   return platform === 'android' ? ready && tap : response
 }
 
-/** Renews the registration on every connection and opens the screen of a tapped notification. Rendered only on a connected phone. */
+/** Keeps the registration current and opens the screen of a tapped notification. Rendered only on a connected phone. */
 export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   const { phase, session, lists } = useConnection()
   const generation = useRef(0)
@@ -116,18 +78,11 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
   useEffect(() => {
     watching = path
   }, [path])
-  useEffect(() => {
-    if (!api || !connected || !pushOn()) return
-    // The address changes when the app is reinstalled or moved to another phone. On failure, it is sent again on the next connection.
-    void (async () => {
-      if (!(await Notifications.getPermissionsAsync()).granted) return
-      await api.enable(await pushToken())
-      // It is sent again on the next connection, so this does not need attention now.
-    })().catch((e: unknown) => console.info('Could not renew the notification registration', e))
-  }, [api, connected])
+  useRegistrationRenewal(api, connected)
   useEffect(() => {
     if (!tapped) return
     const payload = tapped.notification.request.content.data
+    if (payload?.kind === 'dismiss') return
     const path = placeOfPush(payload, lists.teams?.assistant)
     if (path === '/new?assistant=1' && !lists.teams) return
     const action = tapped.actionIdentifier

@@ -10,6 +10,7 @@ import { isPin, lockView, unlock, watchRegistrations } from '../src/state/admin'
 import { LockedDoor } from '../src/ui/app-lock'
 import { Field } from '../src/ui/field'
 import { Button, Card, Fact, Note, Screen, SectionTitle, Waiting } from '../src/ui/parts'
+import { Sheet } from '../src/ui/sheet'
 import { Text, useColors } from '../src/ui/theme'
 import { SIZES } from '../src/ui/tokens'
 import { useNow } from '../src/ui/use-now'
@@ -259,7 +260,7 @@ function AdminBody() {
             </Card>
           ) : (
             <Text kind="support" color="muted">
-              {t('admin.addHelp')}
+              {t(remote.enabled ? 'admin.addHelp' : 'admin.remoteFirst')}
             </Text>
           )}
           <Button label={t('admin.makeCode')} disabled={busy || !connected || !remote.enabled} onPress={makeCode} />
@@ -320,12 +321,34 @@ function AdminBody() {
       ) : (
         <Note
           title={t(view === 'noPin' ? 'admin.noPin' : 'admin.pinLocked')}
-          action={<Button label={t('admin.retry')} disabled={!connected} onPress={() => void read()} />}
+          action={
+            <View style={{ gap: SIZES['space.2'] }}>
+              {view === 'noPin' && <PinGuide />}
+              <Button label={t('admin.retry')} disabled={!connected} onPress={() => void read()} />
+            </View>
+          }
         >
           {t(view === 'noPin' ? 'admin.noPinBody' : 'admin.pinLockedBody')}
         </Note>
       )}
     </Screen>
+  )
+}
+
+/** The PIN can only be set on the computer, so say where. */
+function PinGuide() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button kind="primary" label={t('admin.pinGuide')} onPress={() => setOpen(true)} />
+      {open && (
+        <Sheet visible title={t('admin.pinGuide')} onClose={() => setOpen(false)} detents={['content-fit', 'large']}>
+          {(['admin.pinStep1', 'admin.pinStep2', 'admin.pinStep3'] as const).map((step, i) => (
+            <Text key={step}>{`${i + 1}. ${t(step)}`}</Text>
+          ))}
+        </Sheet>
+      )}
+    </>
   )
 }
 

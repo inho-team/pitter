@@ -173,6 +173,16 @@
 .prefs-group {
   flex: none;
 }
+.prefs-group > .settings-caption + *,
+.quick-editor > .settings-caption + * {
+  margin-top: 8px;
+}
+.prefs-group > * + .ui-more {
+  margin-top: 10px;
+}
+.prefs-group > .ui-btn + .ui-btn {
+  margin-left: 8px;
+}
 .prefs-title,
 .prefs-list label {
   display: flex;
@@ -222,7 +232,8 @@
 }
 
 .prefs-list.host-picker {
-  box-shadow: 0 -6px 0 6px var(--panel);
+  /* Covers the rows that scroll under it, in the color of the dialog. */
+  box-shadow: 0 -6px 0 6px var(--menu);
   position: sticky;
   top: 0;
   z-index: var(--z-raised);
@@ -282,6 +293,9 @@
 }
 .cleanup-form p {
   margin: 10px 0;
+}
+.cleanup-form > * + .ui-more {
+  margin-top: 14px;
 }
 .cleanup-form .prefs-list > div {
   border-bottom: 1px solid var(--line);

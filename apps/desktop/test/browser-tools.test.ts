@@ -20,7 +20,10 @@ test('goes back and forward, and find gives the count and position', async () =>
   await app.evaluate((_e, i) => globalThis.pitterBrowser.back(i), id)
   await expect.poll(() => page(id)).toMatchObject({ title: 'first', canGoForward: true })
   await act(id, { do: 'forward' })
-  await expect.poll(() => page(id)).toMatchObject({ title: 'Tools', canGoForward: false, canGoBack: true })
+  // The title comes back from the history before the text has loaded, and find on a page without text gives 0.
+  await expect
+    .poll(() => page(id))
+    .toMatchObject({ title: 'Tools', canGoForward: false, canGoBack: true, loading: false })
   expect(await act(id, { do: 'find', text: 'apple' })).toEqual({ active: 1, total: 3 })
   expect(await act(id, { do: 'find', text: 'apple', next: true })).toEqual({ active: 2, total: 3 })
   expect(await act(id, { do: 'find', text: 'apple', next: true, back: true })).toEqual({ active: 1, total: 3 })

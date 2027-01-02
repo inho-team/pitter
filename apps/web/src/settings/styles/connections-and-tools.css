@@ -128,6 +128,9 @@
 .plugin-panel .cleanup-actions {
   margin: 0;
 }
+.plugin-panel .ui-more > label + .cleanup-actions {
+  margin-top: 10px;
+}
 .plugin-panel li {
   white-space: pre-wrap;
 }

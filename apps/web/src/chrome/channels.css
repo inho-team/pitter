@@ -129,6 +129,18 @@
   --active: var(--brand-active);
   color: var(--text);
 }
+/* The ticket list brings buttons, selects and warnings, which must read on the skin color in both themes. */
+.ch-mode [data-region='left'] .tool-body {
+  --surface: var(--brand-hover);
+  --redbg: var(--brand-active);
+  --redtext: var(--brand-ink);
+  --line3: var(--line2);
+  --ui-line: var(--line2);
+}
+.ch-mode [data-region='left'] .task-state {
+  --status-work: var(--brand-work);
+  --status-done: var(--brand-done);
+}
 .titlebar-left {
   box-sizing: border-box;
   height: 56px;

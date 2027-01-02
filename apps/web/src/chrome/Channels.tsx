@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
 import { workspaceKey } from './panel-routing.js'
 import { dragOfRoom, setDraggedTab } from './tab-drag.js'
-import { ChevronDown, FolderIcon, PlusIcon, TicketsIcon, WorkIcon, PulseIcon } from '../theme/icons.js'
+import { ChevronDown, FolderIcon, PlusIcon, WorkIcon, PulseIcon } from '../theme/icons.js'
 import './channels.css'
 
 export const Sender = createContext<{ agent: string; member: Member | undefined } | null>(null)
@@ -55,7 +55,6 @@ type Props = {
   onSelect: (ref: WorktreeRef, chat?: AgentSummary) => void
   add: () => void
   addHost: (() => void) | undefined
-  tickets: () => void
   work: () => void
   activity: () => void
   browserSpaces: ReactNode
@@ -111,10 +110,6 @@ export function Channels(p: Props) {
       <div className="ch-list" data-searching={!!q || undefined}>
         {!q && (
           <>
-            <button className="ch-row" onClick={p.tickets}>
-              <TicketsIcon size={17} />
-              {t('right.tickets')}
-            </button>
             {p.showWork !== false && (
               <button className="ch-row" onClick={p.work}>
                 <WorkIcon size={17} />
