@@ -66,6 +66,9 @@ export const ComputerAction = z.union([
 ])
 export type ComputerAction = z.infer<typeof ComputerAction>
 export type ComputerActionKind = ComputerAction['kind']
+/** The action goes to a place chosen from an earlier screenshot, not to an element. */
+export const usesPoint = (a: ComputerAction) =>
+  ('at' in a && a.at !== undefined) || ('fromAt' in a && a.fromAt !== undefined)
 
 /** The app a command points to. me is the agent's own session ID, which chat agents know, and without host it is the calling device. */
 const target = {
@@ -125,8 +128,11 @@ export const CliComputerAct = z
     window,
     action: ComputerAction,
     front: z.object({ reason: Reason, timeoutMs }).strict().optional(),
+    /** The read that the coordinates come from. Without it, the newest read of the window. */
+    frame: z.string().min(1).max(100).optional(),
   })
   .strict()
+  .refine((q) => q.frame === undefined || usesPoint(q.action), { message: 'A frame goes only with coordinates.' })
 export type CliComputerAct = z.infer<typeof CliComputerAct>
 
 /** An allowed app. id is a bundle ID on macOS or a process name on Windows. */
@@ -175,6 +181,15 @@ export type CliComputerWindow = z.infer<typeof CliComputerWindow>
 export const CliComputerWindows = z.object({ ...at, app: ComputerAppRef, windows: z.array(CliComputerWindow) })
 export type CliComputerWindows = z.infer<typeof CliComputerWindows>
 
+/** Where everything in the window was at a read. Coordinates work once, while the window still looks like this. */
+export const ComputerLayout = z.object({
+  id: z.string(),
+  at: z.number(),
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+  ttlMs: z.number(),
+})
+export type ComputerLayout = z.infer<typeof ComputerLayout>
+
 export const CliComputerView = z.object({
   ...at,
   app: ComputerAppRef,
@@ -191,6 +206,8 @@ export const CliComputerView = z.object({
   shot: z.object({ jpeg: z.string(), width: z.number(), height: z.number(), scale: z.number() }).nullable(),
   /** The requested capture could not be taken. */
   shotFailed: z.string().optional(),
+  /** Only a read gives one. */
+  layout: ComputerLayout.optional(),
 })
 export type CliComputerView = z.infer<typeof CliComputerView>
 

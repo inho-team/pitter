@@ -30,6 +30,9 @@ export async function control(
     answers: undefined as RunningApp | undefined,
     tree: TREE,
     disabled: [] as number[],
+    layout: 'a'.repeat(64) as string | undefined,
+    /** The layout that each action was told to find. */
+    layouts: [] as (string | undefined)[],
     window: 1,
     sent: [] as { host: string; target: WindowTarget; action: ComputerAction }[],
     reads: [] as WindowTarget[],
@@ -50,6 +53,7 @@ export async function control(
     disabled: world.disabled,
     partial: false,
     shot: null,
+    layout: world.layout,
   })
   const t = await rig([{ name: 'mac', local: true }, { name: 'mini' }])
   const computer: NativeControl = {
@@ -64,10 +68,11 @@ export async function control(
       await world.read?.()
       return state(target.app)
     },
-    act: async (_c: unknown, target: WindowTarget, action: ComputerAction, ready: () => void) => {
+    act: async (c: { expectedLayout?: string | undefined }, target: WindowTarget, action: ComputerAction, ready) => {
       await world.before?.()
       ready()
       world.sent.push({ host: 'mac', target, action })
+      world.layouts.push(c.expectedLayout)
       const more = await world.act?.()
       return { state: state(target.app), verified: true, front: target.front === true, ...more }
     },
