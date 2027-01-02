@@ -1,7 +1,7 @@
 {
   "name": "@pitter/desktop",
   "private": true,
-  "version": "0.6.9",
+  "version": "0.6.10",
   "description": "Pitter",
   "type": "module",
   "main": "out/main.mjs",
