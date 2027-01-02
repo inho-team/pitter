@@ -9,9 +9,10 @@ export type DesktopAlertDeps = {
 }
 
 /** Use the same allowlisted query on cold launch and in the running renderer. */
-function queryFor({ assistant, approvalId, run, space, terminal, session }: AlertTarget = {}) {
+function queryFor({ assistant, approvalId, run, space, terminal, session, usage }: AlertTarget = {}) {
   if (approvalId) return new URLSearchParams({ approval: approvalId }).toString()
   if (assistant) return 'assistant=1'
+  if (usage) return 'usage=1'
   if (space) return new URLSearchParams({ space }).toString()
   if (run) return new URLSearchParams({ run }).toString()
   if (terminal?.hostId && terminal.terminalId)
@@ -25,7 +26,8 @@ export function desktopAlerts(d: DesktopAlertDeps): (a: DesktopNotice) => void {
   const pending = new Map<string, { note?: Notice }>()
   return (a) => {
     if (!a.sessionAlert && d.focused()) return
-    const checks = /^ci-([0-9a-f]{64})-/.exec(a.tag)?.[1]
+    const target = a.target?.checksTarget
+    const checks = typeof target === 'string' && /^[0-9a-f]{64}$/.test(target) ? target : undefined
     const entry: { note?: Notice } = {}
     const previous = pending.get(a.tag)
     pending.set(a.tag, entry)

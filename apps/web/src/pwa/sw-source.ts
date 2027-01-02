@@ -59,8 +59,9 @@ self.addEventListener('push', (e) => {
   )
 })
 
-function destination({ kind, assistant, checksTarget, approvalId, space, run, session, terminal, chat }) {
+function destination({ kind, assistant, checksTarget, approvalId, space, run, session, terminal, chat, usage }) {
   if (assistant === true || (kind === 'phone' && ['digest', 'upcoming', 'staleAsk', 'stalledWork', 'idleTicket'].includes(assistant))) return { assistant: true }
+  if (kind === 'alert80' || usage) return { usage: true }
   if (checksTarget) return { checksTarget }
   if (approvalId) return { approvalId }
   if (space) return { space }
@@ -70,9 +71,10 @@ function destination({ kind, assistant, checksTarget, approvalId, space, run, se
   if (chat) return { chat }
 }
 
-function address({ assistant, checksTarget, approvalId, space, run, session, terminal, chat }) {
+function address({ assistant, checksTarget, approvalId, space, run, session, terminal, chat, usage }) {
   const enc = encodeURIComponent
   if (assistant) return ['/?assistant=1', 'open-assistant']
+  if (usage) return ['/?usage=1', 'open-usage']
   if (checksTarget) return ['/?checks=' + enc(checksTarget), 'open-checks']
   if (approvalId) return ['/?approval=' + enc(approvalId), 'open-approval']
   if (space) return ['/?space=' + enc(space), 'open-space']

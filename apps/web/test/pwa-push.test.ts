@@ -213,6 +213,17 @@ test('a CI notification opens checks in a new or running app', async () => {
   expect(sw.posted).toEqual([{ type: 'open-checks', checksTarget }])
 })
 
+test('a usage notification opens usage in a new or running app', async () => {
+  const sw = runSw()
+  await sw.fire('push', { data: { json: () => ({ kind: 'alert80', usage: true }) } })
+  const click = { notification: { close() {}, data: sw.shown[0]!.opts.data } }
+  await sw.fire('notificationclick', click)
+  expect(sw.opened).toEqual(['/?usage=1'])
+  sw.setWindows(['https://mac.ts.net:47843/'])
+  await sw.fire('notificationclick', click)
+  expect(sw.posted).toEqual([{ type: 'open-usage', usage: true }])
+})
+
 test('assistant reminders open the assistant in cold and warm windows', async () => {
   const sw = runSw()
   await sw.fire('push', { data: { json: () => ({ kind: 'phone', assistant: 'digest' }) } })
