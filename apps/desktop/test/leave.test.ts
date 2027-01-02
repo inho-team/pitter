@@ -20,3 +20,27 @@ test.each([
   expect(quit).toHaveBeenCalledTimes(quits)
   expect(back).toHaveBeenCalledTimes(backs)
 })
+
+test.each([
+  ['Discard', 0, 1],
+  ['Go Back', 1, 0],
+])('%s after closing during a reload prompt without a second unload event', async (_, response, closes) => {
+  showMessageBox.mockClear().mockResolvedValue({ response })
+  const webContents = Object.assign(new EventEmitter(), { reload: vi.fn() })
+  const win = { webContents, isDestroyed: () => false, close: vi.fn() }
+  const guard = guardLeave(Object.assign(win, {} as Electron.BrowserWindow), {
+    ko: () => false,
+    quitting: () => false,
+    stay: vi.fn(),
+    quit: vi.fn(),
+    show: vi.fn(),
+  })
+  webContents.emit('will-prevent-unload', { preventDefault: vi.fn() })
+  const deferred = guard.deferClose()
+  expect(win.close).not.toHaveBeenCalled()
+  await Promise.resolve()
+  expect(webContents.reload).not.toHaveBeenCalled()
+  expect(win.close).toHaveBeenCalledTimes(closes)
+  expect(showMessageBox).toHaveBeenCalledOnce()
+  expect(deferred).toBe(true)
+})

@@ -16,7 +16,8 @@ export function runDaemons({
   watcher: Pick<AgentStatusWatcher, 'list'>
   log: (line: string) => void
 }): () => void {
-  links.start()
+  // A keychain prompt must not hold up the first window or phone access.
+  void links.start().catch(() => log('Could not restore linked computers.'))
   const stopUpdates = autoUpdateDaemons({
     links,
     enabled: () => readSettings(store).updateLinkedComputers,

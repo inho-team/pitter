@@ -325,7 +325,7 @@ function showWindow(checksTarget?: string, query?: string): void {
       w.hide()
       return
     }
-    leave?.closing()
+    if (leave?.deferClose()) return e.preventDefault()
     // Detach the pages from the window so they do not disappear with it.
     browser?.detachAll()
   })

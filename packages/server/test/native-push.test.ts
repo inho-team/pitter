@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
-import { NativePush, postHttp2, type AppSub, type Post } from '../src/remote/native-push.js'
+import { alertData, NativePush, postHttp2, type AppSub, type Post } from '../src/remote/native-push.js'
 import { PushService } from '../src/remote/push.js'
 import { openStore } from '../src/storage/store.js'
 
@@ -496,4 +496,17 @@ test('a late invalidation cannot remove a rotated token', async () => {
   } finally {
     store.close()
   }
+})
+
+test('an app control alert carries the request id apart from a question id', () => {
+  const session = { hostId: 'h1', sessionId: 's1' }
+  const data = alertData({
+    kind: 'needsYou',
+    tag: 'computer-c1',
+    ask: 'use',
+    session,
+    chat: session,
+    computerAskId: 'c1',
+  })
+  expect(data).toEqual({ kind: 'needsYou', ...session, computerAskId: 'c1' })
 })

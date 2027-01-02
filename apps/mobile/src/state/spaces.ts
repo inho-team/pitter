@@ -1,4 +1,5 @@
 import type { BrowserAsk, BrowserSpaceView, MemberStatus } from '@pitter/protocol'
+import { controlAsks } from './control'
 import type { Lists } from './lists'
 import { botsView, type SessionRef } from './views'
 import { runAsks } from './workflows'
@@ -6,8 +7,9 @@ import { runAsks } from './workflows'
 /** Browser spaces waiting for an answer. */
 export const spaceAsks = (l: Lists): BrowserSpaceView[] => (l.browser?.spaces ?? []).filter((s) => s.ask)
 
-/** The badge on the activity tab: the number of sessions, browser spaces and workflows to answer. */
-export const needsOf = (l: Lists): number => botsView(l).needs + spaceAsks(l).length + runAsks(l).length
+/** The badge on the activity tab: the number of sessions, browser spaces, workflows and app control requests to answer. */
+export const needsOf = (l: Lists): number =>
+  botsView(l).needs + spaceAsks(l).length + runAsks(l).length + controlAsks(l).length
 
 /** The spaces this chat opened. */
 export const spacesOf = (l: Lists, at: SessionRef): BrowserSpaceView[] =>

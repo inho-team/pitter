@@ -76,9 +76,12 @@
 .quick-scopes {
   position: relative;
 }
+.quick-scopes summary {
+  --fold-margin: 0 3px 0 2px;
+}
 .quick-scopes > div {
   position: absolute;
-  z-index: var(--z-raised);
+  z-index: var(--z-dropdown);
   inset: 36px 0 auto auto;
   background: var(--panel);
   padding: 6px;
