@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { formatDateTime, PaperOrder, paperAmounts, type PaperHolding, type PaperTradeList } from '@pitter/protocol'
+import {
+  formatDateTime,
+  PaperOrder,
+  paperAmounts,
+  paperQuantity,
+  readQuantity,
+  type PaperHolding,
+  type PaperTradeList,
+} from '@pitter/protocol'
 import { ApiFailure } from '../api/api-failure.js'
 import type { PitterClient } from '../api/client.js'
 import { EmptyState } from '../chrome/EmptyState.js'
 import { useI18n } from '../i18n/index.js'
 import { ActionButton } from '../theme/ActionButton.js'
-import { NumberInput, TextInput } from '../theme/field.js'
+import { TextInput } from '../theme/field.js'
 import { FieldGroup } from '../theme/form.js'
 import './trading.css'
 
@@ -87,7 +95,7 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
   const { t } = useI18n()
   const [side, setSide] = useState<PaperOrder['side']>('buy')
   const [symbol, setSymbol] = useState('')
-  const [quantity, setQuantity] = useState<number>()
+  const [quantity, setQuantity] = useState('')
   const [price, setPrice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<'trade.check' | 'trade.oversell' | 'trade.failed'>()
@@ -102,8 +110,9 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
     }
   const heldOf = (name: string) => holdings?.find((x) => x.symbol === name)?.quantity ?? 0
   const held = heldOf(symbol.trim().toUpperCase())
+  const count = readQuantity(quantity.trim())
   const draft = (orderId: string) =>
-    PaperOrder.safeParse({ id: orderId, side, symbol: symbol.trim(), quantity, price: price.trim() })
+    PaperOrder.safeParse({ id: orderId, side, symbol: symbol.trim(), quantity: count, price: price.trim() })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
@@ -117,7 +126,7 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
     try {
       onAdded(await client.add(order.data))
       id.current = undefined
-      setQuantity(undefined)
+      setQuantity('')
       setPrice('')
     } catch (e) {
       const oversold = e instanceof ApiFailure && e.error.code === 'conflict'
@@ -127,7 +136,7 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
       setBusy(false)
     }
   }
-  const valid = PaperOrder.pick({ quantity: true, price: true }).safeParse({ quantity, price: price.trim() })
+  const valid = PaperOrder.pick({ quantity: true, price: true }).safeParse({ quantity: count, price: price.trim() })
   return (
     <form className="trade-form" onSubmit={(e) => void submit(e)}>
       <FieldGroup label={t('trade.side')}>
@@ -154,21 +163,24 @@ function OrderForm({ client, holdings, onStale, onAdded }: FormProps) {
         disabled={busy}
         onChange={change(setSymbol)}
       />
-      <NumberInput
+      <TextInput
+        raw
+        inputMode="decimal"
         label={t('trade.quantity')}
-        hint={side === 'sell' && holdings && symbol.trim() && t('trade.held', { n: held.toLocaleString('en-US') })}
+        placeholder={t('trade.quantityPlaceholder')}
+        hint={side === 'sell' && holdings && symbol.trim() && t('trade.held', { n: amount(paperQuantity(held)) })}
         value={quantity}
-        min={1}
-        max={999_999}
+        maxLength={15}
         disabled={busy}
         onChange={change(setQuantity)}
       />
       <TextInput
         raw
+        inputMode="decimal"
         label={t('trade.price')}
         placeholder={t('trade.pricePlaceholder')}
         value={price}
-        maxLength={10}
+        maxLength={21}
         disabled={busy}
         onChange={change(setPrice)}
       />
@@ -213,7 +225,7 @@ function Holdings({ holdings }: Pick<PaperTradeList, 'holdings'>) {
           {holdings.map((row) => (
             <tr key={row.symbol}>
               <td>{row.symbol}</td>
-              <td data-number>{row.quantity.toLocaleString('en-US')}</td>
+              <td data-number>{amount(paperQuantity(row.quantity))}</td>
               <td data-number>{amount(row.average)}</td>
               <td data-number>{amount(row.cost)}</td>
             </tr>
@@ -252,7 +264,7 @@ function History({ trades }: Pick<PaperTradeList, 'trades'>) {
               <td>{formatDateTime(trade.at, lang)}</td>
               <td>{t(`trade.${trade.side}`)}</td>
               <td>{trade.symbol}</td>
-              <td data-number>{trade.quantity.toLocaleString('en-US')}</td>
+              <td data-number>{amount(paperQuantity(trade.quantity))}</td>
               <td data-number>{amount(trade.price)}</td>
               <td data-number>{amount(trade.total)}</td>
             </tr>
