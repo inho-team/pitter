@@ -74,13 +74,14 @@ vi.mock('../src/ui/columns', () => ({
   ColumnsProvider: ({ value, children }) => <div data-columns={value}>{children}</div>,
   SidePane: Box,
   WorkPane: Box,
-  usePlace: () => ({ tab }),
+  usePlace: () => ({ list: tab }),
 }))
 vi.mock('../src/ui/rail', () => ({ Rail: () => <span>rail</span> }))
 vi.mock('../app/(tabs)/index', () => ({ default: () => <input aria-label="home search" /> }))
 vi.mock('../app/(tabs)/activity', () => ({ default: () => <span>activity list</span> }))
 vi.mock('../app/(tabs)/dms', () => ({ default: () => <span>dm list</span> }))
 vi.mock('../app/(tabs)/more', () => ({ default: Empty }))
+vi.mock('../app/tickets', () => ({ default: Empty }))
 const paired = { kind: 'paired', credentials: { deviceName: 'Test phone', origin: 'https://host.invalid' } }
 beforeEach(async () => {
   vi.resetModules()
@@ -126,8 +127,8 @@ test('loading exposes only the accessible splash, then unpaired users can reach 
 test.each([
   [640, 'one'],
   [641, 'one'],
-  [700, 'rail'],
-  [899, 'rail'],
+  [700, 'split'],
+  [899, 'split'],
   [900, 'split'],
 ])('paired navigation at %i uses %s columns', async (width, mode) => {
   route.width = width
@@ -141,7 +142,7 @@ test.each([
   expect(routes()).not.toContain('pair')
   expect(document.querySelector('[data-route=answer]').dataset.presentation).toBe('modal')
   expect(content()).toContain('listener')
-  expect(content().includes('rail')).toBe(mode !== 'one')
+  expect(content().includes('rail')).toBe(mode === 'split')
   expect(!!document.querySelector('input')).toBe(mode === 'split')
 })
 test('split lists retain local search on tab switches but are removed on revocation', async () => {

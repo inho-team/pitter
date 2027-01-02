@@ -2,7 +2,9 @@ import { router, useNavigationContainerRef, useRootNavigationState, type Href } 
 import { createContext, useContext, type ReactNode } from 'react'
 import { Platform } from 'react-native'
 import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context'
-import { placeOf, type Columns, type Nav, type Place, type Tab } from '../state/layout'
+import { placeOf, withTickets, type Columns, type Nav, type Place } from '../state/layout'
+import type { List } from '../state/menu'
+import { Blank } from './blank'
 
 const StripHeight = createContext(0)
 export const StripProvider = StripHeight.Provider
@@ -48,7 +50,8 @@ export function SidePane({ children }: { children: ReactNode }) {
 export function WorkPane({ id, modal, children }: { id: string; modal: boolean; children: ReactNode }) {
   const insets = useWindowInsets()
   const columns = useColumns()
-  const first = usePlace().open?.key === id
+  const { open, ticketsKey } = usePlace()
+  const split = columns === 'split'
   // An iOS sheet floats separately above the window. Everything else is inside the rail and the top strip.
   const sheet = modal && Platform.OS === 'ios'
   const height = useStripHeight()
@@ -57,7 +60,10 @@ export function WorkPane({ id, modal, children }: { id: string; modal: boolean; 
   return (
     <SafeAreaInsetsContext.Provider value={sheet ? insets : { ...insets, top, left }}>
       <StripProvider value={sheet ? 0 : height}>
-        <First.Provider value={columns === 'split' && first}>{children}</First.Provider>
+        <First.Provider value={split && open?.key === id}>
+          {/* The list column already shows Tickets. */}
+          {split && ticketsKey === id ? <Blank /> : children}
+        </First.Provider>
       </StripProvider>
     </SafeAreaInsetsContext.Provider>
   )
@@ -66,8 +72,9 @@ export function WorkPane({ id, modal, children }: { id: string; modal: boolean; 
 /** Opens the screen chosen in the list. From the list column, it closes the open screen and opens in its place. */
 export function useGo(): (href: Href) => void {
   const side = useSide()
+  const { depth } = usePlace()
   return (href) => {
-    if (side && router.canDismiss()) router.dismissAll()
+    if (side && depth > 0 && router.canDismiss()) router.dismiss(depth)
     router.push(href)
   }
 }
@@ -79,16 +86,18 @@ export function useOpened(): Place['open'] {
   return side ? open : undefined
 }
 
-const PATHS = { index: '/', dms: '/dms', activity: '/activity', more: '/more' } as const
-
-/** Switches tabs. With three columns only the list changes; otherwise the open screen closes and the tab shows. */
-export function useShowTab(): (tab: Tab) => void {
-  const { tabsKey } = usePlace()
+/** Switches lists. With three columns only the list changes; otherwise the open screen closes and the list shows. */
+export function useShowTab(): (list: List) => void {
+  const place = usePlace()
   const navigation = useNavigationContainerRef()
   const split = useColumns() === 'split'
-  return (tab) => {
-    if (!tabsKey) return router.navigate(PATHS[tab])
-    navigation.current?.dispatch({ type: 'JUMP_TO', payload: { name: tab }, target: tabsKey })
+  return (list) => {
+    if (!split && list === 'tickets') return router.push('/tickets')
+    if (list !== 'tickets' && !place.tabsKey) return router.navigate(list === 'index' ? '/' : `/${list}`)
+    const stack = split && withTickets(place, list === 'tickets')
+    if (stack) navigation.current?.dispatch({ type: 'RESET', payload: stack, target: stack.key })
+    if (list === 'tickets') return
+    navigation.current?.dispatch({ type: 'JUMP_TO', payload: { name: list }, target: place.tabsKey })
     if (!split && router.canDismiss()) router.dismissAll()
   }
 }

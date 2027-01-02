@@ -166,6 +166,7 @@ function Summary({ working, onWorking }: { working: boolean; onWorking(): void }
   const { lists } = useConnection()
   const go = useGo()
   const colors = useColors()
+  const showTab = useShowTab()
   const today = useTodayCount(useNow()) ?? 0
   const busy = Object.values(lists.sessions)
     .flat()
@@ -174,7 +175,7 @@ function Summary({ working, onWorking }: { working: boolean; onWorking(): void }
   const waits = runAsks(lists).length
   const items = [
     { n: busy, label: t('home.working', { n: busy }), on: working, run: onWorking },
-    { n: todo, label: t('home.todo', { n: todo }), run: () => go('/tickets') },
+    { n: todo, label: t('home.todo', { n: todo }), run: () => showTab('tickets') },
     { n: today, label: t('home.today', { n: today }), run: () => go('/schedule') },
     { n: waits, label: t('home.runsWait', { n: waits }), run: () => go('/workflows') },
   ].filter((x) => x.n > 0 || x.on)

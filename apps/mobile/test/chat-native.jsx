@@ -75,7 +75,7 @@ vi.mock('../src/ui/columns', () => ({
   useWindowInsets: () => insets,
   useGo: () => go,
   useOpened: () => undefined,
-  useShowTab: () => vi.fn(),
+  useShowTab: () => go,
 }))
 vi.mock('../src/ui/suggest', () => ({ useSuggest: () => ({ input: {} }) }))
 vi.mock('../src/ui/use-keyboard', () => ({ useKeyboardOpen: () => data.keyboard }))

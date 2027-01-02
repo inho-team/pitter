@@ -70,6 +70,8 @@ const shown = [
   ...strings(talks()),
   moreRow('tab.tickets', 'more.tickets'),
   moreRow('common.settings', 'more.settings'),
+  // React Native shows this in a development build after a warning.
+  'Open debugger to view warnings.',
 ]
 
 test('there are flows', () => {
