@@ -63,9 +63,8 @@ export function UsageOverview({ hosts }: { hosts: HostSummary[] }) {
   const periods = ['today', 'week', 'month'] as const
   const all = hosts.flatMap((h) => (rows[h.id]?.length ? rows[h.id] : [undefined]))
   return (
-    <div className="usage-card">
-      <strong>{t('usage.dashboard')}</strong>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+    <div className={all.some(Boolean) ? 'usage-card' : 'usage-summary'}>
+      <div className="usage-badges">
         {(['ready', 'near', 'spent', 'unknown'] as const).map(
           (k, i) =>
             groups.includes(k) && (

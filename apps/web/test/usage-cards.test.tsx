@@ -10,7 +10,7 @@ beforeEach(() => void vi.useFakeTimers({ now: NOW }))
 afterEach(() => void vi.useRealTimers())
 
 const STALE = /Stale or update time unknown/
-const NO_FORECAST = 'No reliable projection yet'
+const NO_FORECAST = 'No run-out estimate yet'
 const limit = (kind: UsageWindow['kind'], forecastAt?: number): UsageWindow => ({
   kind,
   usedPercent: 20,
@@ -54,11 +54,12 @@ test('says once that every card is out of date, and marks single cards otherwise
   expect(screen.getByText(STALE).closest('.usage-card')!.textContent).toContain('Claude Code')
 })
 
-test('keeps the phone cards as they were', () => {
+test('says the update time once on the phone, from the oldest reading', () => {
   const view = show([engine('claude', { updatedAt: NOW - HOUR, plan: 'max_5x' }), engine('codex')], true)
   expect([...view.children].map((row) => row.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
     'Stale or update time unknown',
-    'Claude CodeConnectedMax 5xUpdated Dec 30, 11:00 AM Weekly limit20%5-hour limit20%',
-    'CodexConnectedUpdated Dec 30, 12:00 PM Weekly limit20%5-hour limit20%',
+    'Updated Dec 30, 11:00 AM',
+    'Claude CodeConnectedMax 5xWeekly limit20%5-hour limit20%',
+    'CodexConnectedWeekly limit20%5-hour limit20%',
   ])
 })

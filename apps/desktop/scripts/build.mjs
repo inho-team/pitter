@@ -16,10 +16,15 @@ const common = {
   platform: 'node',
   target: 'node22',
   sourcemap: true,
+  // The app ships these files. Logs name the error classes.
+  minify: true,
+  keepNames: true,
   // A native module ssh2 uses when present. It connects without it too.
   external: ['electron', 'cpu-features', '*.node'],
   logLevel: 'warning',
 }
+// Preloads pass functions to the page as text. The helper that keepNames calls does not exist there.
+const preload = { ...common, keepNames: false, format: 'cjs' }
 // Bundled CJS dependencies (ws and others) use require, so create a require inside the ESM.
 const banner = {
   js: "import { createRequire as __pitterDesktopRequire } from 'node:module'; const require = __pitterDesktopRequire(import.meta.url);",
@@ -32,10 +37,10 @@ await build({
   format: 'esm',
   banner,
 })
-await build({ ...common, entryPoints: ['src/preload.ts'], outfile: 'out/preload.cjs', format: 'cjs' })
-await build({ ...common, entryPoints: ['src/voice-preload.ts'], outfile: 'out/voice-preload.cjs', format: 'cjs' })
-await build({ ...common, entryPoints: ['src/browser-preload.ts'], outfile: 'out/browser-preload.cjs', format: 'cjs' })
-await build({ ...common, entryPoints: ['src/passkey-preload.ts'], outfile: 'out/passkey-preload.cjs', format: 'cjs' })
+await build({ ...preload, entryPoints: ['src/preload.ts'], outfile: 'out/preload.cjs' })
+await build({ ...preload, entryPoints: ['src/voice-preload.ts'], outfile: 'out/voice-preload.cjs' })
+await build({ ...preload, entryPoints: ['src/browser-preload.ts'], outfile: 'out/browser-preload.cjs' })
+await build({ ...preload, entryPoints: ['src/passkey-preload.ts'], outfile: 'out/passkey-preload.cjs' })
 // Chrome extensions. Read only when extensions are on.
 await bundleExtensions(resolve('out'))
 

@@ -96,10 +96,10 @@
   background: var(--muted2);
 }
 .task:is([data-state='working'], [data-state='starting']) .task-state::before {
-  background: var(--hash);
+  background: var(--status-work);
 }
 .task[data-state='done'] .task-state::before {
-  background: var(--blue);
+  background: var(--status-done);
 }
 .task:is([data-state='attention'], [data-state='question'], [data-state='failed']) .task-state::before {
   background: var(--need);

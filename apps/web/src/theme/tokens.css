@@ -67,6 +67,14 @@
   --accent-fill: var(--skin-accent-fill);
   --accent-on: var(--skin-accent-on);
 }
+:root,
+.kr {
+  /* One color per state on every screen, as in DESIGN.md: working is blue, done is green, a needed answer is red. */
+  --status-work: var(--blue);
+  --status-work-bg: var(--tagblue);
+  --status-done: var(--green);
+  --status-done-bg: var(--taggreen);
+}
 :root.light,
 .kr.light,
 .light .kr,
@@ -234,6 +242,35 @@ a,
 .kr button:disabled {
   cursor: default;
   opacity: 0.45;
+}
+/* Filled buttons and shared buttons stay solid, so their labels can be read while they wait for input. */
+.kr
+  button:disabled:is(
+    [style*='--accent-fill'],
+    [data-primary],
+    .primary,
+    .ui-btn,
+    [data-main],
+    .room-send,
+    .browser-note-card footer .main,
+    .question-footer button:last-child
+  ) {
+  opacity: 1 !important;
+  color: var(--muted) !important;
+}
+.kr
+  button:disabled:is(
+    [style*='--accent-fill'],
+    [data-primary],
+    .primary,
+    [data-main],
+    .room-send,
+    .browser-note-card footer .main,
+    .question-footer button:last-child
+  ) {
+  border-color: transparent;
+  background: var(--btn-disabled-bg) !important;
+  color: var(--btn-disabled-fg) !important;
 }
 .kr input {
   font: inherit;
@@ -452,13 +489,14 @@ a,
 }
 
 /* 데스크톱 패널을 폰 전체 화면으로 열 때: 손가락 크기와, iOS가 초점에 확대하지 않는 글자 크기. */
-.kr [data-touch] button {
+.kr [data-touch] button,
+.kr [data-touch] .ui-btn.small {
   min-height: 44px;
 }
 .kr [data-touch] .icon-btn {
   min-width: 44px;
 }
-.kr [data-touch] input:not([type='checkbox']),
+.kr [data-touch] input:not([type='checkbox'], [type='radio']),
 .kr [data-touch] textarea {
   min-height: 44px;
   /* 패널이 인라인으로 준 글자 크기보다 앞서야 한다. */

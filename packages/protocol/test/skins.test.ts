@@ -32,8 +32,8 @@ test('preserves the original body, navigation and accent colors in both themes',
   )
   expect(rows).toMatchInlineSnapshot(`
     [
-      "pitter dark #0d1320 #111827 #172033 #1c2639 #29354b #2a3549 #77839a #fff8ef #d8dbe2 #a3abba #f07454 #111827 #ffcfae #f07454 #ff9979 #ffceb9 #111827 #20191a #512718",
-      "pitter light #ffffff #ffffff #ffffff #ffffff #eef0f3 #e2e5e9 #808691 #111827 #333b4a #5c6372 #f07454 #111827 #9c4a16 #f07454 #ff9979 #ffceb9 #111827 #20191a #512718",
+      "pitter dark #0d1320 #111827 #172033 #1c2639 #29354b #2a3549 #77839a #fff8ef #d8dbe2 #a3abba #f07454 #111827 #ffcfae #2a1a14 #1c1512 #3a241c #ffffff #f5e9e4 #d3b9ae",
+      "pitter light #ffffff #ffffff #ffffff #ffffff #eef0f3 #e2e5e9 #808691 #111827 #333b4a #5c6372 #f07454 #111827 #9c4a16 #ffffff #fff1ec #ffcebe #111827 #20191a #6b4436",
       "navy dark #0d1320 #111827 #172033 #1c2639 #29354b #2a3549 #77839a #fff8ef #d8dbe2 #a3abba #f07454 #111827 #ffcfae #111827 #1b2840 #394f73 #ffffff #f5f8ff #c0cbdf",
       "navy light #ffffff #ffffff #ffffff #ffffff #eef0f3 #e2e5e9 #808691 #111827 #333b4a #5c6372 #f07454 #111827 #9c4a16 #111827 #1b2840 #394f73 #ffffff #f5f8ff #c0cbdf",
       "purple dark #0d1320 #111827 #172033 #1c2639 #29354b #2a3549 #77839a #fff8ef #d8dbe2 #a3abba #b98ad6 #111827 #e4c8ee #39164b #4a205e #744192 #ffffff #fcf5ff #e4c8ee",

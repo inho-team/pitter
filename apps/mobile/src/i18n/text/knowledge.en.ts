@@ -32,15 +32,13 @@ export const knowledge = {
   'knowledge.countRunning': 'Answering',
   'knowledge.ai.on': 'Sent to AI',
   'knowledge.ai.off': 'Not sent to AI',
-  'knowledge.ai.allow': 'Send this topic’s sources to AI',
-  'knowledge.ai.allowHint':
-    'When on, asking sends matching passages and source titles to Claude. When off, you can only search.',
+  'knowledge.ai.allow': 'Use in AI answers',
+  'knowledge.ai.allowHint': 'Matching passages and source titles are sent to Claude. When off, you can only search.',
   'knowledge.ai.agree': 'I have confirmed that this topic’s sources may be sent to Claude.',
   'knowledge.ai.agreeWork':
     'I have confirmed that company policy allows sending work material to an external AI (Claude).',
   'knowledge.ai.already': 'Anything already sent cannot be taken back.',
-  'knowledge.ai.limit':
-    'Agents that use a shell on your computer can still open files in the knowledge folder. Do not add documents that agents must never read.',
+  'knowledge.ai.limit': 'Add only documents that agents on this computer may read.',
   'knowledge.ai.offHint': 'This topic’s sources are not sent to Claude. You can search and read them.',
   'knowledge.ai.send': 'Send to AI',
   'knowledge.ai.topicOff': 'This source is not sent because the whole topic is off.',
@@ -51,7 +49,7 @@ export const knowledge = {
   'knowledge.status.reading': 'Reading',
   'knowledge.status.ready': 'Ready',
   'knowledge.status.unreadable': 'Could not read',
-  'knowledge.reason.no_text': 'No text found. It may be a scan',
+  'knowledge.reason.no_text': 'It may be a scan',
   'knowledge.reason.locked': 'It is password-protected',
   'knowledge.reason.broken': 'The file is damaged or in an unknown format',
   'knowledge.reason.too_big': 'Too large. The limit is 50 MB for files and 10 MB for web pages',
