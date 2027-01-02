@@ -24,7 +24,10 @@
 .kr .move-list {
   min-height: 0;
   overflow-y: auto;
-  padding: 0 8px 8px;
+  padding: 0 8px 24px;
+  /* Rows fade out at the bottom edge to show that the list goes on. The last row and the selected row stay above the fade. */
+  scroll-padding-bottom: 24px;
+  mask-image: linear-gradient(to top, transparent, #000 24px);
 }
 .kr .move-group {
   padding: 10px 10px 4px;
@@ -43,9 +46,7 @@
   cursor: pointer;
 }
 .kr .move-item[aria-selected='true'] {
-  background: var(--hover);
-  box-shadow: inset 2px 0 var(--accent);
-  border-radius: 0 8px 8px 0;
+  background: var(--active);
 }
 .kr .move-title,
 .kr .move-detail {

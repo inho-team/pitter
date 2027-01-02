@@ -39,7 +39,7 @@ test('the desktop window reads mail and hears of changes, a paired phone gets ne
     expect(page.rows).toMatchObject([{ subject: 'Hello', accountId: id }])
   })
   await vi.waitFor(() => expect(window.ofType('mail.changed').length).toBeGreaterThan(0))
-  expect((await phoneFetch(`${t.server.url}/api/v1/mail/accounts`)).status).toBe(401)
+  expect((await phoneFetch(`${t.server.url}/api/v1/mail/messages`)).status).toBe(401)
 
   const asPhone = (path: string, init: RequestInit = {}) =>
     phoneFetch(`${ext}/api/v1${path}`, {
@@ -51,7 +51,6 @@ test('the desktop window reads mail and hears of changes, a paired phone gets ne
   expect((await asPhone('/calendar/status')).status).toBe(200)
   expect((await asPhone('/mail/briefing')).status).toBe(404)
   expect((await asPhone('/mail/accounts/' + id + '/summary', { method: 'POST' })).status).toBe(404)
-  expect((await asPhone('/mail/accounts')).status).toBe(404)
   expect((await asPhone('/mail/messages')).status).toBe(404)
   expect((await asPhone('/mail/search?q=Hello')).status).toBe(404)
   expect((await asPhone('/mail/accounts', { method: 'POST', body: JSON.stringify(input) })).status).toBe(404)

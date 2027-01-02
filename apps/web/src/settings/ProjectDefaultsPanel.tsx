@@ -1,3 +1,4 @@
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
 import { editProjectDefault, projectChoices, projectTextFields } from '@pitter/app-core/project-form'
 import { ProjectDefaults, type ProjectCatalog } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
@@ -88,7 +89,9 @@ export function ProjectDefaultsPanel({
             {t('projectHub.path')}
             <input disabled={busy} value={path} onChange={(e) => folder(e.target.value)} />
           </label>
-          <button disabled={busy || !path.trim()}>{t('projectHub.register')}</button>
+          <button className="ui-btn primary" disabled={busy || !path.trim()}>
+            {t('projectHub.register')}
+          </button>
           {adding && <p role="status">{t('projectHub.approve')}</p>}
         </form>
       )}
@@ -213,28 +216,30 @@ function Editor({
               )}
             </label>
           ))}
-          <button disabled={busy || !ProjectDefaults.safeParse(draft).success}>{t('projectHub.save')}</button>
+          <button className="ui-btn primary" disabled={busy || !ProjectDefaults.safeParse(draft).success}>
+            {t('projectHub.save')}
+          </button>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
       {saved && <p role="status">{t('projectHub.saved')}</p>}
       {(draft || error) && (
-        <button disabled={busy} onClick={() => void submit({})}>
+        <button className="project-reset" disabled={busy} onClick={() => void submit({})}>
           {t('projectHub.reset')}
         </button>
       )}
       {confirm ? (
-        <div>
-          <p>{t('projectHub.confirm')}</p>
-          <button disabled={busy} onClick={() => ask(false)}>
-            {t('projectHub.cancel')}
-          </button>
-          <button disabled={busy} onClick={remove}>
-            {t('projectHub.remove')}
-          </button>
+        <div className="project-confirm">
+          <DeleteConfirm
+            question={t('projectHub.confirm')}
+            action={t('projectHub.remove')}
+            busy={busy}
+            onCancel={() => ask(false)}
+            onDelete={remove}
+          />
         </div>
       ) : (
-        <button disabled={busy} onClick={() => ask(true)}>
+        <button className="project-remove" disabled={busy} onClick={() => ask(true)}>
           {t('projectHub.remove')}
         </button>
       )}

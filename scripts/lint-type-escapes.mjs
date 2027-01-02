@@ -2,9 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import ts from 'typescript'
 
+const testFile = /(?:^|\/)(?:test|tests|e2e|__tests__)\/|\.(?:spec|test)\./
+
+/** Casts through unknown, and comments that switch the type checker off. Tests may cast but not use the comments. */
 export function escapes(file, text) {
   const results = []
-  if (!/unknown|@ts-ignore/.test(text)) return results
+  const casts = !testFile.test(file)
+  if (!/@ts-(?:ignore|nocheck|expect-error)/.test(text) && !(casts && /unknown/.test(text))) return results
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   function visit(node) {
     if (ts.isAsExpression(node)) {
@@ -15,11 +19,15 @@ export function escapes(file, text) {
     }
     ts.forEachChild(node, visit)
   }
-  visit(source)
+  if (casts) visit(source)
+  if (source.checkJsDirective?.enabled === false) results.push('@ts-nocheck')
   for (const directive of source.commentDirectives ?? []) {
     const { pos, end } = directive.range
-    if (/@ts-ignore\b/.test(text.slice(pos, end)))
-      results.push('@ts-ignore ' + text.slice(end).trimStart().split('\n')[0].trim())
+    const comment = text.slice(pos, end)
+    const next = text.slice(end).trimStart().split('\n')[0].trim()
+    // @ts-expect-error fails once the error is gone, so a reason in the comment is enough.
+    if (/@ts-ignore\b/.test(comment)) results.push('@ts-ignore ' + next)
+    else if (!/@ts-expect-error\b.*\p{L}/u.test(comment)) results.push('@ts-expect-error without a reason ' + next)
   }
   return results
 }
@@ -48,7 +56,7 @@ export function collect() {
   }).split('\0')
   return (
     [...new Set(files)]
-      .filter((f) => /\.[cm]?tsx?$/.test(f) && !/(?:^|\/)(?:test|tests|e2e|__tests__)\/|\.(?:spec|test)\./.test(f))
+      .filter((file) => /\.[cm]?tsx?$/.test(file))
       // The index still lists files deleted locally until the deletion is staged.
       .filter((file) => statSync(file, { throwIfNoEntry: false }) !== undefined)
       .flatMap((file) => escapes(file, readFileSync(file, 'utf8')).map((expression) => ({ file, expression })))

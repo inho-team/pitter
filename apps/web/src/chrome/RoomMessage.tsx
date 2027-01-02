@@ -1,4 +1,3 @@
-import { uiText } from '../i18n/server-text.js'
 import { ThreadChanges } from '../ticket/ThreadChanges.js'
 import { usePitter } from '../api/store.js'
 import { channelStatus } from '../workflow/request-runs.js'
@@ -7,7 +6,8 @@ import { ArchiveLink } from '../worktree/ArchiveReview.js'
 import { RoomReference } from './RoomReference.js'
 import { RoomText } from './RoomText.js'
 import { canRunInChat, hasFinalReview, isPending, messagePlace, messageSession } from '@pitter/protocol'
-import { MessageTickets, messageAnchor } from '../ticket/room-tickets.js'
+import { LinkedTickets, MessageMenu } from '../ticket/message-tickets.js'
+import { messageAnchor } from '../ticket/room-tickets.js'
 import type { ChannelMessage, ChannelRef, ChannelRun } from '@pitter/protocol'
 import { useI18n, serverText } from '../i18n/index.js'
 import { Avatar } from './AgentsPanel.js'
@@ -41,8 +41,9 @@ function Workers({ run, spaces, open }: { run: ChannelRun; spaces: Space[]; open
     )
   })
 }
+/** Undefined once the location is gone. Callers leave it out instead of saying there is none. */
 export const labelFor = (spaces: Space[], ref: ChannelRef) =>
-  spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label ?? uiText('room.unassigned')
+  spaces.find((x) => workspaceKey(x) === workspaceKey(ref))?.label
 // Preview only a location shared by all file choices. The server resolves it again on approval.
 function automaticLabel(model: RoomViewModel, msg: ChannelMessage, run: ChannelRun) {
   const { spaces, data, p, dm } = model
@@ -127,7 +128,7 @@ function runDetails(
           {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
           {workChoice && (
             <details open={lost || undefined}>
-              <summary style={{ cursor: 'pointer' }}>{t('room.changeLocation')}</summary>
+              <summary>{t('room.changeLocation')}</summary>
               <label>
                 {t('wf.location')}{' '}
                 <select
@@ -220,6 +221,11 @@ function recheckButton(model: RoomViewModel, msg: ChannelMessage, x: ChannelRun)
   )
 }
 
+function sessionLabel({ t, spaces }: RoomViewModel, session: ChannelRef & { home?: boolean | undefined }) {
+  const place = session.home ? t('room.home') : labelFor(spaces, session)
+  return t('room.details') + (place ? ' · ' + place : '')
+}
+
 export function messageLine(model: RoomViewModel, msg: ChannelMessage, grouped: boolean) {
   const { p, r, members, spaces, data, t, participants, log, byRun, jobs } = model
   const author = participants.find((m) => m.id === msg.author)
@@ -243,7 +249,10 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage, grouped: 
       )}
       <div>
         <Byline model={model} msg={msg} grouped={grouped} />
-        <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
+        <div className="message-body">
+          <RoomText message={msg} session={session} place={messagePlace(data, msg)} reader={p.reader} scroller={log} />
+          <MessageMenu actions={p.ticketActions} msg={msg} data={data} />
+        </div>
         <RoomReference message={msg} />
         {run?.state === 'done' && run.videoJobId && <ChatVideo store={p.store} id={run.videoJobId} />}
         {!!msg.unassigned?.length && (
@@ -256,7 +265,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage, grouped: 
         {session && (
           <button className="room-link" onClick={() => p.openSession(session)}>
             <TerminalIcon size={13} />
-            {t('room.details')} · {session.home ? t('room.home') : labelFor(spaces, session)}
+            {sessionLabel(model, session)}
           </button>
         )}
         {run?.workers && data.messages.findLast((x) => x.runId === run.id) === msg && (
@@ -268,7 +277,7 @@ export function messageLine(model: RoomViewModel, msg: ChannelMessage, grouped: 
           <ThreadChanges data={data} root={msg} store={p.store} />
         )}
         {msg.id === msg.threadId && <ArchiveLink thread={msg} />}
-        <MessageTickets actions={p.ticketActions} msg={msg} data={data} />
+        <LinkedTickets actions={p.ticketActions} msg={msg} />
         {runs.map((x) =>
           x.flow ? <FlowDetails key={x.id} model={model} msg={msg} job={x} /> : runDetails(model, msg, x),
         )}

@@ -2,7 +2,7 @@ import { SKIN_NAMES, SKINS } from '@pitter/protocol'
 import { Pressable, useColorScheme, View } from 'react-native'
 import { lang, t } from '../i18n'
 import { skin } from '../state/skin'
-import { Mark } from './field'
+import { Picked } from './field'
 import { Card, SectionTitle } from './parts'
 import { Text, useColors, useSkin } from './theme'
 import { SIZES, SKIN_PALETTES, type Palette } from './tokens'
@@ -35,11 +35,11 @@ export function SkinCard() {
               backgroundColor: pressed ? colors.control : undefined,
             })}
           >
-            <Mark on={id === picked} />
             <Text color="strong" style={{ flex: 1 }}>
               {SKIN_NAMES[id][lang]}
             </Text>
             <Preview colors={SKIN_PALETTES[id][theme]} />
+            <Picked on={id === picked} />
           </Pressable>
         ))}
       </Card>

@@ -1,12 +1,14 @@
 import { Link } from './Link.js'
 import { ChatFile, ChatFileScope } from './ChatFiles.js'
-import { Children, createContext, isValidElement, useContext, useId, memo, type ReactNode } from 'react'
-import ReactMarkdown, { type Components, type Options } from 'react-markdown'
+import { Children, createContext, isValidElement, useContext, useId, useMemo, memo, type ReactNode } from 'react'
+import type { Components, Options } from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock.js'
+import { growingMarkdown } from './growing-markdown.js'
 import { remarkBreaks } from './remark-breaks.js'
 import { remarkUrlTail } from './remark-url-tail.js'
+import { ScrollTable } from './ScrollTable.js'
 
 // A single tilde is common in ranges (3~5 min), so it is not treated as strikethrough.
 const plugins: Options['remarkPlugins'] = [
@@ -84,11 +86,7 @@ const components: Components = {
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
   // Images are shown as links instead of loaded, so that merely viewing an answer sends no request outside.
   img: ({ src, alt }) => <Link href={typeof src === 'string' ? src : undefined}>{alt || src}</Link>,
-  table: ({ children }) => (
-    <div data-scroll-x className="md-table">
-      <table>{children}</table>
-    </div>
-  ),
+  table: ({ children }) => <ScrollTable>{children}</ScrollTable>,
   pre: ({ node, children }) => <Fence line={node?.position?.start.line}>{children}</Fence>,
 }
 
@@ -103,19 +101,20 @@ export const Markdown = memo(function Markdown({
   /** A plugin that changes the rendered result (highlighting quoted spots in knowledge). Do not create a new one on every call. */
   rehypePlugins?: Options['rehypePlugins']
 }) {
-  const scope = useContext(ChatFileScope)
+  const files = useContext(ChatFileScope)?.plugin
+  const parse = useMemo(
+    () =>
+      growingMarkdown({
+        remarkPlugins: files ? [...plugins, files] : plugins,
+        rehypePlugins,
+        components,
+        urlTransform: webUrl,
+      }),
+    [files, rehypePlugins],
+  )
   return (
     <div className="md">
-      <Source.Provider value={source}>
-        <ReactMarkdown
-          remarkPlugins={scope?.plugin ? [...plugins, scope.plugin] : plugins}
-          rehypePlugins={rehypePlugins}
-          components={components}
-          urlTransform={webUrl}
-        >
-          {text}
-        </ReactMarkdown>
-      </Source.Provider>
+      <Source.Provider value={source}>{parse(text)}</Source.Provider>
     </div>
   )
 })

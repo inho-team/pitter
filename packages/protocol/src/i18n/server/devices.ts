@@ -1,6 +1,19 @@
 import type { Row } from '../lookup.js'
 
 export const devices: Row[] = [
+  ['Change project defaults', '프로젝트 기본값 변경'],
+  ['Share recent app logs', '앱 로그 공유'],
+  ['This computer', '이 컴퓨터'],
+  [
+    'Share up to 100 recent app log lines with this chat. They may contain private information.',
+    '최근 앱 로그를 최대 100줄까지 대화에 전달합니다. 개인 정보가 포함될 수 있습니다.',
+  ],
+  ['Change a draft', '초안 변경'],
+  ['Reset a draft', '초안 초기화'],
+  ['Change sleep prevention', '절전 방지 변경'],
+  ['Change team settings', '팀 설정 변경'],
+  ['Change bot settings', '봇 설정 변경'],
+
   ['Enter a device name and registration code.', '기기 이름과 등록 코드를 입력하세요.'],
   [
     'Could not link this device. Get a new code and try again.',
@@ -291,6 +304,8 @@ export const devices: Row[] = [
     'This setting can be changed only in Pitter on the server computer.',
     '이 설정은 서버 컴퓨터의 Pitter에서만 바꿀 수 있어요.',
   ],
+  // app/phone-surface.ts
+  ['Use this in Pitter on the server computer.', '서버 컴퓨터의 Pitter에서 사용하세요.'],
   ['Check the usage query.', '사용량 조회 조건을 확인해 주세요.'],
   ['Could not read usage from the device.', '기기에서 사용량을 읽지 못했습니다.'],
   ['The dictation settings are not valid.', '잘못된 받아쓰기 설정입니다.'],
@@ -405,6 +420,23 @@ export const devices: Row[] = [
     '서버 컴퓨터의 Pitter에서 원격 관리 PIN을 먼저 정해 주세요.',
   ],
   // remote/cloudflare.ts
+  [
+    'Could not open the tunnel token. Unlock the keychain and try again.',
+    '터널 토큰을 열지 못했어요. 키체인 잠금을 풀고 다시 시도해 주세요.',
+  ],
+  [
+    'Could not access the tunnel token. Unlock the keychain and try again.',
+    '터널 토큰에 접근할 수 없어요. 키체인 잠금을 풀고 다시 시도해 주세요.',
+  ],
+  ['The tunnel settings changed. Try again.', '터널 설정이 바뀌었어요. 다시 시도해 주세요.'],
+  [
+    'Unlock the keychain before replacing the saved daemon login.',
+    '연결한 컴퓨터의 로그인 정보를 바꾸려면 먼저 키체인 잠금을 풀어 주세요.',
+  ],
+  [
+    'Could not verify the saved login. Unlock the keychain and try again.',
+    '저장된 로그인 정보를 확인하지 못했어요. 키체인 잠금을 풀고 다시 시도해 주세요.',
+  ],
   [
     'The host name, team name, AUD tag and tunnel token are all required to turn it on.',
     '호스트 이름, 팀 이름, AUD 태그, 터널 토큰을 모두 넣어야 켤 수 있다.',

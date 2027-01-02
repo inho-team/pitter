@@ -1,26 +1,18 @@
+import { settings, settingsHelp } from './settings.js'
 import { trends } from './trends.js'
+import { trade, tradeHelp } from './trade.js'
 import { archive } from './archive.js'
 import { reportFailure, reportUsage, withCorrection } from './correction.js'
 import { exportChats } from './export.js'
 import { batch } from './batch.js'
+import { slot, slotHelp } from './slot.js'
 import { agentUsage } from './agent-usage.js'
 import { kibitzer } from './kibitzer.js'
 import { agentTeam, teamHelp, restrictTeamDelivery } from './agent-team.js'
-import {
-  CLI_SESSION_STATUSES,
-  optionFix,
-  CliTicket,
-  TicketEventCursor,
-  TicketEventPage,
-  TICKET_STATUSES,
-  type CliTicketCreate,
-  type CliTicketUpdate,
-  type TicketStatus,
-} from '@pitter/protocol'
-import * as z from 'zod'
-import { args, key, bodyText, flat, HelpAsked, json, text, UsageError } from './args.js'
+import { CLI_SESSION_STATUSES, optionFix, TICKET_STATUSES } from '@pitter/protocol'
+import { args, HelpAsked, UsageError } from './args.js'
 import { browser } from './browser.js'
-import { call, CliError, teamEnabled, connectionFile } from './client.js'
+import { CliError, teamEnabled, connectionFile } from './client.js'
 import { capture } from './capture.js'
 import { computer } from './computer.js'
 import { drive } from './drive.js'
@@ -29,9 +21,8 @@ import { design } from './design.js'
 import { install, update } from './install.js'
 import { debug } from './debug.js'
 import { project } from './project.js'
-import { host, session, worktree } from './lookup.js'
+import { host, session, worktree, worktreeHelp } from './lookup.js'
 import { close, read, send, start, stop, wait } from './messages.js'
-import { readIssue } from './issue.js'
 import { plan } from './plan.js'
 import { sweep } from './sweep.js'
 import { task } from './tasks.js'
@@ -39,6 +30,7 @@ import { terminal } from './terminals.js'
 import { game } from './game.js'
 import { scene } from './scene.js'
 import { video } from './video.js'
+import { ticket } from './tickets.js'
 import { tool } from './tools.js'
 import { goal } from './goal.js'
 import { profile } from './profile.js'
@@ -46,7 +38,6 @@ import { template, skillDrafts } from './templates.js'
 import { doctor } from './doctor.js'
 import { skillGuide, skillNames } from './skills.js'
 
-import { agentSessionId } from './io.js'
 import type { Io } from './io.js'
 export type { Io } from './io.js'
 const isHelp = (s: string | undefined) => s === '--help' || s === '-h'
@@ -65,9 +56,13 @@ export const USAGE = `Usage:
   pitter ticket show PIT-12 [--after e41] [--json]
   pitter ticket events PIT-12 [--after e41] [--json]
   pitter ticket import https://github.com/owner/repo/issues/12 [--json]
-  pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id] [--json]
+  pitter ticket create --title "title" [--body-file file|-] [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id]
+                       [--worktree ID [--host device]] [--json]
+  pitter ticket create --file tickets.json|- [--assignee name|id] [--tag tag] [--status status] [--room id] [--team id]
+                       [--worktree ID] [--host device] [--retry requestID] [--json]   (JSON array of 1 to 20 tickets. The flags fill in what a ticket leaves out)
   pitter ticket comment PIT-12 --body-file file|- [--reply-to id] [--json]
-  pitter ticket update PIT-12 [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id] [--json]
+  pitter ticket update PIT-12 [--title "title"] [--body-file file|-] [--status status] [--link "PR #52"] [--tag tag] [--assignee name|id]
+                       [--worktree ID [--host device]] [--json]
   pitter host list [--json]
   pitter host forward <host> <port> [--local port] [--minutes 1..120] [--json]   (local only, 15 minutes by default, Ctrl-C stops)
   pitter host forward list [--json]
@@ -80,14 +75,10 @@ export const USAGE = `Usage:
   pitter debug source <project> <run> <file> <line>
   pitter debug patch <project> <run> <file> <digest> (pass oldText and newText as JSON on stdin)
   pitter debug network <page> start|read|stop
-  pitter worktree list [--host device] [--repo repository] [--json]
-  pitter worktree status <ID> <todo|progress|review|done|none> [--host device] [--json]
-  pitter worktree refs --host deviceID --repo repositoryID [--query text] [--json]
-  pitter worktree merged --host deviceID [--json]
-  pitter worktree current [--json]
-  pitter worktree sweep [--host device] [--repo path]... [--older-than days] [--apply] [--json]
-  pitter worktree-sweep [same options]
+${worktreeHelp}
   pitter plan list [--json]
+${settingsHelp}
+${slotHelp}
   pitter usage report [--period day|month] [--date YYYY-MM-DD] [--json]
   pitter usage budget --period day|month|session --estimate-cents N [--warn-cents N] [--limit-cents N]
   pitter usage disable
@@ -244,6 +235,7 @@ export const USAGE = `Usage:
   pitter trends interval <minutes> [--json]
   pitter trends filters <country> [--include word]... [--exclude word]... [--json]
   pitter trends show [--geo country] [--purpose video|market] [--limit 1-50] [--summary] [--json]
+${tradeHelp}
   pitter knowledge list [--json]
   pitter knowledge sources <topic> [--json]
   pitter knowledge search <text> [--topic name-or-id] [--limit 1-20] [--json]
@@ -263,12 +255,15 @@ const MESSAGES = new Map(Object.entries({ start, send, wait, read, stop, close }
 /** Commands that only work on the computer that has the app. */
 const LOCAL = new Map(
   Object.entries({
+    settings: { name: 'Settings', run: settings },
+    slot: { name: 'AI slots', run: slot },
     usage: { name: 'Agent usage', run: agentUsage },
     goal: { name: 'Goal', run: goal },
     kibitzer: { name: 'Kibitzer', run: kibitzer },
     template: { name: 'Template', run: template },
     browser: { name: 'Browser', run: browser },
     trends: { name: 'Daily trends', run: trends },
+    trade: { name: 'Trading', run: trade },
     video: { name: 'Video', run: video },
     debug: { name: 'Debug', run: debug },
     project: { name: 'Project', run: project },
@@ -278,145 +273,6 @@ const LOCAL = new Map(
     capture: { name: 'capture', run: capture },
   }),
 )
-
-const One = z.object({ ticket: CliTicket })
-const Many = z.object({ tickets: z.array(CliTicket) })
-
-const line = (t: CliTicket) => `${t.key}  ${t.status}  ${flat(t.title)}  ${t.assignee ?? 'unassigned'}\n`
-
-const detail = (t: CliTicket) =>
-  [
-    `${t.key}  ${flat(t.title)}`,
-    `Status: ${t.status}`,
-    `Assignee: ${t.assignee ?? 'unassigned'}`,
-    ...(t.tag ? [`Tag: ${flat(t.tag)}`] : []),
-    ...(t.issue ? ['Issue: ' + t.issue] : []),
-    ...(t.link ? [`Link: ${flat(t.link)}`] : []),
-    ...(t.body ? ['', t.body] : []),
-    ...(t.comments ?? []).map((c) => flat(c.authorName ?? 'Comment') + ': ' + flat(c.body)),
-  ].join('\n') + '\n'
-
-function status(s: string | undefined): TicketStatus | undefined {
-  if (s === undefined) return undefined
-  const found = TICKET_STATUSES.find((x) => x === s)
-  if (!found) throw new UsageError(`Unknown status: ${s}`)
-  return found
-}
-
-export { key } from './args.js'
-async function listTickets(argv: string[], io: Io) {
-  const { values } = args(argv, { status: text, room: text, team: text, json }, 0)
-  const only = status(values.status)
-  const query = new URLSearchParams()
-  if (only) query.set('status', only)
-  if (values.room !== undefined) query.set('roomId', values.room)
-  if (values.team !== undefined) query.set('teamId', values.team)
-  const r = await call(io, 'GET', `/tickets${query.size ? '?' + query : ''}`, Many)
-  if (values.json) io.out(`${JSON.stringify(r)}\n`)
-  else io.out(r.tickets.map(line).join('') || 'No tickets.\n')
-  return
-}
-
-async function activity(io: Io, id: string, after = '0', asJson = false) {
-  const cursor = TicketEventCursor.safeParse(after)
-  if (!cursor.success) throw new UsageError('Use an event number such as e41 with --after.')
-  const page = await call(io, 'GET', '/tickets/' + id + '/events?after=' + cursor.data, TicketEventPage)
-  if (asJson) return io.out(JSON.stringify(page) + '\n')
-  for (const e of page.events) {
-    const actor = flat(e.actor.name ?? (e.actor.kind === 'user' ? 'You' : 'Contributor'))
-    const label = {
-      made: 'Created ticket',
-      edited: 'Edited ticket',
-      status: 'Changed status',
-      commented: 'Commented',
-      linked: 'Changed link',
-      reassigned: 'Changed assignee',
-      dispatch: 'Updated bot assignment',
-    }[e.kind]
-    const value = e.data.body ?? e.data.title ?? (e.kind === 'status' || e.kind === 'linked' ? e.data.to : '')
-    const detail = typeof value === 'string' && value ? '  ' + flat(value) : ''
-    io.out(`e${e.id}  ${new Date(e.createdAt).toISOString()}  ${actor}  ${label}${detail}\n`)
-  }
-  if (!page.events.length) io.out('No new activity.\n')
-  io.out(`${page.hasMore ? 'More events' : 'Check for updates'}: --after e${page.nextAfter}\n`)
-}
-
-async function ticket(command: string | undefined, argv: string[], io: Io): Promise<void> {
-  const me = agentSessionId(io.env)
-  const show = (asJson: boolean | undefined, t: CliTicket, human: (t: CliTicket) => string) =>
-    io.out(asJson ? `${JSON.stringify({ ticket: t })}\n` : human(t))
-  switch (command) {
-    case 'list':
-      return listTickets(argv, io)
-    case 'events':
-    case 'show': {
-      const { values, positionals } = args(argv, { after: text, json }, 1)
-      const id = key(positionals[0]!)
-      if (command === 'events' || values.after !== undefined) return activity(io, id, values.after, values.json)
-      const r = await call(io, 'GET', `/tickets/${id}`, One)
-      return show(values.json, r.ticket, detail)
-    }
-    case 'import': {
-      const { positionals, values } = args(argv, { json }, 1)
-      return show(
-        values.json,
-        (await call(io, 'POST', '/tickets', One, await readIssue(io, positionals[0]!))).ticket,
-        line,
-      )
-    }
-    case 'comment': {
-      const { values, positionals } = args(argv, { 'body-file': text, 'reply-to': text, json }, 1)
-      const path = values['body-file']
-      if (!path) throw new UsageError('--body-file is required.')
-      const url = '/tickets/' + key(positionals[0]!) + '/comments'
-      const body = await bodyText(path, io, 'The comment is empty.')
-      return show(
-        values.json,
-        (await call(io, 'POST', url, One, { body, me, replyTo: values['reply-to'] })).ticket,
-        line,
-      )
-    }
-    case 'create': {
-      const { values } = args(
-        argv,
-        { title: text, tag: text, assignee: text, status: text, room: text, team: text, 'body-file': text, json },
-        0,
-      )
-      if (!values.title?.trim()) throw new UsageError('--title is required.')
-      const path = values['body-file']
-      const input: CliTicketCreate = {
-        me,
-        title: values.title,
-        tag: values.tag,
-        assignee: values.assignee,
-        status: status(values.status),
-        roomId: values.room,
-        teamId: values.team,
-        ...(path === undefined
-          ? {}
-          : { body: await bodyText(path, io, 'The body is empty, so no ticket was created.') }),
-      }
-      return show(values.json, (await call(io, 'POST', '/tickets', One, input)).ticket, line)
-    }
-    case 'update': {
-      const { values, positionals } = args(argv, { status: text, link: text, tag: text, assignee: text, json }, 1)
-      const to = status(values.status)
-      if ([to, values.link, values.tag, values.assignee].every((x) => x === undefined))
-        throw new UsageError('A ticket change is required.')
-      const patch: CliTicketUpdate = {
-        me,
-        tag: values.tag,
-        assignee: values.assignee,
-        ...(to === undefined ? {} : { status: to }),
-        ...(values.link === undefined ? {} : { link: values.link }),
-      }
-      const r = await call(io, 'PATCH', `/tickets/${key(positionals[0]!)}`, One, patch)
-      return show(values.json, r.ticket, line)
-    }
-    default:
-      throw new UsageError(`Unknown ticket command: ${command ?? '(none)'}`)
-  }
-}
 
 async function skills(command: string | undefined, argv: string[], io: Io) {
   if (command === 'doctor') return doctor(argv, io)

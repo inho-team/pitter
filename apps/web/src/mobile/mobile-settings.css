@@ -60,13 +60,25 @@
   line-height: 22px;
   cursor: pointer;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   color: var(--text);
 }
 .phone-links button + button {
   border-top: 1px solid var(--line);
 }
-.phone-links button span {
+.phone-links button strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.phone-links button small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.phone-links button :is(small, svg) {
+  flex: none;
   color: var(--muted);
 }
 .phone-page :is(button, select, .ui-pick) {
@@ -98,7 +110,8 @@
   border-radius: 50%;
 }
 .kr :is(.phone-page, [data-admin]) input[role='switch']:checked {
-  background: var(--green);
+  border-color: transparent;
+  background: var(--accent-fill);
 }
 .kr :is(.phone-page, [data-admin]) input[role='switch']:checked::before {
   transform: translateX(18px);
@@ -147,33 +160,33 @@
   padding-block: 12px;
   cursor: pointer;
 }
-[data-admin] details > summary {
+:is([data-admin] details, .mobile-prefs) > summary {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-[data-admin] details > summary::-webkit-details-marker {
-  display: none;
-}
-[data-admin] details > summary::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(-45deg);
-}
-[data-admin] details[open] > summary::before {
-  transform: rotate(45deg);
 }
 [data-admin] .phone-actions > div {
   margin-block: 12px;
 }
-[data-admin] div:has(> .computer-pause) {
-  flex-wrap: wrap;
+/* Break Korean between words. Long codes and addresses still wrap anywhere. */
+:is(.phone-page, [data-admin]) {
   word-break: keep-all;
 }
+[data-admin] div:has(> .computer-pause) {
+  flex-wrap: wrap;
+  padding: 14px 16px 0 !important;
+}
+[data-admin] .mobile-shared-hint {
+  /* The padding and border of the cards around it. */
+  margin: 0 17px;
+}
+/* Fading a disabled control makes its label unreadable, so only the text color changes. */
+.kr [data-admin] button:disabled,
+[data-admin] label:has(> input[type='number']:disabled) {
+  opacity: 1 !important;
+  color: var(--muted) !important;
+}
 [data-admin] .computer-pause {
+  margin-left: -8px;
   white-space: nowrap;
 }
 

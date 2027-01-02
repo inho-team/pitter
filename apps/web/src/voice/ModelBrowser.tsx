@@ -3,19 +3,29 @@ import { compareSpeechModel, comparisonLanguages, type SpeechRating } from '@pit
 import type { SpeechModel, SpeechSetup } from '@pitter/protocol'
 import { useState } from 'react'
 import { useI18n } from '../i18n/index.js'
+import { dayLabel } from '../settings/day-label.js'
 
 function Quality({ rating }: { rating: SpeechRating | undefined }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   if (!rating) return <small>{t('voice.unknownModel')}</small>
   if (rating.kind !== 'rated')
     return <small>{t(rating.kind === 'unsupported' ? 'voice.languageUnsupported' : 'voice.unmeasured')}</small>
   const r = rating.errorRate
   const score = t(`voice.tier${rating.tier}`)
   return (
-    <small>
-      {t('voice.quality')} {score} · {t(r.metric === 'cer' ? 'voice.cer' : 'voice.wer')} {r.percent}% ·{' '}
-      {r.test === 'fleurs' ? 'FLEURS' : 'LibriSpeech'} {t('voice.samples', { count: r.clips })} · {r.measuredOn}
-    </small>
+    <>
+      <small>
+        {t('voice.quality')} {score}
+      </small>
+      <details className="ui-more">
+        <summary>{t('voice.testDetails')}</summary>
+        <small>
+          {t(r.metric === 'cer' ? 'voice.cer' : 'voice.wer')} {r.percent}% ·{' '}
+          {r.test === 'fleurs' ? 'FLEURS' : 'LibriSpeech'} {t('voice.samples', { count: r.clips })} ·{' '}
+          {dayLabel(r.measuredOn, lang)}
+        </small>
+      </details>
+    </>
   )
 }
 

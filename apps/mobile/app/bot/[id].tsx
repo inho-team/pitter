@@ -1,4 +1,4 @@
-import { ASSISTANT_ID, ASSISTANT_RULES, ENGINES } from '@pitter/protocol'
+import { ASSISTANT_ID, ENGINES } from '@pitter/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
@@ -7,6 +7,7 @@ import { useConnection } from '../../src/connection/provider'
 import { t } from '../../src/i18n'
 import {
   assistantPatch,
+  BOT_LIMITS,
   botFormOf,
   botInput,
   botPatch,
@@ -40,7 +41,6 @@ function useBotEditor() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [removing, setRemoving] = useState(remove === '1' && id !== ASSISTANT_ID)
-  const [rules, setRules] = useState(false)
   const now = useNow()
 
   const head = {
@@ -64,8 +64,6 @@ function useBotEditor() {
     setProblem,
     removing,
     setRemoving,
-    rules,
-    setRules,
     now,
     head,
   }
@@ -94,12 +92,29 @@ export default function Bot() {
   return botForm(editor, all)
 }
 
+function visible(patch: ReturnType<typeof botPatch>) {
+  if (!patch) return
+  const { name, role, color, teamIds } = patch
+  if (name === undefined && role === undefined && color === undefined && teamIds === undefined) return
+  return {
+    ...(name !== undefined ? { name } : {}),
+    ...(role !== undefined ? { role } : {}),
+    ...(color ? { color } : {}),
+    ...(teamIds ? { teamIds } : {}),
+  }
+}
+
 function botForm(editor: Editor, all: Teams) {
   const { member, assistant, edited, phase, busy, api, setBusy, setProblem, removing, head, setRemoving, problem } =
     editor
-  const form = edited ?? (member ? botFormOf(member, all.teams) : EMPTY_BOT)
+  const current = member ? botFormOf(member, all.teams) : EMPTY_BOT
+  // A chat approval may have changed the hidden settings while this form was open.
+  const form =
+    member && edited
+      ? { ...current, name: edited.name, role: edited.role, color: edited.color, teamIds: edited.teamIds }
+      : (edited ?? current)
   const bad = botProblem(form)
-  const change = member && !assistant ? botPatch(member, all.teams, form) : undefined
+  const change = member && !assistant ? visible(botPatch(member, all.teams, form)) : undefined
   const off = phase.kind !== 'connected' || busy || !api
 
   const run = async (work: () => Promise<unknown>) => {
@@ -117,7 +132,7 @@ function botForm(editor: Editor, all: Teams) {
   const save = () => {
     if (bad || !api) return
     if (assistant) {
-      const patch = assistantPatch(assistant, form)
+      const patch = visible(assistantPatch(assistant, form))
       return patch ? void run(() => api.patchAssistant(patch)) : router.back()
     }
     if (!member) return void run(() => api.createBot(botInput(form)))
@@ -158,7 +173,7 @@ function botForm(editor: Editor, all: Teams) {
   )
 }
 
-function botFields({ member, assistant, busy, setEdited, rules, setRules }: Editor, all: Teams, form: BotForm) {
+function botFields({ member, assistant, busy, setEdited }: Editor, all: Teams, form: BotForm) {
   const set = <K extends keyof BotForm>(k: K, v: BotForm[K]) => setEdited({ ...form, [k]: v })
   return (
     <>
@@ -166,7 +181,7 @@ function botFields({ member, assistant, busy, setEdited, rules, setRules }: Edit
         label={t('bot.name')}
         value={form.name}
         autoFocus={!member}
-        maxLength={80}
+        maxLength={BOT_LIMITS.name}
         editable={!busy}
         onChangeText={(v) => set('name', v)}
       />
@@ -174,7 +189,7 @@ function botFields({ member, assistant, busy, setEdited, rules, setRules }: Edit
         label={t('bot.role')}
         placeholder={t('bot.rolePlaceholder')}
         value={form.role}
-        maxLength={80}
+        maxLength={BOT_LIMITS.role}
         editable={!busy}
         onChangeText={(v) => set('role', v)}
       />
@@ -187,78 +202,21 @@ function botFields({ member, assistant, busy, setEdited, rules, setRules }: Edit
           onPick={(v) => set('color', v)}
         />
       </Group>
-      <Group label={t('bot.engine')}>
-        <Card accessibilityRole="radiogroup">
-          {ENGINES.map((e, i) => (
-            <Choice
-              key={e}
-              first={i === 0}
-              label={agentName(e)}
-              on={form.engine === e}
-              disabled={busy}
-              onPress={() => setEdited(pickEngine(form, e, !!assistant))}
-            />
-          ))}
-        </Card>
-      </Group>
-      <Field
-        label={t('bot.model')}
-        hint={t('bot.modelHint')}
-        value={form.model}
-        autoCapitalize="none"
-        editable={!busy}
-        onChangeText={(v) => set('model', v)}
-      />
-      {assistant && (
-        <Field
-          label={t('bot.effort')}
-          hint={t('bot.effortHint')}
-          value={form.effort}
-          autoCapitalize="none"
-          editable={!busy}
-          onChangeText={(v) => set('effort', v)}
-        />
-      )}
-      {(['tone', 'reporting', 'whenStuck'] as const).map((key) => (
-        <Group key={key} label={t(`bot.${key}`)}>
+      {!member && (
+        <Group label={t('bot.engine')}>
           <Card accessibilityRole="radiogroup">
-            {OPTIONS[key].map((value, i) => (
+            {ENGINES.map((e, i) => (
               <Choice
-                key={value}
+                key={e}
                 first={i === 0}
-                label={t(`bot.${key}.${value}` as Parameters<typeof t>[0])}
-                on={form[key] === value}
+                label={agentName(e)}
+                on={form.engine === e}
                 disabled={busy}
-                onPress={() => set(key, value as never)}
+                onPress={() => setEdited(pickEngine(form, e, !!assistant))}
               />
             ))}
           </Card>
         </Group>
-      ))}
-      <Field
-        label={t('bot.traits')}
-        hint={t('bot.traitsHint')}
-        value={form.traits}
-        editable={!busy}
-        onChangeText={(v) => set('traits', v)}
-      />
-      <Field
-        label={t('bot.instructions')}
-        hint={t(assistant ? 'bot.assistantHint' : 'bot.instructionsHint')}
-        value={form.instructions}
-        multiline
-        editable={!busy}
-        onChangeText={(v) => set('instructions', v)}
-      />
-      {assistant && (
-        <View style={{ gap: SIZES['space.2'] }}>
-          <Button label={t(rules ? 'bot.rulesHide' : 'bot.rules')} onPress={() => setRules(!rules)} />
-          {rules && (
-            <Text selectable kind="support" color="muted">
-              {ASSISTANT_RULES}
-            </Text>
-          )}
-        </View>
       )}
       {!assistant && all.teams.length > 0 && (
         <Group label={t('bot.teams')}>
@@ -329,14 +287,13 @@ function botActions(
       )}
       <Button kind="primary" label={t('bot.save')} busy={busy} disabled={off || !!bad} onPress={save} />
       {member && (!assistant || all?.assistant) && (
-        <Button label={t(assistant ? 'bot.renew' : 'bot.removeBot')} disabled={off} onPress={() => setRemoving(true)} />
+        <Button
+          kind={assistant ? 'text' : 'text-danger'}
+          label={t(assistant ? 'bot.renew' : 'bot.removeBot')}
+          disabled={off}
+          onPress={() => setRemoving(true)}
+        />
       )}
     </>
   )
 }
-
-const OPTIONS = {
-  tone: ['polite', 'casual'],
-  reporting: ['brief', 'detailed'],
-  whenStuck: ['ask', 'autonomous'],
-} as const

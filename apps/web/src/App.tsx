@@ -1,4 +1,4 @@
-import { usePitterUsage } from './settings/SettingsProvider.js'
+import { usePitterSettings, usePitterUsage } from './settings/SettingsProvider.js'
 import type { ReactNode } from 'react'
 import { WorkspaceMode } from './settings/WorkspaceMode.js'
 import { isDaemonTerminal } from './api/terminal-id.js'
@@ -50,7 +50,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     hosts,
     trees,
     leftTab,
-    setLeftTab,
     usage,
     setRemoteOpen,
     openSettings,
@@ -58,9 +57,7 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
     inset,
     docked,
     drawer,
-    showPanel,
     openTerminals,
-    needsYou,
     floating,
     remoteConnected,
   } = model
@@ -94,13 +91,10 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
             tools={model.enabledRailTools}
             autoHide={usage.settings.appRailAutoHide}
             panel={docked('left') || drawer === 'left' ? leftTab : undefined}
-            needsYou={needsYou}
-            onPanel={(panel) => {
-              setLeftTab(panel)
-              showPanel('left')
-            }}
+            onPanel={model.openLeft}
             onSettings={() => openSettings()}
-            onWork={() => model.openView('work')}
+            onView={model.openView}
+            onTool={model.toggleRailTool}
             onMove={() => setMoving(true)}
           />
         </Recovery>
@@ -144,7 +138,6 @@ function Layout({ model, tool, notice }: { model: AppModel; tool: ReactNode; not
                   client={store.client}
                   hosts={hosts}
                   checkUpdates={usage.loaded && usage.settings.checkAgentCliUpdates}
-                  openTerminals={openTerminals}
                   notify={store.notify}
                   onOpenUrl={(url, host) => void store.openBrowser(url, undefined, host).catch(store.notify)}
                   tasks={(hostId, worktreeId) => {
@@ -214,13 +207,15 @@ function AppStatusBar({
   ...props
 }: { hosts: AppModel['hosts'] } & Omit<
   React.ComponentProps<typeof StatusBar>,
-  'usage' | 'updatedAt' | 'refreshing' | 'onRefresh'
+  'usage' | 'showUsage' | 'updatedAt' | 'refreshing' | 'onRefresh'
 >) {
   const { usage, usageUpdatedAt, refreshing, refreshUsage } = usePitterUsage()
+  const { settings } = usePitterSettings()
   return (
     <StatusBar
       {...props}
       usage={primaryUsage(hosts, usage)}
+      showUsage={settings.showUsageInStatusBar}
       updatedAt={usageUpdatedAt}
       refreshing={refreshing}
       onRefresh={refreshUsage}

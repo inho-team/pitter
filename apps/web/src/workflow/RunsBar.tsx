@@ -2,15 +2,16 @@ import { branchLabel, triggerLabel } from './labels.js'
 import type { WorkflowRun, WorkflowNode } from '@pitter/protocol'
 import type { MessageKey } from '../i18n/en.js'
 import { useI18n, type Translate, reviewReply, serverText } from '../i18n/index.js'
+import { useState } from 'react'
+import { ChevronDown } from '../theme/icons.js'
 import { useNow } from '../settings/useNow.js'
 import { BadgePill, runBadge } from './kinds.js'
+import './canvas.css'
 
 type Props = {
-  nodes: WorkflowNode[]
   runs: WorkflowRun[]
   selected?: string
   onSelect(id: string): void
-  onDecide(runId: string, option: string): void
   onCancel(runId: string): void
 }
 
@@ -21,14 +22,46 @@ function age(t: Translate, ms: number): string {
   return h < 24 ? t('wf.age.hour', { n: h }) : t('wf.age.day', { n: Math.round(h / 24) })
 }
 
-/** 바닥 실행 기록 줄(시안 4.11절). 고른 실행의 사람 결정 버튼과 취소. */
-export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }: Props) {
+/** A run that waits for a person. It sits above the canvas, apart from the run history. */
+export function RunAsk(p: {
+  nodes: WorkflowNode[]
+  run: WorkflowRun | undefined
+  onDecide(runId: string, option: string): void
+}) {
   const { t } = useI18n()
+  const { run } = p
+  if (!run?.need) return null
+  const { need } = run
+  return (
+    <section className="wf-ask" aria-label={t('wf.ask')}>
+      <strong>{need.prompt}</strong>
+      {need.options.map((o, i) => (
+        <button
+          key={o}
+          className={`ui-btn small${/^reject/i.test(o) ? ' danger' : i === 0 ? ' primary' : ''}`}
+          onClick={() => p.onDecide(run.id, o)}
+        >
+          {branchLabel(
+            t,
+            p.nodes.find((n) => n.id === need.nodeId),
+            o,
+          )}
+        </button>
+      ))}
+    </section>
+  )
+}
+
+/** The bottom line: the shown run, with the other recent runs one press away. */
+export function RunsBar({ runs, selected, onSelect, onCancel }: Props) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
   const now = useNow(30_000)
   const list = [...runs]
     .sort((a, b) => b.number - a.number)
     .filter((r, i) => i < 6 || r.id === selected || (r.kind === 'dag' && r.phase !== 'closed'))
   const cur = runs.find((r) => r.id === selected)
+  const shown = open ? list : cur ? [cur] : list.slice(0, 1)
   const live = cur && (cur.status === 'running' || cur.status === 'waiting')
   return (
     <section
@@ -50,11 +83,14 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
     >
       <span style={{ fontWeight: 600, color: 'var(--text3)' }}>{t('wf.recentRuns')}</span>
       {list.length === 0 && <span>{t('wf.noRuns')}</span>}
-      {list.map((r) => (
+      {shown.map((r) => (
         <button
           key={r.id}
           aria-pressed={r.id === selected}
-          onClick={() => onSelect(r.id)}
+          onClick={() => {
+            onSelect(r.id)
+            setOpen(false)
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -78,30 +114,15 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
           </span>
         </button>
       ))}
-      {cur?.need && (
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
-          <span style={{ color: 'var(--redtext)' }}>{cur.need.prompt}</span>
-          {cur.need.options.map((o) => (
-            <button
-              key={o}
-              onClick={() => onDecide(cur.id, o)}
-              style={{
-                height: 26,
-                padding: '0 10px',
-                borderRadius: 8,
-                fontSize: 12,
-                border: '1px solid var(--line2)',
-                color: /^reject/i.test(o) ? 'var(--redtext)' : 'var(--text)',
-              }}
-            >
-              {branchLabel(
-                t,
-                nodes.find((n) => n.id === cur.need?.nodeId),
-                o,
-              )}
-            </button>
-          ))}
-        </span>
+      {list.length > 1 && (
+        <button
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          style={{ display: 'flex', alignItems: 'center', gap: 4, height: 26, padding: '0 6px', borderRadius: 8 }}
+        >
+          {t(open ? 'wf.lessRuns' : 'wf.moreRuns')}
+          <ChevronDown size={11} style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
+        </button>
       )}
       {cur?.followUp && (
         <b role="status" style={{ color: 'var(--purple)' }}>
@@ -111,7 +132,7 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
       {cur?.followUpStop && <span>{t(`wf.stop.${cur.followUpStop}`)}</span>}
       {!!cur?.replies?.length && (
         <details style={{ maxHeight: '32vh', overflow: 'auto', maxWidth: '100%' }}>
-          <summary style={{ cursor: 'pointer' }}>
+          <summary>
             {t('wf.results')} · {cur.replies.length}
           </summary>
           {cur.replies.map((r, i) => (
@@ -134,13 +155,18 @@ export function RunsBar({ nodes, runs, selected, onSelect, onDecide, onCancel }:
           ))}
         </details>
       )}
-      {cur?.error && (
-        <span style={{ color: 'var(--redtext)', marginLeft: cur.need ? 0 : 'auto' }}>{serverText(cur.error)}</span>
-      )}
+      {cur?.error && <span style={{ color: 'var(--redtext)' }}>{serverText(cur.error)}</span>}
       {live && (
         <button
           onClick={() => onCancel(cur.id)}
-          style={{ height: 26, padding: '0 10px', borderRadius: 8, fontSize: 12, border: '1px solid var(--line2)' }}
+          style={{
+            marginLeft: 'auto',
+            height: 26,
+            padding: '0 10px',
+            borderRadius: 8,
+            fontSize: 12,
+            border: '1px solid var(--line2)',
+          }}
         >
           {t('wf.cancelRun')}
         </button>

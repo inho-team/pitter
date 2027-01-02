@@ -7,6 +7,8 @@ import { CacheSize, type CacheRequest, type HostSummary } from '@pitter/protocol
 import WebSocket from 'ws'
 import * as z from 'zod'
 import { DaemonConnection } from './daemon-connection.js'
+import type { SecretBox } from '../shared/secret-box.js'
+import { sealToken, openToken, rotateToken, type ProtectedToken, type RotateToken } from '../shared/protected-token.js'
 import type { Store } from '../storage/store.js'
 
 export { TERMINAL_PREFIX, isDaemonTerminal } from '../shared/terminal-id.js'
@@ -29,6 +31,8 @@ const Link = z.object({
   skipped: z.string().optional(),
 })
 type Link = z.infer<typeof Link>
+const StoredLink = Link.extend({ token: z.union([z.string().min(1), z.object({ sealed: z.string() })]) })
+const scope = (link: Omit<Link, 'token'>) => JSON.stringify(['daemon', link.hostId, link.address, link.port])
 /** screens are the screen connections open on this daemon. */
 type Live = { link: Link; conn: DaemonConnection; screens: Set<WebSocket> }
 
@@ -62,6 +66,7 @@ export class ScreenFailed extends Error {}
 /** Attaches at most one Pitter daemon per device. 'state' and 'sessions' give the id of the device that changed. */
 export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; sessions: [hostId: string] }> {
   private readonly live = new Map<string, Live>()
+  private readonly credentials = new WeakMap<Link, ProtectedToken>()
   private readonly updating = new Set<string>()
   private readonly ours: ReturnType<typeof readDaemon>
 
@@ -72,16 +77,88 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     daemonFile?: string,
     /** Shortened in tests. */
     private readonly switchMs = SWITCH_MS,
+    private readonly box?: SecretBox,
   ) {
     super()
     this.ours = daemonFile ? readDaemon(daemonFile, log) : undefined
   }
 
-  start(): void {
-    for (const doc of this.store.daemons.list()) this.track(Link.parse(doc))
+  private current(hostId: string) {
+    return this.store.daemons
+      .list()
+      .map((doc) => StoredLink.safeParse(doc).data)
+      .find((row) => row?.hostId === hostId)
+  }
+
+  awaitingLogin(hostId: string) {
+    return !this.live.has(hostId) && !!this.current(hostId)?.name
+  }
+
+  private generation = 0
+  private stopped = false
+
+  async start() {
+    this.stopped = false
+    const generation = ++this.generation
+    for (const doc of this.store.daemons.list()) {
+      if (generation !== this.generation) return
+      try {
+        const row = StoredLink.parse(doc)
+        if (typeof row.token === 'string' && !this.box) {
+          this.track({ ...row, token: row.token })
+          continue
+        }
+        const tag = scope(row)
+        const token = typeof row.token === 'string' ? row.token : await openToken(this.box, tag, row.token)
+        const credential = typeof row.token === 'string' ? await sealToken(this.box, tag, token) : row.token
+        if (generation !== this.generation) return
+        if (JSON.stringify(this.current(row.hostId)) !== JSON.stringify(row) || this.live.has(row.hostId)) continue
+        const link = { ...row, token }
+        this.credentials.set(link, credential)
+        if (typeof row.token === 'string') this.persist(link)
+        this.track(link)
+      } catch {
+        if (generation !== this.generation) return
+        this.log('Could not open a daemon login. Unlock the keychain and restart Pitter.')
+      }
+    }
+  }
+
+  private persist(link: Link) {
+    const token = this.credentials.get(link)
+    if (token) this.store.daemons.save(link.hostId, { ...link, token }, Date.now())
+  }
+
+  async reseal(change: RotateToken) {
+    const generation = this.generation
+    if (this.stopped) throw Error('Daemon links stopped')
+    for (const doc of this.store.daemons.list()) {
+      const row = StoredLink.parse(doc)
+      if (typeof row.token === 'string') continue
+      const next = await rotateToken(this.box, scope(row), row.token, change)
+      // Reject so the desktop keeps the old key for the next launch.
+      if (generation !== this.generation) throw Error('Daemon links stopped')
+      if (!next) continue
+      const current = this.current(row.hostId)
+      if (
+        !current ||
+        typeof current.token === 'string' ||
+        current.token.sealed !== row.token.sealed ||
+        scope(current) !== scope(row)
+      )
+        continue
+      const existing = this.live.get(row.hostId)?.link
+      const link = existing ?? { ...current, token: next.token }
+      if (link.token !== next.token) throw Error('Could not verify the daemon login.')
+      this.store.daemons.save(row.hostId, { ...current, token: next.value }, Date.now())
+      this.credentials.set(link, next.value)
+      if (!existing) this.track(link)
+    }
   }
 
   stop(): void {
+    this.stopped = true
+    this.generation++
     for (const { conn, screens } of this.live.values()) {
       conn.stop()
       for (const ws of screens) ws.terminate()
@@ -98,6 +175,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   }
   async link(hostId: string, text: string, name?: string): Promise<void> {
     const { address, port, secret } = parse(text)
+    if (!this.box && this.current(hostId)) throw Error('Unlock the keychain before replacing the saved daemon login.')
     const res = await call(`http://${address}:${port}/v1/claim`, {
       method: 'POST',
       body: JSON.stringify({ code: secret }),
@@ -107,8 +185,12 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     const { token } = z.object({ token: z.string() }).parse(await res.json())
     const label = name ?? this.live.get(hostId)?.link.name
     const link: Link = { hostId, address, port, token, ...(label ? { name: label } : {}) }
-    await this.unlink(hostId)
-    this.store.daemons.save(hostId, link, Date.now())
+    if (this.box) {
+      const credential = await sealToken(this.box, scope(link), token)
+      this.credentials.set(link, credential)
+      this.persist(link)
+    }
+    await this.detach(hostId)
     this.track(link)
     this.log(`Pitter daemon connected: ${hostId.slice(0, 8)}`)
     this.emit('state', hostId)
@@ -116,11 +198,18 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
 
   /** Revokes the daemon's token too. If the daemon is off, only this side is removed. */
   async unlink(hostId: string): Promise<void> {
+    const pending = this.awaitingLogin(hostId)
+    this.store.daemons.delete(hostId)
+    // No live connection exists to notify listeners while the keychain is locked.
+    if (pending) this.emit('state', hostId)
+    await this.detach(hostId)
+  }
+
+  private async detach(hostId: string) {
     const found = this.live.get(hostId)
     if (!found) return
     const { link, conn, screens } = found
     this.live.delete(hostId)
-    this.store.daemons.delete(hostId)
     conn.stop()
     conn.endStreams()
     for (const ws of screens) ws.terminate()
@@ -138,9 +227,10 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     if (!conn || !this.ours) return undefined
     if (this.updating.has(hostId)) return 'updating'
     if (conn.state !== 'connected' || conn.app === this.ours.app) return undefined
-    if (!conn.app || !conn.signedUpdates) return 'manual'
+    if (!conn.app) return 'manual'
     // Without a number, it is a version from before the number was added. If the versions are equal, which is newer is unknown, so allow the change.
-    return (this.ours.build ?? 0) < (conn.build ?? 0) ? 'app_older' : 'available'
+    if ((this.ours.build ?? 0) < (conn.build ?? 0)) return 'app_older'
+    return conn.signedUpdates && this.ours.signature ? 'available' : 'manual'
   }
 
   /**
@@ -167,7 +257,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     const link = this.live.get(hostId)?.link
     if (!link || !this.ours) return
     link.skipped = this.ours.app
-    this.store.daemons.save(hostId, link, Date.now())
+    this.persist(link)
   }
 
   /** Sends the daemon inside this app and waits until it reattaches with that version. */
@@ -176,11 +266,11 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     const { ours } = this
     const state = this.updateState(hostId)
     if (state === 'app_older') throw tooOld()
-    if (!found || !ours || state !== 'available') throw new UpdateFailed('There is nothing to update')
+    if (!found || !ours?.signature || state !== 'available') throw new UpdateFailed('There is nothing to update')
     this.updating.add(hostId)
     this.emit('state', hostId)
     try {
-      await this.sendUpdate(hostId, found, ours)
+      await this.sendUpdate(hostId, found, { ...ours, signature: ours.signature })
       this.log(`Pitter daemon update: ${hostId.slice(0, 8)} ${ours.app}`)
     } finally {
       this.updating.delete(hostId)
@@ -250,7 +340,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
   private async sendUpdate(
     hostId: string,
     { link, conn }: Live,
-    ours: NonNullable<DaemonLinks['ours']>,
+    ours: NonNullable<DaemonLinks['ours']> & { signature: string },
   ): Promise<void> {
     const res = await call(
       `http://${link.address}:${link.port}/v1/update`,
@@ -291,7 +381,7 @@ export class DaemonLinks extends EventEmitter<{ state: [hostId: string]; session
     if (this.live.get(link.hostId)?.conn !== conn || (link.terminals === false) === !conn.terminals) return
     if (conn.terminals) delete link.terminals
     else link.terminals = false
-    this.store.daemons.save(link.hostId, link, Date.now())
+    this.persist(link)
   }
 
   private track(link: Link): void {
@@ -327,16 +417,30 @@ async function call(url: string, init: RequestInit, timeoutMs = REQUEST_MS): Pro
   return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }).catch(() => undefined)
 }
 
+/** Detached Ed25519 signature over the exact daemon bytes. Trust is enforced by the receiver. Without one, nothing is sent. */
+function readSignature(path: string): string | undefined {
+  const signature = readIfExists(path)
+    ?.toString('utf8')
+    .replace(/\r?\n$/, '')
+  if (!signature) return undefined
+  const bytes = Buffer.from(signature, 'base64')
+  return bytes.length === 64 && bytes.toString('base64') === signature ? signature : undefined
+}
+
+function readIfExists(path: string): Buffer | undefined {
+  try {
+    return readFileSync(path)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw e
+  }
+}
+
 function readDaemon(path: string, log: (line: string) => void) {
   try {
-    // Detached Ed25519 signature over the exact daemon bytes. Trust is enforced by the receiver.
-    const raw = readFileSync(path + '.sig')
-    const signature = raw.toString('utf8').replace(/\r?\n$/, '')
-    const bytes = Buffer.from(signature, 'base64')
-    if (bytes.length !== 64 || bytes.toString('base64') !== signature) return undefined
     const data = readFileSync(path)
     const sha256 = createHash('sha256').update(data).digest('hex')
-    return { data, signature, sha256, app: appId(sha256), build: buildOf(data) }
+    return { data, signature: readSignature(path + '.sig'), sha256, app: appId(sha256), build: buildOf(data) }
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     log(`could not read the Pitter daemon inside the app: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}`)

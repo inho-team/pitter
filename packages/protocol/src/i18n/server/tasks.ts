@@ -22,8 +22,13 @@ export const tasks: Row[] = [
   ...videoReview,
   ['The request changed. Review it and try again.', '요청이 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
   [
-    'Enter a side, symbol, whole quantity and price, like /paper-trade buy DEMO 3 12.30.',
-    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 정수 수량, 가격을 입력해 주세요.',
+    'Enter a side, symbol, quantity and price, like /paper-trade buy DEMO 3 12.30.',
+    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 수량, 가격을 입력해 주세요.',
+  ],
+  ['Check the symbol, quantity and price, then try again.', '종목 기호, 수량, 가격을 확인하고 다시 시도해 주세요.'],
+  [
+    'You can sell only what you hold. Check your holdings in Trading and try a smaller quantity.',
+    '보유한 수량까지만 매도할 수 있어요. 트레이딩에서 보유 수량을 확인하고 수량을 줄여 주세요.',
   ],
   ['Simulate a purchase', '모의 매수를 진행할까요?'],
   ['Simulate a sale', '모의 매도를 진행할까요?'],
@@ -253,6 +258,14 @@ export const tasks: Row[] = [
   ['Could not check the running terminals.', '실행 중인 터미널을 확인하지 못했습니다. 잠시 후 다시 시도하세요.'],
   ['Check the message and try again.', '메시지를 확인하고 다시 시도하세요.'],
   ['Check the terminal before sending your message again.', '메시지를 다시 보내기 전에 터미널을 확인하세요.'],
+  [
+    'The agent is waiting for an approval or an answer, so your message was not typed. Open the terminal and respond first.',
+    '에이전트가 승인이나 답변을 기다리고 있어 메시지를 입력하지 않았습니다. 터미널을 열어 먼저 답해 주세요.',
+  ],
+  [
+    'The agent has not started on your message yet. It may already be in the terminal, so read the screen before sending it again.',
+    '에이전트가 아직 메시지 처리를 시작하지 않았습니다. 이미 입력됐을 수 있으니 다시 보내기 전에 터미널 화면을 확인해 주세요.',
+  ],
   ['The worktree could not be found', '워크트리를 찾을 수 없다'],
   ['The size to restore is unknown', '되돌릴 크기를 모른다'],
   // video/sculta.ts
@@ -313,6 +326,10 @@ export const tasks: Row[] = [
   ['The {0*} file does not exist: {1}', '{0} 파일이 없다: {1}'],
   ['The engine ended (exit code {0})', '엔진이 끝났다(종료 코드 {0})'],
   ['The engine did not finish within the time limit.', '엔진이 제한 시간 안에 끝나지 않았다.'],
+  [
+    'The result was too large to read. Make the file smaller and try again.',
+    '결과가 너무 커서 읽지 못했어요. 파일 크기를 줄이고 다시 시도해 주세요.',
+  ],
   ['The engine refused the request.', '엔진이 요청을 거절했다.'],
   // workflows/workflow-engine.ts
   ['There is no trigger node', '트리거 노드가 없다'],

@@ -1,3 +1,7 @@
+import { mountCliSettings } from '../cli/cli-settings.js'
+import { ProjectDefaultsStore } from '../projects/project-defaults.js'
+import type { LogService } from '../devices/logs.js'
+import { mountSlotCli } from '../agents/slot-routes.js'
 import { mountArchive } from './cli-archive.js'
 import { mountProjectCli } from '../cli/cli-projects.js'
 import { mountAgentUsage } from './cli-usage.js'
@@ -33,9 +37,11 @@ export function localCli(
   log: (line: string) => void = () => {},
   {
     game,
+    awake,
     approveLocalProject,
-  }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject'> = {},
+  }: Pick<import('./server-options.js').PitterServerOptions, 'game' | 'approveLocalProject' | 'awake'> = {},
   store?: import('../storage/store.js').Store,
+  logs?: LogService,
 ) {
   const app = new Hono()
   if (game) app.route('/', localGameCli(game, token))
@@ -45,12 +51,15 @@ export function localCli(
     '/archive/*',
     '/export',
     '/agent-usage',
+    '/slots',
     '/git/*',
     '/templates',
+    '/settings',
     '/forwards',
     '/kibitzer',
     '/trends',
     '/trends/*',
+    '/paper-trades',
   ])
     app.use(path, async (c, next) => {
       const header = c.req.header('authorization')
@@ -58,6 +67,7 @@ export function localCli(
         return c.json({ code: 'unauthorized', message: 'Local CLI access required.' }, 401)
       await next()
     })
+  mountSlotCli(app, hosts, cli.approvals)
   if (store) mountArchive(app, store, hosts)
   app.get('/export', (c) => {
     c.header('Cache-Control', 'no-store')
@@ -71,10 +81,19 @@ export function localCli(
   })
   mountProjectCli(app, hosts, approveLocalProject)
   if (cli.trendsRoutes) app.route('/trends', cli.trendsRoutes)
+  app.get('/paper-trades', (c) => c.json(cli.paperTrades.list()))
   if (hosts.router?.ledger) mountAgentUsage(app, hosts.router.ledger, cli.approvals)
   if (forwards) mountForwards(app, cli.lookup, forwards)
   if (kibitzer) mountKibitzer(app, kibitzer, cli.approvals)
-  app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts))
+  app.on(['POST', 'PATCH'], '/templates', draftRoute(hosts, true))
+  mountCliSettings(app, {
+    teams: cli.teams,
+    ...(cli.approvals ? { approvals: cli.approvals } : {}),
+    hosts,
+    logs,
+    awake,
+    projects: store ? new ProjectDefaultsStore(store, hosts, () => cli.teams.snapshot()) : undefined,
+  })
   app.onError((e, c) => {
     if (e instanceof z.ZodError) return c.json({ code: 'bad_request', message: 'Invalid Git request.' }, 400)
     const { status, body } = toApiError(e)
@@ -126,6 +145,16 @@ export function localCli(
     prWatch?.refresh(a.host, a.input.worktree)
     return c.json(result)
   })
+  for (const path of ['/requests/:id/wait', '/tasks/:id/wait', '/terminals/:id/wait', '/git/checks']) {
+    app.use(path, async (c, next) => {
+      const key = c.req.header('x-pitter-wait')
+      const slots = hosts.localSessions?.slots
+      if (!slots || !key || !sameToken(c.req.header('authorization') ?? '', 'Bearer ' + token)) return next()
+      if (path === '/git/checks' && !checks.safeParse(await c.req.json().catch(() => null)).data?.wait) return next()
+      const reason = path === '/git/checks' ? 'ci' : path.startsWith('/terminals') ? 'build' : 'worker'
+      await slots.wait(key, reason, next())
+    })
+  }
   app.post('/git/checks', async (c) => {
     const a = checks.parse(await c.req.json())
     if (a.wait)

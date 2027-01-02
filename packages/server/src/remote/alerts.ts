@@ -6,6 +6,7 @@ import {
   alertAllowed,
   alertText,
   alertTarget,
+  type AlertContext,
   type AlertTarget,
   type AgentSummary,
   type AgentItem,
@@ -192,20 +193,24 @@ export class Alerter extends EventEmitter {
       })
       if (first) continue
       const wf = snap.workflows.find((w) => w.id === r.workflowId)
+      const step = (found: (id: string) => boolean) => wf?.nodes.find((n) => found(n.id))?.title
       if (failed && !was?.failed)
         this.fire({
           kind: 'failed',
           run: r.id,
           tag: 'failed-' + r.id,
-          context: { title: maskPreview(wf?.name), summary: maskPreview(r.error) },
+          context: {
+            title: maskPreview(wf?.name),
+            step: step((id) => r.steps[id] === 'failed'),
+            summary: maskPreview(r.error),
+          },
         })
       if (r.need && was?.need !== r.need.nodeId)
         this.fire({
           kind: 'inbox',
-          name: wf?.name ?? '',
-          detail: r.need.prompt,
           run: r.id,
           tag: `run-${r.id}-${r.need.nodeId}`,
+          context: { title: wf?.name, step: step((id) => id === r.need?.nodeId), summary: r.need.prompt },
         })
       this.completedSteps(r, wf, was)
       this.activity.finished(r, was?.status)
@@ -222,11 +227,15 @@ export class Alerter extends EventEmitter {
     for (const [nodeId, st] of Object.entries(r.steps)) {
       if (st !== 'done' || was?.steps[nodeId] === 'done') continue
       const node = wf.nodes.find((n) => n.id === nodeId)
-      if (node && ['action.git', 'action.pr'].includes(node.kind) && this.o.settings().notify.pushPr)
-        this.fire({ kind: 'pushPr', name: wf.name, detail: node.title, run: r.id, tag: `run-${r.id}-${nodeId}` })
       // These operations require the person's approval even when a ticket started the workflow.
-      else if (node && ['action.git', 'action.pr', 'action.http', 'action.shell'].includes(node.kind))
-        this.fire({ kind: 'workDone', run: r.id, tag: `run-${r.id}-${nodeId}` })
+      if (!node || !['action.git', 'action.pr', 'action.http', 'action.shell'].includes(node.kind)) continue
+      const pushed = ['action.git', 'action.pr'].includes(node.kind) && this.o.settings().notify.pushPr
+      this.fire({
+        kind: pushed ? 'pushPr' : 'workDone',
+        run: r.id,
+        tag: `run-${r.id}-${nodeId}`,
+        context: { title: wf.name, step: node.title },
+      })
     }
   }
 
@@ -239,8 +248,8 @@ export class Alerter extends EventEmitter {
       if (this.asks.get(id) === ask.id) continue
       this.fire({
         kind: 'needsYou',
-        ...(who ? { name: who, bot: who } : {}),
-        detail: ask.kind === 'handoff' ? ask.reason : ask.site,
+        ...(who ? { bot: who } : {}),
+        context: ask.kind === 'handoff' ? { summary: ask.reason } : { site: ask.site },
         ask: ask.kind,
         space: id,
         tag: `space-${id}-${ask.id}`,
@@ -263,6 +272,7 @@ export class Alerter extends EventEmitter {
         detail: `${app.name} · ${host}`,
         ask: kind,
         chat: session,
+        computerAskId: id,
         tag: `computer-${id}`,
       })
     }
@@ -279,15 +289,19 @@ export class Alerter extends EventEmitter {
     this.fire({
       kind: 'bell',
       ...(typeof terminal === 'string' ? {} : { terminal }),
-      ...(worktree ? { name: worktree } : {}),
-      ...(title && title !== worktree ? { detail: title } : {}),
       tag: `bell-${id}`,
+      ...(worktree || title ? { context: { title: worktree, terminal: title === worktree ? undefined : title } } : {}),
     })
   }
 
   private announced: Set<string>
-  onChecks(ref: { hostId: string; worktreeId: string }, url: string, head: string, name: string, failed: boolean) {
-    const kind = failed ? 'prChecks' : 'prPassed'
+  onChecks(
+    ref: { hostId: string; worktreeId: string },
+    url: string,
+    head: string,
+    context: AlertContext & Required<Pick<AlertContext, 'pr'>>,
+  ) {
+    const kind = context.pr.failed ? 'prChecks' : 'prPassed'
     if (!alertAllowed(this.o.settings(), kind, new Date(this.o.now()))) return
     const key = reviewKey(url, head)
     if (this.announced.has(key)) return
@@ -295,7 +309,7 @@ export class Alerter extends EventEmitter {
     if (this.announced.size > 1024) this.announced.delete(this.announced.values().next().value!)
     this.o.store?.setSetting('ci.announced', [...this.announced])
     const checksTarget = reviewKey(ref.hostId, ref.worktreeId)
-    this.fire({ kind, name, checksTarget, tag: `ci-${checksTarget}-${key}` }, undefined, ref)
+    this.fire({ kind, context, checksTarget, tag: `ci-${checksTarget}-${key}` }, undefined, ref)
   }
 
   private sessionAlert(s: AgentSummary, kind: 'needsYou' | 'workDone', question?: AgentItem) {
@@ -364,14 +378,15 @@ export class Alerter extends EventEmitter {
         this.over80.add(key)
         this.fire({
           kind: 'alert80',
-          name: hostName,
-          detail:
-            `${ENGINE[e.engine]} ${w.kind} ${Math.round(w.usedPercent)}%` +
-            (w.resetsAt
-              ? ' · ' +
-                (this.o.lang() === 'ko' ? '초기화 ' : 'Resets ') +
-                new Date(w.resetsAt).toLocaleString(this.o.lang())
-              : ''),
+          context: {
+            usage: {
+              host: hostName,
+              engine: ENGINE[e.engine],
+              window: w.kind,
+              percent: Math.round(w.usedPercent),
+              ...(w.resetsAt ? { resetsAt: w.resetsAt } : {}),
+            },
+          },
           tag: `usage-${key}`,
         })
       }

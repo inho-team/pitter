@@ -6,6 +6,7 @@ import { PTY_DRIVER } from './pty-files.js'
 import { changeCurrent, readCurrent, resume, type Current } from './current.js'
 import { holdLauncher, type LauncherStatus } from './launcher-status.js'
 import { logFile } from './log-file.js'
+import { runtimeEnv } from '../host/runtime-env.js'
 
 const HEALTHY_MS = 30_000
 const POLL_MS = 2000
@@ -129,7 +130,7 @@ function start(opts: LauncherOptions, { runtime, app }: Current, write: (data: B
       ...terminalArgs(at),
       ...(opts.args ?? []),
     ],
-    { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true },
+    { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true, env: runtimeEnv() },
   )
   let ready = false
   for (const s of [child.stdout, child.stderr]) s?.on('data', write)

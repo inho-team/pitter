@@ -44,6 +44,7 @@ test('cancelling bot removal restores the unsaved form and its validation', asyn
   connection.lists = { ...connection.lists, teams: { members, teams } }
   route.params = { id: members[0].id }
   await render(<Bot />)
+  expect(content()).not.toMatch(/bot\.(instructions|model|traits|effort|rules)/)
   await type('bot.role', 'updated role')
   await type('bot.name', '')
   await click('bot.removeBot')
@@ -151,6 +152,7 @@ vi.mock('../src/updates', () => ({ applyUpdate: vi.fn() }))
 
 test('screen keeps the pressable title, navigation and footer in order', async () => {
   vi.doMock('../src/ui/columns', () => ({
+    useSide: () => false,
     useColumns: () => 'one',
     useFirst: () => false,
     useWindowInsets: () => ({ top: 0 }),

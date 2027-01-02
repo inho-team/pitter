@@ -13,7 +13,7 @@ export function useMessageFiles(text: string, setText: (value: string) => void, 
   const selection = useRef<{ start: number; end: number }>(undefined)
   const [preview, setPreview] = useState<string>()
   const [denied, setDenied] = useState<string>()
-  const { bytes, used, limit, warning, over } = textBudget(text)
+  const { used, limit, warning, over } = textBudget(text)
   const input = (suggest: Pick<TextInputProps, 'selection' | 'onSelectionChange'>) => ({
     ...suggest,
     onSelectionChange: (event: Parameters<NonNullable<TextInputProps['onSelectionChange']>>[0]) => {
@@ -37,11 +37,9 @@ export function useMessageFiles(text: string, setText: (value: string) => void, 
   }
   const list = (
     <>
-      {bytes > 0 && (
-        <Text style={{ marginHorizontal: 16, marginTop: 8 }} kind="caption" color={warning ? 'need' : 'muted'}>
-          {over
-            ? t('attach.overLimit', { limit })
-            : [warning && t('attach.nearLimit'), t('attach.usage', { used, limit })].filter(Boolean).join(' ')}
+      {warning && (
+        <Text style={{ marginHorizontal: 16, marginTop: 8 }} kind="caption" color="need">
+          {over ? t('attach.overLimit', { limit }) : t('attach.usage', { used, limit })}
         </Text>
       )}
       {over && (
@@ -95,4 +93,23 @@ export function useMessageFiles(text: string, setText: (value: string) => void, 
     </>
   )
   return { ...files, input, list, blocked: over || files.busy }
+}
+
+export function AttachmentButtons({ files, busy }: { files: ReturnType<typeof useMessageFiles>; busy: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: SIZES['space.2'] }}>
+      <Button
+        label={t('attach.photos')}
+        accessibilityLabel={t('new.addPhotos')}
+        disabled={files.busy || busy}
+        onPress={files.addPhotos}
+      />
+      <Button
+        label={t('attach.files')}
+        accessibilityLabel={t('new.addFiles')}
+        disabled={files.busy || busy}
+        onPress={files.addFiles}
+      />
+    </View>
+  )
 }

@@ -47,12 +47,17 @@ export function MaintenanceCards({ settings = false }: { settings?: boolean }) {
               label={t('maintenance.backup')}
               onPress={() => void act(memory, 'backup', true)}
             />
-            <Button disabled={busy} label={t('maintenance.later')} onPress={() => void act(memory, 'dismiss')} />
+            <Button
+              kind="text"
+              disabled={busy}
+              label={t('maintenance.later')}
+              onPress={() => void act(memory, 'dismiss')}
+            />
           </>
         ) : (
           models.map((m) => (
             <View key={m.id} style={{ gap: 6 }}>
-              <Text>{settings ? m.id : t('maintenance.title', { model: m.id })}</Text>
+              <Text>{settings ? m.id : t('maintenance.reviewTitle')}</Text>
               {!settings && <Text>{t('maintenance.body')}</Text>}
               <Button
                 busy={busy}
@@ -65,10 +70,20 @@ export function MaintenanceCards({ settings = false }: { settings?: boolean }) {
                   <Button disabled={busy} label={t('maintenance.unmute')} onPress={() => void act(m, 'new')} />
                 )
               ) : (
-                <>
-                  <Button disabled={busy} label={t('maintenance.later')} onPress={() => void act(m, 'later')} />
-                  <Button disabled={busy} label={t('maintenance.mute')} onPress={() => void act(m, 'muted')} />
-                </>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <Button
+                    kind="text"
+                    disabled={busy}
+                    label={t('maintenance.later')}
+                    onPress={() => void act(m, 'later')}
+                  />
+                  <Button
+                    kind="text"
+                    disabled={busy}
+                    label={t('maintenance.mute')}
+                    onPress={() => void act(m, 'muted')}
+                  />
+                </View>
               )}
             </View>
           ))

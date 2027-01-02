@@ -15,7 +15,7 @@ import { desktopGoogle } from './desktop-calendar.js'
 import { DOC_SCHEME } from '@pitter/protocol'
 import { openExternalLink } from './open-external.js'
 import { defaultKnowledgeDir, startPitterServer, terminalsHeld, type PitterServer } from '@pitter/server'
-import { configureControlHelper, prepareDesktopProcess, firstWindowPaint } from './prepare-process.js'
+import { configureControlHelper, prepareDesktopProcess, firstWindowPaint, privateData } from './prepare-process.js'
 import {
   app,
   dialog,
@@ -325,7 +325,7 @@ function showWindow(checksTarget?: string, query?: string): void {
       w.hide()
       return
     }
-    leave?.closing()
+    if (leave?.deferClose()) return e.preventDefault()
     // Detach the pages from the window so they do not disappear with it.
     browser?.detachAll()
   })
@@ -409,7 +409,7 @@ async function startDesktop() {
     game: unity,
     ...computerStop(here, hidden),
     ...desktopGoogle(ko, cipher),
-    dataDir: app.getPath('userData'),
+    dataDir: privateData(app.getPath('userData')),
     // A hidden test instance must not touch the real bot folders.
     botsDir: join(browsersHome, '.pitter', 'bots'),
     sessionToken,

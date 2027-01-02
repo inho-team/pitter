@@ -181,7 +181,7 @@ test('adding local app rules keeps version 12 messages, deletion clocks and the 
   const rule = { hostId: 'local', rules: [{ appId: 'example.editor', mode: 'read' as const }] }
   const upgraded = openStore(dir)
   try {
-    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(14)
+    expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(15)
     expect(upgraded.computerPolicies.list()).toEqual([])
     upgraded.computerPolicies.save('local', rule, 1)
   } finally {

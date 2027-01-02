@@ -1,4 +1,10 @@
-import { notificationChannels, notificationLevels, type NotificationLevel, type AppPushStatus } from '@pitter/protocol'
+import {
+  notificationChannels,
+  notificationLevels,
+  type NotificationChannel,
+  type NotificationLevel,
+  type AppPushStatus,
+} from '@pitter/protocol'
 import * as Notifications from 'expo-notifications'
 import { router, useFocusEffect, usePathname, useRootNavigationState, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -10,7 +16,7 @@ import { useConnection } from '../connection/provider'
 import { lang, t, type TextKey } from '../i18n'
 import { pushOn, savePushOn } from '../state/device-prefs'
 import { placeOfPush, showPush } from '../state/push'
-import { Check, Choice } from './field'
+import { Choice, Toggle } from './field'
 import { Button, Card } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
@@ -28,13 +34,20 @@ Notifications.setNotificationHandler({
   },
 })
 
+// Android keeps the first importance and vibration of a channel. Changing them later needs a new channel ID.
+function channelStyle(id: NotificationChannel): Omit<Notifications.NotificationChannelInput, 'name'> {
+  const { HIGH, DEFAULT, LOW } = Notifications.AndroidImportance
+  if (id === 'pr') return { importance: DEFAULT, enableVibrate: false }
+  return { importance: id === 'usage' ? LOW : HIGH }
+}
+
 /** The address Apple or Google gave this phone's app. Fails if the app was built without notifications. */
 async function pushToken() {
   if (platform === 'android')
     for (const id of notificationChannels)
       await Notifications.setNotificationChannelAsync(id, {
         name: id === 'default' ? 'Pitter' : t(id === 'failed' ? 'push.workflowFailed' : `push.${id}`),
-        importance: Notifications.AndroidImportance.HIGH,
+        ...channelStyle(id),
       })
   if (platform === 'ios') {
     const options = { isAuthenticationRequired: true, opensAppToForeground: true }
@@ -109,7 +122,8 @@ export function PushListener({ locked }: { locked?: () => boolean } = {}) {
     void (async () => {
       if (!(await Notifications.getPermissionsAsync()).granted) return
       await api.enable(await pushToken())
-    })().catch((e: unknown) => console.warn('Could not renew the notification registration', e))
+      // It is sent again on the next connection, so this does not need attention now.
+    })().catch((e: unknown) => console.info('Could not renew the notification registration', e))
   }, [api, connected])
   useEffect(() => {
     if (!tapped) return
@@ -230,7 +244,7 @@ export function PushCard() {
   const ready = status.ready[platform]
   return (
     <Card>
-      <Check
+      <Toggle
         first
         label={t('push.title')}
         help={t('push.help')}
@@ -255,7 +269,7 @@ export function PushCard() {
               onPress={() => void run(async () => setPreferences(await api.preferences({ level })), 'push.failed')}
             />
           ))}
-          <Check
+          <Toggle
             label={t('push.workflowFailed')}
             on={preferences.failed}
             disabled={busy || !connected}

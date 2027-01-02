@@ -184,7 +184,10 @@ function Card(p: {
   const name = v.name ?? t('video.title')
   const label = p.approval ? t('work.open.chat') : openLabel(t, v)
   const answer = v.body.kind === 'ask' ? p.source?.thread : undefined
-  const current = v.failed ? t('work.failed') : activity(t, v.now)
+  const asked = p.approval?.item.approval?.title
+  const doing = activity(t, v.now)
+  // The approval card already shows its question.
+  const current = v.failed ? t('work.failed') : doing === asked ? undefined : doing
   return (
     <li className="work-card" data-state={v.state} aria-label={name}>
       <div className="work-who">
@@ -199,7 +202,7 @@ function Card(p: {
             ) : (
               <span title={p.source.label}>{p.source.label}</span>
             ))}
-          {v.task && v.task !== p.approval?.item.approval?.title && <span title={v.task}>{v.task}</span>}
+          {v.task && v.task !== asked && <span title={v.task}>{v.task}</span>}
         </div>
         <Status result={p.result} view={v} now={p.now} />
       </div>
@@ -363,7 +366,7 @@ function Video({ job }: { job: VideoJob }) {
             aria-valuemax={100}
             aria-valuenow={percent}
           >
-            <span style={{ width: `${percent}%` }} />
+            <span style={{ transform: `scaleX(${percent / 100})` }} />
           </span>
           <small>{t('work.frames', { frame: p.frame, total: p.total })}</small>
         </>

@@ -96,6 +96,14 @@ export const connections: Row[] = [
     'Pitter를 실행 중인 컴퓨터에서 Google Drive 연결을 관리하세요.',
   ],
   ['Check the database connection and SQL statement.', '데이터베이스 연결과 SQL 문을 확인하세요.'],
+  [
+    'Could not load database objects. Check the connection and try again.',
+    '데이터베이스 목록을 불러오지 못했어요. 연결을 확인하고 다시 시도하세요.',
+  ],
+  [
+    'This database object is unavailable. Refresh the list and try again.',
+    '이 항목을 열 수 없어요. 목록을 새로고침하고 다시 시도하세요.',
+  ],
   // cli/cli-access.ts
   ['Authentication is required. Restart the Pitter app.', '인증이 필요하다. Pitter 앱을 다시 켠다.'],
   [
@@ -230,12 +238,12 @@ export const connections: Row[] = [
     'This app is not running, and its executable was not permitted. Ask the user to start it.',
     '이 앱은 꺼져 있고, 켤 실행 파일은 허용받지 않았다. 사용자에게 켜 달라고 한다.',
   ],
-  ['This request has already ended.', '이미 끝난 부탁이다.'],
+  ['This request has already ended.', '이미 끝난 요청이에요.'],
   ['bringing the window to the front for', '창을 앞으로 가져오는 동작'],
   ['control of', '조작'],
   ['allowed', '허용'],
   ['refused', '거절'],
-  ['This refusal has already ended.', '이미 끝난 거절이다.'],
+  ['This refusal has already ended.', '이미 끝난 거절이에요.'],
   ['notice', '알림'],
   ['{0} cannot be controlled. {1*}.', '{0}은(는) 조작할 수 없는 앱이다. {1}.'],
   [
@@ -257,8 +265,12 @@ export const connections: Row[] = [
     '이 앱을 쓸 허용이 없다(30분 동안 쓰지 않으면 끝난다). pitter computer use로 부탁한다.',
   ],
   [
+    'This chat already uses or requested another app. Stop app control in this chat first.',
+    '이 채팅은 이미 다른 앱을 쓰고 있거나 요청했어요. 이 채팅의 앱 제어를 먼저 멈춰 주세요.',
+  ],
+  [
     'Another chat is using {0} on {1}, or asked for it first.',
-    '{1}의 {0}은(는) 다른 채팅이 쓰고 있거나 먼저 부탁했다.',
+    '{1}의 {0}은(는) 다른 채팅이 쓰고 있거나 먼저 요청했어요.',
   ],
   ['verified', '확인됨'],
   ['not verified', '확인 못 함'],

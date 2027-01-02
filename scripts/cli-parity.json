@@ -1,5 +1,5 @@
 {
-  "todo": 207,
+  "todo": 201,
   "calls": {
     "GET /api/v1/assistant-connections": { "user": "Only the user connects assistants and opens the address they use" },
     "PATCH /api/v1/assistant-connections": {
@@ -14,6 +14,8 @@
     "DELETE /api/v1/assistant-connections/:id": {
       "user": "Only the user connects assistants and opens the address they use"
     },
+    "GET /api/v1/paper-trades": { "command": "trade list" },
+    "POST /api/v1/paper-trades": { "user": "Only the user places simulated orders" },
     "GET /api/v1/trends": { "command": "trends list" },
     "GET /api/v1/trends/items": { "command": "trends show" },
     "POST /api/v1/trends": { "command": "trends on" },
@@ -28,6 +30,11 @@
     "PATCH /api/v1/computer/timeline": { "user": "Only the user controls retention of app control history" },
     "POST /api/v1/computer/timeline/clean": { "user": "Only the user can clean up expired history" },
     "GET /api/v1/execution/available": { "user": "Only the user chooses a paired computer for remote execution" },
+    "GET /api/v1/db-connections/:id/schemas": { "user": "Only the user may inspect a saved database connection" },
+    "GET /api/v1/db-connections/:id/objects": { "user": "Only the user may inspect a saved database connection" },
+    "GET /api/v1/db-connections/:id/objects/:schema/:name": {
+      "user": "Only the user may inspect a saved database connection"
+    },
     "POST /api/v1/db-connections/:id/cancel": {
       "user": "Only the user manages database credentials and runs or cancels SQL"
     },
@@ -148,8 +155,10 @@
     "GET /api/v1/admin-lock": {
       "user": "Setting and releasing the admin lock"
     },
+    "GET /api/v1/ai-slots": { "command": "slot status" },
+    "POST /api/v1/ai-slots": { "user": "Only the user can set priority and change host execution limits." },
     "GET /api/v1/awake": {
-      "todo": "P5"
+      "command": "settings show"
     },
     "GET /api/v1/bot-tools": {
       "command": "tool list"
@@ -305,7 +314,7 @@
       "todo": "P5"
     },
     "GET /api/v1/hosts/:id/project-hub/:project": {
-      "todo": "P5"
+      "command": "settings show"
     },
     "GET /api/v1/hosts/:id/project-preferences": {
       "todo": "P5"
@@ -378,9 +387,6 @@
     },
     "GET /api/v1/local-files": {
       "todo": "P5"
-    },
-    "GET /api/v1/mail/accounts": {
-      "user": "Reading mail. Closed to commands until each account can allow it (mail stage M3)"
     },
     "GET /api/v1/mail/briefing": {
       "user": "Desktop-only inbox counts and subjects"
@@ -539,7 +545,7 @@
       "user": "Connecting and removing mail accounts"
     },
     "PATCH /api/v1/members/:id": {
-      "todo": "P3"
+      "command": "settings update"
     },
     "PATCH /api/v1/notes/:id": {
       "todo": "P4"
@@ -557,7 +563,7 @@
       "todo": "P5"
     },
     "PATCH /api/v1/teams/:id": {
-      "todo": "P3"
+      "command": "settings update"
     },
     "PATCH /api/v1/tickets/:id": {
       "command": "ticket update"
@@ -1118,7 +1124,7 @@
       "user": "Setting and releasing the admin lock"
     },
     "PUT /api/v1/awake": {
-      "todo": "P5"
+      "command": "settings update"
     },
     "PUT /api/v1/browser/pages/:id/marks": {
       "screen": "The user picks an element on a page"
@@ -1153,7 +1159,7 @@
       "grade": "ask"
     },
     "PUT /api/v1/hosts/:id/project-hub/:project": {
-      "todo": "P5"
+      "command": "settings update"
     },
     "PUT /api/v1/knowledge/folder": {
       "todo": "P5",

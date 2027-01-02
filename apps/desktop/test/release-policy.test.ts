@@ -42,7 +42,11 @@ test('a stable release needs every installer, and only nightlies become prerelea
   expect(token).toBeGreaterThan(0)
   expect(token).toBeLessThan(create)
   expect(publish.slice(create)).toContain(files + ' SHA256SUMS')
-  expect(publish).toContain('needs: [version, build]')
+  expect(publish).toContain('needs: [version, build, background]')
+  // The signed list names only the installers. The bundles of the background app have their own list.
+  expect(publish.match(/> SHA256SUMS\n/g)).toHaveLength(1)
+  expect(publish).toContain('sha256sum "${background[@]}" > BACKGROUND-SHA256SUMS\n')
+  expect(publish.slice(create)).toContain(files + ' SHA256SUMS "${background[@]}"')
   expect(publish).not.toContain('--draft')
   // The stable path keeps the default, which moves releases/latest. Prereleases never do.
   expect(publish).toContain('args=(--verify-tag)\n')

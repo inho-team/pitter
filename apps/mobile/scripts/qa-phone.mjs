@@ -75,8 +75,8 @@ async function calmDown() {
   }
 }
 
-function runFlows() {
-  const args = ['test', '--format', 'junit', '--output', report, `--test-output-dir=${artifacts}`, 'maestro']
+function maestro(flows, output, ...options) {
+  const args = ['test', ...options, `--test-output-dir=${output}`, flows]
   // Maestro sends usage data unless told not to.
   const env = { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_DISABLE_UPDATE_CHECK: '1' }
   return new Promise((done, fail) => {
@@ -84,6 +84,22 @@ function runFlows() {
     child.once('error', fail)
     child.once('exit', (code) => done(code ?? 1))
   })
+}
+
+const runFlows = () => maestro('maestro', artifacts, '--format', 'junit', '--output', report)
+
+/** Takes the pictures for a design review as a phone and as an unfolded phone (832 x 750 points). */
+async function takeReview() {
+  const flow = 'maestro/review/screens.yaml'
+  const folded = await maestro(flow, join(results, 'review/folded'))
+  adb('shell', 'wm', 'size', '2184x1968')
+  adb('shell', 'wm', 'density', '420')
+  try {
+    return (await maestro(flow, join(results, 'review/unfolded'))) || folded
+  } finally {
+    adb('shell', 'wm', 'size', 'reset')
+    adb('shell', 'wm', 'density', 'reset')
+  }
 }
 
 function importRun() {
@@ -126,8 +142,11 @@ try {
     return wait(/Bundled \d+ms/, 10)
   })
   await calmDown()
-  process.exitCode = await runFlows()
+  // Every picture uses the light theme. Each flow starts as a new installation, so the skin is always the first one.
+  adb('shell', 'cmd', 'uimode', 'night', 'no')
+  const failed = await runFlows()
   importRun()
+  process.exitCode = (await takeReview()) || failed
 } finally {
   writeFileSync(join(results, 'device.log'), adb('logcat', '-d'))
   for (const child of children) child.kill('SIGTERM')

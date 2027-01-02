@@ -1,4 +1,4 @@
-import { expectValue, inList, pickValue, select } from './pick.js'
+import { expectValue, inList, openPage, pickValue, select } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 test('터미널 색상을 모드별로 편집하고 Warp 테마를 저장하고 삭제한다', async ({ page }) => {
@@ -9,7 +9,7 @@ test('터미널 색상을 모드별로 편집하고 Warp 테마를 저장하고 
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
   await d.getByRole('button', { name: '시스템', exact: true }).click()
-  await d.locator('nav').getByRole('button', { name: '터미널', exact: true }).click()
+  await openPage(d, '터미널')
   await d.getByText('터미널 색상 편집', { exact: true }).click()
   const edit = d.getByLabel('색상 코드', { exact: true })
   const apply = d.getByRole('button', { name: '색상 적용', exact: true })
@@ -57,7 +57,7 @@ test('Windows 기본 셸을 기기별로 저장하고 기본값으로 되돌린�
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: '터미널', exact: true }).click()
+  await openPage(d, '터미널')
   const device = select(d, '대상 기기')
   await pickValue(device, 'win')
   const shell = select(d, '새 터미널 셸')
@@ -76,7 +76,7 @@ test('터미널 기록 줄 수와 단어 구분 문자, 복사 여백과 휠 감
   await page.locator('[data-kind="terminal"]').first().click()
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  const open = () => d.locator('nav').getByRole('button', { name: '터미널', exact: true }).click()
+  const open = () => openPage(d, '터미널')
   await open()
   const rows = select(d, '스크롤 기록')
   await pickValue(rows, 'custom')
@@ -261,6 +261,7 @@ test('프로젝트 아이콘과 배지 색상을 저장하고 목록에서 변�
 test('사이드바 스킨을 바꾸고 레일을 가장자리에서 다시 연다', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 950 })
   await page.goto('/?mock=1&lang=ko')
+  await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
   const open = () => page.getByRole('button', { name: '설정', exact: true }).click()
   await open()
   const d = page.getByRole('dialog', { name: '설정' })
@@ -297,7 +298,7 @@ test('합자와 인라인 이미지 및 GPU 설정을 세션을 유지한 채 �
   const original = await surface.elementHandle()
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: '터미널', exact: true }).click()
+  await openPage(d, '터미널')
   const gpu = select(d, 'GPU 가속')
   await gpu.evaluate((e) => e.scrollIntoView({ block: 'center' }))
   await d.screenshot({ path: 'test-results/settings-ko-terminalRendering.png' })
@@ -325,14 +326,14 @@ test('터미널 단축키 우선순위에 따라 열린 터미널에서 앱 단�
   const d = page.getByRole('dialog', { name: 'Settings' })
   const chord = await page.evaluate(() => (navigator.platform.startsWith('Mac') ? 'Meta+Comma' : 'Control+Comma'))
   await input.press(chord)
-  await d.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+  await openPage(d, 'Keyboard shortcuts')
   await pickValue(select(d, 'Terminal shortcut priority'), 'terminal-first')
   await page.keyboard.press('Escape')
   await expect(d).toBeHidden()
   await input.press(chord)
   await expect(d).toBeHidden()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await d.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+  await openPage(d, 'Keyboard shortcuts')
   await expectValue(select(d, 'Terminal shortcut priority'), 'terminal-first')
 })
 
@@ -340,7 +341,7 @@ test('기기별 셸 경로와 인수 및 WSL 배포판을 보존하고 따로 �
   await page.goto('/?mock=1&lang=ko')
   await page.getByRole('button', { name: '설정', exact: true }).click()
   const d = page.getByRole('dialog', { name: '설정' })
-  await d.locator('nav').getByRole('button', { name: '터미널', exact: true }).click()
+  await openPage(d, '터미널')
   const device = select(d, '대상 기기')
   const save = d.getByRole('button', { name: '셸 설정 저장' })
   await pickValue(device, 'mac')

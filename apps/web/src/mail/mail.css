@@ -178,7 +178,7 @@
   background: var(--active);
 }
 .kr .mail-rows:focus-visible .mail-row[data-current] {
-  box-shadow: inset 3px 0 var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .kr .mail-line {
   display: flex;
@@ -358,7 +358,7 @@
   border: 1px solid var(--line2);
   border-radius: 8px;
   font-size: 13px;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   user-select: text;
 }
 /* With both side panels open: accounts on top, the list next to the message. */

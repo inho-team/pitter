@@ -136,4 +136,3 @@ export function createList() {
     },
   }
 }
-export type PickList = ReturnType<typeof createList>

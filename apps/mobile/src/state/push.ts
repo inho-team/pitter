@@ -32,14 +32,21 @@ export function showPush(data: Record<string, unknown>, path: string) {
   return screen(placeOfPush(data)) !== screen(path)
 }
 
+const isUuid = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id)
 function approvalPath(id: unknown) {
-  return typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) ? '/approval/' + id : '/activity'
+  return isUuid(id) ? '/approval/' + id : '/activity'
 }
 
 function terminalPath(host?: string, terminal?: string) {
   return host && terminal && ![host, terminal].some((x) => x === '.' || x === '..')
     ? `/terminal/${host}/${terminal}`
     : '/activity'
+}
+
+function checksPath({ kind, checksTarget: target, prNumber: pr }: Record<string, unknown>) {
+  if ((kind !== 'prChecks' && kind !== 'prPassed') || typeof target !== 'string' || !/^[0-9a-f]{64}$/.test(target))
+    return
+  return `/checks/${target}` + (typeof pr === 'string' && /^[1-9]\d{0,9}$/.test(pr) ? '?pr=' + pr : '')
 }
 
 /** The screen to open when a notification is tapped. Pairs with the server's alertData. For an unknown shape, opens the activity tab. */
@@ -49,18 +56,16 @@ export function placeOfPush(data: unknown, main?: AssistantSession): string {
     const v = d[key]
     return typeof v === 'string' && v !== '' ? encodeURIComponent(v) : undefined
   }
-  if (
-    (d.kind === 'prChecks' || d.kind === 'prPassed') &&
-    typeof d.checksTarget === 'string' &&
-    /^[0-9a-f]{64}$/.test(d.checksTarget)
-  )
-    return '/checks/' + d.checksTarget
+  const checks = checksPath(d)
+  if (checks) return checks
+  if (d.kind === 'alert80') return '/usage'
   if (d.kind === 'bell') return terminalPath(id('terminalHostId'), id('terminalId'))
   if (d.kind === 'approval') return approvalPath(d.approvalId)
   const assistant = assistantPath(d, main)
   if (assistant) return assistant
   const [host, session, space, run] = [id('hostId'), id('sessionId'), id('space'), id('run')]
   if (space) return `/browser/${space}`
+  if (d.kind === 'needsYou' && isUuid(d.computerAskId)) return `/control/${d.computerAskId}`
   if (run) return `/run/${run}`
   if (host && session) {
     const ask = id('askId'),

@@ -1,5 +1,5 @@
 import { settingsError } from './settings-error.js'
-import { sharedSettings } from '../storage/assistant-rules.js'
+import { changeSettings, sharedSettings } from '../storage/assistant-rules.js'
 import { draftRoute } from './templates.js'
 import { mountProjectSettingsRoutes } from './project-settings-routes.js'
 import { HistoryQuery, SpeechChange } from '@pitter/protocol'
@@ -16,7 +16,6 @@ import {
   ShellChoice,
   HostPreferenceChange,
   LOCAL_PREFERENCES,
-  mergeSettings,
   SettingsPatch,
   type ApiError,
   type PitterSettings,
@@ -29,8 +28,6 @@ export type SettingsStore = {
   getSetting<T>(key: string, fallback: T): T
   setSetting(key: string, value: unknown): void
 }
-
-const KEY = 'pitter.settings'
 
 /** Saved settings (merged with the defaults, even in the old format). */
 export function readSettings(store: SettingsStore): PitterSettings {
@@ -71,9 +68,8 @@ export function mountSettingsRoutes(
         } satisfies ApiError,
         400,
       )
-    const next = mergeSettings(readSettings(store), body.data)
     if (body.data.usage?.autoResume === false) store.setSetting('usage.autoResumeRevokedAt', Date.now())
-    store.setSetting(KEY, next)
+    const next = changeSettings(store, body.data)
     if (body.data.nativeChatPromptSuggestions !== undefined) suggestions?.(next.nativeChatPromptSuggestions)
     return c.json(next)
   })

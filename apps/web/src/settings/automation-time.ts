@@ -1,3 +1,5 @@
+import { messageCalendar } from '@pitter/protocol'
+
 export const dayCodes = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
 export const presets = ['autoHourly', 'autoDaily', 'autoWeekdays', 'autoWeekly', 'autoCustom'] as const
 export type Repeat = { preset: (typeof presets)[number]; time: string; days: string[]; raw: string }
@@ -31,11 +33,27 @@ export function repeatRule(r: Repeat) {
   const days = r.preset === 'autoWeekdays' ? dayCodes.slice(0, 5) : r.days
   return days.length ? 'FREQ=WEEKLY;BYDAY=' + days.join(',') + time : ''
 }
-export function scheduleTime(timestamp: number, zone: string, lang: string) {
+export function scheduleTime(timestamp: number, zone: string, lang: string, now = Date.now()) {
+  let known = zone
   try {
-    return new Date(timestamp).toLocaleString(lang, { timeZone: zone }) + ' (' + zone + ')'
+    new Intl.DateTimeFormat('en-US', { timeZone: zone })
   } catch {
-    return new Date(timestamp).toLocaleString(lang, { timeZone: 'UTC' }) + ' (UTC)'
+    known = 'UTC'
+  }
+  return messageCalendar(lang, now, known).label(timestamp, 'dated') + ' (' + known + ')'
+}
+/** The time people read at a glance. The full time with its zone stays in `scheduleTime`, for a tooltip. */
+export function shortScheduleTime(timestamp: number, zone: string, lang: string) {
+  try {
+    return new Date(timestamp).toLocaleString(lang, {
+      timeZone: zone,
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+  } catch {
+    return scheduleTime(timestamp, zone, lang)
   }
 }
 export function localStart(now = new Date()) {

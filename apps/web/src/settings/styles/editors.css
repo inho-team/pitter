@@ -132,7 +132,7 @@
 .tool-row {
   flex-wrap: wrap;
 }
-.tool-row > .tool-agents,
+.tool-row > :is(.tool-agents, .mcp-agents),
 .tool-row > .cleanup-actions {
   flex: 1 1 100%;
   margin: 0;

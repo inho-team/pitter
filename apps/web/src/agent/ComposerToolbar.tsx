@@ -5,7 +5,6 @@ import { useI18n } from '../i18n/index.js'
 type Controls = {
   tools: ReactNode
   mobile: boolean
-  attach: ReactNode
   permission: ReactNode
   model: ReactNode
   context: ReactNode
@@ -16,32 +15,27 @@ type Controls = {
   permissionOpen: boolean
 }
 
-type Control = 'context' | 'voice' | 'permission' | 'attach'
+type Control = 'context' | 'voice' | 'permission'
 
 // Only the desktop folds the model name first. The right side is 6px, the left is 2px, and the two groups are 8px apart.
 function fit(p: Controls, width: number, modelWidth: number, pinned: Control[]) {
   const hidden = new Set(pinned)
   const required = (model: number) => {
-    // Adds the trailing gap for each left button, then subtracts the last one.
-    const left =
-      (hidden.has('attach') ? 0 : 34) +
-      (p.permission && !hidden.has('permission') ? 30 : 0) +
-      (hidden.size ? 26 : 0) -
-      2
+    // The add button is always there. Adds the trailing gap for each left button, then subtracts the last one.
+    const left = 34 + (p.permission && !hidden.has('permission') ? 30 : 0) + (hidden.size ? 26 : 0) - 2
     // After the model come usage, the microphone, cancel recording, then stop or send, in that order.
     const right = (p.context && !hidden.has('context') ? 34 : 0) + (hidden.has('voice') ? 0 : p.recording ? 76 : 38)
     return left + 8 + model + right + 44
   }
   if (p.mobile || !width || (!hidden.size && required(modelWidth) <= width))
-    // Reserve room for both localized draft actions before folding any primary controls.
-    return { hidden: new Set<Control>(), compact: false, wrap: false, toolsRow: required(modelWidth) + 260 > width }
-  for (const key of ['context', 'voice', 'permission', 'attach'] as const) {
+    return { hidden: new Set<Control>(), compact: false, wrap: false }
+  for (const key of ['context', 'voice', 'permission'] as const) {
     if (required(26) <= width) break
     if (!p[key] || (key === 'permission' && p.permissionOpen) || (key === 'voice' && (p.recording || p.voiceOpen)))
       continue
     hidden.add(key)
   }
-  return { hidden, compact: true, wrap: required(26) > width, toolsRow: true }
+  return { hidden, compact: true, wrap: required(26) > width }
 }
 
 export function ComposerToolbar(p: Controls) {
@@ -53,7 +47,7 @@ export function ComposerToolbar(p: Controls) {
   const [measure, setMeasure] = useState({ width: 0, model: 0 })
   if (menu.length && (p.mobile || menu.some((key) => !p[key]))) setMenu([])
   const open = !p.mobile && menu.length > 0
-  const { hidden, compact, wrap, toolsRow } = fit(p, measure.width, measure.model, menu)
+  const { hidden, compact, wrap } = fit(p, measure.width, measure.model, menu)
   useLayoutEffect(() => {
     const row = bar.current!
     const label = row.querySelector<HTMLElement>('[data-model-label]')!
@@ -108,11 +102,10 @@ export function ComposerToolbar(p: Controls) {
       ref={bar}
       className="composer-toolbar"
       data-mobile={p.mobile || undefined}
-      data-tools-row={(!p.mobile && p.tools && toolsRow) || undefined}
-      data-fold={p.mobile || compact || undefined}
+      data-fold={compact || undefined}
       data-wrap={wrap || undefined}
     >
-      {!hidden.has('attach') && p.attach}
+      {p.tools}
       {!hidden.has('permission') && p.permission}
       {hidden.size > 0 && (
         <div ref={more} style={{ position: 'relative' }}>
@@ -135,14 +128,13 @@ export function ComposerToolbar(p: Controls) {
                 if ((event.target as Element).closest('button')) setMenu([])
               }}
             >
-              {(['attach', 'permission', 'context', 'voice'] as const).map(
+              {(['permission', 'context', 'voice'] as const).map(
                 (key) => hidden.has(key) && <div key={key}>{p[key]}</div>,
               )}
             </div>
           )}
         </div>
       )}
-      {p.tools}
       {!p.mobile && !wrap && <span style={{ flex: 1 }} />}
       {p.model}
       {!hidden.has('context') && p.context}

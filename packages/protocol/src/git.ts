@@ -171,4 +171,5 @@ export type ResolveConflictRequest = z.infer<typeof ResolveConflictRequest>
 /** markers: conflict markers remain. unchecked: it could not be read as text, so it was not checked. In both cases nothing was changed. */
 export type ResolveConflictResult = { state: 'resolved' | 'markers' | 'unchecked' }
 /** Result of an action. note is something to report despite success (such as changes left in the stash after a pull). */
-export type GitActionResult = { ok: true; note?: string }
+export const GitActionResult = z.object({ ok: z.literal(true), note: z.string().optional() })
+export type GitActionResult = z.infer<typeof GitActionResult>

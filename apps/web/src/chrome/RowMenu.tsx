@@ -58,7 +58,6 @@ export function RowMenu({
         onClick={(e) => anchored(e.currentTarget, e.detail === 0)}
       >
         <DotsIcon size={17} />
-        <span className="row-more-label">{t('mobile.more')}</span>
       </button>
     </div>
   )

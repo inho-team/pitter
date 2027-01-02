@@ -68,7 +68,7 @@ export function TextInput(
     onKeyDown?(event: KeyboardEvent<HTMLInputElement>): void
     raw?: boolean
     type?: 'text' | 'password'
-    inputMode?: 'url' | 'email' | 'numeric'
+    inputMode?: 'url' | 'email' | 'numeric' | 'decimal'
   },
 ) {
   return (

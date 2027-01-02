@@ -6,10 +6,12 @@ import {
   actions,
   matchesKey,
   isAgentKey,
+  localOnly,
   agentId,
 } from '../../settings/bindings.js'
 import { useEffect } from 'react'
 import { browserErrorText } from '../../browser/AddressBar.js'
+import { isShowing } from '../../theme/exit.js'
 import { tabTarget, workspaceKey } from '../panel-routing.js'
 import { type OpeningModel } from './useOpening.js'
 
@@ -165,6 +167,7 @@ export function useShortcuts(model: OpeningModel) {
             return
           case 'agents':
           case 'spaces':
+          case 'tickets':
             setLeftTab(action)
             showPanel('left')
             return
@@ -177,7 +180,6 @@ export function useShortcuts(model: OpeningModel) {
           }
           case 'checks':
           case 'git':
-          case 'tickets':
           case 'files':
             setRightTab(action)
             showPanel('right')
@@ -219,25 +221,29 @@ const skip = ({ settingsAt }: OpeningModel, e: KeyboardEvent) => {
   return false
 }
 type Action = (typeof actions)[number]
-const unavailable = ({ advanced, who, active, simulatorEnabled, supportsGit }: OpeningModel, action: Action) => {
-  if (
-    !advanced &&
-    ['spaceUp', 'spaceDown', 'spaceIndex', 'findFile', 'findText', 'files', 'git', 'checks'].includes(action)
-  )
-    return true
-  if ((action === 'browserTab' || action === 'browserSplit') && !window.pitter?.browser) return true
-  if (action === 'browserSplit' && (!active || !['terminal', 'file', 'agent'].includes(active.kind))) return true
-  if (who?.kind === 'device' && (action === 'pluginSettings' || action === 'agentDefaultTab' || isAgentKey(action)))
-    return true
-  if (action === 'newSimulator' && !simulatorEnabled) return true
-  if ((action === 'git' || action === 'checks') && !supportsGit) return true
-
-  return false
+const isAdvanced = (model: OpeningModel) => model.advanced
+const hasGit = (model: OpeningModel) => model.supportsGit
+const hasBrowser = () => !!window.pitter?.browser
+/** When an action can run. An action that is not listed always can. */
+const available: Partial<Record<Action, (model: OpeningModel) => boolean>> = {
+  spaceUp: isAdvanced,
+  spaceDown: isAdvanced,
+  spaceIndex: isAdvanced,
+  findFile: isAdvanced,
+  findText: isAdvanced,
+  files: ({ panelRef }) => !!panelRef,
+  git: hasGit,
+  checks: hasGit,
+  toggleRight: ({ hasRight }) => hasRight,
+  browserTab: hasBrowser,
+  browserSplit: ({ active }) => hasBrowser() && !!active && ['terminal', 'file', 'agent'].includes(active.kind),
+  newSimulator: ({ simulatorEnabled }) => simulatorEnabled,
 }
+const unavailable = (model: OpeningModel, action: Action) =>
+  (model.who?.kind === 'device' && localOnly(action)) || available[action]?.(model) === false
 const editing = ({ usage }: OpeningModel, e: KeyboardEvent, action: Action, pressed: string) => {
   const target = e.target instanceof Element ? e.target : null
-  if (target?.closest('[data-screen-pane]') || document.querySelector('[role="dialog"]:not(aside[data-region])'))
-    return true
+  if (target?.closest('[data-screen-pane]') || isShowing('[role="dialog"]:not(aside[data-region])')) return true
   if (
     target?.closest('.xterm') &&
     usage.settings.terminalShortcutPolicy === 'terminal-first' &&

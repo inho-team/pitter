@@ -13,6 +13,8 @@ export type PullRequest = {
   url: string
   state: 'open' | 'draft' | 'closed' | 'merged'
   checks: CheckSummary
+  additions?: number
+  deletions?: number
   head?: string
   base?: string
   repo?: GitHubRepo

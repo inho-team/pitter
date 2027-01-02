@@ -12,19 +12,13 @@ import { lastNumber, nextImageName } from './image-notes.js'
 import { ComposerActions } from './ComposerActions.js'
 import { addFiles, Attachments, filesOf } from './Attachments.js'
 
-function pickerHint(p: ComposerProps) {
-  const commands = p.commands || p.builtins?.length
-  if (p.people?.length) return commands ? 'agent.fullPlaceholder' : 'agent.skillPlaceholder'
-  return commands ? 'agent.fileCommandPlaceholder' : 'agent.fileSkillPlaceholder'
-}
-
 function placeholder({ p, t, dragging }: ComposerModel) {
   if (dragging) return t('attach.drop')
   if (p.answerFirst) return t('question.answerFirst')
   if (p.compact) return t('agent.placeholder', { agent: p.agentName })
   if (p.starterStore) return t('starter.placeholder')
   const picks = p.files && (p.commands || (p.skills && (p.agent === 'claude' || p.agent === 'codex')))
-  return picks ? t(pickerHint(p)) : t('agent.placeholder', { agent: p.agentName })
+  return picks ? t('agent.askAnything') : t('agent.placeholder', { agent: p.agentName })
 }
 
 /** The composer (01-design-mockup section 4.2). The send shortcut does not apply while committing Hangul composition. */
@@ -311,12 +305,11 @@ function composerControls(model: ComposerModel) {
         }}
       />
       <ComposerActions
-        tools={<DraftTools model={model} />}
+        tools={<DraftTools model={model} attach={() => picker.current?.click()} />}
         p={p}
         hasDraft={hasDraft}
         ready={ready}
         sending={sending}
-        attach={() => picker.current?.click()}
         controls={controls}
         voice={voice}
         setNote={setNote}

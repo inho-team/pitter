@@ -66,9 +66,13 @@ export function FirstChat({ hosts, onClose, onSection, onConnectRemote, firstCha
         </div>
       )}
       <div className="quick-row">
-        <small>{t('settings.firstOptional')}</small>
-        <button onClick={() => onSection('mobileAccess')}>{t('settings.firstPhone')}</button>
-        <button onClick={onClose}>{t('settings.firstSkip')}</button>
+        <div>
+          <strong>{t('settings.firstPhone')}</strong>
+          <small>{t('settings.firstOptional')}</small>
+        </div>
+        <button aria-label={t('settings.firstPhone')} onClick={() => onSection('mobileAccess')}>
+          {t('settings.guideOpen')}
+        </button>
       </div>
     </section>
   )

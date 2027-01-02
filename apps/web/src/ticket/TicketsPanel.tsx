@@ -25,20 +25,22 @@ type Props = {
   onOpen(id: string): void
 }
 
-/** The Tickets tab in the right panel (mockup section 4.0.5): groups by status → ticket rows (two-line title, key, tags, assignee). */
+/** The ticket list in the left panel: groups by status → ticket rows (two-line title, key, tags, assignee). */
 export function TicketsPanel({ store, tickets, members, agents, spaces = [], onNew, onOpen }: Props) {
   const { t } = useI18n()
   const board = store && <TaskBoard store={store} tickets={tickets} onOpen={onOpen} />
   if (tickets.length === 0)
     return (
-      <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
+      <div style={{ padding: '8px 12px 24px' }}>
         {board}
-        <p className="lbl">{t('ticket.empty')}</p>
-        {onNew && (
-          <button className="ui-btn" onClick={onNew}>
-            {t('ticket.create')}
-          </button>
-        )}
+        <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+          <p style={{ margin: '0 0 12px' }}>{t('ticket.empty')}</p>
+          {onNew && (
+            <button className="ui-btn" onClick={onNew}>
+              {t('ticket.create')}
+            </button>
+          )}
+        </div>
       </div>
     )
   return (

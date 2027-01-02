@@ -1,3 +1,4 @@
+import { openPage } from './pick.js'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // Connects an assistant with the mock API, in the settings window. Phones do not offer it.
@@ -43,8 +44,7 @@ for (const lang of ['ko', 'en'] as const)
     await page.goto(`/?mock=1&lang=${lang}`)
     await page.getByRole('button', { name: lang === 'ko' ? '설정' : 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: lang === 'ko' ? '설정' : 'Settings' })
-    const nav = dialog.locator('nav')
-    await nav.getByRole('button', { name: lang === 'ko' ? '서비스 연동' : 'Integrations', exact: true }).click()
+    await openPage(dialog, lang === 'ko' ? '서비스 연동' : 'Integrations')
     const root = dialog.locator('[data-setting=assistants]')
     const say = text[lang]
     await root.getByRole('button', { name: say.start }).click()

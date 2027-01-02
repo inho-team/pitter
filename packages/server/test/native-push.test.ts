@@ -1,4 +1,4 @@
-import type { Alert } from '@pitter/protocol'
+import { notificationChannel, type Alert } from '@pitter/protocol'
 import { generateKeyPairSync, verify, type KeyObject } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http2'
@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
-import { NativePush, postHttp2, type AppSub, type Post } from '../src/remote/native-push.js'
+import { alertData, NativePush, postHttp2, type AppSub, type Post } from '../src/remote/native-push.js'
 import { PushService } from '../src/remote/push.js'
 import { openStore } from '../src/storage/store.js'
 
@@ -260,7 +260,7 @@ test('both transports and web share redaction, routing, grouping, byte limits an
     expect(JSON.parse(web)).toMatchObject(google.notification)
     expect(google.data).toEqual(apple.body)
     expect(google.android.notification.tag).toBe(ios.headers['apns-collapse-id'])
-    expect(google.android.notification.channel_id).toBe(a.kind === 'phone' ? 'default' : a.kind)
+    expect(google.android.notification.channel_id).toBe(notificationChannel(a.kind))
     expect(apple.aps['thread-id']).toHaveLength(43)
     return { apple, tag: google.android.notification.tag }
   }
@@ -285,6 +285,41 @@ test('both transports and web share redaction, routing, grouping, byte limits an
     expect(approval.apple.aps.category).toBe('approvalOnce')
     expect(approval.apple.body).toEqual({ kind: 'approval', approvalId: 'opaque' })
     expect(JSON.stringify(approval)).not.toMatch(/Demo|Codex|Ship|Later/)
+  }
+  for (const level of ['minimal', 'summary', 'detail'] as const) {
+    const checks = await send({
+      kind: 'prChecks',
+      tag: 'ci',
+      level,
+      checksTarget: 'a'.repeat(64),
+      context: {
+        project: 'Demo',
+        branch: 'feat/push',
+        pr: { number: 123, failing: ['CI / test', 'token=private', '/Users/private/x'], failed: 3, total: 5 },
+      },
+    })
+    expect(checks.apple.body).toEqual({
+      kind: 'prChecks',
+      checksTarget: 'a'.repeat(64),
+      ...(level === 'minimal' ? {} : { prNumber: '123' }),
+    })
+    expect(checks.apple.aps.alert).toEqual(
+      level === 'minimal'
+        ? { title: 'PR 검사가 실패했어요', body: 'Pitter에서 검사 결과를 확인하세요.' }
+        : {
+            title: '[Demo · feat/push #123] ❌ PR 검사 실패',
+            body: 'CI / test, [redacted], [redacted] · 5개 중 3개 실패',
+          },
+    )
+    const details = { step: 'sk-private', site: 'Bearer private', app: 'C:\\private', terminal: '/Users/private' }
+    for (const kind of ['inbox', 'failed', 'pushPr', 'workDone', 'bell', 'needsYou'] as const)
+      await send({ kind, tag: kind, level, ask: 'login', context: { title: 'TOKEN=private', ...details } })
+    await send({
+      kind: 'alert80',
+      tag: 'usage',
+      level,
+      context: { usage: { host: '/Users/private', engine: 'Claude', window: 'weekly', percent: 81 } },
+    })
   }
   const markdown = await send({
     ...sample,
@@ -461,4 +496,17 @@ test('a late invalidation cannot remove a rotated token', async () => {
   } finally {
     store.close()
   }
+})
+
+test('an app control alert carries the request id apart from a question id', () => {
+  const session = { hostId: 'h1', sessionId: 's1' }
+  const data = alertData({
+    kind: 'needsYou',
+    tag: 'computer-c1',
+    ask: 'use',
+    session,
+    chat: session,
+    computerAskId: 'c1',
+  })
+  expect(data).toEqual({ kind: 'needsYou', ...session, computerAskId: 'c1' })
 })

@@ -7,6 +7,7 @@ test('opens the screen a notification points to', () => {
   expect(placeOfPush({ kind: 'needsYou', space: 'sp_a', hostId: 'h', sessionId: 's' })).toBe('/browser/sp_a')
   expect(placeOfPush({ kind: 'inbox', run: 'r1' })).toBe('/run/r1')
   expect(placeOfPush({ kind: 'test' })).toBe('/settings')
+  expect(placeOfPush({ kind: 'alert80' })).toBe('/usage')
 })
 
 test('opens the activity tab for an unknown notification', () => {
@@ -24,6 +25,10 @@ test('CI push targets are opaque and cannot inject routes', () => {
   const checksTarget = 'a'.repeat(64)
   expect(placeOfPush({ kind: 'prChecks', checksTarget })).toBe('/checks/' + checksTarget)
   expect(placeOfPush({ kind: 'prChecks', checksTarget: '../settings' })).toBe('/activity')
+  expect(placeOfPush({ kind: 'prPassed', checksTarget, prNumber: '123' })).toBe(`/checks/${checksTarget}?pr=123`)
+  for (const prNumber of ['0', '1&x=2', '../1', 7])
+    expect(placeOfPush({ kind: 'prChecks', checksTarget, prNumber })).toBe('/checks/' + checksTarget)
+  expect(showPush({ kind: 'prChecks', checksTarget, prNumber: '123' }, '/checks/' + checksTarget)).toBe(false)
 })
 
 test('a replacement opens the latest destination and encodes only its anchor', () => {
@@ -79,4 +84,16 @@ test('only suppresses the visible question when cycling answers and normalizes a
   expect(showPush({ ...data, sessionId: 't' }, '/answer')).toBe(true)
   stop()
   expect(showPush(data, '/answer')).toBe(true)
+})
+
+test('an app control alert opens exactly the request it names', () => {
+  const id = '0d03c1ed-6e85-41c3-8d80-679a00243e11'
+  const at = { kind: 'needsYou', hostId: 'h', sessionId: 's' }
+  expect(placeOfPush({ ...at, computerAskId: id })).toBe('/control/' + id)
+  // An id of another shape cannot pick a screen. The chat still opens.
+  expect(placeOfPush({ ...at, computerAskId: '../admin' })).toBe('/session/h/s')
+  expect(placeOfPush(at)).toBe('/session/h/s')
+  // Foreground alerts stay quiet only on the same request.
+  expect(showPush({ ...at, computerAskId: id }, '/control/' + id)).toBe(false)
+  expect(showPush({ ...at, computerAskId: id }, '/control/other')).toBe(true)
 })

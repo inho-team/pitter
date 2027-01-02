@@ -19,6 +19,11 @@ type Command<T extends string> = Extract<ClientMessage, { type: T }>
 type TakeFiles = () => { name: string; bytes: Buffer }[]
 
 export interface LocalSessionPort {
+  slots?: {
+    status(host: string): import('@pitter/protocol').SlotStatus
+    change(host: string, action: import('@pitter/protocol').SlotAction): boolean
+    wait(key: string, reason: import('@pitter/protocol').SlotWait, result: Promise<void>): Promise<void>
+  }
   providerId?(hostId: string, sessionId: string): string | undefined
   providerBusy?(hostId: string, agent: string, providerId: string): boolean
   image?(

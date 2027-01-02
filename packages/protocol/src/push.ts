@@ -3,7 +3,7 @@ import * as z from 'zod'
 import type { BrowserAsk } from './browser.js'
 import type { ComputerAsk } from './computer.js'
 import type { ReminderKind } from './assistant-personal.js'
-import { defaultQuiet, type NotificationLevel, type PitterSettings } from './settings.js'
+import { defaultQuiet, type NotificationLevel, type PitterSettings, type UsageWindow } from './settings.js'
 
 const B64URL = /^[A-Za-z0-9_-]+={0,2}$/
 
@@ -80,15 +80,20 @@ function briefingText(lang: 'ko' | 'en', { pitter, calendar, mail }: BriefingCou
   return { title: lang === 'ko' ? '오늘의 브리핑' : 'Daily briefing', body: parts.join(' · ') }
 }
 
-export type AlertTarget = Pick<Alert, 'session' | 'approvalId' | 'run' | 'space' | 'terminal' | 'assistant'>
+export type AlertTarget = Pick<
+  Alert,
+  'session' | 'approvalId' | 'run' | 'space' | 'terminal' | 'assistant' | 'checksTarget'
+> & { usage?: true }
 
 /** Copy only opaque coordinates, even when a caller supplies a full session summary. */
 export function alertTarget(a: Alert): AlertTarget {
   if (a.kind === 'approval') return a.approvalId ? { approvalId: a.approvalId } : {}
   if (a.kind === 'phone' && a.assistant) return { assistant: a.assistant }
+  if (a.kind === 'alert80') return { usage: true }
   const session = a.session ?? a.chat
   const terminal = a.terminal
   return {
+    ...(a.checksTarget ? { checksTarget: a.checksTarget } : {}),
     ...(a.space ? { space: a.space } : {}),
     ...(a.run ? { run: a.run } : {}),
     ...(session ? { session: { hostId: session.hostId, sessionId: session.sessionId } } : {}),
@@ -96,10 +101,28 @@ export function alertTarget(a: Alert): AlertTarget {
   }
 }
 
+/** The only text that can reach a lock screen. The server masks every string before it is shown. */
+export type AlertContext = {
+  project?: string
+  branch?: string
+  agent?: string
+  summary?: string
+  title?: string
+  /** Title of the workflow step. */
+  step?: string
+  /** failing holds the first names. failed and total count the checks that were not skipped. */
+  pr?: { number: number; failing: string[]; failed: number; total: number }
+  /** The site or app that the agent wants to use. */
+  site?: string
+  app?: string
+  terminal?: string
+  usage?: { host: string; engine: string; window: UsageWindow['kind']; percent: number; resetsAt?: number }
+}
+
 /** One notification. Notifications with the same tag collapse into one on the phone. */
 export type Alert = {
   kind: AlertKind
-  context?: { project?: string; branch?: string; agent?: string; summary?: string; title?: string }
+  context?: AlertContext
   worktreeId?: string
   askId?: string
   revision?: number
@@ -120,6 +143,8 @@ export type Alert = {
   terminal?: { hostId: string; terminalId: string }
   /** The chat that asked to control an app. Tapping opens that chat. */
   chat?: { hostId: string; sessionId: string }
+  /** The app control request to answer. Phones open that request. */
+  computerAskId?: string
   /** Name of the Bot doing this work. name may also be a conversation title. */
   bot?: string
   /** The conversation that is waiting or finished. */
@@ -136,11 +161,6 @@ export function quietTime({ from, until, days }: typeof defaultQuiet, date: Date
   const overnight = from > until
   const weekday = overnight && time < until ? (date.getDay() + 6) % 7 : date.getDay()
   return days.includes(weekday) && (overnight ? time >= from || time < until : time >= from && time < until)
-}
-
-/** Default quiet hours for callers without a settings snapshot. */
-export function quietHour(date: Date) {
-  return quietTime(defaultQuiet, date)
 }
 
 /** Whether the settings allow this notification. Phone alert nodes and tests are independent of the item settings. */
@@ -181,56 +201,6 @@ const ASK: Record<'en' | 'ko', Partial<Record<NonNullable<Alert['ask']>, (detail
     front: (d) => `${d} 창을 잠깐 앞으로 가져오고 싶어 해요.`,
   },
 }
-const asked = (lang: 'en' | 'ko', { ask, detail }: Alert) => ask && ASK[lang][ask]?.(detail ?? '')
-const TEXT: Record<'en' | 'ko', Record<AlertKind, (a: Alert) => Text>> = {
-  en: {
-    failed: (a) => appAlertText('en', a),
-    approval: () => ({ title: 'Approval requested', body: 'Unlock to review.' }),
-    needsYou: (a) => ({
-      title: `${a.name ?? 'An agent'} needs you`,
-      body: asked('en', a) || a.detail || 'Open Pitter to answer.',
-    }),
-    workDone: (a) => ({ title: `${a.name ?? 'An agent'} finished`, body: a.detail || 'The work is done.' }),
-    inbox: (a) => ({ title: 'Approval needed', body: a.detail || a.name || 'A workflow is waiting for you.' }),
-    pushPr: (a) => ({ title: `${a.name ?? 'Workflow'}: pushed`, body: a.detail || 'A push or PR step finished.' }),
-    prChecks: (a) => ({ title: 'PR checks failed', body: a.name || 'Open Pitter to view checks.' }),
-    prPassed: (a) => ({ title: 'PR checks passed', body: a.name || 'Open Pitter to view checks.' }),
-    bell: (a) => ({
-      title: a.name ? `Bell in ${a.name}` : 'Terminal bell',
-      body: a.detail || 'A terminal wants your attention.',
-    }),
-    alert80: (a) => ({ title: 'Usage at 80%', body: a.detail || a.name || 'A limit is almost used up.' }),
-    phone: (a) => ({ title: a.name || 'Pitter', body: a.detail || 'Workflow alert' }),
-    test: () => ({ title: 'Pitter', body: 'Notifications are working.' }),
-  },
-  ko: {
-    failed: (a) => appAlertText('ko', a),
-    approval: () => ({ title: '승인 요청이 한 건 있습니다.', body: '잠금을 해제하고 검토해 주세요.' }),
-    needsYou: (a) => ({
-      title: a.name ? `${a.name} 님이 기다려요` : '에이전트가 기다려요',
-      body: asked('ko', a) || a.detail || 'Pitter를 열어 답해 주세요.',
-    }),
-    workDone: (a) => ({
-      title: a.name ? `${a.name} 님이 일을 마쳤어요` : '일을 마쳤어요',
-      body: a.detail || '작업이 끝났어요.',
-    }),
-    inbox: (a) => ({ title: '승인이 필요해요', body: a.detail || a.name || '워크플로가 기다리고 있어요.' }),
-    pushPr: (a) => ({
-      title: `${a.name ?? '워크플로'}: 올렸어요`,
-      body: a.detail || 'push 또는 PR 단계가 끝났어요.',
-    }),
-    prChecks: (a) => ({ title: 'PR 검사가 실패했어요', body: a.name || 'Pitter에서 검사 결과를 확인하세요.' }),
-    prPassed: (a) => ({ title: 'PR 검사를 통과했어요', body: a.name || 'Pitter에서 검사 결과를 확인하세요.' }),
-    bell: (a) => ({
-      title: a.name ? `${a.name}에서 벨이 울렸어요` : '터미널 벨이 울렸어요',
-      body: a.detail || '터미널을 확인해 주세요.',
-    }),
-    alert80: (a) => ({ title: '사용량 80%', body: a.detail || a.name || '한도에 거의 닿았어요.' }),
-    phone: (a) => ({ title: a.name || 'Pitter', body: (a.detail && koreanText(a.detail)) || '워크플로 알림' }),
-    test: () => ({ title: 'Pitter', body: '알림이 잘 와요.' }),
-  },
-}
-
 type AppText = Record<AlertKind, { title: (who: string) => string; body: string }>
 const APP_TEXT: Record<'en' | 'ko', AppText> = {
   en: {
@@ -268,14 +238,56 @@ const APP_TEXT: Record<'en' | 'ko', AppText> = {
     test: { title: () => 'Pitter', body: '알림이 잘 와요.' },
   },
 }
-export const notificationChannels = ['default', 'needsYou', 'workDone', 'failed', 'approval'] as const
-export function notificationChannel(kind: AlertKind) {
-  return notificationChannels.find((id) => id === kind) ?? 'default'
+export const notificationChannels = [
+  'default',
+  'needsYou',
+  'workDone',
+  'failed',
+  'approval',
+  'pr',
+  'workflow',
+  'usage',
+  'bell',
+] as const
+export type NotificationChannel = (typeof notificationChannels)[number]
+const CHANNEL: Record<AlertKind, NotificationChannel> = {
+  approval: 'approval',
+  needsYou: 'needsYou',
+  workDone: 'workDone',
+  failed: 'failed',
+  inbox: 'workflow',
+  pushPr: 'workflow',
+  prChecks: 'pr',
+  prPassed: 'pr',
+  bell: 'bell',
+  alert80: 'usage',
+  phone: 'default',
+  test: 'default',
 }
+export const notificationChannel = (kind: AlertKind) => CHANNEL[kind]
 
-const labels = {
-  en: { needsYou: '❓ Needs answer', workDone: 'Done', failed: '⚠️ Failed' },
-  ko: { needsYou: '❓ 답변 대기', workDone: '완료', failed: '⚠️ 실패' },
+type Labeled = Exclude<AlertKind, 'approval' | 'alert80' | 'phone' | 'test'>
+const labels: Record<'en' | 'ko', Record<Labeled, string>> = {
+  en: {
+    needsYou: '❓ Needs answer',
+    workDone: 'Done',
+    failed: '⚠️ Failed',
+    inbox: '❓ Approval needed',
+    pushPr: '⬆️ Pushed',
+    prChecks: '❌ PR checks failed',
+    prPassed: '✅ PR checks passed',
+    bell: '🔔 Terminal bell',
+  },
+  ko: {
+    needsYou: '❓ 답변 대기',
+    workDone: '완료',
+    failed: '⚠️ 실패',
+    inbox: '❓ 승인이 필요해요',
+    pushPr: '⬆️ 올렸어요',
+    prChecks: '❌ PR 검사 실패',
+    prPassed: '✅ PR 검사 통과',
+    bell: '🔔 터미널 벨',
+  },
 }
 
 export function clipNotification(value: string, limit: number) {
@@ -341,6 +353,55 @@ function reminder(lang: 'en' | 'ko', a: Alert, level: NotificationLevel): Text {
   }
 }
 
+const WINDOW = {
+  en: { session: 'session', weekly: 'weekly', monthly: 'monthly' },
+  ko: { session: '세션', weekly: '주간', monthly: '월간' },
+}
+
+function usageText(lang: 'en' | 'ko', u: NonNullable<AlertContext['usage']>, fallback: string): Text {
+  const what = ` · ${u.engine} ${WINDOW[lang][u.window]} ${u.percent}%`
+  const reset =
+    u.resetsAt &&
+    new Date(u.resetsAt).toLocaleString(lang, {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+  return {
+    title: clipNotification(u.host, 120 - what.length) + what,
+    body: !reset ? fallback : lang === 'ko' ? `${reset}에 초기화돼요.` : `Resets ${reset}.`,
+  }
+}
+
+function checksText(lang: 'en' | 'ko', { failing, failed, total }: NonNullable<AlertContext['pr']>) {
+  const ko = lang === 'ko'
+  if (!failed) return ko ? `검사 ${total}개 통과` : `${total} passed`
+  const more = failed - failing.length
+  const rest = failing.length && more > 0 ? (ko ? ` 외 ${more}개` : ` +${more} more`) : ''
+  const count = ko ? `${total}개 중 ${failed}개 실패` : `${failed} of ${total} failed`
+  return [failing.join(', ') + rest, count].filter(Boolean).join(' · ')
+}
+
+/** The body for kinds that say more than a preview line. */
+function contextBody(lang: 'en' | 'ko', a: Alert, c: AlertContext, bot: string) {
+  if (a.kind === 'prChecks' || a.kind === 'prPassed') return c.pr && checksText(lang, c.pr)
+  if (a.kind === 'bell') return c.terminal
+  if (a.kind === 'pushPr') return c.step
+  if (a.kind === 'workDone') return c.step && (lang === 'ko' ? `${c.step} 단계가 끝났어요.` : `${c.step} finished.`)
+  const target = c.site || c.app
+  const ask = target && a.ask && ASK[lang][a.ask]?.(target)
+  return ask && [bot, ask].filter(Boolean).join(' · ')
+}
+
+function place({ project, branch, pr, site, app, title }: AlertContext) {
+  const work = [branch, pr && '#' + pr.number].filter(Boolean).join(' ')
+  return [project, work].filter(Boolean).join(' · ') || site || app || title?.split('\n')[0]
+}
+
+const isLabeled = (kind: AlertKind): kind is Labeled => kind in labels.en
+
 /** The server supplies sanitized context only. Never interpolate raw name, detail or approval data. */
 export function appAlertText(lang: 'en' | 'ko', a: Alert, level: NotificationLevel = a.level ?? 'summary'): Text {
   if (a.kind === 'phone' && a.assistant) return reminder(lang, a, level)
@@ -348,17 +409,19 @@ export function appAlertText(lang: 'en' | 'ko', a: Alert, level: NotificationLev
   const bot = clipNotification(a.bot ?? '', 60)
   const fallback = { title: title(bot), body }
   const c = a.context
-  if (level === 'minimal' || !c || (a.kind !== 'needsYou' && a.kind !== 'workDone' && a.kind !== 'failed'))
-    return fallback
-  const where = [c.project, c.branch].filter(Boolean).join(' · ') || c.title?.split('\n')[0] || bot
+  if (level === 'minimal' || !c) return fallback
+  if (a.kind === 'alert80' && c.usage) return usageText(lang, c.usage, body)
+  if (!isLabeled(a.kind)) return fallback
+  const where = place(c) || bot
   const label = labels[lang][a.kind]
   const preview = c.summary
     ?.split('\n')
     .slice(0, level === 'detail' ? 3 : 1)
     .join('\n')
+  const text = contextBody(lang, a, c, bot) || [c.agent || c.step, preview || body].filter(Boolean).join(' · ')
   return {
     title: where ? '[' + clipNotification(where, 116 - label.length) + '] ' + label : fallback.title,
-    body: clipNotification([c.agent, preview || body].filter(Boolean).join(' · '), level === 'detail' ? 300 : 200),
+    body: clipNotification(text, level === 'detail' ? 300 : 200),
   }
 }
 
@@ -367,8 +430,18 @@ export function alertText(lang: 'en' | 'ko', a: Alert): Text {
   if (a.workflowFailed) return appAlertText(lang, { ...a, kind: 'failed' })
   if (a.context || a.level === 'minimal') return appAlertText(lang, a)
   if (a.kind === 'phone' && a.assistant === 'digest' && a.briefing) return briefingText(lang, a.briefing)
-  if (a.kind === 'phone' && a.assistant) return appAlertText(lang, a)
-  return TEXT[lang][a.kind](a)
+  const text = APP_TEXT[lang][a.kind]
+  if (a.kind === 'phone' && !a.assistant)
+    return {
+      title: a.name || 'Pitter',
+      body: (a.detail && (lang === 'ko' ? koreanText(a.detail) : a.detail)) || text.title(''),
+    }
+  if (a.kind === 'needsYou')
+    return {
+      title: text.title(a.name ?? ''),
+      body: (a.ask && ASK[lang][a.ask]?.(a.detail ?? '')) || a.detail || text.body,
+    }
+  return appAlertText(lang, a)
 }
 
 /** Opaque coordinates only. Resolve labels from the screen's current authorized state. */

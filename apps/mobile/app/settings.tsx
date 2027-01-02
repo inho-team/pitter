@@ -12,7 +12,9 @@ import { useContext, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { appVersion, useConnection } from '../src/connection/provider'
 import { t } from '../src/i18n'
+import { SlotCard } from '../src/ui/slot-card'
 import { AppLockCard } from '../src/ui/app-lock'
+import { useAskDanger } from '../src/ui/ask-danger'
 import { Button, Card, Fact, Screen, Row } from '../src/ui/parts'
 import { PushCard } from '../src/ui/push'
 import { SkinCard } from '../src/ui/skin'
@@ -107,6 +109,7 @@ function About() {
 function ConnectionSettings() {
   const { session, leave, alternates = [], removeComputer } = useConnection()
   const [busy, setBusy] = useState(false)
+  const danger = useAskDanger()
   if (session.kind !== 'paired') return null
   const { origin, deviceName } = session.credentials
   const disconnect = async () => {
@@ -126,10 +129,13 @@ function ConnectionSettings() {
       .finally(() => setBusy(false))
   }
   const ask = () =>
-    Alert.alert(t('settings.unpairTitle'), t('settings.unpairHelp'), [
-      { text: t('settings.cancel'), style: 'cancel' },
-      { text: t('settings.unpair'), style: 'destructive', onPress: () => void disconnect() },
-    ])
+    danger.ask({
+      title: t('settings.unpairTitle'),
+      body: t('settings.unpairHelp'),
+      cancel: t('settings.cancel'),
+      confirm: t('settings.unpair'),
+      run: () => void disconnect(),
+    })
   return (
     <Screen back linked title={t(pages.connection)}>
       <View style={{ gap: SIZES['space.6'], paddingTop: SIZES['space.4'] }}>
@@ -137,6 +143,7 @@ function ConnectionSettings() {
           <Fact first name={t('settings.server')} value={origin.replace(/^https:\/\//, '')} />
           <Fact name={t('settings.device')} value={deviceName} />
         </Card>
+        <SlotCard />
         <View style={{ gap: SIZES['space.3'] }}>
           <Text kind="support" color="muted">
             {t('settings.failover')}
@@ -148,10 +155,13 @@ function ConnectionSettings() {
                 label={t('settings.removeServer')}
                 disabled={busy}
                 onPress={() =>
-                  Alert.alert(t('settings.removeServer'), t('settings.confirmRemoveServer', { address }), [
-                    { text: t('settings.cancel'), style: 'cancel' },
-                    { text: t('settings.removeServer'), style: 'destructive', onPress: () => remove(address) },
-                  ])
+                  danger.ask({
+                    title: t('settings.removeServer'),
+                    body: t('settings.confirmRemoveServer', { address }),
+                    cancel: t('settings.cancel'),
+                    confirm: t('settings.removeServer'),
+                    run: () => remove(address),
+                  })
                 }
               />
             </View>
@@ -160,6 +170,7 @@ function ConnectionSettings() {
         </View>
         <Button label={t('admin.open')} onPress={() => router.push('/admin')} />
         <Button kind="danger" label={t('settings.unpair')} busy={busy} onPress={ask} />
+        {danger.sheet}
       </View>
     </Screen>
   )

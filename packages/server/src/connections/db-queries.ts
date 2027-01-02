@@ -1,8 +1,9 @@
 import type { Duplex } from 'node:stream'
-import type { DbConnection, DbQuery } from '@pitter/protocol'
+import { classifySqlRisk, type DbConnection, type DbConnectionSecrets, type DbQuery } from '@pitter/protocol'
+import type { Client } from 'pg'
 import type { ConnectionsStore } from './connections-store.js'
 import type { Held, SshLinks } from './ssh-links.js'
-import { runPostgres } from './postgres.js'
+import { readPostgresCatalog, runPostgres } from './postgres.js'
 
 export class QueryRejected extends Error {
   constructor(readonly code: 'bad_request' | 'read_only_violation' | 'timeout' = 'bad_request') {
@@ -23,9 +24,11 @@ export function isWrite(c: DbConnection, q: DbQuery) {
   throw new QueryRejected()
 }
 
-type Running = { connection: string; controller: AbortController }
+type Running = { connection: string; revision: number; controller: AbortController }
+type ConnectedWork<T> = (secrets: DbConnectionSecrets, tunnel: Duplex | undefined, signal: AbortSignal) => Promise<T>
 export class DbQueries {
-  private readonly running = new Map<string, Running>()
+  private readonly running = new Map<string | symbol, Running>()
+  private catalogJobs = 0
   constructor(
     private readonly store: ConnectionsStore,
     private readonly links: Pick<SshLinks, 'take' | 'give'>,
@@ -39,17 +42,45 @@ export class DbQueries {
 
   async run(c: DbConnection, q: DbQuery, request: AbortSignal) {
     const write = isWrite(c, q)
-    if (this.running.has(q.id) || this.running.size >= 8) throw new QueryRejected()
-    const controller = new AbortController()
-    this.running.set(q.id, { connection: c.id, controller })
-    const signal = AbortSignal.any([controller.signal, request, AbortSignal.timeout(25000)])
+    const risk = write ? classifySqlRisk(q.sql) : undefined
     const started = Date.now()
+    const result = await this.runJob(c, q.id, request, 25000, (secrets, tunnel, signal) =>
+      this.execute(c, secrets, tunnel, q.sql, write, signal),
+    )
+    return { ...result, ...(risk && { risk }), elapsedMs: Date.now() - started }
+  }
+
+  catalog<T>(c: DbConnection, revision: number, request: AbortSignal, read: (client: Client) => Promise<T>) {
+    if (revision !== c.revision) throw new QueryRejected()
+    return this.runJob(c, Symbol(), request, 8000, (secrets, tunnel, signal) =>
+      readPostgresCatalog(c, secrets, tunnel, signal, read),
+    )
+  }
+
+  private readonly invalidate = () => {
+    const revisions = new Map(this.store.listDatabases().map((db) => [db.id, db.revision]))
+    for (const job of this.running.values()) {
+      if (revisions.get(job.connection) !== job.revision) job.controller.abort()
+    }
+  }
+
+  private async runJob<T>(
+    c: DbConnection,
+    id: string | symbol,
+    request: AbortSignal,
+    timeout: number,
+    execute: ConnectedWork<T>,
+  ) {
+    const catalog = typeof id === 'symbol'
+    if (this.running.has(id) || (catalog ? this.catalogJobs >= 4 : this.running.size - this.catalogJobs >= 8))
+      throw new QueryRejected()
+    const controller = new AbortController()
+    if (!this.running.size) this.store.on('changed', this.invalidate)
+    this.running.set(id, { connection: c.id, revision: c.revision, controller })
+    if (catalog) this.catalogJobs++
+    const signal = AbortSignal.any([controller.signal, request, AbortSignal.timeout(timeout)])
     const abort = () => controller.abort()
     let held: Held | undefined, tunnel: Duplex | undefined
-    const invalidate = () => {
-      if (this.store.listDatabases().find((db) => db.id === c.id)?.revision !== q.revision) abort()
-    }
-    this.store.on('changed', invalidate)
     const work = async () => {
       signal.throwIfAborted()
       if (c.via) {
@@ -72,9 +103,8 @@ export class DbQueries {
       }
       const secrets = await this.store.secrets(c.id)
       signal.throwIfAborted()
-      if (this.store.database(c.id).revision !== q.revision) throw new QueryRejected()
-      const result = await this.execute(c, secrets, tunnel, q.sql, write, signal)
-      return { ...result, elapsedMs: Date.now() - started }
+      if (this.store.database(c.id).revision !== c.revision) throw new QueryRejected()
+      return execute(secrets, tunnel, signal)
     }
     let rejectAbort: () => void
     const stopped = new Promise<never>((_, reject) => {
@@ -85,8 +115,9 @@ export class DbQueries {
       return await Promise.race([work(), stopped])
     } finally {
       signal.removeEventListener('abort', rejectAbort!)
-      this.store.off('changed', invalidate)
-      this.running.delete(q.id)
+      this.running.delete(id)
+      if (catalog) this.catalogJobs--
+      if (!this.running.size) this.store.off('changed', this.invalidate)
       tunnel?.removeListener('close', abort)
       tunnel?.destroy()
       if (held) {

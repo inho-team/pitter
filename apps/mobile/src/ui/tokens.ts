@@ -1,4 +1,4 @@
-import { mixColor, readableColor, skinPalette, SKIN_COLORS, SKINS, type Skin } from '@pitter/protocol'
+import { contrastOf, mixColor, readableColor, skinPalette, SKIN_COLORS, SKINS, type Skin } from '@pitter/protocol'
 
 // Mobile headers and the wide-screen rail share the same night colors to reduce glare.
 const night = {
@@ -14,7 +14,8 @@ function headerColors(skin: Skin, theme: Theme) {
   const dark = theme === 'dark'
   const c = SKIN_COLORS[skin][theme]
   const [bar, dim] = night[skin]
-  const headBar = dark ? bar : skin === 'white' ? c.control : c.brandBar
+  // The phone head keeps the logo orange. Only the desktop navigation of the default skin is neutral.
+  const headBar = dark ? bar : skin === 'white' ? c.control : skin === 'pitter' ? c.accentFill : c.brandBar
   const alpha = dark && skin !== 'black' ? 0.09 : skin === 'pitter' ? 0.3 : 0.13
   const headField = !dark && skin === 'white' ? c.canvas : mixColor(headBar, '#ffffff', alpha)
   const grounds = [headBar, headField]
@@ -81,6 +82,12 @@ export const SKIN_PALETTES = Object.fromEntries(
   SKINS.map((skin) => [skin, { dark: palette(skin, 'dark'), light: palette(skin, 'light') }]),
 ) as Record<Skin, Record<Theme, Palette>>
 
+/** Clock and battery color that is easier to read on a background. */
+const statusBar = (background: string) =>
+  contrastOf('#000000', background) >= contrastOf('#ffffff', background) ? 'dark' : 'light'
+export const headStatusBar = (colors: Palette) => statusBar(colors.headBar)
+export const bodyStatusBar = (colors: Palette) => statusBar(colors.canvas)
+
 /** DESIGN.md의 토큰 이름. */
 export const COLOR_NAMES: Record<keyof Palette, string> = {
   deep: 'bg.deep',
@@ -136,6 +143,7 @@ export const SIZES = {
   'size.fab': 56,
   'size.icon': 24,
   'size.list': 320,
+  'size.list.narrow': 280,
   'size.rail': 76,
   'size.row.bot': 84,
   'size.tabbar': 56,

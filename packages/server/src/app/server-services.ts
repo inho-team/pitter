@@ -23,6 +23,7 @@ import { Transfers } from '../connections/transfers.js'
 import { MailService } from '../mail/mail.js'
 import { checkpointHosts } from '../git/checkpoint-hosts.js'
 import { HostsService } from '../hosts/hosts-service.js'
+import { usageLimits } from '../storage/assistant-rules.js'
 import { openStore } from '../storage/store.js'
 import { NotesService } from '../git/notes.js'
 import { TicketsService } from '../teams/tickets.js'
@@ -37,7 +38,6 @@ import { localLogcat } from '../devices/local-devices.js'
 import { LogService } from '../devices/logs.js'
 import { branchRecorder } from '../git/removed-branches.js'
 import { WorktreeService } from '../git/worktree-service.js'
-import { readSettings } from '../hosts/settings-routes.js'
 import { type PitterServerOptions } from './server-options.js'
 export type ServerServices = ReturnType<typeof createServerServices>
 export function createServerLogging(output?: PitterServerOptions['log']) {
@@ -55,7 +55,7 @@ export function createServerServices(opts: PitterServerOptions, logging: ReturnT
     store.close()
     throw error
   }
-  const daemons = new DaemonLinks(store, log, opts.daemonFile)
+  const daemons = new DaemonLinks(store, log, opts.daemonFile, undefined, opts.secrets)
   const hosts = new HostsService(store, log, undefined, daemons)
   const checkpoint = checkpointHosts(hosts, log, opts.dataDir)
   const { teams, live } = createTeamRuntime(store, hosts, opts)
@@ -121,6 +121,18 @@ export function createServerServices(opts: PitterServerOptions, logging: ReturnT
   })
   configureMcp(store, opts.secrets)
   const sessions = new LocalSessions({
+    monitor: !opts.localProviders,
+    resources: (host) => {
+      const fleet = opts.fleetInbox
+      const seen = fleet?.router.observations(fleet.now?.() ?? Date.now()).find((row) => row.id === host)
+      return { build: seen?.build ?? null, device: seen?.device ?? null }
+    },
+    coordinator: (host, tree, session) => {
+      const router = opts.fleetInbox?.router
+      if (!router) return false
+      const project = hosts.usageProject(host, tree)
+      return !!project && router.isCoordinator(project.id, session)
+    },
     checkpoint,
     providerBusy: (host, agent, id) => terminals.providerBusy(host, agent, id),
     onQuota: (host, readings) => hosts.router?.set(host, readings),
@@ -174,7 +186,7 @@ export function createServerServices(opts: PitterServerOptions, logging: ReturnT
   const usage = new EngineRouter(
     hosts,
     watcher,
-    () => readSettings(store).usage,
+    () => usageLimits(store),
     log,
     (line, notify) => workflows.emit('notice', line, notify),
   )

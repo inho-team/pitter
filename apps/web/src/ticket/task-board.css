@@ -1,0 +1,145 @@
+.tasks {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  color: var(--text);
+}
+.tasks > h3 {
+  margin: 0;
+  padding: 16px 10px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tasks > h3 span {
+  font-weight: 400;
+}
+.tasks p {
+  margin: 0;
+}
+.tasks > .ui-more {
+  padding: 6px 10px;
+}
+.tasks > .ui-more summary {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tasks > .ui-more summary small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.tasks-finished {
+  max-height: 320px;
+  margin-inline: -10px;
+  overflow-y: auto;
+}
+.tasks .tasks-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 8px;
+  font-size: 13px;
+  color: var(--redtext);
+}
+.task {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.task + .task {
+  border-top: 1px solid var(--line);
+}
+.task-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.task-head b {
+  min-width: 0;
+  padding-top: 5px;
+  font-weight: 500;
+}
+.task-head .ui-btn {
+  flex: none;
+  margin-right: -10px;
+}
+/* Quiet until used, so the titles lead the list. */
+.kr .task-head .ui-btn:not(:hover, :focus-visible) {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.task-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.task-state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted2);
+}
+.task:is([data-state='working'], [data-state='starting']) .task-state::before {
+  background: var(--status-work);
+}
+.task[data-state='done'] .task-state::before {
+  background: var(--status-done);
+}
+.task:is([data-state='attention'], [data-state='question'], [data-state='failed']) .task-state::before {
+  background: var(--need);
+}
+.task-note {
+  color: var(--redtext);
+}
+.task-gate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.task-gate p {
+  flex: 1 0 100%;
+}
+.kr .task-ticket {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  text-align: left;
+  color: var(--text3);
+}
+.kr .task-ticket:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.task-ticket .mono {
+  flex: none;
+  color: var(--muted);
+}
+.task-ticket span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .kr .task-ticket {
+    align-items: center;
+    min-height: 44px;
+  }
+}

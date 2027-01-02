@@ -1,4 +1,4 @@
-import { useRailTools, useRailMigration, railTools } from '../rail-tools.js'
+import { useRailTools, useRailMigration, railTools, type RailTool } from '../rail-tools.js'
 import { useAdvancedMode } from '../../settings/WorkspaceMode.js'
 import { panelTarget, panelWorkspace } from '../panel-routing.js'
 import { useRooms } from '../rooms.js'
@@ -26,7 +26,14 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const [treeMemory] = useState(() => new TreeMemory())
   const servers = usePitter(store, (s) => s.ssh.connections)
   useRailMigration(store)
-  const { enabled } = useRailTools()
+  const { enabled, toggle } = useRailTools()
+  const toggleRailTool = (tool: RailTool, on: boolean) => {
+    try {
+      toggle(tool, on)
+    } catch {
+      store.notify(t('space.saveFailed'))
+    }
+  }
   const [leftTab, setLeftTab] = useState<LeftPanel>('spaces')
   if (railTools.some((tool) => tool === leftTab && !enabled.includes(tool))) setLeftTab('spaces')
   const toolWaiting = usePendingTools(store.client.botTools)
@@ -44,15 +51,12 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const welcome = overview && view === 'room' && rooms.loaded && !rooms.data.rooms.length
   const at = welcome ? selected : panelTarget(store.get(), overview, view)
   const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, advanced ? at : undefined)
-  const ticketsOnly = !advanced || (!panelRef && !welcome)
-  const showGitTools = supportsGit || (welcome && !selected)
-  const {
-    rightTab: requested,
-    pick: setRightTab,
-    collapsed,
-    fold,
-  } = usePanelState(store.client, panelRef, ticketsOnly, advanced)
-  const rightTab = !showGitTools && (requested === 'git' || requested === 'checks') ? 'files' : requested
+  /** The channel whose settings are open. They use the right panel, in basic mode too. */
+  const [roomSettings, setRoomSettings] = useState<{ id: string; locations: boolean }>()
+  const channelSettings = roomSettings && rooms.data.rooms.find((room) => room.id === roomSettings.id)
+  const hasRight = !!panelRef || !!channelSettings
+  const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, panelRef, hasRight)
+  const rightTab = !supportsGit && (requested === 'git' || requested === 'checks') ? 'files' : requested
   const disconnected = usePitter(store, (s) => s.disconnected)
   const offline = selected && (disconnected || hosts.find((h) => h.id === selected.hostId)?.state !== 'connected')
 
@@ -67,14 +71,17 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     selected,
     panelRef,
     advanced,
-    ticketsOnly,
-    showGitTools,
+    roomSettings,
+    setRoomSettings,
+    channelSettings,
+    hasRight,
     notices,
     agents,
     agentsAvailable,
     treeMemory,
     servers,
     enabledRailTools: enabled,
+    toggleRailTool,
     leftTab,
     setLeftTab,
     setRightTab,

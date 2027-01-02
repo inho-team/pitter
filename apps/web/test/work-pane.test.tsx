@@ -162,7 +162,11 @@ test('filters cards, and clicking one opens the chat and video', async () => {
   t.emit({ v: 1, type: 'video.changed', status, jobs: [job] })
   const cards = [card(), card({ sessionId: 'q', state: 'attention', ask: 'pnpm deploy' })]
   t.emit({ v: 1, type: 'work.changed', cards })
-  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('62')
+  const bar = screen.getByRole('progressbar')
+  expect(bar.getAttribute('aria-valuenow')).toBe('62')
+  const fill = bar.firstElementChild as HTMLElement
+  expect(fill.style.transform).toBe('scaleX(0.62)')
+  expect(fill.style.width).toBe('')
   fireEvent.click(screen.getByRole('button', { name: 'Build the page: Open video' }))
   expect(t.onVideo).toHaveBeenCalledWith('v')
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
@@ -264,6 +268,17 @@ test('an approval is decided on its card, and a question still opens the chat', 
   t.close()
   expect(t.fake.sent).toContainEqual({ v: 1, type: 'asks.watch', on: false })
 })
+test('a card shows the question of its approval once', async () => {
+  const t = await open()
+  const title = 'Run deploy?'
+  const waiting = { ...session, status: 'attention' as const, lastMessage: title }
+  t.emit({ v: 1, type: 'agents.changed', hostId: 'h', sessions: [waiting], available: [] })
+  t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention', task: title })] })
+  const approval = { state: 'pending' as const, title, options: [{ id: 'yes', label: 'Allow', intent: 'allow_once' }] }
+  t.emit({ v: 1, type: 'asks.changed', asks: [{ ...ref, item: { id: 'p', revision: 1, kind: 'approval', approval } }] })
+  expect(screen.getAllByText(title)).toHaveLength(1)
+})
+
 test('an approval with its own review window is not offered twice', async () => {
   const t = await open()
   t.emit({ v: 1, type: 'work.changed', cards: [card({ state: 'attention' })] })

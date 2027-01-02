@@ -1,6 +1,7 @@
 import { formatDateTime } from '@pitter/protocol'
 import { Select } from '../theme/pick.js'
 import { UsageCardPreview } from './UsageCardPreview.js'
+import { dayLabel } from './day-label.js'
 import {
   historyProviders,
   historyRanges,
@@ -9,12 +10,11 @@ import {
   type HistoryProvider,
   type HistoryReport,
   type HistorySnapshot,
-  type TokenCounts,
-  type UsageTotals,
 } from '@pitter/protocol'
 import { useEffect, useState } from 'react'
 import type { PitterClient } from '../api/client.js'
 import { useI18n, type Translate } from '../i18n/index.js'
+import { Breakdown, Metrics, tokenInfo, usd } from './UsageBreakdown.js'
 import './usage-history.css'
 
 type Props = { id: string; client: PitterClient['settings'] }
@@ -25,7 +25,6 @@ const names = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', muse: 'M
 const rangeLabel = (t: Translate, r: HistoryRange) =>
   r === 'all' ? t('settings.historyAlways') : t('settings.historyDays', { n: parseInt(r) })
 const scopeLabel = (t: Translate, s: Scope) => t(s === 'projects' ? 'settings.historyProjects' : 'settings.historyAll')
-const usd = (n: number | null) => (n === null ? '—' : n > 0 && n < 0.01 ? '< $0.01' : '$' + n.toFixed(2))
 
 export function UsageHistory({ client, id }: Props) {
   const { t, lang } = useI18n()
@@ -34,6 +33,7 @@ export function UsageHistory({ client, id }: Props) {
   const [range, setRange] = useState<HistoryRange>('30d')
   const [stats, show] = useState<ActivityStats | null>()
   const [busy, lock] = useState(false)
+  const [options, showOptions] = useState(false)
   useEffect(() => {
     let live = true
     client.history(id, { op: 'stats' }).then(
@@ -61,7 +61,7 @@ export function UsageHistory({ client, id }: Props) {
             ]}
           />
           {stats.firstEventAt !== null && (
-            <small>{t('settings.historySince', { date: new Date(stats.firstEventAt).toLocaleDateString(lang) })}</small>
+            <small>{t('settings.historySince', { date: dayLabel(stats.firstEventAt, lang) })}</small>
           )}
         </div>
       )}
@@ -79,16 +79,6 @@ export function UsageHistory({ client, id }: Props) {
             ]}
           />
         </label>
-        <label data-setting="historyScope">
-          {t('settings.historyScope')}
-          <Select
-            compact
-            aria-label={t('settings.historyScope')}
-            value={scope}
-            onChange={(v) => setScope(v)}
-            options={(['projects', 'all'] as const).map((s) => ({ value: s, label: scopeLabel(t, s) }))}
-          />
-        </label>
         <label data-setting="historyRange">
           {t('settings.historyRange')}
           <Select
@@ -100,7 +90,10 @@ export function UsageHistory({ client, id }: Props) {
           />
         </label>
       </fieldset>
-      <ReportsPanel key={scope + range} {...{ id, client, provider, select, scope, range, busy, lock }} />
+      <ReportsPanel
+        key={scope + range}
+        {...{ id, client, provider, select, scope, setScope, range, busy, lock, options, showOptions }}
+      />
     </section>
   )
 }
@@ -110,13 +103,20 @@ function ReportsPanel({
   provider,
   select,
   scope,
+  setScope,
   range,
   busy,
   lock,
+  options,
+  showOptions,
 }: Props & {
+  /** Kept by the parent, because a new scope starts this panel over. */
+  options: boolean
+  showOptions: (open: boolean) => void
   provider: Source
   select: (p: Source) => void
   scope: Scope
+  setScope: (s: Scope) => void
   range: HistoryRange
   busy: boolean
   lock: (b: boolean) => void
@@ -176,9 +176,14 @@ function ReportsPanel({
     lock(false)
   }
   const snapshots = enabled.flatMap((p) => (reports[p]?.snapshot ? [reports[p]!.snapshot!] : []))
+  // The oldest reading, so that the line never claims more than every row has.
+  const updated = enabled.flatMap((p) => (reports[p]?.updated ? [new Date(reports[p]!.updated!).getTime()] : []))
   return (
     <>
-      <div className="history-providers" data-setting="historyTrack">
+      {updated.length > 0 && !scanning && (
+        <small>{t('settings.historyUpdated', { date: formatDateTime(Math.min(...updated), lang) })}</small>
+      )}
+      <div className="history-providers">
         {shown.map((p) => {
           const report = reports[p]
           return (
@@ -202,26 +207,14 @@ function ReportsPanel({
                         (report.snapshot.summary.partial ? ' · ' + t('usage.incomplete') : '')
                       : t(report.enabled ? 'settings.historyOn' : 'settings.historyDisabled')}
                   </span>
-                  <label className="quick-check">
-                    <input
-                      type="checkbox"
-                      aria-label={names[p] + ' ' + t('settings.historyTrack')}
-                      disabled={busy || report.scanning}
-                      checked={report.enabled}
-                      onChange={(e) => void change([p], e.target.checked)}
-                    />
-                    {t('settings.historyTrack')}
-                  </label>
-                  {report.enabled && (
+                  {report.enabled && (report.scanning || !report.updated || report.failed) && (
                     <small>
-                      {report.scanning
-                        ? t('settings.historyScan')
-                        : report.updated
-                          ? t('settings.historyUpdated', {
-                              date: formatDateTime(new Date(report.updated).getTime(), lang),
-                            })
-                          : t('settings.historyUnscanned')}
-                      {report.failed && ' · ' + t('settings.historyScanError')}
+                      {[
+                        report.scanning ? t('settings.historyScan') : !report.updated && t('settings.historyUnscanned'),
+                        report.failed && t('settings.historyScanError'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </small>
                   )}
                 </>
@@ -250,6 +243,43 @@ function ReportsPanel({
           </button>
         )}
       </div>
+      <details
+        className="ui-more"
+        data-setting="historyTrack"
+        open={options}
+        onToggle={(e) => showOptions(e.currentTarget.open)}
+      >
+        <summary>{t('settings.historyOptions')}</summary>
+        <fieldset className="history-filters" disabled={busy}>
+          <label data-setting="historyScope">
+            {t('settings.historyScope')}
+            <Select
+              compact
+              aria-label={t('settings.historyScope')}
+              value={scope}
+              onChange={(v) => setScope(v)}
+              options={(['projects', 'all'] as const).map((s) => ({ value: s, label: scopeLabel(t, s) }))}
+            />
+          </label>
+        </fieldset>
+        {shown.map((p) => {
+          const report = reports[p]
+          return (
+            report && (
+              <label key={p} className="quick-check">
+                <input
+                  type="checkbox"
+                  aria-label={names[p] + ' ' + t('settings.historyTrack')}
+                  disabled={busy || report.scanning}
+                  checked={report.enabled}
+                  onChange={(e) => void change([p], e.target.checked)}
+                />
+                {names[p]} {t('settings.historyTrack')}
+              </label>
+            )
+          )
+        })}
+      </details>
       {failed && <div role="alert">{t('settings.historyFailed')}</div>}
       {!loading && provider === 'overview' && shown.some((p) => reports[p] === null) && (
         <small>{t('settings.historyPartial')}</small>
@@ -261,18 +291,13 @@ function ReportsPanel({
   )
 }
 
-function Metrics({ entries }: { entries: [string, string][] }) {
-  return (
-    <dl className="history-metrics">
-      {entries.map(([title, value]) => (
-        <div key={title}>
-          <dt>{title}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+/** The first and last day, as shown under the chart. */
+function dayRange(days: [string, number][], lang: string): [string, string] {
+  const first = days[0]
+  const last = days.at(-1)
+  return first && last ? [dayLabel(first[0], lang), dayLabel(last[0], lang)] : ['', '']
 }
+
 export function combineUsage(snapshots: HistorySnapshot[]) {
   const days = new Map<string, number>()
   const sums = { total: 0, input: 0, read: 0, write: 0, output: 0, reasoning: 0, sessions: 0 }
@@ -328,6 +353,7 @@ function ReportBody({
     if (s.zeroCacheReadTurns !== null && s.actions)
       metrics.push([t('settings.historyZero'), Math.round((s.zeroCacheReadTurns * 100) / s.actions) + '%'])
   }
+  const ends = dayRange(total.days, lang)
   const max = total.days.reduce((m, [, v]) => Math.max(m, v), 1)
   const tabs = {
     models: t('settings.historyModel'),
@@ -365,14 +391,14 @@ function ReportBody({
           {total.days.map(([day, v]) => (
             <span
               key={day}
-              title={day + ' · ' + n(v)}
+              title={dayLabel(day, lang) + ' · ' + n(v)}
               style={{ height: v ? Math.max(2, (v / max) * 100) + '%' : '0' }}
             />
           ))}
         </div>
         <div className="history-axis">
-          <span>{total.days[0]?.[0]}</span>
-          <span>{total.days.at(-1)?.[0]}</span>
+          <span>{ends[0]}</span>
+          <span>{ends[1]}</span>
         </div>
       </div>
       <div className="cleanup-actions">
@@ -392,6 +418,7 @@ function ReportBody({
           subtitle={scopeLabel(t, scope) + ' · ' + rangeLabel(t, range)}
           metrics={metrics}
           days={total.days}
+          ends={ends}
         />
       )}
       {single && (
@@ -417,7 +444,7 @@ function ReportBody({
               .reverse()
               .map(([day, v]) => (
                 <div key={day}>
-                  <span>{day}</span>
+                  <span>{dayLabel(day, lang)}</span>
                   <strong>
                     {n(v)} {t('settings.historyUnit')}
                   </strong>
@@ -454,29 +481,5 @@ function ReportBody({
       {reportControls()}
       {reportTable()}
     </>
-  )
-}
-function tokenInfo(t: Translate, row: TokenCounts, lang: string) {
-  return [
-    t('settings.historyInput') + ' ' + row.input.toLocaleString(lang),
-    t('settings.historyOutput') + ' ' + row.output.toLocaleString(lang),
-    t('settings.historyRead') + ' ' + row.read.toLocaleString(lang),
-    ...(row.write ? [t('settings.historyWrite') + ' ' + row.write.toLocaleString(lang)] : []),
-    ...(row.reasoning ? [t('settings.historyReasoning') + ' ' + row.reasoning.toLocaleString(lang)] : []),
-  ].join(' · ')
-}
-function Breakdown({ row }: { row: UsageTotals & { label: string } }) {
-  const { t, lang } = useI18n()
-  return (
-    <div>
-      <span>{row.label}</span>
-      <strong>
-        {row.total.toLocaleString(lang)} {t('settings.historyUnit')} · {usd(row.cost)}
-      </strong>
-      <small>
-        {t('settings.historySessionCount')} {row.sessions} · {tokenInfo(t, row, lang)}
-        {row.inferred && ' · ' + t('settings.historyInferred')}
-      </small>
-    </div>
   )
 }
