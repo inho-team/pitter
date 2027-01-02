@@ -3,8 +3,12 @@ import { _electron } from '@playwright/test'
 import { afterAll, expect } from 'vitest'
 import { opensWindow, takeScreen } from './screen-lock.js'
 
+const needsScreen = opensWindow(readFileSync(expect.getState().testPath!, 'utf8'))
+if (needsScreen && process.env.MODE === 'quick')
+  throw new Error('The quick run must not open windows. Check the exclude list in vitest.config.ts.')
+
 // Wait here, before the hooks and tests of the file start their timers.
-const release = opensWindow(readFileSync(expect.getState().testPath!, 'utf8')) ? await takeScreen() : undefined
+const release = needsScreen ? await takeScreen() : undefined
 if (release) afterAll(release)
 
 // Playwright keeps the app's output to itself, so a failed start would only show up as a missing window.

@@ -38,11 +38,11 @@ Without `core.hooksPath` the guard and affected tests never run on commit or pus
 | Coverage | `node scripts/coverage.mjs` (floors: protocol 89, server 93, daemon 91, cli 93, browser 89, scene 80, mobile 55, desktop 80, web 60) |
 | New guard script | list it in `scripts/guards.json` |
 
-Electron desktop tests open windows and are reliable on macOS. CI runs Linux jobs on PRs and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
+Electron desktop tests open windows and are reliable on macOS. The pre-commit hook skips them, and the `desktop` CI job runs the whole desktop suite on PRs that affect the app. CI runs the other PR jobs on Linux and adds `mac`, `video-engine` and `windows` on schedule or manual dispatch (`docs/ci.md`).
 
 ## What test-affected picks
 
-Changed packages plus every workspace consumer (a web source change also runs the desktop build). `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
+Changed packages plus every workspace consumer (a web source change also runs the desktop tests). With `--staged`, as in the hook, the desktop part is `test:quick`, without the tests that open windows. `packages/protocol`, `packages/app-core`, `packages/core-runtime`, manifests, root config/scripts/workflows and unknown paths select the full suite. `.md` files are ignored unless under `src/`, `test/` or `fixtures/`, so docs-only work runs no package tests — run the docs guard command yourself. CI uses `--pr` on PRs and runs all Linux package tests on main.
 
 ## Lint ratchets (never grow a baseline silently)
 
@@ -78,6 +78,10 @@ The task owner cleans up dedicated worktrees when work finishes, including inves
 2. Investigate a dirty status. Compare staged, unstaged and untracked changes, including deletions and file modes, with the actual merged files and current main. Inspect ignored assets and local patches too. For squash merges, rebases or later edits, compare the relevant hunks and history. An ancestor check alone says nothing about uncommitted edits.
 3. If every change is already integrated, do not create another backup or defer cleanup just because Git reports changes. Recheck the exact paths and contents immediately before clearing only verified duplicates and disposable task outputs. Never use a blanket reset, clean or forced removal. Preserve unique work and identify the specific remaining difference or dependency.
 4. Remove the released worktree with `orca worktree rm` for Orca or `git worktree remove` for ordinary linked worktrees. Verify the path and applicable Git and Orca lists. Report removals and concrete blockers, then revisit deferred worktrees when released.
+
+## Before merging a pull request
+
+Read the `desktop` job for the latest head SHA. It is not a required check, so GitHub does not block the merge. Do not merge while it is failed, cancelled or running. A skipped job means that no desktop input changed.
 
 ## After merging a pull request
 

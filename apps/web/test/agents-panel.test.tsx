@@ -239,7 +239,9 @@ test('the bell lists pending sessions before opening the selected session', asyn
   })
   fireEvent.click(screen.getByRole('button', { name: 'Needs you 1' }))
   expect(store.get().tabs).toHaveLength(0)
-  fireEvent.click(screen.getByRole('button', { name: /Review PR/ }))
+  const panel = screen.getByRole('dialog', { name: 'Notifications' })
+  fireEvent.click(within(panel).getByRole('button', { name: /Review PR/ }))
+  expect(panel.isConnected).toBe(false)
   expect(store.get().tabs[0]).toMatchObject({ kind: 'agent', sessionId: 's9' })
 })
 
