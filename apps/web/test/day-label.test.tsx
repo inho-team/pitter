@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { mockHistory } from '../src/api/mock-history.js'
+import type { HistoryQuery } from '@pitter/protocol'
 import type { PitterClient } from '../src/api/client.js'
 import { I18nProvider } from '../src/i18n/index.js'
 import { scheduleTime } from '../src/settings/automation-time.js'
@@ -34,4 +35,22 @@ test('usage and cost shows no numeric dates', async () => {
   expect(container.textContent).toMatch(/집계 시작일 (\d{4}년 )?\d{1,2}월 \d{1,2}일/)
   expect(container.textContent).not.toMatch(/\d{4}-\d\d|\d{4}\. ?\d/)
   expect(chart.firstElementChild!.getAttribute('title')).toMatch(/월 \d{1,2}일 · /)
+})
+
+test('a scan that did not finish points to the rescan button', async () => {
+  const history = mockHistory()
+  const client = {
+    history: async (id: string, q: HistoryQuery) => {
+      const result = await history(id, q)
+      return 'report' in result ? { report: { ...result.report, failed: true } } : result
+    },
+  } as unknown as PitterClient['settings']
+  render(
+    <I18nProvider lang="en">
+      <UsageHistory id="mac" client={client} />
+    </I18nProvider>,
+  )
+  const [message] = await screen.findAllByText(/The last scan did not finish.* Rescan below\./)
+  const rescan = screen.getByRole('button', { name: /^Rescan/ })
+  expect(message!.compareDocumentPosition(rescan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })

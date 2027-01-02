@@ -8,7 +8,7 @@ export const studio = {
   'studio.editor.background': 'Background',
   'studio.editor.bridgeConnected': 'Bridge connected.',
   'studio.editor.bridgeDisconnected': 'Bridge disconnected.',
-  'studio.editor.buildFailed': 'Build failed.',
+  'studio.editor.buildFailed': 'Could not build. Check the console below for the cause.',
   'studio.editor.buildSucceeded': 'Build succeeded.',
   'studio.editor.camera': 'Camera',
   'studio.editor.cameraKeyframe': 'Camera keyframe',

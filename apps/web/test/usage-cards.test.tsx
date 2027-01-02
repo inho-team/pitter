@@ -63,3 +63,9 @@ test('says the update time once on the phone, from the oldest reading', () => {
     'CodexConnectedWeekly limit20%5-hour limit20%',
   ])
 })
+
+test('says what to do when one agent could not be read', () => {
+  show([engine('claude', { status: 'error', windows: [] }), engine('codex')])
+  const text = 'Could not load usage. Check again in a moment.'
+  expect(screen.getByText(text).closest('.usage-card')!.textContent).toContain('Claude Code')
+})

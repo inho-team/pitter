@@ -110,7 +110,7 @@ export const knowledge = {
     'Claude에게서 답을 받지 못했어요. 이 컴퓨터의 Claude Code가 로그인돼 있는지 확인해 주세요.',
   'knowledge.answer.error.timeout': '시간이 너무 오래 걸려 멈췄어요.',
   'knowledge.answer.error.restarted': '답하는 동안 Pitter가 꺼졌어요.',
-  'knowledge.answer.error.internal': '답을 만드는 중에 문제가 생겼어요.',
+  'knowledge.answer.error.internal': '답을 만들지 못했어요. 다시 물어봐 주세요.',
   'knowledge.answer.notFound': '자료에서 답을 찾지 못했어요',
   'knowledge.answer.notFoundHint': '다른 말로 묻거나 관련 자료를 더 넣어 주세요.',
   'knowledge.answer.missing': '자료에 없는 것:',

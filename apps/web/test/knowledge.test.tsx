@@ -398,3 +398,9 @@ test('remote topic removal dismisses deletion and forgets the old selection', as
   await changed()
   expect(selected()).toBe(first.id)
 })
+
+test('an answer that failed says so and asks for another try', async () => {
+  await open({ answers: [answer({ status: 'failed', error: 'internal' })] })
+  const message = screen.getByText('답을 만들지 못했어요. 다시 물어봐 주세요.')
+  expect(within(message.parentElement!).getByRole('button', { name: '다시 묻기' })).toBeTruthy()
+})

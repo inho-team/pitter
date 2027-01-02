@@ -55,7 +55,7 @@ export const profile = {
     'Pitter history in USD. Today and recent sessions use token shares of period or model costs. A dash means no price or data.',
   'usage.updatedAt': 'Updated {time}',
   'usage.stale': 'Stale or update time unknown',
-  'usage.readError': 'Read failed',
+  'usage.readError': 'Could not load usage. Check again in a moment.',
   'usage.forecast': 'Projected exhaustion',
   'usage.samples': 'No run-out estimate yet',
   'usage.session': 'Session',
