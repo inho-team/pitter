@@ -5,7 +5,7 @@ import { PatchBody } from './DiffCard.js'
 import { useI18n } from '../i18n/index.js'
 import { usePitterSettings } from '../settings/SettingsProvider.js'
 import { Link } from './Link.js'
-import './turn-summary.css'
+import './turn-activity.css'
 
 function FilePatch({ patches, children }: { patches: string[]; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)

@@ -105,14 +105,7 @@ test('one request across four surfaces, stale channel polls and socket reconnect
     const runs = usePitter(store, (s) => s.runs)
     return (
       <div data-testid="workflow">
-        <RunsBar
-          nodes={[]}
-          runs={runs}
-          selected={request.id}
-          onSelect={vi.fn()}
-          onCancel={vi.fn()}
-          onDecide={vi.fn()}
-        />
+        <RunsBar runs={runs} selected={request.id} onSelect={vi.fn()} onCancel={vi.fn()} />
       </div>
     )
   }

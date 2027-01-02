@@ -1,4 +1,4 @@
-import { expectValue, openPage, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select, showUsage } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 // 가짜 API로 설정(시안 4.9절)·상태 표시줄 사용량(4.0.6절)·모바일 설정(5.13절)을 확인한다.
@@ -19,8 +19,9 @@ test('settings dialog sizes, light theme reaches open terminals', async ({ page 
   const box = (await dialog.boundingBox())!
   expect(box.width).toBeLessThanOrEqual(1040)
   expect(box.height).toBeLessThanOrEqual(760)
-  expect((await dialog.locator('nav').boundingBox())!.width).toBe(220)
-  expect((await dialog.getByRole('button', { name: 'General' }).boundingBox())!.height).toBe(35)
+  await expect(dialog.locator('nav')).toHaveCSS('width', '220px')
+  // The layout height, because the dialog is still growing to its full size when it opens.
+  await expect(dialog.getByRole('button', { name: 'General' })).toHaveJSProperty('offsetHeight', 35)
 
   await dialog.getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveClass(/light/)
@@ -60,6 +61,9 @@ test('고른 스킨은 다시 열 때 첫 그림부터 그 색이다', async ({ 
 test('status bar usage chips open Connected AI and the plug opens Daemons', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   const chip = page.getByRole('button', { name: /^Claude Code · 5-hour limit 62%/ })
+  await expect(page.getByLabel(/remote devices connected/)).toBeVisible()
+  await expect(chip).toHaveCount(0)
+  await showUsage(page, 'en')
   await expect(chip).toHaveText('62%')
   expect((await chip.boundingBox())!.height).toBe(26)
   await expect(page.getByRole('button', { name: /^Codex/ })).toHaveText('28%')
@@ -78,16 +82,12 @@ test('status bar usage chips open Connected AI and the plug opens Daemons', asyn
   ).toBeVisible()
 })
 
-test('phone settings is a full screen with usage and theme', async ({ page }) => {
+test('phone settings is a full screen with the theme and no connected AI', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await page.getByRole('button', { name: 'Connected AI', exact: true }).click()
-  const computer = page.getByRole('region', { name: 'MacBook', exact: true })
-  await computer.locator('summary').click()
-  await expect(computer.getByText('62%')).toBeVisible()
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Connected AI', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'General', exact: true }).click()
   await page.getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveClass(/light/)
@@ -103,6 +103,9 @@ test('screen viewing: turn off at once, turn on after a warning, phone shows sta
   await page.goto('/?mock=1&lang=en')
   await page.getByLabel(/remote devices connected/).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const more = dialog.locator('.device-more > summary')
+  await more.first().waitFor()
+  for (const each of await more.all()) await each.click()
   await expect(dialog.getByText('Screen viewing · on')).toBeVisible()
   await expect(dialog.getByText(/allow Pitter Screen: Accessibility/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Turn off' }).click()
@@ -118,15 +121,16 @@ test('screen viewing: turn off at once, turn on after a warning, phone shows sta
   await page.screenshot({ path: 'test-results/screen-switch-on.png' })
 })
 
-test('phone settings shows the screen state without buttons', async ({ page }) => {
+test('a locked phone shows the screen state without buttons', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/?mock=1&lang=en')
+  await page.goto('/?mock=1&device=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: 'General', exact: true }).click()
-  const region = page.getByRole('region', { name: 'Mac mini · Screen viewing' })
-  await expect(region.getByText('Screen viewing · on')).toBeVisible()
-  await expect(region.getByRole('button')).toHaveCount(0)
-  await region.scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Manage devices', exact: true }).click()
+  const devices = page.locator('[data-admin]')
+  await expect(devices.getByText('Screen viewing · on')).toBeVisible()
+  await expect(devices.getByRole('button', { name: 'Unlock to manage' })).toBeVisible()
+  await expect(devices.getByRole('button', { name: 'Turn off' })).toHaveCount(0)
+  await devices.getByText('Screen viewing · on').scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'test-results/screen-switch-phone.png' })
 })
 

@@ -5,7 +5,9 @@ import { EngineMark } from '../agent/EngineMark.js'
 import { Avatar } from '../chrome/AgentsPanel.js'
 import { useI18n } from '../i18n/index.js'
 import { ChevronDown } from '../theme/icons.js'
+import { Select } from '../theme/pick.js'
 import { Sheet } from './NewTabSheet.js'
+import './phone-sheets.css'
 
 const ENGINE_SUB: Record<Member['engine'], string> = { claude: 'Anthropic', codex: 'OpenAI', antigravity: 'Google' }
 
@@ -153,9 +155,7 @@ export function MemberSheet(p: {
   )
 }
 
-/** 모바일 새 팀 시트(시안 5.14절): 이름·팀원·워크플로우. 색·기본 스페이스는 데스크톱에서 고친다. */
-const quiet = { fontSize: 12, color: 'var(--muted)', wordBreak: 'keep-all' } as const
-
+/** The new-team sheet: name, bots and a workflow template. Color and the default space are set on a computer. */
 export function NewTeamSheet(p: { members: Member[]; onCreate(input: TeamInput): Promise<void>; onClose(): void }) {
   const { t } = useI18n()
   const [name, setName] = useState('')
@@ -174,60 +174,18 @@ export function NewTeamSheet(p: { members: Member[]; onCreate(input: TeamInput):
             className="ui-input touch"
           />
         </Field>
-        {!name.trim() && <span style={quiet}>{t('teamDlg.nameNeeded')}</span>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="ui-label">{t('teamDlg.members')}</span>
-          {p.members.length === 0 && <span style={quiet}>{t('teamDlg.noMembers')}</span>}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-            {p.members.map((m) => {
-              const on = ids.includes(m.id)
-              return (
-                <button
-                  key={m.id}
-                  aria-pressed={on}
-                  onClick={() => setIds(on ? ids.filter((x) => x !== m.id) : [...ids, m.id])}
-                  style={{
-                    height: 38,
-                    padding: '0 12px 0 5px',
-                    borderRadius: 999,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    fontSize: 13,
-                    border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`,
-                    background: on ? 'var(--active)' : 'transparent',
-                  }}
-                >
-                  <Avatar m={m} size={28} font={12} />
-                  {memberLabel(m)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="ui-label">{t('teamDlg.workflow')}</span>
-          {TEAM_WORKFLOWS.map((w) => (
-            <button
-              key={w}
-              aria-pressed={w === workflow}
-              onClick={() => setWorkflow(w)}
-              style={{
-                padding: '10px 12px',
-                borderRadius: 12,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 2,
-                textAlign: 'left',
-                border: `1.5px solid ${w === workflow ? 'var(--accent)' : 'var(--line2)'}`,
-              }}
-            >
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{t(`teamDlg.wf.${w}`)}</span>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t(`teamDlg.wf.${w}.desc`)}</span>
-            </button>
-          ))}
-          <span style={quiet}>{t('teamDlg.workflowOff')}</span>
-        </div>
+        <BotPicker members={p.members} ids={ids} onChange={setIds} />
+        <Select
+          large
+          label={t('teamDlg.template')}
+          value={workflow}
+          onChange={(next) => setWorkflow(next)}
+          options={TEAM_WORKFLOWS.map((w) => ({
+            value: w,
+            label: t(`teamDlg.wf.${w}`),
+            sub: t(`teamDlg.wf.${w}.desc`),
+          }))}
+        />
         <Buttons
           ok={t('teamDlg.create')}
           disabled={!name.trim() || submit.busy}
@@ -236,5 +194,45 @@ export function NewTeamSheet(p: { members: Member[]; onCreate(input: TeamInput):
         />
       </div>
     </Sheet>
+  )
+}
+
+/** One row that says who is picked. The list opens below it. */
+function BotPicker({ members, ids, onChange }: { members: Member[]; ids: string[]; onChange(ids: string[]): void }) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const picked = members.filter((m) => ids.includes(m.id))
+  if (!members.length)
+    return <span style={{ fontSize: 13, color: 'var(--muted)', wordBreak: 'keep-all' }}>{t('teamDlg.noMembers')}</span>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span className="ui-label">{t('teamDlg.members')}</span>
+      <div className="phone-picker">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span>
+            {picked.length
+              ? t('teamDlg.picked', { names: picked.map((m) => m.name).join(', '), count: picked.length })
+              : t('teamDlg.pickBots')}
+          </span>
+          <ChevronDown size={14} />
+        </button>
+        {open &&
+          members.map((m) => {
+            const on = ids.includes(m.id)
+            return (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange(on ? ids.filter((x) => x !== m.id) : [...ids, m.id])}
+              >
+                <Avatar m={m} size={28} font={12} />
+                <span>{memberLabel(m)}</span>
+                {on && <span style={{ color: 'var(--green)' }}>✓</span>}
+              </button>
+            )
+          })}
+      </div>
+    </div>
   )
 }

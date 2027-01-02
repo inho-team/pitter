@@ -173,7 +173,6 @@ export const agent = {
   'assistant.past': '앞 대화',
   'assistant.renew': '새 대화로 시작',
   'assistant.renewConfirm': '지금 대화를 두고 새로 시작할까요?',
-  'assistant.renewHint': '현재 대화 유지',
   'assistant.noLocal': '비서에 연결하지 못했어요. 서버 컴퓨터에서 Pitter가 실행 중인지 확인해 주세요.',
   'assistant.welcome': '물어볼 일이나 맡길 일을 적어 주세요. 어느 스페이스의 일인지 함께 적으면 더 빨라요.',
   'tool.title': '만든 도구',

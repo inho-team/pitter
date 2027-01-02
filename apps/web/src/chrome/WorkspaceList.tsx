@@ -1,5 +1,10 @@
 import { useState } from 'react'
 import { FolderIcon, PlusIcon, CheckIcon } from '../theme/icons.js'
+import { ActionButton } from '../theme/ActionButton.js'
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
+import { TextInput } from '../theme/field.js'
+import { Select } from '../theme/pick.js'
+import { Frame } from '../worktree/Frame.js'
 import { RowMenu } from './RowMenu.js'
 import { workspaceKey } from './panel-routing.js'
 import type { AppModel } from './app/model.js'
@@ -82,6 +87,9 @@ export function WorkspaceList({ model, list }: { model: AppModel; list: ReturnTy
   const options = list.spaces.filter(
     (s) => !list.rows.some((r) => workspaceKey(r) === workspaceKey(s)) || workspaceKey(s) === form?.old,
   )
+  const submit = () => {
+    if (form && list.update(form.old, form.remove ? '' : form.key, form.name)) edit(undefined)
+  }
   return (
     <>
       <div className="workspace-heading">
@@ -97,50 +105,6 @@ export function WorkspaceList({ model, list }: { model: AppModel; list: ReturnTy
         </button>
       </div>
       <div className="ch-list">
-        {form && (
-          <form
-            className="rail-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (list.update(form.old, form.remove ? '' : form.key, form.name)) edit(undefined)
-            }}
-          >
-            {form.remove ? (
-              <>
-                <strong>{form.name}</strong>
-                <span>{t('rail.confirm')}</span>
-              </>
-            ) : (
-              <>
-                <label>
-                  {t('rail.folder')}
-                  <select required value={form.key} onChange={(e) => edit({ ...form, key: e.target.value })}>
-                    <option value="" disabled>
-                      {t('rail.folder')}
-                    </option>
-                    {options.map((s) => (
-                      <option key={workspaceKey(s)} value={workspaceKey(s)}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('rail.name')}
-                  <input value={form.name} maxLength={80} onChange={(e) => edit({ ...form, name: e.target.value })} />
-                </label>
-              </>
-            )}
-            <div>
-              <button type="button" className="ui-btn" onClick={() => edit(undefined)}>
-                {t('rail.cancel')}
-              </button>
-              <button type="submit" className="ui-btn" disabled={!form.remove && !form.key}>
-                {t(form.remove ? 'rail.remove' : 'rail.save')}
-              </button>
-            </div>
-          </form>
-        )}
         <button className="ch-row" aria-pressed={!list.current} onClick={() => list.choose('')}>
           {t('rail.global')}
         </button>
@@ -177,6 +141,59 @@ export function WorkspaceList({ model, list }: { model: AppModel; list: ReturnTy
           <PlusIcon />
           {t('add.title')}
         </button>
+      )}
+      {form && (
+        // Drawn at the app root. Inside the left list it would take the colors of the list.
+        <Frame
+          title={t(form.remove ? 'rail.remove' : form.old ? 'rail.edit' : 'rail.register')}
+          phone={false}
+          onClose={() => edit(undefined)}
+          footer={
+            form.remove ? (
+              <DeleteConfirm
+                question={t('rail.confirm')}
+                action={t('rail.remove')}
+                onCancel={() => edit(undefined)}
+                onDelete={submit}
+              />
+            ) : (
+              <>
+                <ActionButton onClick={() => edit(undefined)}>{t('rail.cancel')}</ActionButton>
+                <ActionButton variant="primary" disabled={!form.key} onClick={submit}>
+                  {t('rail.save')}
+                </ActionButton>
+              </>
+            )
+          }
+        >
+          <form
+            className="ui-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (form.key) submit()
+            }}
+          >
+            {form.remove ? (
+              <strong>{form.name}</strong>
+            ) : (
+              <>
+                <Select
+                  label={t('rail.folder')}
+                  value={form.key}
+                  onChange={(key) => edit({ ...form, key })}
+                  options={options.map((s) => ({ value: workspaceKey(s), label: s.name, sub: s.host }))}
+                  hint={options.find((s) => workspaceKey(s) === form.key)?.label}
+                />
+                <TextInput
+                  label={t('rail.name')}
+                  value={form.name}
+                  maxLength={80}
+                  onChange={(name) => edit({ ...form, name })}
+                />
+              </>
+            )}
+          </form>
+        </Frame>
       )}
     </>
   )

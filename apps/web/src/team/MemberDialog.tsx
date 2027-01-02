@@ -7,9 +7,9 @@ export type { MemberDraft } from './member-draft.js'
 import { DEFAULT_PERSONALITY, type AssistantBot, type Member, type Team } from '@pitter/protocol'
 import { useId, useState, type ReactNode } from 'react'
 import { Avatar } from '../chrome/AgentsPanel.js'
-import { useI18n } from '../i18n/index.js'
+import { useI18n, type Translate } from '../i18n/index.js'
 import { Section, Tabs } from '../theme/form.js'
-import { ChatIcon, WorkflowIcon } from '../theme/icons.js'
+import { ChatIcon } from '../theme/icons.js'
 import {
   botSessions,
   ChannelRunFields,
@@ -19,8 +19,17 @@ import {
   type BotProfile,
   type ProfileSource,
 } from './BotProfile.js'
+import { DeleteConfirm } from '../theme/DeleteConfirm.js'
 import { DialogFrame } from '../theme/DialogFrame.js'
-import { EngineFields, InstructionsField, NameFields, PersonalityField, TeamField } from './MemberFields.js'
+import { MoreActions, type MoreAction } from '../theme/MoreActions.js'
+import {
+  EngineFields,
+  InstructionsField,
+  ModelFields,
+  NameFields,
+  PersonalityField,
+  TeamField,
+} from './MemberFields.js'
 
 type Props = {
   member?: Member | AssistantBot
@@ -36,14 +45,14 @@ type Props = {
   /** 이 팀원의 워크플로우를 연다(있는 팀원만). */
   onWorkflow?(): void
   /** 비서 설정이면 비서에만 있는 칸과 바닥 단추. 워크플로우와 팀은 감춘다. */
-  assistant?: { fields: ReactNode; footer: ReactNode }
+  assistant?: { fields: ReactNode; actions: MoreAction[] }
   /** For a bot used in channels, adds tabs for skills and tools, run settings, and sessions. */
   profile?: ProfileSource
 }
 
 /** Bot settings. An existing bot gets tabs; a new bot is a single page. */
 export function MemberDialog(props: Props) {
-  const { member, memberTeams, onSave, onDelete, onClose, assistant, profile: source } = props
+  const { member, teams, memberTeams, onSave, onDelete, onClose, assistant, profile: source } = props
   const { t } = useI18n()
   const [d, setD] = useState<MemberDraft>(() => draftOf(member, memberTeams, !!assistant))
   const [first] = useState(d)
@@ -69,6 +78,7 @@ export function MemberDialog(props: Props) {
   }
   const tabbed = member && source ? { member, source } : undefined
   const parts = { ...props, d, setD, profile }
+  const actions = moreActions(props, t, () => setConfirm(true))
   return (
     <DialogFrame
       title={member ? t('member.title', { name: member.name }) : t('member.new')}
@@ -81,26 +91,26 @@ export function MemberDialog(props: Props) {
       {...(member ? { head: <Head {...parts} member={member} source={source} /> } : {})}
       {...(tabbed ? { tabs: <BotTabs {...tabbed} value={tab} panel={panel} profile={profile} onPick={setTab} /> } : {})}
       footer={
-        <>
-          {assistant?.footer}
-          {member && onDelete && (
+        confirm && member && onDelete ? (
+          <DeleteConfirm
+            question={t('member.deleteConfirm', { name: member.name })}
+            onCancel={() => (props.confirmDelete ? onClose() : setConfirm(false))}
+            onDelete={() => void onDelete().then(onClose, () => undefined)}
+          />
+        ) : (
+          <>
+            <MoreActions items={actions} />
+            <span style={{ marginRight: 'auto' }} />
+            <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
             <ActionButton
-              variant="danger"
-              onClick={() => (confirm ? void onDelete().then(onClose, () => undefined) : setConfirm(true))}
+              variant="primary"
+              disabled={!d.name.trim() || busy || !profile.valid}
+              onClick={() => void save()}
             >
-              {confirm ? t('member.deleteConfirm', { name: member.name }) : t('member.delete')}
+              {t('member.save')}
             </ActionButton>
-          )}
-          <span style={{ marginRight: 'auto' }} />
-          <ActionButton onClick={onClose}>{t('member.cancel')}</ActionButton>
-          <ActionButton
-            variant="primary"
-            disabled={!d.name.trim() || busy || !profile.valid}
-            onClick={() => void save()}
-          >
-            {t('member.save')}
-          </ActionButton>
-        </>
+          </>
+        )
       }
     >
       {tabbed ? (
@@ -109,13 +119,34 @@ export function MemberDialog(props: Props) {
         </div>
       ) : (
         <div className="ui-form" style={member ? undefined : { paddingInline: 20 }}>
-          <InfoFields {...parts} />
-          <EngineFields d={d} setD={setD} assistant={!!assistant} onConnect={props.onConnectEngine} />
+          <NameFields d={d} setD={setD} />
+          <EngineFields d={d} setD={setD} onConnect={props.onConnectEngine} />
+          <InstructionsField d={d} setD={setD} teams={teams} assistant={!!assistant} />
+          <details className="ui-more">
+            <summary>{t('member.more')}</summary>
+            <TeamField d={d} setD={setD} teams={teams} />
+            <PersonalityField d={d} setD={setD} />
+            <ModelFields d={d} setD={setD} assistant={!!assistant} />
+          </details>
           {assistant?.fields}
         </div>
       )}
     </DialogFrame>
   )
+}
+
+function moreActions({ member, assistant, onWorkflow, onDelete, onClose }: Props, t: Translate, askDelete: () => void) {
+  const actions: MoreAction[] = [...(assistant?.actions ?? [])]
+  if (onWorkflow)
+    actions.push({
+      label: t('member.editWorkflow'),
+      run: () => {
+        onClose()
+        onWorkflow()
+      },
+    })
+  if (member && onDelete) actions.push({ label: t('member.delete'), danger: true, run: askDelete })
+  return actions
 }
 
 type Tab = 'info' | 'skills' | 'run' | 'sessions'
@@ -139,10 +170,8 @@ function draftOf(member: Props['member'], teamIds: string[], assistant: boolean)
 function Head({
   d,
   member,
-  assistant,
   source,
   onClose,
-  onWorkflow,
 }: Parts & { member: Member | AssistantBot; source: ProfileSource | undefined }) {
   const { t } = useI18n()
   const about = [d.role.trim(), t(`engine.${d.engine}`), d.model]
@@ -163,18 +192,6 @@ function Head({
           >
             <ChatIcon size={14} />
             {t('bot.message')}
-          </ActionButton>
-        )}
-        {!assistant && (
-          <ActionButton
-            disabled={!onWorkflow}
-            onClick={() => {
-              onClose()
-              onWorkflow?.()
-            }}
-          >
-            <WorkflowIcon size={14} />
-            {t('member.editWorkflow')}
           </ActionButton>
         )}
       </div>
@@ -202,12 +219,16 @@ function BotTabs(p: Existing & { value: Tab; panel: string; profile: BotProfile;
 }
 
 function InfoFields({ d, setD, teams, assistant }: Parts) {
+  const { t } = useI18n()
   return (
     <>
       <NameFields d={d} setD={setD} />
-      <TeamField d={d} setD={setD} teams={teams} />
-      <PersonalityField d={d} setD={setD} />
       <InstructionsField d={d} setD={setD} teams={teams} assistant={!!assistant} />
+      <details className="ui-more">
+        <summary>{t(teams.length ? 'member.moreAbout' : 'member.personality')}</summary>
+        <TeamField d={d} setD={setD} teams={teams} />
+        <PersonalityField d={d} setD={setD} />
+      </details>
     </>
   )
 }
@@ -227,9 +248,9 @@ function TabBody(p: Parts & Existing & { tab: Tab }) {
               if (profile.loaded && next.engine !== d.engine) profile.edit({ effort: '', access: 'ask' })
               setD(next)
             }}
-            assistant={!!assistant}
             onConnect={p.onConnectEngine}
           />
+          <ModelFields d={d} setD={setD} assistant={!!assistant} />
         </Section>
         {source.profiles && <PromptProfileField client={source.profiles} id={member.id} d={d} setD={setD} />}
         <ChannelRunFields engine={d.engine} profile={profile} />

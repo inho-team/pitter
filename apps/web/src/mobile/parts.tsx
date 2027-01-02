@@ -8,7 +8,9 @@ import { useI18n } from '../i18n/index.js'
 
 /** The mobile 44×44 icon button (touch target in section 5.0). */
 export function IconButton(p: {
-  caption?: boolean
+  /** Shows the label under the icon, or this shorter text. */
+  caption?: boolean | string
+  badge?: number
   label: string
   disabled?: boolean
   onClick(): void
@@ -25,7 +27,8 @@ export function IconButton(p: {
       style={p.style}
     >
       {p.children}
-      {p.caption && <span className="phone-caption">{p.label}</span>}
+      {p.caption && <span className="phone-caption">{p.caption === true ? p.label : p.caption}</span>}
+      {!!p.badge && <span className="phone-badge">{p.badge > 99 ? '99+' : p.badge}</span>}
     </button>
   )
 }
@@ -42,7 +45,18 @@ export function StatusDot({ status }: { status: AgentStatus | undefined }) {
 }
 
 /** One agent session row (engine mark + title + status dot). */
-export function SessionRow({ s, onClick, indent = 0 }: { s: AgentSummary; onClick(): void; indent?: number }) {
+export function SessionRow({
+  s,
+  onClick,
+  indent = 0,
+  strong,
+}: {
+  s: AgentSummary
+  onClick(): void
+  indent?: number
+  /** For a list of things to answer, where the title leads. */
+  strong?: boolean
+}) {
   return (
     <button
       onClick={onClick}
@@ -59,7 +73,16 @@ export function SessionRow({ s, onClick, indent = 0 }: { s: AgentSummary; onClic
       }}
     >
       <EngineMark agent={s.agent} size={17} />
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <span
+        style={{
+          flex: 1,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          ...(strong ? { fontSize: 15, fontWeight: 600, color: 'var(--text)' } : {}),
+        }}
+      >
         {s.title}
       </span>
       <SessionDots s={s} />

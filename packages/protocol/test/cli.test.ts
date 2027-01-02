@@ -31,7 +31,11 @@ test('the CLI accepts classification and assignment but rejects invalid states a
   expect(CliTicketUpdate.safeParse({ status: 'review' }).success).toBe(true)
   expect(CliTicketUpdate.safeParse({ link: '' }).success).toBe(true)
   expect(CliTicketUpdate.safeParse({}).success).toBe(false)
-  expect(CliTicketUpdate.safeParse({ status: 'review', title: 'x' }).success).toBe(false)
+  expect(CliTicketUpdate.safeParse({ title: 'x', body: 'y', worktreeId: 'w', host: 'mac' }).success).toBe(true)
+  for (const only of [{ host: 'mac' }, { me: 's1' }, { title: ' ' }])
+    expect(CliTicketUpdate.safeParse(only).success).toBe(false)
+  for (const fixed of [{ source: 'cli' }, { order: 1 }, { assigneeId: 'm1' }])
+    expect(CliTicketUpdate.safeParse({ status: 'review', ...fixed }).success).toBe(false)
 })
 
 test('terminal input is text with Enter, or a single Ctrl+C', () => {

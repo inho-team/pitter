@@ -139,13 +139,18 @@
   height: 17px;
   vertical-align: middle;
 }
-.sc nav + .sc-times {
-  margin-top: 10px;
-}
 .sc-times {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+.sc-filters {
+  display: flex;
+  gap: 8px;
+}
+.sc-filters > * {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .sc .danger {
   color: var(--redtext);
