@@ -1,4 +1,5 @@
 mod caption;
+mod documentary;
 mod geo;
 mod layer;
 mod page;

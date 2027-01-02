@@ -1195,3 +1195,78 @@ fn portrait_model_keeps_headline_and_caption_outside_center() {
         assert!((b.y + b.h / 2. - 1920. * center).abs() < 5., "{b:?}");
     }
 }
+
+fn documentary() -> Value {
+    let mut items = Vec::new();
+    for kind in ["comparison", "hypotheses", "disclosure", "source_timeline"] {
+        let example = vengine_overlay::schema::DEFS
+            .iter()
+            .find(|d| d.name == kind)
+            .unwrap()
+            .example;
+        items.push(serde_json::from_str(example).unwrap());
+    }
+    Value::Array(items)
+}
+
+#[test]
+fn documentary_composes_and_seeks_at_multiple_sizes() {
+    let f = fx();
+    let items = documentary();
+    assert!(validate(&items).is_empty());
+    for size in [WIDE, TALL, (960, 540), (540, 960)] {
+        let l = f.layer(items.clone(), size).unwrap();
+        let (early, first) = f.draw(&l, size, 0.8);
+        let (mid, visible) = f.draw(&l, size, 2.5);
+        let (late, last) = f.draw(&l, size, 3.5);
+        assert_eq!(first.len(), 5);
+        let stripe = |pm: &Pixmap| {
+            pm.pixel(
+                (size.0 as f32 * 0.045) as u32,
+                (size.1 as f32 * 0.05 + size.0.min(size.1) as f32 * 0.025) as u32,
+            )
+            .unwrap()
+            .red()
+        };
+        assert!(stripe(&early) > stripe(&mid));
+        assert_eq!(visible.len(), 9);
+        assert_eq!(last.len(), 9);
+        for b in &visible {
+            assert!(
+                b.x >= 0. && b.y >= 0. && b.x + b.w <= size.0 as f32 && b.y + b.h <= size.1 as f32,
+                "{b:?}"
+            );
+        }
+        let lamp = |pm: &Pixmap| {
+            pm.pixel(
+                (size.0 as f32 * 0.545) as u32,
+                (size.1 as f32 * 0.05 + size.0.min(size.1) as f32 * 0.025) as u32,
+            )
+            .unwrap()
+            .green()
+        };
+        assert!(lamp(&early) > lamp(&mid) && lamp(&mid) > lamp(&late));
+        assert_eq!(f.draw(&l, size, 0.8).0.data(), early.data());
+    }
+}
+
+#[test]
+fn documentary_wraps_and_rejects_unusable_panels() {
+    let f = fx();
+    let mut items = documentary();
+    let mut badge = items[2].clone();
+    let height = |item: &Value| {
+        let l = f.layer(json!([item]), WIDE).unwrap();
+        f.draw(&l, WIDE, 1.).1[0].h
+    };
+    let short = height(&badge);
+    badge["content"] =
+        json!("Reconstruction based on the original station logs and the public timetable");
+    assert!(height(&badge) > short);
+    badge["y"] = json!(0.99);
+    assert!(f.layer(json!([badge]), WIDE).is_err());
+    items[1]["content"][0]["states"][2]["at"] = json!(1);
+    assert!(f.layer(items.clone(), WIDE).is_err());
+    items[0]["content"][0]["right"] = json!(" ");
+    assert!(!validate(&items).is_empty());
+}

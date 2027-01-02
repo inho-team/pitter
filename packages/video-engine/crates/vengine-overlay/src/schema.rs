@@ -425,6 +425,69 @@ pub const DEFS: &[OverlayDef] = &[
         ],
         example: r#"{"type":"search","text":"플랜지 규격","x":0.25,"y":0.3,"at":"n01.start"}"#,
     },
+    OverlayDef {
+        name: "comparison",
+        desc: "Two columns with timed row highlights",
+        fields: &[
+            f(
+                "content",
+                "[{left, right, at}]",
+                true,
+                "Rows in increasing time order",
+            ),
+            LEFT,
+            Y,
+            f("w", "ratio", true, "Panel width as a fraction of the frame"),
+            f("px", "28 or more", false, "Font size at 1080p (default 36)"),
+        ],
+        example: r#"{"type":"comparison","content":[{"left":"Claim","right":"Evidence","at":0},{"left":"Proposed route","right":"Station log","at":2}],"at":0,"x":0.04,"y":0.05,"w":0.42,"px":32}"#,
+    },
+    OverlayDef {
+        name: "hypotheses",
+        desc: "Lamps with timed changes in brightness",
+        fields: &[
+            f(
+                "content",
+                "[{label, states: [{at, state}]}]",
+                true,
+                "Time-ordered states on, partial, off per lamp",
+            ),
+            LEFT,
+            Y,
+            f("w", "ratio", true, "Panel width as a fraction of the frame"),
+            f("px", "28 or more", false, "Font size at 1080p (default 36)"),
+        ],
+        example: r#"{"type":"hypotheses","content":[{"label":"Route A","states":[{"at":0,"state":"on"},{"at":2,"state":"partial"},{"at":3,"state":"off"}]},{"label":"Route B","states":[{"at":0,"state":"on"}]}],"at":0,"x":0.54,"y":0.05,"w":0.42,"px":32}"#,
+    },
+    OverlayDef {
+        name: "disclosure",
+        desc: "Fixed disclosure badge",
+        fields: &[
+            f("content", "string", true, "Disclosure label"),
+            LEFT,
+            Y,
+            f("w", "ratio", true, "Panel width as a fraction of the frame"),
+            f("px", "28 or more", false, "Font size at 1080p (default 36)"),
+        ],
+        example: r#"{"type":"disclosure","content":"Reconstruction","at":0,"x":0.04,"y":0.65,"w":0.42,"px":32}"#,
+    },
+    OverlayDef {
+        name: "source_timeline",
+        desc: "Publication dates, sources and licenses",
+        fields: &[
+            f(
+                "content",
+                "[{date, title, license, at}]",
+                true,
+                "Rows in increasing time order",
+            ),
+            LEFT,
+            Y,
+            f("w", "ratio", true, "Panel width as a fraction of the frame"),
+            f("px", "28 or more", false, "Font size at 1080p (default 36)"),
+        ],
+        example: r#"{"type":"source_timeline","content":[{"date":"2025","title":"Station map","license":"CC BY 4.0","at":1}],"at":0,"x":0.54,"y":0.65,"w":0.42,"px":32}"#,
+    },
 ];
 
 #[cfg(test)]
