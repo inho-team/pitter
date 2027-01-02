@@ -24,6 +24,9 @@ test('mobile settings: send shortcut and queued follow-ups', async () => {
 test('settings search opens one page and preserves the query on return', async () => {
   const { onBack } = await showSettings()
   expect(screen.queryByText('MacBook')).toBeNull()
+  const row = screen.getByRole('button', { name: 'General' })
+  const hint = document.getElementById(row.getAttribute('aria-describedby') ?? '')
+  expect(hint?.textContent).toBe('Theme, language and send key')
   const search = screen.getByRole('searchbox', { name: 'Search settings' })
   fireEvent.change(search, { target: { value: 'language' } })
   expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull()

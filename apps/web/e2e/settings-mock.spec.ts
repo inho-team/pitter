@@ -1,4 +1,4 @@
-import { expectValue, pickValue, select } from './pick.js'
+import { expectValue, openPage, pickValue, select, showUsage } from './pick.js'
 import { expect, test } from '@playwright/test'
 
 // 가짜 API로 설정(시안 4.9절)·상태 표시줄 사용량(4.0.6절)·모바일 설정(5.13절)을 확인한다.
@@ -19,8 +19,9 @@ test('settings dialog sizes, light theme reaches open terminals', async ({ page 
   const box = (await dialog.boundingBox())!
   expect(box.width).toBeLessThanOrEqual(1040)
   expect(box.height).toBeLessThanOrEqual(760)
-  expect((await dialog.locator('nav').boundingBox())!.width).toBe(220)
-  expect((await dialog.getByRole('button', { name: 'General' }).boundingBox())!.height).toBe(35)
+  await expect(dialog.locator('nav')).toHaveCSS('width', '220px')
+  // The layout height, because the dialog is still growing to its full size when it opens.
+  await expect(dialog.getByRole('button', { name: 'General' })).toHaveJSProperty('offsetHeight', 35)
 
   await dialog.getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveClass(/light/)
@@ -60,6 +61,9 @@ test('고른 스킨은 다시 열 때 첫 그림부터 그 색이다', async ({ 
 test('status bar usage chips open Connected AI and the plug opens Daemons', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
   const chip = page.getByRole('button', { name: /^Claude Code · 5-hour limit 62%/ })
+  await expect(page.getByLabel(/remote devices connected/)).toBeVisible()
+  await expect(chip).toHaveCount(0)
+  await showUsage(page, 'en')
   await expect(chip).toHaveText('62%')
   expect((await chip.boundingBox())!.height).toBe(26)
   await expect(page.getByRole('button', { name: /^Codex/ })).toHaveText('28%')
@@ -78,16 +82,12 @@ test('status bar usage chips open Connected AI and the plug opens Daemons', asyn
   ).toBeVisible()
 })
 
-test('phone settings is a full screen with usage and theme', async ({ page }) => {
+test('phone settings is a full screen with the theme and no connected AI', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await page.getByRole('button', { name: 'Connected AI', exact: true }).click()
-  const computer = page.getByRole('region', { name: 'MacBook', exact: true })
-  await computer.locator('summary').click()
-  await expect(computer.getByText('62%')).toBeVisible()
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Connected AI', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'General', exact: true }).click()
   await page.getByRole('button', { name: 'Light' }).click()
   await expect(page.locator('html')).toHaveClass(/light/)
@@ -103,6 +103,9 @@ test('screen viewing: turn off at once, turn on after a warning, phone shows sta
   await page.goto('/?mock=1&lang=en')
   await page.getByLabel(/remote devices connected/).click()
   const dialog = page.getByRole('dialog', { name: 'Settings' })
+  const more = dialog.locator('.device-more > summary')
+  await more.first().waitFor()
+  for (const each of await more.all()) await each.click()
   await expect(dialog.getByText('Screen viewing · on')).toBeVisible()
   await expect(dialog.getByText(/allow Pitter Screen: Accessibility/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Turn off' }).click()
@@ -118,15 +121,16 @@ test('screen viewing: turn off at once, turn on after a warning, phone shows sta
   await page.screenshot({ path: 'test-results/screen-switch-on.png' })
 })
 
-test('phone settings shows the screen state without buttons', async ({ page }) => {
+test('a locked phone shows the screen state without buttons', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/?mock=1&lang=en')
+  await page.goto('/?mock=1&device=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: 'General', exact: true }).click()
-  const region = page.getByRole('region', { name: 'Mac mini · Screen viewing' })
-  await expect(region.getByText('Screen viewing · on')).toBeVisible()
-  await expect(region.getByRole('button')).toHaveCount(0)
-  await region.scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Manage devices', exact: true }).click()
+  const devices = page.locator('[data-admin]')
+  await expect(devices.getByText('Screen viewing · on')).toBeVisible()
+  await expect(devices.getByRole('button', { name: 'Unlock to manage' })).toBeVisible()
+  await expect(devices.getByRole('button', { name: 'Turn off' })).toHaveCount(0)
+  await devices.getByText('Screen viewing · on').scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'test-results/screen-switch-phone.png' })
 })
 
@@ -162,7 +166,7 @@ test('설정 검색에서 터미널로 이동하고 변경한 글꼴을 열린 �
   await expect(page.locator('.xterm-rows').first()).toHaveCSS('font-size', '14px')
   await dialog.screenshot({ path: 'test-results/settings-terminal.png' })
   await dialog.getByRole('button', { name: '일반' }).click()
-  await dialog.getByRole('button', { name: '터미널', exact: true }).click()
+  await openPage(dialog, '터미널')
   await expect(dialog.getByRole('button', { name: '세로선' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -294,7 +298,7 @@ test('직접 지정한 단축키가 새로고침해도 남고, 중복을 막고 
   const open = async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
-    await dialog.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+    await openPage(dialog, 'Keyboard shortcuts')
     return dialog
   }
   const dialog = await open()
@@ -369,7 +373,7 @@ test('custom branch prefix is editable only for the custom strategy', async ({ p
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Device settings' }).click()
+  await openPage(d, 'Device settings')
   const field = d.getByLabel('Custom branch prefix')
   await expect(field).toBeDisabled()
   await pickValue(select(d, 'Branch prefix'), 'custom')
@@ -380,7 +384,7 @@ test('custom branch prefix is editable only for the custom strategy', async ({ p
   await directory.fill('.example/trees')
   await d.getByRole('button', { name: 'Save directory' }).click()
   await d.locator('nav').getByRole('button', { name: 'Projects', exact: true }).click()
-  await d.getByRole('button', { name: 'Device settings' }).click()
+  await openPage(d, 'Device settings')
   await expect(directory).toHaveValue('.example/trees')
   await expect(field).toHaveValue('feature')
 })
@@ -393,7 +397,7 @@ test('기기별 설정을 오갈 때 대상이 첫 번째 기기로 바뀌지 �
   const picker = select(d, 'Target device')
   await pickValue(picker, 'mini')
   for (const name of ['Projects', 'Voice dictation', 'Device settings', 'Agent launch']) {
-    await d.getByRole('button', { name, exact: true }).click()
+    await openPage(d, name)
     await expectValue(picker, 'mini')
   }
 })
@@ -402,7 +406,7 @@ test('정리 규칙을 편집하면 이전 미리보기와 저장 확인을 무�
   await page.goto('/?mock=1&lang=en')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Settings' })
-  await d.getByRole('button', { name: 'Workspace cleanup' }).click()
+  await openPage(d, 'Workspace cleanup')
   await d.getByLabel('Delete merged workspaces').check()
   const preview = d.getByRole('button', { name: 'Preview cleanup' })
   const save = d.getByRole('button', { name: 'Save cleanup rules' })
@@ -459,7 +463,7 @@ test('한국어 설정 화면은 좁은 데스크톱에서도 본문이 가로�
     mobileAccess: '모바일 연결',
     emulator: '모바일 에뮬레이터',
   })) {
-    await d.locator('nav').getByRole('button', { name, exact: true }).click()
+    await openPage(d, name)
     if (id === 'projects') await d.locator('.project-advanced > summary').click()
     if (id === 'cleanup' || id === 'host' || id === 'launch')
       await expect(d.locator('.prefs-list input').first()).toBeVisible()

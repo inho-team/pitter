@@ -59,17 +59,19 @@ vi.mock('../src/ui/app-lock', () => ({
 }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
+  useSide: () => false,
   WindowInsetsProvider: Box,
   StripProvider: Box,
   ColumnsProvider: Box,
   SidePane: Box,
   WorkPane: Box,
-  usePlace: () => ({ tab: 'index' }),
+  usePlace: () => ({ list: 'index' }),
 }))
 vi.mock('../app/(tabs)/index', () => ({ default: () => <span>home list</span> }))
 vi.mock('../app/(tabs)/activity', () => ({ default: Empty }))
 vi.mock('../app/(tabs)/dms', () => ({ default: Empty }))
 vi.mock('../app/(tabs)/more', () => ({ default: Empty }))
+vi.mock('../app/tickets', () => ({ default: Empty }))
 
 let Layout
 beforeEach(async () => {

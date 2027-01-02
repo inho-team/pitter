@@ -13,8 +13,8 @@ for (const [width, height] of [
     const keys = mac ? 'Meta+KeyK' : 'Control+Shift+KeyK'
     await page.setViewportSize({ width, height })
     await page.goto('/?mock=1&lang=ko')
-    // Once usage has been read, shortcuts are ready too.
-    await expect(page.getByRole('button', { name: /^Claude Code · / })).toBeVisible()
+    // Once the devices have been read, shortcuts are ready too.
+    await expect(page.getByRole('button', { name: /^원격 기기 [1-9]/ })).toBeVisible()
     const box = page.getByRole('dialog', { name: '빠른 이동' })
 
     await page.keyboard.press(keys)

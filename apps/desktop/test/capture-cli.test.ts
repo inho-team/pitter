@@ -92,7 +92,7 @@ test('takes several pictures through steps and names a failed step by number', a
     writeFileSync(file, JSON.stringify(list))
     return file
   }
-  const next = { do: 'click', target: 'loc=css:.settings-links > .settings-cluster:last-child button:last-child' }
+  const next = { do: 'click', target: 'loc=css:.settings-links > .settings-cluster:first-child button:last-child' }
   const file = steps([{ do: 'screenshot' }, next, { do: 'screenshot' }])
   const ok = await pitter('shot', 'settings', '--steps', file, '--theme', 'light', '--out', 'two', '--json').done
   expect(ok).toMatchObject({ code: 0, err: '' })

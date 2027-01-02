@@ -1,11 +1,11 @@
 import type { AwakeSetting, AwakeState } from '@pitter/protocol'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { awake, RequestFailed } from '../connection/api'
 import { useConnection } from '../connection/provider'
 import { t } from '../i18n'
-import { Choice, Mark } from './field'
+import { Choice, Toggle } from './field'
 import { Card, SectionTitle } from './parts'
 import { Text } from './theme'
 import { SIZES } from './tokens'
@@ -86,26 +86,13 @@ export function AwakeCard() {
         ))}
       </Card>
       <Card style={{ marginTop: SIZES['space.3'] }}>
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: state.screen, disabled: off || state.mode === 'off' }}
+        <Toggle
+          first
+          label={t('awake.screen')}
+          on={state.screen}
           disabled={off || state.mode === 'off'}
           onPress={() => void change({ mode: state.mode, screen: !state.screen })}
-          style={{
-            minHeight: SIZES['size.touch'],
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: SIZES['space.3'],
-            paddingHorizontal: SIZES['space.4'],
-            paddingVertical: SIZES['space.2'],
-            opacity: state.mode === 'off' ? 0.5 : 1,
-          }}
-        >
-          <Mark on={state.screen} square />
-          <Text color="strong" style={{ flex: 1 }}>
-            {t('awake.screen')}
-          </Text>
-        </Pressable>
+        />
       </Card>
       <View style={{ gap: SIZES['space.1'], marginTop: SIZES['space.2'] }}>
         <Text kind="support" color="muted" accessibilityLiveRegion="polite">

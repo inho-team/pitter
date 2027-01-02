@@ -44,10 +44,8 @@ test('offline screen shows ko and en copy and retries', () => {
       <OfflineScreen retry={retry} />
     </I18nProvider>,
   )
-  expect(screen.getByText('서버 컴퓨터의 Pitter에 연결할 수 없어요')).toBeTruthy()
-  expect(
-    screen.getByText('이 폰의 Tailscale이 켜져 있는지, 서버 컴퓨터가 깨어 있고 Pitter가 실행 중인지 확인해 주세요.'),
-  ).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '연결할 수 없어요' })).toBeTruthy()
+  expect(screen.getByText('이 기기에서 Tailscale이 켜져 있는지 확인하세요.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
   expect(retry).toHaveBeenCalledOnce()
   unmount()
@@ -56,12 +54,8 @@ test('offline screen shows ko and en copy and retries', () => {
       <OfflineScreen retry={retry} />
     </I18nProvider>,
   )
-  expect(screen.getByText("Can't reach Pitter on the server computer")).toBeTruthy()
-  expect(
-    screen.getByText(
-      'Check that Tailscale is on for this phone and that the server computer is awake with Pitter running.',
-    ),
-  ).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Can’t connect' })).toBeTruthy()
+  expect(screen.getByText('Check that Tailscale is on for this device.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
 })
 

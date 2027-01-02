@@ -166,6 +166,7 @@ export const remote = {
   'pair.name': 'Name of this phone',
   'pair.namePlaceholder': 'e.g. My phone',
   'pair.submit': 'Add this phone',
+  'pair.install': 'Install as an app',
   'pair.needCode': 'Open the link from Pitter on the server computer, or enter its code.',
   'pair.installHint':
     'To use Pitter like an app, tap Share → Add to Home Screen first, then enter this code in the added app.',
@@ -230,6 +231,8 @@ export const remote = {
   'remote.paired': 'A new device has been paired.',
   'remote.added': 'Added {time}',
   'remote.title': 'Phone access',
+  'remote.lockedTitle': 'Unlock to manage phone access',
+  'remote.lockedBody': 'After unlocking you can see the QR code and address, and manage connected phones.',
   'remote.enable': 'Allow phones over Tailscale',
   'remote.tailscale.ok': 'Tailscale connected',
   'remote.tailscale.missing': 'Tailscale is not running on this computer',

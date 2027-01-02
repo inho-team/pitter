@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { beforeEach, expect, test } from 'vitest'
 import { createCliRoutes } from '../src/cli/cli-access.js'
 import type { CliCaller } from '../src/callers/cli-caller.js'
@@ -245,6 +246,22 @@ test.each(ANYWHERE)('a blocked device can do this too: %s %s', async (method, pa
   await call('local', 'POST', '/tickets', { title: 'Existing ticket' })
   for (const by of ['local', 'kept', 'free'] as const)
     expect(await call(by, method, path, body), by).toEqual({ status: 200 })
+})
+
+test('a blocked device can place a ticket only in its own worktrees', async () => {
+  await call('local', 'POST', '/tickets', { title: 'Existing ticket' })
+  const status = async (by: 'local' | 'kept' | 'free', name: string) => {
+    const worktreeId = `r1::/p/${name}`
+    const rows = [{ title: 'New ticket', worktreeId }]
+    return [
+      (await call(by, 'POST', '/tickets', { title: 'New ticket', worktreeId })).status,
+      (await call(by, 'PATCH', '/tickets/PIT-1', { worktreeId })).status,
+      (await call(by, 'POST', '/tickets/set', { requestId: randomUUID(), rows })).status,
+    ]
+  }
+  expect(await status('kept', 'mac')).toEqual([403, 403, 403])
+  expect(await status('kept', 'mini')).toEqual([200, 200, 200])
+  for (const by of ['local', 'free'] as const) expect(await status(by, 'mac')).toEqual([200, 200, 200])
 })
 
 const OWN = (n: string): [string, readonly [string, string, object?], string][] => [

@@ -1,3 +1,4 @@
+import { pick } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_URL } from './real-env.js'
 
@@ -35,17 +36,27 @@ test.afterAll(async () => {
   }
   const team = page.getByRole('group', { name: TEAM })
   if (await team.count()) {
-    await team.getByRole('button', { name: `${TEAM} · Team settings` }).click()
+    await team
+      .getByRole('button', { name: `More: ${TEAM}` })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Team settings' }).click()
     const dlg = page.getByRole('dialog')
-    await dlg.getByRole('button', { name: 'Delete team' }).click()
-    await dlg.getByRole('button', { name: `Delete ${TEAM}?` }).click()
+    await dlg.getByRole('button', { name: 'More', exact: true }).click()
+    await dlg.getByRole('menuitem', { name: 'Delete team' }).click()
+    await dlg.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(team).toHaveCount(0)
   }
   if (await row.count()) {
-    await row.getByRole('button', { name: 'Bot settings' }).click()
+    await row
+      .getByRole('button', { name: /^More: / })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Bot settings' }).click()
     const dlg = page.getByRole('dialog')
-    await dlg.getByRole('button', { name: 'Delete bot' }).click()
-    await dlg.getByRole('button', { name: `Delete ${NAME}?` }).click()
+    await dlg.getByRole('button', { name: 'More', exact: true }).click()
+    await dlg.getByRole('menuitem', { name: 'Delete bot' }).click()
+    await dlg.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(row).toHaveCount(0)
   }
   await page.close()
@@ -67,12 +78,11 @@ test('create a member and a team whose default space is the test worktree, then 
   const t = page.getByRole('dialog', { name: 'New team' })
   await t.getByLabel('Team name').fill(TEAM)
   await t.getByRole('button', { name: NAME }).click()
-  const space = t.getByLabel('Default space')
-  const value = await space.locator('option', { hasText: 'krill-conf-' }).first().getAttribute('value')
-  await space.selectOption(value!)
-  await t.getByRole('button', { name: 'More settings' }).click()
-  await t.getByRole('button', { name: /Blank workflow/ }).click()
-  await t.getByRole('button', { name: 'Create and edit workflow' }).click()
+  await pick(t.getByRole('button', { name: /Workflow template/ }), /^Blank workflow/)
+  await t.getByText('More settings').click()
+  await pick(t.getByRole('button', { name: /Default work location/ }), /krill-conf-/)
+  await t.getByRole('button', { name: 'More', exact: true }).click()
+  await t.getByRole('menuitem', { name: 'Create and edit workflow' }).click()
   const dlg = page.getByRole('dialog', { name: 'New workflow' })
   await expect(dlg.locator('[data-node]')).toHaveCount(1)
 

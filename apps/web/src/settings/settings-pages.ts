@@ -1,21 +1,50 @@
 import {
-  PhoneIcon,
-  GlobeIcon,
-  LayersIcon,
-  WrenchIcon,
-  WorktreeIcon,
-  MicIcon,
-  MonitorIcon,
-  BranchIcon,
-  FileIcon,
-  ThoughtIcon,
-} from '../theme/icons.js'
-import { AgentIcon, BellIcon, GearIcon, KeyboardIcon, PlugIcon, TerminalIcon } from '../theme/icons.js'
+  AppWindow,
+  Bell,
+  Bot,
+  Boxes,
+  BrushCleaning,
+  Bug,
+  CalendarClock,
+  ChartColumn,
+  CircleUserRound,
+  Compass,
+  ExternalLink,
+  EyeOff,
+  FilePenLine,
+  FolderGit2,
+  GitPullRequest,
+  HardDrive,
+  Keyboard,
+  Laptop,
+  Link,
+  ListFilter,
+  ListOrdered,
+  MessageCircle,
+  Mic,
+  MonitorSmartphone,
+  Network,
+  PictureInPicture2,
+  Plug,
+  Puzzle,
+  Rocket,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Smartphone,
+  SquareTerminal,
+  TabletSmartphone,
+  TrendingUp,
+  Type,
+  Zap,
+} from 'lucide-react'
+
+// Every page has its own icon, so that the navigation can be scanned without reading each name.
 export const pages = {
-  guide: { icon: LayersIcon, items: ['guideAgent', 'guideNotifications', 'guideProjects', 'guideServices'] },
-  fonts: { icon: FileIcon, items: ['appFontFamily', 'appFontSize', 'codeFontSmoothing', 'localFonts', 'resetFonts'] },
+  guide: { icon: Compass, items: ['guideAgent', 'guideNotifications', 'guideProjects', 'guideServices'] },
+  fonts: { icon: Type, items: ['appFontFamily', 'appFontSize', 'codeFontSmoothing', 'localFonts', 'resetFonts'] },
   general: {
-    icon: GearIcon,
+    icon: Settings,
     items: [
       'theme',
       'theme.dark',
@@ -37,7 +66,7 @@ export const pages = {
     ],
   },
   notifications: {
-    icon: BellIcon,
+    icon: Bell,
     items: [
       'notify.needsYou',
       'notify.workDone',
@@ -50,7 +79,7 @@ export const pages = {
     ],
   },
   terminal: {
-    icon: TerminalIcon,
+    icon: SquareTerminal,
     items: [
       'terminalFont',
       'cursorStyle',
@@ -68,13 +97,13 @@ export const pages = {
       'dividerColor',
     ],
   },
-  linkRouting: { icon: GlobeIcon, items: [] },
-  conversation: { icon: ThoughtIcon, items: [] },
-  editor: { icon: FileIcon, items: [] },
-  review: { icon: BranchIcon, items: ['gitDefaults'] },
-  shortcuts: { icon: KeyboardIcon, items: ['terminalShortcutPolicy', 'closeDialog', 'breakLine'] },
+  linkRouting: { icon: ExternalLink, items: [] },
+  conversation: { icon: MessageCircle, items: [] },
+  editor: { icon: FilePenLine, items: [] },
+  review: { icon: GitPullRequest, items: ['gitDefaults'] },
+  shortcuts: { icon: Keyboard, items: ['terminalShortcutPolicy', 'closeDialog', 'breakLine'] },
   history: {
-    icon: LayersIcon,
+    icon: ChartColumn,
     items: [
       'historyProvider',
       'historyRange',
@@ -88,20 +117,20 @@ export const pages = {
       'historyTokens',
     ],
   },
-  ai: { icon: AgentIcon, items: ['alert80', 'handoff', 'stopAt50'] },
-  providers: { icon: AgentIcon, items: ['providerOrder', 'providerPause', 'providerNames'] },
-  profiles: { icon: MonitorIcon, items: ['newProfile'] },
-  permissions: { icon: MonitorIcon, items: ['accessibility', 'screenshots'] },
+  ai: { icon: Bot, items: ['alert80', 'handoff', 'stopAt50'] },
+  providers: { icon: ListOrdered, items: ['providerOrder', 'providerPause', 'providerNames'] },
+  profiles: { icon: AppWindow, items: ['newProfile'] },
+  permissions: { icon: ShieldCheck, items: ['accessibility', 'screenshots'] },
   emulator: {
-    icon: MonitorIcon,
+    icon: TabletSmartphone,
     items: ['emulatorEnable', 'emulatorMode', 'emulatorDefault', 'emulatorRecent', 'emulatorExamples', 'emulatorTools'],
   },
-  links: { icon: PlugIcon, items: ['stopLink'] },
-  taskFilters: { icon: LayersIcon, items: ['taskRepos', 'taskTeams', 'taskFuture'] },
-  trends: { icon: GlobeIcon, items: [] },
-  integrations: { icon: PlugIcon, items: ['assistants', 'servicesList'] },
+  links: { icon: Link, items: ['stopLink'] },
+  taskFilters: { icon: ListFilter, items: ['taskRepos', 'taskTeams', 'taskFuture'] },
+  trends: { icon: TrendingUp, items: [] },
+  integrations: { icon: Plug, items: ['assistants', 'servicesList'] },
   plugins: {
-    icon: PlugIcon,
+    icon: Puzzle,
     items: [
       'toolEnable',
       'pluginDev',
@@ -117,7 +146,7 @@ export const pages = {
     ],
   },
   mcp: {
-    icon: WrenchIcon,
+    icon: Boxes,
     items: [
       'sharedProcess',
       'mcpWorkspaces',
@@ -136,7 +165,7 @@ export const pages = {
     ],
   },
   automations: {
-    icon: LayersIcon,
+    icon: CalendarClock,
     items: [
       'openAutomations',
       'autoCreate',
@@ -149,7 +178,7 @@ export const pages = {
     ],
   },
   ssh: {
-    icon: TerminalIcon,
+    icon: Network,
     items: [
       'toolConnect',
       'sshAdd',
@@ -170,13 +199,14 @@ export const pages = {
       'sshAlias',
     ],
   },
-  account: { icon: AgentIcon, items: ['organization'] },
-  privacy: { icon: FileIcon, items: ['diagnostics', 'telemetry', 'createReport'] },
-  dev: { icon: WrenchIcon, items: ['testNotices', 'devAction', 'devDelete', 'devBehind'] },
+  account: { icon: CircleUserRound, items: ['organization'] },
+  privacy: { icon: EyeOff, items: ['diagnostics', 'telemetry', 'createReport'] },
+  dev: { icon: Bug, items: ['testNotices', 'devAction', 'devDelete', 'devBehind'] },
   desktop: {
-    icon: MonitorIcon,
+    icon: Laptop,
     items: [
       'showTitlebarAppName',
+      'showUsageInStatusBar',
       'reduceVisualEffects',
       'showMenuBarIcon',
       'minimizeToTrayOnClose',
@@ -190,14 +220,14 @@ export const pages = {
       'updateNow',
     ],
   },
-  advanced: { icon: WrenchIcon, items: ['network', 'http1', 'proxy', 'proxyBypass'] },
+  advanced: { icon: SlidersHorizontal, items: ['network', 'http1', 'proxy', 'proxyBypass'] },
   floating: {
-    icon: LayersIcon,
+    icon: PictureInPicture2,
     items: ['floatEnable', 'floatPosition', 'floatStart', 'floatingTerminalNewTabMenuLayout'],
   },
-  quick: { icon: TerminalIcon, items: ['quickShell', 'quickPrompt', 'quickEnter', 'quickAdd'] },
+  quick: { icon: Zap, items: ['quickShell', 'quickPrompt', 'quickEnter', 'quickAdd'] },
   cleanup: {
-    icon: LayersIcon,
+    icon: BrushCleaning,
     items: [
       'cleanup.botWorkspaces',
       'cleanup.merged',
@@ -212,7 +242,7 @@ export const pages = {
     ],
   },
   launch: {
-    icon: WrenchIcon,
+    icon: Rocket,
     items: [
       'agentDefaultSurface',
       'nativeChatProviders',
@@ -232,7 +262,7 @@ export const pages = {
     ],
   },
   projects: {
-    icon: WorktreeIcon,
+    icon: FolderGit2,
     items: [
       'browserProfileId',
       'dictationTerms',
@@ -280,7 +310,7 @@ export const pages = {
     ],
   },
   dictation: {
-    icon: MicIcon,
+    icon: Mic,
     items: [
       'voiceMode',
       'voiceCompare',
@@ -299,9 +329,9 @@ export const pages = {
       'voiceDeviceTerms',
     ],
   },
-  hostOptions: { icon: MonitorIcon, items: [] },
-  mobileAccess: { icon: PhoneIcon, items: ['phonePairing', 'phoneDevices', 'restore'] },
-  daemons: { icon: PlugIcon, items: ['pairingQr', 'connectRemote', 'thisComputer'] },
+  hostOptions: { icon: HardDrive, items: [] },
+  mobileAccess: { icon: Smartphone, items: ['phonePairing', 'phoneDevices', 'restore'] },
+  daemons: { icon: MonitorSmartphone, items: ['pairingQr', 'connectRemote', 'thisComputer'] },
 } as const
 export type SettingsSection = keyof typeof pages
 export const groups = [

@@ -1,5 +1,5 @@
 import { mockTerminalId } from '../src/api/mock/terminal-ids.js'
-import { pickValue, select } from './pick.js'
+import { openPage, pickValue, select, showSettingsPages } from './pick.js'
 import { expect, test, type Page } from '@playwright/test'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -128,13 +128,16 @@ test('switching modes keeps the active chat and restores advanced tools', async 
   const menu = page.getByRole('menu')
   await setAdvanced(page, false)
   await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
-  await expect(page.locator('.ch-actions')).toHaveCount(0)
+  // Only the notification bell stays in basic mode.
+  await expect(page.locator('.ch-actions button')).toHaveCount(1)
+  await expect(page.locator('.ch-actions .notification-bell')).toBeVisible()
   await newTab.click()
   await expect(menu.getByText('Kanban board')).toBeVisible()
   await expect(menu.getByText(/^(Terminal|Worktree board|Start agent)$/)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await setAdvanced(page, true)
   await expect(git).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.ch-actions button[title="Git"]')).toBeVisible()
   await newTab.click()
   for (const label of ['Terminal', 'Worktree board', 'Start agent']) {
     await expect(menu.getByText(label, { exact: true })).toBeVisible()
@@ -148,9 +151,9 @@ test('floating terminals follow advanced mode without losing the saved launcher 
   await setAdvanced(page, true)
   const settings = page.getByRole('button', { name: 'Settings', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Settings' })
-  const floating = page.getByRole('button', { name: 'Floating workspace', exact: true })
+  const floating = page.locator('.float-launch')
   await settings.click()
-  await dialog.getByRole('button', { name: 'Floating workspace', exact: true }).click()
+  await openPage(dialog, 'Floating workspace')
   await dialog.getByLabel('Enable floating workspace').check()
   await pickValue(select(dialog, 'Starting workspace'), { index: 1 })
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
@@ -172,10 +175,11 @@ test('workspace names and selection survive reload and removal preserves the fol
   const manage = () => rail.getByRole('button', { name: 'Workspaces' }).click()
   await manage()
   await left.getByRole('button', { name: 'Register workspace' }).click()
-  const folder = left.getByRole('combobox', { name: 'Folder' })
-  const original = await folder.inputValue()
-  await left.getByRole('textbox', { name: 'Name' }).fill('Release notes')
-  await left.getByRole('button', { name: 'Save', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Register workspace' })
+  const folder = form.locator('.ui-pick')
+  const original = (await folder.getAttribute('data-value'))!
+  await form.getByRole('textbox', { name: 'Name' }).fill('Release notes')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
   await left.getByRole('button', { name: /^Release notes/ }).click()
   await page.reload()
   await expect(left.getByRole('button', { name: 'Release notes', exact: true })).toBeVisible()
@@ -183,10 +187,13 @@ test('workspace names and selection survive reload and removal preserves the fol
   await left.getByRole('button', { name: /^Release notes/ }).hover()
   await left.getByRole('button', { name: 'More: Release notes' }).click()
   await page.getByRole('menuitem', { name: 'Unregister workspace' }).click()
-  await left.getByRole('button', { name: 'Unregister workspace' }).click()
+  await page
+    .getByRole('dialog', { name: 'Unregister workspace' })
+    .getByRole('button', { name: 'Unregister workspace' })
+    .click()
   await expect(left.getByText('Release notes')).toHaveCount(0)
   await left.getByRole('button', { name: 'Register workspace' }).click()
-  await expect(folder).toHaveValue(original)
+  await expect(folder).toHaveAttribute('data-value', original)
 })
 
 for (const [width, height, theme] of [
@@ -235,8 +242,10 @@ for (const theme of ['다크', '라이트']) {
     const dialog = page.getByRole('dialog', { name: '설정' })
     await dialog.getByRole('button', { name: theme, exact: true }).click()
     const nav = dialog.locator('.settings-links')
+    await showSettingsPages(dialog)
     const links = nav.getByRole('button')
-    await expect(links).toHaveCount(38)
+    // The advanced page is only in the desktop app.
+    await expect(links).toHaveCount(37)
     const remote = nav.getByRole('button', { name: '기기 · 원격', exact: true })
     await remote.focus()
     await expect(remote).toBeInViewport({ ratio: 1 })

@@ -33,6 +33,7 @@ const checkAppControl = async (page: Page) => {
     await expect(controls.first()).toBeChecked()
     return
   }
+  for (const more of await page.locator('.device-more > summary').all()) await more.tap()
   await expect(controls.first()).toBeChecked()
   await expect(controls.nth(1)).not.toBeChecked()
   await expect(controls.nth(1)).toBeDisabled()
@@ -106,7 +107,10 @@ for (const [width, height] of [
     const control = page.getByRole(width === 390 ? 'switch' : 'checkbox', { name: 'Allow app control' }).first()
     await expect(control).toHaveCount(0)
     await unlock(page)
-    if (width === 390) await page.locator('.phone-actions > summary').first().tap()
+    await page
+      .locator(width === 390 ? '.phone-actions > summary' : '.device-more > summary')
+      .first()
+      .tap()
     await expect(control).toBeChecked()
     await page.clock.setFixedTime(Date.now() + 601_000)
     await control.tap()
