@@ -93,7 +93,8 @@ test('session screen tab strip switches tabs', async () => {
   expect(screen.queryByRole('menu')).toBeNull()
   expect(store.get().tabs).toHaveLength(2)
   expect(onBack).not.toHaveBeenCalled()
-  // The subtitle is device / worktree.
+  // The subtitle is the folder. A tap adds the computer.
+  fireEvent.click(screen.getByRole('button', { name: 'main' }))
   expect(screen.getByText('MacBook / main')).toBeTruthy()
   fireEvent.click(tabs[0]!)
   expect(store.get().activeTabId).toBe(store.get().tabs[0]!.id)

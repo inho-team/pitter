@@ -63,8 +63,8 @@ function CopyPatch({ raw }: { raw: string }) {
     }
   }
   return (
-    <button type="button" aria-live="polite" onClick={copy}>
-      {t(`agent.code.${state}`)}
+    <button type="button" aria-live="polite" title={t('agent.copyDiff')} onClick={copy}>
+      {state === 'copy' ? t('agent.copyDiff') : t(`agent.code.${state}`)}
     </button>
   )
 }
