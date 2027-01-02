@@ -1,6 +1,7 @@
 import { formatDateTime } from '@pitter/protocol'
 import { Select } from '../theme/pick.js'
 import { UsageCardPreview } from './UsageCardPreview.js'
+import { dayLabel } from './day-label.js'
 import {
   historyProviders,
   historyRanges,
@@ -61,7 +62,7 @@ export function UsageHistory({ client, id }: Props) {
             ]}
           />
           {stats.firstEventAt !== null && (
-            <small>{t('settings.historySince', { date: new Date(stats.firstEventAt).toLocaleDateString(lang) })}</small>
+            <small>{t('settings.historySince', { date: dayLabel(stats.firstEventAt, lang) })}</small>
           )}
         </div>
       )}
@@ -261,6 +262,13 @@ function ReportsPanel({
   )
 }
 
+/** The first and last day, as shown under the chart. */
+function dayRange(days: [string, number][], lang: string): [string, string] {
+  const first = days[0]
+  const last = days.at(-1)
+  return first && last ? [dayLabel(first[0], lang), dayLabel(last[0], lang)] : ['', '']
+}
+
 function Metrics({ entries }: { entries: [string, string][] }) {
   return (
     <dl className="history-metrics">
@@ -328,6 +336,7 @@ function ReportBody({
     if (s.zeroCacheReadTurns !== null && s.actions)
       metrics.push([t('settings.historyZero'), Math.round((s.zeroCacheReadTurns * 100) / s.actions) + '%'])
   }
+  const ends = dayRange(total.days, lang)
   const max = total.days.reduce((m, [, v]) => Math.max(m, v), 1)
   const tabs = {
     models: t('settings.historyModel'),
@@ -365,14 +374,14 @@ function ReportBody({
           {total.days.map(([day, v]) => (
             <span
               key={day}
-              title={day + ' · ' + n(v)}
+              title={dayLabel(day, lang) + ' · ' + n(v)}
               style={{ height: v ? Math.max(2, (v / max) * 100) + '%' : '0' }}
             />
           ))}
         </div>
         <div className="history-axis">
-          <span>{total.days[0]?.[0]}</span>
-          <span>{total.days.at(-1)?.[0]}</span>
+          <span>{ends[0]}</span>
+          <span>{ends[1]}</span>
         </div>
       </div>
       <div className="cleanup-actions">
@@ -392,6 +401,7 @@ function ReportBody({
           subtitle={scopeLabel(t, scope) + ' · ' + rangeLabel(t, range)}
           metrics={metrics}
           days={total.days}
+          ends={ends}
         />
       )}
       {single && (
@@ -417,7 +427,7 @@ function ReportBody({
               .reverse()
               .map(([day, v]) => (
                 <div key={day}>
-                  <span>{day}</span>
+                  <span>{dayLabel(day, lang)}</span>
                   <strong>
                     {n(v)} {t('settings.historyUnit')}
                   </strong>
