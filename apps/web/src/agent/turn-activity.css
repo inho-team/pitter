@@ -16,11 +16,26 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 5px 0;
+  padding: 4px 0;
 }
 .turn-activity header {
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.kr .turn-activity .turn-files {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.turn-activity .turn-files svg {
+  color: var(--muted);
+}
+.turn-activity .turn-files[aria-expanded='true'] svg {
+  transform: rotate(90deg);
 }
 .turn-activity button {
   margin-left: auto;

@@ -12,6 +12,9 @@
   gap: 8px;
 }
 .chat .approval-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
   --approval-muted: var(--muted);
   --approval-detail: var(--text2);
   --approval-secondary: var(--text2);
@@ -116,7 +119,7 @@
   flex-wrap: wrap;
 }
 .chat .approval-actions button {
-  min-height: 32px;
+  min-height: 36px;
   max-width: 100%;
   border-radius: 8px;
   padding: 4px 14px;
@@ -197,4 +200,21 @@
 }
 .chat .approval-actions button[data-destructive]:enabled:hover {
   background: color-mix(in srgb, var(--redtext) 18%, transparent);
+}
+.chat .approval-files {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: none;
+  font-size: 12px;
+}
+.chat .approval-files li {
+  display: flex;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.chat .approval-files li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
