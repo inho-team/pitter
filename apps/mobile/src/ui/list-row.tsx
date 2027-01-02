@@ -1,6 +1,5 @@
 import { RowPress } from './press'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon, type IconName } from './icons'
 import { EDGE } from './parts'
@@ -21,17 +20,7 @@ export const Divider = () => (
 )
 
 export { CountBadge } from './count-badge'
-/** Collapsible group. */
-export function Group({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
-  return (
-    <View>
-      <GroupTitle title={title} open={open} toggle={() => setOpen(!open)} />
-      {open && children}
-    </View>
-  )
-}
-
+/** The heading that folds a group. */
 export function GroupTitle({
   title,
   open,

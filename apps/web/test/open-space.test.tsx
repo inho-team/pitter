@@ -266,7 +266,7 @@ test('workflow push waits for the snapshot and selects the requested older run',
     ],
   })
   expect(store.get().editor).toEqual({ workflowId: 'w1', runId: 'older' })
-  expect(await screen.findByText(/Older run\?/)).toBeTruthy()
+  expect(await screen.findByText('#1 · Older run?')).toBeTruthy()
 })
 
 test('a usage notification runs the usage action from a cold launch and a running window', async () => {

@@ -7,10 +7,11 @@ const work = (page: Page, name: string) => page.locator('[data-kind=worktree] [d
 const tab = (page: Page, name: RegExp) => page.locator('aside[data-region=right]').getByRole('tab', { name })
 const a = 'docs/release-0.3.1-result'
 
-test('워크트리별 도구와 초안, 전역 티켓, 파일 트리를 유지한다', async ({ page }) => {
+test('keeps tools and drafts per worktree, past sessions everywhere, and the file tree', async ({ page }) => {
   await page.goto('/?mock=1&lang=en')
-  await expect(tab(page, /Tickets/)).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
   await work(page, a).click()
+  await expect(tab(page, /Tickets/)).toHaveCount(0)
   await expect(tab(page, /Files/)).toHaveAttribute('aria-selected', 'true')
   const docs = page.locator('[data-file-row="docs"]')
   await docs.click()
@@ -23,9 +24,9 @@ test('워크트리별 도구와 초안, 전역 티켓, 파일 트리를 유지�
   await expect(field).toHaveValue('draft A')
   await tab(page, /Checks/).click()
   await expect(page.locator('[data-review-bar]')).toBeVisible()
-  await tab(page, /Tickets/).click()
+  await tab(page, /Past sessions/).click()
   await work(page, 'master').click()
-  await expect(tab(page, /Tickets/)).toHaveAttribute('aria-selected', 'true')
+  await expect(tab(page, /Past sessions/)).toHaveAttribute('aria-selected', 'true')
   await tab(page, /Files/).click()
   await work(page, a).click()
   await expect(tab(page, /Checks/)).toHaveAttribute('aria-selected', 'true')
@@ -77,7 +78,9 @@ test('접기와 서랍 전환이 터미널을 재생성하지 않는다', async 
     expect(await original?.evaluate((e) => e.isConnected)).toBe(true)
   }
   await page.getByRole('button', { name: 'Collapse right panel' }).click()
+  await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
   await page.reload()
+  await work(page, a).click()
   await expect(page.getByRole('button', { name: 'Open right panel' })).toBeVisible()
 })
 
@@ -181,12 +184,14 @@ test('오른쪽 사이드바 기본값보다 이 기기에서 직접 고른 상�
     await d.getByLabel('오른쪽 사이드바를 기본으로 열기', { exact: true }).uncheck()
     await page.keyboard.press('Escape')
   }
+  await work(page, a).click()
   await expect(right).toBeVisible()
   await change()
   await expect(right).toHaveCount(0)
   await page.getByRole('button', { name: '오른쪽 패널 열기', exact: true }).click()
   await expect(right).toBeVisible()
   await page.reload()
+  await work(page, a).click()
   await change()
   await expect(right).toBeVisible()
 })

@@ -1,5 +1,6 @@
 import { tabTarget } from '../chrome/panel-routing.js'
 import { useRooms } from '../chrome/rooms.js'
+import { LiveActivity } from '../chrome/LiveActivity.js'
 import type { Thread } from '../chrome/pending-requests.js'
 import { ThreadScreen } from './TicketThread.js'
 import { startAgentSource } from '../terminal/start-agents.js'
@@ -89,6 +90,7 @@ export function MobileApp({ store, who, lang, onLang, renderTab }: MobileAppProp
       }}
     >
       {/* 하단 탭·시트·설정(absolute)은 이 안쪽 칸을 기준으로 놓여 안전 영역 밖으로 나가지 않는다. */}
+      <LiveActivity store={store} channels={navigation.rooms.data} onOpen={() => setScreen('session')} />
       <div className="phone-screen" style={screenLayout}>
         {mobileScreen(navigation, store, who, renderTab)}
         {sheetFor && (

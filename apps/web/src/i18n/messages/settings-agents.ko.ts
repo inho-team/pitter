@@ -27,7 +27,7 @@ export const settingsAgents = {
   'usage.fallback': '같은 엔진의 다른 모델을 먼저 사용해요.',
   'usage.from': '기존 모델 ID',
   'usage.to': '대체 모델 ID',
-  'usage.apply': '임계치와 권한을 저장해요.',
+  'usage.apply': '전환 설정 저장',
   'usage.saved': '저장했어요.',
   'usage.updatedAt': '{time}에 갱신했어요',
   'usage.stale': '값이 오래되었거나 갱신 시각을 알 수 없어요.',

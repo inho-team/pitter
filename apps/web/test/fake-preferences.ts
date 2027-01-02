@@ -50,7 +50,6 @@ export function fakePreferences() {
       tools: async () => ({ page: 'profiles', items: [] }),
       changeTool: async () => ({ page: 'profiles', items: [] }),
       quick: async () => ({ items: [], agents: [] }),
-      changeQuick: async () => ({ items: [], agents: [] }),
       cleanup: async () => {
         throw new Error('no rules')
       },

@@ -11,7 +11,8 @@ import {
 } from '@pitter/protocol'
 import { pushJson, pushKeys } from './push-content.js'
 import type { Context, Hono } from 'hono'
-import { NativePush, type AppSub, type NativeAlert, type NativeDismiss, type Post, type Sent } from './native-push.js'
+import type { Post } from './apns-http2.js'
+import { NativePush, type AppSub, type NativeAlert, type NativeDismiss, type Sent } from './native-push.js'
 import type { Store } from '../storage/store.js'
 import type { SecretBox } from '../shared/secret-box.js'
 import { encryptPayload, generateVapidKeys, vapidAuth, type VapidKeys } from './web-push.js'
@@ -82,7 +83,9 @@ export class PushService {
   private readonly fetch: typeof globalThis.fetch
   private readonly now: () => number
   private readonly native: NativePush
-  private readonly notifications = new Map<string, Set<AppSub>>()
+  private readonly notifications = new Map<string, { recipients: Set<AppSub>; collapseId: string }>()
+  /** The newest notification sent to each phone under each collapse ID. That one holds the place in the phone's list. */
+  private readonly latest = new WeakMap<AppSub, Map<string, string>>()
 
   constructor(private readonly o: PushOptions) {
     this.fetch = o.fetch ?? globalThis.fetch
@@ -141,7 +144,7 @@ export class PushService {
   private forgetSubscription(deviceId: string): void {
     const sub = this.subs.get(deviceId)
     if (!sub || !isApp(sub)) return
-    for (const [id, recipients] of this.notifications) {
+    for (const [id, { recipients }] of this.notifications) {
       if (recipients.delete(sub) && !recipients.size) this.notifications.delete(id)
     }
   }
@@ -167,7 +170,16 @@ export class PushService {
   }
 
   subscribe(deviceId: string, input: PushSubscribeInput | AppPushInput): void {
-    const s: Sub = { ...input, deviceId, createdAt: this.now() }
+    const before = this.subs.get(deviceId)
+    const createdAt = this.now()
+    // The phone registers again on every connection, on return to the app and when its address changes.
+    // Keep the same record so that notifications already on that phone can still be removed.
+    if (before && isApp(before) && 'platform' in input && before.platform === input.platform) {
+      Object.assign(before, { environment: undefined }, input, { deviceId, createdAt })
+      this.o.store.pushSubscriptions.save(deviceId, before, createdAt)
+      return
+    }
+    const s: Sub = { ...input, deviceId, createdAt }
     this.o.store.pushSubscriptions.save(deviceId, s, s.createdAt)
     this.forgetSubscription(deviceId)
     this.subs.set(deviceId, s)
@@ -195,10 +207,13 @@ export class PushService {
     )
     const timeoutMs = opts.timeoutMs ?? 10_000
     const id = alert.notificationId
-    const recipients = id ? new Set(targets.filter(isApp)) : undefined
+    const apps = targets.filter(isApp)
+    const collapseId = apps.length ? pushKeys(alert).collapseId : ''
+    for (const s of apps) this.occupy(s, collapseId, id ?? '')
+    const recipients = id ? new Set(apps) : undefined
     if (id && recipients?.size) {
       // Snapshot before any asynchronous send. Bound IDs that never receive a view.
-      this.notifications.set(id, recipients)
+      this.notifications.set(id, { recipients, collapseId })
       if (this.notifications.size > 1000) this.notifications.delete(this.notifications.keys().next().value!)
     }
     await Promise.all(
@@ -206,13 +221,27 @@ export class PushService {
     )
   }
 
+  private occupy(s: AppSub, collapseId: string, id: string): void {
+    const places = this.latest.get(s) ?? new Map<string, string>()
+    this.latest.set(s, places)
+    places.delete(collapseId)
+    places.set(collapseId, id)
+    if (places.size > 200) places.delete(places.keys().next().value!)
+  }
+
   async dismiss(notificationId: string): Promise<void> {
-    const recipients = this.notifications.get(notificationId)
-    if (!recipients) return
+    const sent = this.notifications.get(notificationId)
+    if (!sent) return
+    const { recipients, collapseId } = sent
     this.notifications.delete(notificationId)
     const targets = [...recipients]
     recipients.clear()
-    await Promise.all(targets.map((s) => this.app(s, { kind: 'dismiss', notificationId }, 10_000)))
+    await Promise.all(
+      targets.map((s) => {
+        const shownTag = () => (this.latest.get(s)?.get(collapseId) === notificationId ? collapseId : undefined)
+        return this.app(s, { kind: 'dismiss', notificationId, shownTag }, 10_000)
+      }),
+    )
   }
 
   /** Sends a test notification to the app and returns the result. */
@@ -233,6 +262,7 @@ export class PushService {
     timeoutMs: number,
     recipients?: Set<AppSub>,
   ): Promise<Sent> {
+    const { createdAt, token } = s
     const r = await this.native.send(
       s,
       alert,
@@ -240,9 +270,9 @@ export class PushService {
       () => this.subs.get(s.deviceId) === s && (!recipients || recipients.has(s)),
     )
     if (r.kind === 'gone') {
-      const now = this.subs.get(s.deviceId)
-      if (now === s) {
-        if (r.invalidatedAt !== undefined && now.createdAt > r.invalidatedAt) return r
+      // The phone may have registered again while this was on its way.
+      if (this.subs.get(s.deviceId) === s && s.createdAt === createdAt && s.token === token) {
+        if (r.invalidatedAt !== undefined && createdAt > r.invalidatedAt) return r
         this.o.log(`app notification registration expired, deleting it (${s.platform})`)
         this.unsubscribe(s.deviceId)
       }

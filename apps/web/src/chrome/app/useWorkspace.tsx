@@ -51,15 +51,12 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
   const welcome = overview && view === 'room' && rooms.loaded && !rooms.data.rooms.length
   const at = welcome ? selected : panelTarget(store.get(), overview, view)
   const { panelRef, targetName, supportsGit, rootPath } = panelWorkspace(trees, advanced ? at : undefined)
-  const ticketsOnly = !advanced || (!panelRef && !welcome)
-  const showGitTools = supportsGit || (welcome && !selected)
-  const {
-    rightTab: requested,
-    pick: setRightTab,
-    collapsed,
-    fold,
-  } = usePanelState(store.client, panelRef, ticketsOnly, advanced)
-  const rightTab = !showGitTools && (requested === 'git' || requested === 'checks') ? 'files' : requested
+  /** The channel whose settings are open. They use the right panel, in basic mode too. */
+  const [roomSettings, setRoomSettings] = useState<{ id: string; locations: boolean }>()
+  const channelSettings = roomSettings && rooms.data.rooms.find((room) => room.id === roomSettings.id)
+  const hasRight = !!panelRef || !!channelSettings
+  const { rightTab: requested, pick: setRightTab, collapsed, fold } = usePanelState(store.client, panelRef, hasRight)
+  const rightTab = !supportsGit && (requested === 'git' || requested === 'checks') ? 'files' : requested
   const disconnected = usePitter(store, (s) => s.disconnected)
   const offline = selected && (disconnected || hosts.find((h) => h.id === selected.hostId)?.state !== 'connected')
 
@@ -74,8 +71,10 @@ export function useWorkspace(model: AppProps & { lang: Lang }) {
     selected,
     panelRef,
     advanced,
-    ticketsOnly,
-    showGitTools,
+    roomSettings,
+    setRoomSettings,
+    channelSettings,
+    hasRight,
     notices,
     agents,
     agentsAvailable,

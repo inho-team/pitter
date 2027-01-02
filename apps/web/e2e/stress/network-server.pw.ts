@@ -151,7 +151,7 @@ for (const [name, fail] of Object.entries({
     const runtime = watchRuntime(page, OWN)
     const box = await openChat(page, app)
     await box.fill(DRAFT)
-    await page.getByRole('tab', { name: 'Tickets' }).click()
+    await page.getByRole('button', { name: 'Tickets', exact: true }).click()
     let failed = 0
     await page.route(API, (route) => {
       failed++

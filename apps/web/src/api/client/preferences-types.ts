@@ -31,7 +31,6 @@ import type {
   ToolChange,
   ToolPage,
   ToolData,
-  QuickChange,
   QuickLibrary,
   CleanupReport,
   CleanupRules,
@@ -90,7 +89,6 @@ export interface PreferencesClient {
     tools(id: string, page: ToolPage): Promise<ToolData>
     changeTool(id: string, change: ToolChange): Promise<ToolData>
     quick(id: string): Promise<QuickLibrary>
-    changeQuick(id: string, change: QuickChange): Promise<QuickLibrary>
     cleanupReport(id: string): Promise<CleanupReport>
     cleanup(id: string): Promise<CleanupRules>
     previewCleanup(id: string, draft: CleanupDraft): Promise<CleanupPreview>

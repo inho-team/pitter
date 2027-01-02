@@ -1,4 +1,4 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron as electron, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import electronPath from 'electron'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { pickTrace, tracePick } from './pick-trace.js'
 import { startSite } from './site.js'
 
 // From menu commands to where the page is placed, checks that the screen and app are really connected.
@@ -236,6 +237,12 @@ test('restores tab addresses after a restart, and closed tabs are gone', async (
     .toBe(0)
 })
 
+/** Fails with what the app saw while picking, because the missing card alone does not tell where the pick stopped. */
+const cardMissing = async (button: Locator, cause: unknown): Promise<never> => {
+  const pressed = await button.getAttribute('aria-pressed', { timeout: 1000 }).catch(String)
+  throw new Error(`The note card did not open. aria-pressed: ${pressed}\n${await pickTrace(app)}`, { cause })
+}
+
 test('a picked element gets a card, notes are numbered, and the text and images to send are shown together', async () => {
   await command(/New Browser Tab|새 브라우저 탭/)
   await address().fill(`${site.url}/pick`)
@@ -254,6 +261,7 @@ test('a picked element gets a card, notes are numbered, and the text and images 
       }
     })
   const idle = await inputState()
+  await tracePick(app, '/pick')
   await button.click()
   const pick = async (x: number, y: number, shift = false) => {
     await expect.poll(async () => (await placed()).length).toBe(1)
@@ -275,14 +283,17 @@ test('a picked element gets a card, notes are numbered, and the text and images 
         type,
       )
     if (shift) await key('keyDown')
-    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
-      await app.evaluate(
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      const failed = await app.evaluate(
         ({ webContents }, p) => {
           const { debugger: dbg } = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/pick'))!
           return dbg.sendCommand('Input.dispatchMouseEvent', p).then(() => '', String)
         },
         { type, x, y, ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }) },
       )
+      // The pick may already have ended at the press, which detaches the debugger before the release.
+      if (failed && type !== 'mouseReleased') throw new Error(`${type} failed: ${failed}\n${await pickTrace(app)}`)
+    }
     if (shift) await key('keyUp')
   }
   /** Positions of the numbers painted on the page. The numbers are blue. */
@@ -304,7 +315,8 @@ test('a picked element gets a card, notes are numbered, and the text and images 
     )
   await pick(100, 70)
   const card = win.getByRole('group', { name: 'Write a note' })
-  await card.waitFor()
+  const opened = () => card.waitFor().catch((e: unknown) => cardMissing(button, e))
+  await opened()
   // The card is not hidden by the page.
   await expect.poll(placed).toEqual([])
   expect(await card.innerText()).toContain('button Buy')
@@ -324,7 +336,7 @@ test('a picked element gets a card, notes are numbered, and the text and images 
   await pick(100, 280, true)
   await win.getByText('1 selected').waitFor()
   await pick(560, 280)
-  await card.waitFor()
+  await opened()
   await shot('note-card-many')
   // The still image behind the card has no numbers attached to the page. Look where the first note's number was.
   const behind = await win.locator('.browser-note-over > img').evaluate(async (i: HTMLImageElement) => {

@@ -29,7 +29,6 @@ Shared repo skills live once under `.agents/skills/<name>/SKILL.md`. `.claude/sk
 - Before starting new work, check `git log` on the latest `origin/main` and review recently merged PRs. If a change already resolves the issue, skip duplicate work.
 - For each issue a PR resolves, include `Fixes #<issue-number>` in the PR body so GitHub closes it on merge. Use `Refs #<issue-number>` for partial work that leaves the issue open.
 - If a PR has been continuously in GitHub's `DIRTY` state (merge conflicts) for more than 48 hours, rebase it, split it into smaller PRs, or close it before adding any new features.
-- Until the 2027-03-01 launch, avoid new features unless they address P0, P1, or security issues. At least one of every three consecutive PRs merged into `main` must fix a bug, address security, refactor code, or improve tests. Check the two most recent merges before choosing the next PR.
 - Pull requests use `.github/PULL_REQUEST_TEMPLATE.md`: `Closes #<n>` or `Refs #<n>`, the change type, every self-check item (write `N/A` only where it does not apply), and the checks you actually ran with results. Report an unverified platform and a remaining failure separately.
 - External contributors propose the change in an issue first and open a PR only after a maintainer agrees in that issue ([contributing guide](docs/contributing.md)).
 

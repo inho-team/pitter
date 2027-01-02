@@ -18,7 +18,7 @@ Pitter keeps its existing rail and the panel widths saved by the user. In a 1440
 ## Separating selection from what is saved
 
 - Selecting another worktree on the left keeps the center tab and changes the title and target on the right. Selecting a center file, terminal or agent tab again returns to the worktree linked to that tab.
-- The tool, commit draft and file tree state are kept in window memory by device ID and worktree ID together. Tickets stay global. Collapsing is saved in `pitter.panels.v1`, and widths are read from the existing settings.
+- The tool, commit draft and file tree state are kept in window memory by device ID and worktree ID together. Past sessions stay global. Tickets were a global tool here too, and later moved to the left rail. Collapsing is saved in `pitter.panels.v1`, and widths are read from the existing settings.
 - For a plain folder, the server passes the Orca repository type as `folderOnly`, and Git and PR checks are hidden. If the connection drops or the selection changes, file dialogs for the previous target close.
 - Sorting by recent activity uses the agent update times available now. Terminal input times are not guessed.
 

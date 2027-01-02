@@ -30,6 +30,7 @@ const alert = { kind: 'needsYou', tag: 'session', notificationId: 'original' } a
 
 function setup(failKind?: string) {
   const calls: [string, string, string | undefined][] = []
+  const tags: [string, string | undefined][] = []
   const web = vi.fn()
   const status = (token: string, data: { kind: string; notificationId?: string }) => {
     calls.push([token, data.kind, data.notificationId])
@@ -55,10 +56,12 @@ function setup(failKind?: string) {
         return new Response(null)
       }
       const { message } = JSON.parse(String(init?.body))
+      if (message.data.kind === 'dismiss') tags.push([message.data.notificationId, message.data.shownTag])
+      else tags.push([message.data.notificationId, message.android.notification.tag])
       return new Response(null, { status: status(message.token, message.data) })
     },
   })
-  return { push, calls, web }
+  return { push, calls, tags, web }
 }
 
 test('Alerter replacement and seen dismiss each original ID once through PushService', async () => {
@@ -89,7 +92,7 @@ test('Alerter replacement and seen dismiss each original ID once through PushSer
   }
 })
 
-test('dismiss uses only original accepted, unchanged app registrations and never web', async () => {
+test('dismiss reaches phones that got the original, also after they register again, and never web', async () => {
   const { push, calls, web } = setup()
   push.subscribe('web', { endpoint: 'https://web.invalid/', keys: { auth: 'a', p256dh: 'b' }, lang: 'en' })
   push.subscribe('keep', android)
@@ -106,11 +109,17 @@ test('dismiss uses only original accepted, unchanged app registrations and never
   await push.dismiss(alert.notificationId)
   await push.dismiss(alert.notificationId)
   expect(web).toHaveBeenCalledTimes(1)
-  expect(calls.filter(([, kind]) => kind === 'dismiss')).toEqual([[android.token, 'dismiss', 'original']])
+  expect(calls.filter(([, kind]) => kind === 'dismiss')).toEqual(
+    expect.arrayContaining([
+      [android.token, 'dismiss', 'original'],
+      [ios.token, 'dismiss', 'original'],
+    ]),
+  )
+  expect(calls.filter(([, kind]) => kind === 'dismiss')).toHaveLength(2)
   await push.send({ ...alert, notificationId: 'second' }, { only: 'later' })
   await push.dismiss('second')
   expect(calls.slice(-1)).toEqual([[ios.token, 'dismiss', 'second']])
-  expect(calls.filter(([, kind]) => kind === 'dismiss')).toHaveLength(2)
+  expect(calls.filter(([, kind]) => kind === 'dismiss')).toHaveLength(3)
 })
 
 test.each(['needsYou', 'dismiss'])('stops delayed APNs and FCM retries for %s', async (kind) => {
@@ -127,6 +136,7 @@ test.each(['needsYou', 'dismiss'])('stops delayed APNs and FCM retries for %s', 
     expect(calls).toHaveLength(4)
     if (kind === 'dismiss') {
       push.unsubscribe('a')
+      push.unsubscribe('b')
       push.subscribe('b', ios)
     }
     await vi.advanceTimersByTimeAsync(10000)
@@ -143,7 +153,7 @@ test.each(['needsYou', 'dismiss'])('stops delayed APNs and FCM retries for %s', 
   }
 })
 
-test('an APNs retry cannot follow a same-token replacement', async () => {
+test('an APNs retry continues after the phone registers the same address again', async () => {
   vi.useFakeTimers({ now: 0 })
   try {
     const { push, calls } = setup('needsYou')
@@ -153,7 +163,69 @@ test('an APNs retry cannot follow a same-token replacement', async () => {
     push.subscribe('phone', ios)
     await vi.advanceTimersByTimeAsync(10000)
     await pending
-    expect(calls.map(([, kind]) => kind)).toEqual(['needsYou'])
+    expect(calls.map(([, kind]) => kind)).toEqual(Array(4).fill('needsYou'))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a dismissal follows the phone to its new address', async () => {
+  const { push, calls } = setup()
+  push.subscribe('phone', android)
+  await push.send(alert)
+  push.subscribe('phone', { ...android, token: 'rotated' })
+  await push.dismiss(alert.notificationId)
+  expect(calls).toEqual([
+    [android.token, 'needsYou', 'original'],
+    ['rotated', 'dismiss', 'original'],
+  ])
+})
+
+test('a dismissal names the Android tag only while its notification holds it', async () => {
+  const { push, tags } = setup()
+  push.subscribe('phone', android)
+  await push.send(alert)
+  await push.dismiss('original')
+  const tag = tags[0]![1]
+  expect(tag).toEqual(expect.any(String))
+  expect(tags).toEqual([
+    ['original', tag],
+    ['original', tag],
+  ])
+  tags.length = 0
+  await push.send({ ...alert, notificationId: 'old' })
+  // The alerter claims the old ID just before it sends the replacement.
+  const dismissal = push.dismiss('old')
+  await Promise.all([push.send({ ...alert, notificationId: 'new' }), dismissal])
+  expect(tags).toEqual(
+    expect.arrayContaining([
+      ['old', undefined],
+      ['new', tag],
+    ]),
+  )
+  expect(tags).toHaveLength(3)
+})
+
+test('a dismissal that waits to be sent again drops the tag once a newer notification takes it', async () => {
+  vi.useFakeTimers({ now: 0 })
+  try {
+    const { push, tags } = setup('dismiss')
+    push.subscribe('phone', android)
+    await push.send(alert)
+    const dismissal = push.dismiss('original')
+    await vi.advanceTimersByTimeAsync(100)
+    await push.send({ ...alert, notificationId: 'new' })
+    await vi.advanceTimersByTimeAsync(10000)
+    await dismissal
+    const tag = tags[0]![1]
+    expect(tags).toEqual([
+      ['original', tag],
+      ['original', tag],
+      ['new', tag],
+      ['original', undefined],
+      ['original', undefined],
+      ['original', undefined],
+    ])
   } finally {
     vi.useRealTimers()
   }

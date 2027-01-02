@@ -186,7 +186,8 @@
         "properties": {
           "platform": { "type": "string", "const": "ios" },
           "token": { "type": "string", "maxLength": 400, "pattern": "^[0-9a-fA-F]{64,}$" },
-          "lang": { "type": "string", "enum": ["en", "ko"] }
+          "lang": { "type": "string", "enum": ["en", "ko"] },
+          "environment": { "type": "string", "enum": ["production", "sandbox"] }
         },
         "required": ["platform", "token", "lang"],
         "additionalProperties": false
@@ -3210,7 +3211,8 @@
         },
         "required": ["reason", "timeoutMs"],
         "additionalProperties": false
-      }
+      },
+      "frame": { "type": "string", "minLength": 1, "maxLength": 100 }
     },
     "required": ["me", "app", "action"],
     "additionalProperties": false
@@ -3279,7 +3281,17 @@
                   { "type": "null" }
                 ]
               },
-              "shotFailed": { "type": "string" }
+              "shotFailed": { "type": "string" },
+              "layout": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "at": { "type": "number" },
+                  "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  "ttlMs": { "type": "number" }
+                },
+                "required": ["id", "at", "digest", "ttlMs"]
+              }
             },
             "required": ["hostId", "host", "app", "window", "tree", "total", "shown", "cut", "partial", "shot"]
           }
@@ -3474,7 +3486,17 @@
           { "type": "null" }
         ]
       },
-      "shotFailed": { "type": "string" }
+      "shotFailed": { "type": "string" },
+      "layout": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "at": { "type": "number" },
+          "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "ttlMs": { "type": "number" }
+        },
+        "required": ["id", "at", "digest", "ttlMs"]
+      }
     },
     "required": ["hostId", "host", "app", "window", "tree", "total", "shown", "cut", "partial", "shot"]
   },
@@ -3545,7 +3567,17 @@
               { "type": "null" }
             ]
           },
-          "shotFailed": { "type": "string" }
+          "shotFailed": { "type": "string" },
+          "layout": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "at": { "type": "number" },
+              "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "ttlMs": { "type": "number" }
+            },
+            "required": ["id", "at", "digest", "ttlMs"]
+          }
         },
         "required": ["hostId", "host", "app", "window", "tree", "total", "shown", "cut", "partial", "shot"]
       },
@@ -6580,6 +6612,17 @@
     "type": "object",
     "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
     "required": ["id", "name"]
+  },
+  "ComputerLayout": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string" },
+      "at": { "type": "number" },
+      "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+      "ttlMs": { "type": "number" }
+    },
+    "required": ["id", "at", "digest", "ttlMs"]
   },
   "ComputerPolicyChange": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

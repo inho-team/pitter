@@ -96,6 +96,13 @@ export function Button({
     </button>
   )
 }
+/** Keeps the help line, which the button name alone would hide. */
+const CheckRow = ({ help, ...props }) => (
+  <>
+    <Button {...props} />
+    {help ? <span>{help}</span> : null}
+  </>
+)
 export function Field({
   label,
   accessibilityLabel,
@@ -295,7 +302,7 @@ vi.mock('../src/ui/theme', async () => {
 vi.mock('../src/ui/field', () => ({
   Mark: Empty,
   Picked: Empty,
-  Check: Button,
+  Check: CheckRow,
   Toggle: Button,
   Choice: Button,
   Field,

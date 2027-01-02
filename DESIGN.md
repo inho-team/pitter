@@ -935,6 +935,10 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 
 - On the web, show channel name, teams, bots, lead, and work location in a right panel beside the conversation. Use a right drawer in narrow windows. Open short team, bot, and ticket edits in dialogs. Manage the default space and workflow in team settings.
 
+- On the web, open tickets from the left rail, next to channels and bots. The list takes the left panel, or the left drawer in narrow windows. The Kanban board opens as a tab.
+
+- On the web, the right panel holds the tools for a selected workspace in advanced mode: files, Git, checks, and past sessions. With no workspace selected, and in basic mode, leave out the panel and its button.
+
 - If the shorter side is under 600 or width is under 700, use bottom tabs and a single screen, including on landscape phones.
 
 - A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right in `accent.fill`.
@@ -953,7 +957,7 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 
 - The rail shows Home, DM, Activity, Tickets, and More in that order, with Search and Settings at the bottom. Choosing a list on the rail changes only the list column, and the open screen stays. Tickets uses the list column and opens a ticket in the work view. Phones keep four bottom tabs and reach Tickets and Settings from More. Define every menu item once, in `apps/mobile/src/state/menu.ts`.
 
-- More ends with a collapsed Advanced group for Work floor, Spaces, Remote projects, and Connections. Requests that need an answer stay in Activity.
+- More lists every screen that the tabs or the rail do not show, without a collapsed group. Settings comes last on a phone. Requests that need an answer stay in Activity.
 
 - Folding and unfolding keeps the open screen and unsent text.
 

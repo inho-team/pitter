@@ -25,12 +25,14 @@ test.each([
 async function rig(width = 1440) {
   window.innerWidth = width
   const fake = fakeClient({ hosts: [connectedHost()], trees: { h1: sampleTree } })
+  const store = createPitterStore(fake.client)
   const r = render(
     <I18nProvider lang="en">
-      <App store={createPitterStore(fake.client)} version="0" renderTab={() => null} />
+      <App store={store} version="0" renderTab={() => null} />
     </I18nProvider>,
   )
   await act(() => new Promise((f) => setTimeout(f, 0)))
+  act(() => store.selectWorktree({ hostId: 'h1', worktreeId: 'wt-main' }))
   return r
 }
 const left = () => screen.getByRole('separator', { name: 'Resize left panel' })
