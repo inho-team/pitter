@@ -6,6 +6,7 @@ import { Select } from '../theme/pick.js'
 import { formatDateTime, type RemoteSettingsPatch, type RemoteStatus } from '@pitter/protocol'
 import { AdminLockSection } from '../admin/AdminLockSection.js'
 import { useI18n, serverText } from '../i18n/index.js'
+import { ActionButton } from '../theme/ActionButton.js'
 import { CloseIcon } from '../theme/icons.js'
 import { CloudflareSection } from './CloudflareSection.js'
 
@@ -252,11 +253,11 @@ function PracticeApproval({ model }: { model: RemotePanelModel }) {
     }
   }
   return (
-    <div>
-      <button disabled={state === 'busy'} onClick={() => void practice()}>
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      <ActionButton size="small" disabled={state === 'busy'} onClick={() => void practice()}>
         {t('remote.practice')}
-      </button>
-      <p role="status">
+      </ActionButton>
+      <span role="status" style={{ fontSize: 13, color: 'var(--muted)' }}>
         {t(
           state === 'sent'
             ? 'remote.practiceSent'
@@ -264,7 +265,7 @@ function PracticeApproval({ model }: { model: RemotePanelModel }) {
               ? 'remote.practiceFailed'
               : 'remote.practiceHelp',
         )}
-      </p>
+      </span>
     </div>
   )
 }

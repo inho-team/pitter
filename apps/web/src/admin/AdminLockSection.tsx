@@ -121,21 +121,24 @@ export function AdminLockSection({ api, names }: { api: PitterClient['adminLock'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--muted)' }}>
-        {t('lock.section')}
-      </span>
-      {status && step === 'idle' && (
-        <div style={row}>
-          <span style={note}>{t(status.pinSet ? 'lock.isSet' : 'lock.isNotSet')}</span>
+      <div style={row}>
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>
+          {t('lock.section')}
+          {status && ` · ${t(status.pinSet ? 'lock.on' : 'lock.off')}`}
+        </span>
+        {status && step === 'idle' && (
           <ActionButton size="small" onClick={() => go('set')}>
             {t(status.pinSet ? 'lock.change' : 'lock.set')}
           </ActionButton>
-          {status.pinSet && (
-            <ActionButton size="small" onClick={() => go('clear')}>
-              {t('lock.remove')}
-            </ActionButton>
-          )}
-        </div>
+        )}
+        {status?.pinSet && step === 'idle' && (
+          <ActionButton size="small" onClick={() => go('clear')}>
+            {t('lock.remove')}
+          </ActionButton>
+        )}
+      </div>
+      {status && !status.pinSet && step === 'idle' && (
+        <span style={{ ...note, flex: 'none' }}>{t('lock.isNotSet')}</span>
       )}
       {status && step === 'set' && (
         <SetPinForm
