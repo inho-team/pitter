@@ -17,7 +17,7 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
   await page.goto('/?mock=1&lang=en')
   const left = page.locator('aside[data-region=left]')
   const tree = left.getByRole('button', { name: 'Shared worktrees' })
-  await expect(left.getByRole('button', { name: 'Tickets' })).toBeVisible()
+  await expect(left.getByRole('button', { name: 'Tickets' })).toHaveCount(0)
   await expect(tree).toHaveCount(0)
   await expect(left.locator('.workspace-tree')).toHaveCount(0)
   await expect(left.locator('.ch-list')).toHaveCSS('max-height', 'none')
@@ -32,11 +32,12 @@ test('fresh navigation exposes everyday views and remembers an expanded tree', a
   await settings.getByRole('button', { name: 'Close', exact: true }).click()
   await left.getByRole('button', { name: 'Work floor' }).click()
   await expect(page.getByRole('region', { name: 'Work floor' })).toBeVisible()
-  await left.getByRole('button', { name: 'Tickets' }).click()
-  await expect(page.locator('aside[data-region=right]').getByRole('tab', { name: /Tickets/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  const rail = page.getByRole('navigation', { name: 'App rail' })
+  await rail.getByRole('button', { name: 'Tickets' }).click()
+  await expect(left.getByRole('heading', { name: 'Tickets 7' })).toBeVisible()
+  await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open right panel' })).toHaveCount(0)
+  await rail.getByRole('button', { name: 'Channels' }).click()
   await setAdvanced(page, true)
   await expect(tree).toHaveAttribute('aria-expanded', 'false')
   await tree.click()
@@ -106,8 +107,11 @@ test('the short landscape drawer scrolls from chat actions to terminal rows', as
   const row = left.locator(`[data-terminal-id="${mockTerminalId(1)}"]`)
   await row.scrollIntoViewIfNeeded()
   await expect(row).toBeInViewport()
-  await left.getByRole('button', { name: 'Tickets' }).click()
-  await expect(page.locator('aside[data-region=right]')).toBeVisible()
+  await rail.getByRole('button', { name: 'Tickets' }).click()
+  await expect(left.getByRole('heading', { name: /^Tickets/ })).toBeVisible()
+  await left.getByRole('button', { name: 'Kanban board' }).click()
+  await expect(left).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Kanban board' })).toBeVisible()
 })
 
 test('switching modes keeps the active chat and restores advanced tools', async ({ page }) => {
@@ -123,8 +127,7 @@ test('switching modes keeps the active chat and restores advanced tools', async 
   const newTab = page.getByRole('button', { name: 'New tab', exact: true })
   const menu = page.getByRole('menu')
   await setAdvanced(page, false)
-  await expect(tools.getByRole('tab', { name: /Tickets/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(tools.getByRole('tab', { name: /Files|Git|Checks|Past sessions/ })).toHaveCount(0)
+  await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
   // Only the notification bell stays in basic mode.
   await expect(page.locator('.ch-actions button')).toHaveCount(1)
   await expect(page.locator('.ch-actions .notification-bell')).toBeVisible()
