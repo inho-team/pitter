@@ -6,6 +6,7 @@ import { createPitterStore } from '../src/api/store.js'
 import { ConnectionsRoot } from '../src/connections/ConnectionAsks.js'
 import { ConnectionsPanel } from '../src/connections/ConnectionsPanel.js'
 import { I18nProvider } from '../src/i18n/index.js'
+import { StartupOffer } from '../src/connections/StartupOffer.js'
 import { ExitCard } from '../src/terminal/ExitCard.js'
 import { fakeClient } from './fake-client.js'
 
@@ -226,4 +227,75 @@ test('SFTP opens the file browser even when the server has an open terminal', as
   expect(files).toHaveBeenCalledWith('c-dev')
   expect(store.get().tabs.find((t) => t.id === store.get().activeTabId)?.kind).toBe('files')
   await flush()
+})
+
+test.each([true, false])(
+  'SSH startup needs a live prompt and explicit approval once (production=%s)',
+  async (production) => {
+    const { fake, store } = await setup([
+      { ...MOCK_CONNECTIONS[0]!, production, startupCommand: 'pwd', openSftpOnConnected: true },
+    ])
+    const files = vi.spyOn(store.client.remoteFiles, 'open')
+    await store.openConnection('c-dev')
+    expect(files).toHaveBeenCalledExactlyOnceWith('c-dev')
+    const pane = panes(store)[0]!
+    const { hostId, terminalId } = pane
+    expect(store.get().tabs.filter((t) => t.kind === 'files')).toHaveLength(1)
+    const session = store.connectPane(pane, { cols: 80, rows: 24 }, { reset() {}, write() {}, ended() {} })
+    const sent = () => fake.sent.filter((m) => m.type === 'terminal.input')
+    expect(sent()).toHaveLength(0)
+    fake.emit({ v: 1, type: 'terminal.snapshot', hostId, terminalId, serialized: '$ ', cols: 80, rows: 24 })
+    expect(sent()).toHaveLength(0)
+    render(
+      <I18nProvider lang="en">
+        <StartupOffer store={store} pane={pane} />
+      </I18nProvider>,
+    )
+    expect(screen.getByText('pwd')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Run command' }))
+    expect(screen.queryByText('pwd')).toBeNull()
+    store.finishSshStartup(pane, 'pwd')
+    expect(sent()).toMatchObject([{ hostId, terminalId, data: 'pwd\r' }])
+    session.dispose()
+  },
+)
+
+test('typing dismisses the SSH offer and a later snapshot cannot bring it back', async () => {
+  const { fake, store } = await setup([{ ...MOCK_CONNECTIONS[0]!, startupCommand: 'pwd' }])
+  await store.openConnection('c-dev')
+  const pane = panes(store)[0]!
+  const { hostId, terminalId } = pane
+  const session = store.connectPane(pane, { cols: 80, rows: 24 }, { reset() {}, write() {}, ended() {} })
+  const snapshot = () =>
+    fake.emit({ v: 1, type: 'terminal.snapshot', hostId, terminalId, serialized: '$ ', cols: 80, rows: 24 })
+  snapshot()
+  session.input('x')
+  snapshot()
+  store.finishSshStartup(pane, 'pwd')
+  expect(fake.sent.filter((m) => m.type === 'terminal.input')).toMatchObject([{ data: 'x' }])
+  expect(store.get().tabs.some((t) => t.kind === 'files')).toBe(false)
+  session.dispose()
+})
+
+test('a production offer can be dismissed without sending or replaying input', async () => {
+  const { store, fake } = await setup([{ ...MOCK_CONNECTIONS[0]!, production: true, startupCommand: 'pwd' }])
+  await store.openConnection('c-dev')
+  const pane = panes(store)[0]!
+  const { hostId, terminalId } = pane
+  const session = store.connectPane(pane, { cols: 80, rows: 24 }, { reset() {}, write() {}, ended() {} })
+  render(
+    <I18nProvider lang="en">
+      <StartupOffer store={store} pane={pane} />
+    </I18nProvider>,
+  )
+  const snapshot = (serialized: string) =>
+    act(() => fake.emit({ v: 1, type: 'terminal.snapshot', hostId, terminalId, serialized, cols: 80, rows: 24 }))
+  snapshot('')
+  expect(screen.queryByText('pwd')).toBeNull()
+  snapshot('$ ')
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  snapshot('$ ')
+  expect(screen.queryByText('pwd')).toBeNull()
+  expect(fake.sent.filter((m) => m.type === 'terminal.input')).toHaveLength(0)
+  session.dispose()
 })

@@ -88,6 +88,7 @@ export function createTools(ctx: StoreState & StoreData & { actions: () => Store
     get: () => ctx.state,
     set: ctx.set,
     notify: ctx.notify,
+    openFilesTab: (id) => ctx.actions().openFilesTab(id),
     attach: (hostId, terminalId, title) => ctx.actions().attachTerminal(hostId, terminalId, title),
   })
   const remoteFiles = createRemoteFileTools({

@@ -106,3 +106,26 @@ describe('connection-form.ts', () => {
     })
   })
 })
+
+it('keeps optional SSH actions separate from credentials and clears them explicitly', () => {
+  const input = {
+    ...draft,
+    openSftpOnConnected: true,
+    startupCommand: '  pwd  ',
+    auth: 'password' as const,
+    password: 'secret',
+  }
+  const create = ConnectionCreate.parse(connectionCreateOf(input))
+  expect(create).toMatchObject({ startupCommand: 'pwd', openSftpOnConnected: true })
+  expect(create.startupCommand).not.toContain(input.password)
+  const before = { ...saved, startupCommand: 'pwd', openSftpOnConnected: true }
+  expect(connectionDraftOf(before)).toMatchObject({ startupCommand: 'pwd', openSftpOnConnected: true })
+  expect(connectionUpdateOf({ ...draft, startupCommand: '', openSftpOnConnected: false }, before)).toMatchObject({
+    startupCommand: null,
+    openSftpOnConnected: false,
+  })
+  for (const startupCommand of ['ls\npwd', 'echo\r', '\x1b[2J', '%PASSWORD%', '%PRIVATEKEY%', 'x'.repeat(513)]) {
+    expect(ConnectionUpdate.safeParse({ startupCommand }).success).toBe(false)
+    expect(canSaveConnection({ ...input, startupCommand })).toBe(false)
+  }
+})

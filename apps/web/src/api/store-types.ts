@@ -315,6 +315,7 @@ export type SshState = {
   loaded: boolean
   connections: Connection[]
   terminals: ConnectionTerminal[]
+  startup?: Record<string, { hostId: string; command: string; ready: boolean }>
   /** The connections being established. */
   connecting: string[]
   /** Why the last open failed. Cleared when opened again. */

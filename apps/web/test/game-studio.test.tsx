@@ -112,3 +112,24 @@ test('shows local agent results on mount and refreshes without invoking another 
     window.pitter = previous
   }
 })
+
+test('a build that failed points to the console on the same screen', async () => {
+  const previous = window.pitter
+  const logs = [{ level: 'error' as const, message: 'Missing scene', at: 1 }]
+  const build = { target: 'WebGL' as const, ok: false, outputPath: 'Builds/WebGL', durationMs: 1, console: logs }
+  window.pitter = {
+    sessionToken: '',
+    appVersion: 'test',
+    platform: 'darwin',
+    unity: async () => null,
+    unitySnapshot: async () => ({ project: '/selected/Unity', version: '6000.3.31f1', build, logs }),
+  }
+  try {
+    render(<GameStudio />)
+    const message = await screen.findByText(/Could not build\. Check the console below for the cause\./)
+    const log = screen.getByText(/Missing scene/)
+    expect(message.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  } finally {
+    window.pitter = previous
+  }
+})

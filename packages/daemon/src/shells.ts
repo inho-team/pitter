@@ -1,6 +1,7 @@
 import { ShellPath, type WindowsShell, type PosixProfile } from '@pitter/protocol'
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, accessSync, constants, statSync } from 'node:fs'
+import { programFiles, systemRoot, userShell } from './env.js'
 import { DaemonError } from './errors.js'
 
 export type Shell = { file: string; args: string[] }
@@ -66,7 +67,7 @@ export function interactiveWindowsStartup(shell: string, args: string[]): boolea
     (init === POWERSHELL_INIT || init === LEGACY_POWERSHELL_INIT)
   )
 }
-const system32 = (...path: string[]) => `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\${path.join('\\')}`
+const system32 = (...path: string[]) => `${systemRoot()}\\System32\\${path.join('\\')}`
 
 /** Default Windows shell. An installed shell may still fail to run (Store aliases and so on), so actually try each one and pick. */
 export async function pickShell(canRun: (file: string) => Promise<boolean>): Promise<Shell> {
@@ -79,8 +80,8 @@ export async function pickShell(canRun: (file: string) => Promise<boolean>): Pro
 
 // Looks only in the OS and install folders, so as not to open an executable with the same name in the working folder.
 export function windowsShells(env: NodeJS.ProcessEnv = process.env, exists: (file: string) => boolean = existsSync) {
-  const root = env.SystemRoot ?? 'C:\\Windows'
-  const program = env.ProgramFiles ?? 'C:\\Program Files'
+  const root = systemRoot(env)
+  const program = programFiles(env)
   const paths: Record<WindowsShell, Shell> = {
     'powershell.exe': {
       file: root + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
@@ -114,9 +115,7 @@ function registeredShells() {
     return ''
   }
 }
-/** The user's shell. An empty SHELL counts as unset. */
-const systemShell = () => process.env.SHELL || '/bin/sh'
-export function posixShells(system = systemShell(), registered = registeredShells(), exists = executable) {
+export function posixShells(system = userShell(), registered = registeredShells(), exists = executable) {
   const paths = [system, ...registered.split('\n').map((line) => line.split('#')[0]!.trim())]
   return [...new Set(paths)].filter((file) => ShellPath.safeParse(file).success && exists(file)).slice(0, 128)
 }
@@ -154,6 +153,6 @@ let picked: Promise<Shell> | undefined
 
 /** This device's default shell. On macOS, used only for development and tests. */
 export function defaultShell(): Promise<Shell> {
-  if (process.platform !== 'win32') return Promise.resolve({ file: systemShell(), args: [] })
+  if (process.platform !== 'win32') return Promise.resolve({ file: userShell(), args: [] })
   return (picked ??= pickShell(canRun))
 }
