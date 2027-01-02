@@ -35,6 +35,16 @@ fn call(q: &Value, go: Option<bool>) -> Value {
     serde_json::from_str(&line).unwrap()
 }
 
+/// A point inside the field, counted from the corner of the window.
+fn place(window: usize, field: usize, x: i32) -> Value {
+    let (mut outer, mut inner) = (RECT::default(), RECT::default());
+    unsafe {
+        GetWindowRect(HWND(window as _), &mut outer).unwrap();
+        GetWindowRect(HWND(field as _), &mut inner).unwrap();
+    }
+    json!({"x":inner.left - outer.left + x,"y":inner.top - outer.top + 8})
+}
+
 #[test]
 fn only_the_fixture_edit_can_change_after_confirmation() {
     let pid = std::process::id();
@@ -49,7 +59,7 @@ fn only_the_fixture_edit_can_change_after_confirmation() {
     let (removed, clean) = mpsc::channel();
     let thread = std::thread::spawn(move || unsafe {
         let h = CreateWindowExW(
-            WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+            WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
             w!("#32770"),
             w!("Pitter test"),
             WS_OVERLAPPEDWINDOW,
@@ -176,6 +186,24 @@ fn only_the_fixture_edit_can_change_after_confirmation() {
         .as_str()
         .unwrap()
         .contains("한글"));
+    let layout = call(&read, None)["layout"].clone();
+    assert_eq!(layout.as_str().unwrap().len(), 64);
+    assert_eq!(call(&read, None)["layout"], layout);
+    let mut drag = read.clone();
+    drag["op"] = json!("act");
+    drag["front"] = json!(true);
+    drag["action"] = json!({"kind":"drag","fromAt":place(h, field, 4),"toAt":place(h, field, 40)});
+    let stale = json!({"refused":true,"layoutStale":true});
+    assert_eq!(call(&drag, None), stale);
+    drag["expectedLayout"] = layout.clone();
+    unsafe { MoveWindow(HWND(field as _), 10, 90, 200, 32, true).unwrap() };
+    assert_eq!(call(&drag, None), stale);
+    let moved = call(&read, None)["layout"].clone();
+    assert_ne!(moved, layout);
+    drag["expectedLayout"] = moved;
+    drag["action"] = json!({"kind":"drag","fromAt":place(h, field, 4),"toAt":place(h, field, 40)});
+    assert_eq!(call(&drag, Some(false)), json!({"refused":true}));
+    assert!(call(&drag, Some(true))["state"].is_object());
     unsafe { PostMessageW(HWND(h as _), WM_APP + 1, WPARAM(0), LPARAM(0)).unwrap() };
     clean
         .recv_timeout(std::time::Duration::from_secs(5))

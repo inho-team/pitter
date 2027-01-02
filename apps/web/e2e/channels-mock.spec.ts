@@ -4,11 +4,10 @@ test('채널로 시작하고, 대화방에서 패널을 접고 펴고 새 탭을
   await page.goto('/?mock=1&lang=ko')
   await expect(page.locator('.room-compose')).toBeVisible()
   await expect(page.getByRole('button', { name: '기본 보기' })).toHaveCount(0)
-  for (const side of ['왼쪽', '오른쪽']) {
-    await page.getByRole('button', { name: side + ' 패널 접기' }).click()
-    await page.getByRole('button', { name: side + ' 패널 열기' }).click()
-    await expect(page.locator('aside[data-region=' + (side === '왼쪽' ? 'left' : 'right') + ']')).toBeVisible()
-  }
+  await page.getByRole('button', { name: '왼쪽 패널 접기' }).click()
+  await page.getByRole('button', { name: '왼쪽 패널 열기' }).click()
+  await expect(page.locator('aside[data-region=left]')).toBeVisible()
+  await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
   await page.getByRole('button', { name: '새 탭', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: /터미널/ }).first()).toBeVisible()
   // The channel is a tab too, so it stays visible behind the menu.
@@ -308,7 +307,7 @@ test('워크스페이스 제목과 검색, 도구가 한 줄에 있고 좁은 �
   await expect(page.getByRole('navigation').getByRole('button', { name: '봇', exact: true })).toBeVisible()
 })
 
-test('워크트리에서 DM으로 이동하면 티켓만 보이고 돌아오면 Git이 복원된다', async ({ page }) => {
+test('a DM has no right panel, and going back to the worktree restores Git', async ({ page }) => {
   await page.goto('/?mock=1&lang=ko')
   await page.locator('[data-kind=worktree] [data-nav]').filter({ hasText: 'docs/release' }).click()
   await page.locator('.ch-feed button').first().click()
@@ -317,8 +316,7 @@ test('워크트리에서 DM으로 이동하면 티켓만 보이고 돌아오면 
   await expect(tools.getByRole('tab', { name: /Git/ })).toBeVisible()
   await page.locator('.ch-row').filter({ hasText: '하린' }).click()
   await expect(page.locator('.room-compose')).toBeVisible()
-  await expect(tools.getByRole('tab', { name: /파일|Git|체크|지난 세션/ })).toHaveCount(0)
-  await expect(tools.getByRole('tab', { name: /티켓/ }).first()).toBeVisible()
+  await expect(page.locator('aside[data-region=right]')).toHaveCount(0)
   await page.getByRole('tab').nth(1).click()
   await expect(tools.getByRole('tab', { name: /Git/ })).toHaveAttribute('aria-selected', 'true')
 })

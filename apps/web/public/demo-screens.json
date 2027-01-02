@@ -43,6 +43,20 @@
     "ready": "loc=css:[data-screen=bots][aria-pressed=true]"
   },
   {
+    "id": "tickets",
+    "name": {
+      "ko": "티켓",
+      "en": "Tickets"
+    },
+    "steps": [
+      {
+        "do": "click",
+        "target": "loc=css:[data-screen=tickets]"
+      }
+    ],
+    "ready": "loc=css:[data-screen=tickets][aria-pressed=true]"
+  },
+  {
     "id": "connections",
     "name": {
       "ko": "연결",

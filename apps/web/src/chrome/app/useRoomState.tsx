@@ -7,6 +7,7 @@ import { ChatFiles } from '../../agent/ChatFiles.js'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { type WorktreeRef } from '../../api/store.js'
 import { tabTarget } from '../panel-routing.js'
+import { type LeftPanel } from '../AppRail.js'
 import { type HeaderModel } from './useHeader.js'
 
 export function useRoomState(model: HeaderModel) {
@@ -35,6 +36,9 @@ export function useRoomState(model: HeaderModel) {
     workflows,
     talking,
     activeRoom,
+    roomSettings,
+    setRoomSettings,
+    channelSettings,
   } = model
   // 같은 탭을 채널에서 다시 열어도 복귀 대상이 남지 않도록 이번 열기에만 묶는다.
   const [fromWork, setFromWork] = useState<number>()
@@ -101,20 +105,16 @@ export function useRoomState(model: HeaderModel) {
     }),
     [store],
   )
-  const [settings, setSettings] = useState<{ id: string; locations: boolean }>()
   const rightVisible = docked('right') || drawer === 'right'
-  const channelSettings = settings && rooms.data.rooms.find((room) => room.id === settings.id)
-  if (settings && (!rightVisible || !channelSettings)) setSettings(undefined)
-  const closeChannelSettings = () => {
-    setSettings(undefined)
-    if (drawer === 'right') hidePanel('right')
-  }
+  if (roomSettings && (!rightVisible || !channelSettings)) setRoomSettings(undefined)
+  // Hiding the drawer also clears the settings, once it has faded out.
+  const closeChannelSettings = () => (drawer === 'right' ? hidePanel('right') : setRoomSettings(undefined))
   const dmLocations = useDmLocations(spaces)
   const roomProps = {
     dmLocations,
     store,
     configureRoom: (id: string, locations = false) => {
-      setSettings({ id, locations })
+      setRoomSettings({ id, locations })
       showPanel('right')
     },
     reader: roomReader,
@@ -146,19 +146,19 @@ export function useRoomState(model: HeaderModel) {
   useLayoutEffect(() => {
     if (activeTabId) selectTarget(tabTarget(store.get(), activeTabId))
   }, [activeTabId, store, selectTarget])
-  const openChannels = () => {
-    setLeftTab('spaces')
+  const openLeft = (panel: LeftPanel) => {
+    setLeftTab(panel)
     showPanel('left')
   }
+  const openChannels = () => openLeft('spaces')
   const remoteConnected = hosts.filter((h) => !h.isLocal && h.state === 'connected').length
 
   return {
     ...model,
-    channelSettings,
-    showLocations: !!settings?.locations,
+    showLocations: !!roomSettings?.locations,
     closeChannelSettings,
     setRightTab: (tab: Parameters<typeof model.setRightTab>[0]) => {
-      setSettings(undefined)
+      setRoomSettings(undefined)
       model.setRightTab(tab)
     },
     fromWork,
@@ -172,8 +172,8 @@ export function useRoomState(model: HeaderModel) {
     ticketScope,
     newRoomTicket,
     roomProps,
+    openLeft,
     openChannels,
     remoteConnected,
   }
 }
-export type RoomStateModel = ReturnType<typeof useRoomState>

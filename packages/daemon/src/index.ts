@@ -1,4 +1,5 @@
 export { PTY_DRIVER } from './install/pty-files.js'
+export { restrictFolder } from './private-file.js'
 export { hostRunning } from './host/generations.js'
 export { HostRefused } from './host/client.js'
 export { SessionManager, type SessionInfo, type SessionSink } from './session-manager.js'

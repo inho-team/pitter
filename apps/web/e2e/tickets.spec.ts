@@ -25,6 +25,7 @@ test.afterAll(async () => {
       .click({ timeout: 3_000 })
       .catch(() => undefined)
   }
+  await page.getByRole('button', { name: 'Tickets', exact: true }).click()
   if (await ticketRow().count()) {
     await ticketRow().click()
     const dlg = page.getByRole('dialog')
@@ -61,6 +62,7 @@ test('create a member and a ticket assigned to it', async () => {
   await m.getByRole('button', { name: 'Save' }).click()
   await expect(m).toBeHidden()
 
+  await page.getByRole('button', { name: 'Tickets', exact: true }).click()
   await page.getByRole('button', { name: 'New ticket' }).click()
   const dlg = page.getByRole('dialog', { name: 'New ticket' })
   await dlg.getByLabel('Title').fill(TITLE)

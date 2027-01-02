@@ -3,6 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Cdp } from './cdp.js'
 import { ActionError } from './errors.js'
 import { Frames } from './frames.js'
+import { elementAt, type Spot } from './hit.js'
+import { viewSize, world } from './view-size.js'
 
 export type Rect = { x: number; y: number; width: number; height: number }
 /** The picked element. rect is in viewport coordinates of the top page (CSS px), and secret means that a secret value shows as text there. */
@@ -14,12 +16,11 @@ export type Picked = Pick<
   secret: boolean
 }
 
-/** Where the user pressed to pick, in viewport coordinates of the top page (CSS px). With key, it was picked with that key instead of a press. */
-export type Press = { x: number; y: number; shift?: boolean; key?: PickKey }
+/** Where the user pressed to pick. With key, it was picked with that key instead of a press. */
+export type Press = Spot & { shift?: boolean; key?: PickKey }
 /** Reports the user's presses during picking instead of sending them to the page. */
 export type Mouse = { onPress(listener: (at: Press) => void): void }
 
-const WORLD = 'krill'
 const HTML_MAX = 4000
 /** How long to wait for a frozen page to turn off inspection. After that, detach as is, and the command runs once the page recovers. */
 const OFF_MS = 1000
@@ -156,9 +157,9 @@ async function unlessAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<
 
 /**
  * Lets the user pick one element on the page. undefined on Esc or abort.
- * It uses Chromium's element inspection, so no code is put into the page and the press does not reach it either.
- * But inspection picks the element it saw when the mouse moved, so a press without a move is missed and passed to the page.
- * macOS sometimes sends no moves to a page that was detached and put back, so with mouse, block the press and send the move first ourselves.
+ * It uses Chromium's element inspection to highlight, so no code is put into the page.
+ * But inspection picks the element it saw when the mouse moved, so a press is lost if the page got no move or the mouse just left it.
+ * So with mouse, presses are blocked before the page and the element is looked up from the pressed spot.
  */
 export async function pickElement(
   cdp: Cdp,
@@ -177,16 +178,22 @@ export async function pickElement(
     await cdp.send('Overlay.hideHighlight', {}, sessionId).catch(() => {})
     await cdp.send('Overlay.disable', {}, sessionId)
   }
-  let finish!: (at?: { node: number; sessionId: string | undefined }) => void
-  const picked = new Promise<{ node: number; sessionId: string | undefined } | undefined>((r) => (finish = r))
+  type Found = At & Pick<Picked, 'more' | 'key'>
+  let finish!: (at?: Found) => void
+  const picked = new Promise<Found | undefined>((r) => (finish = r))
   const stop = () => finish()
-  let armed = false
-  let how: Pick<Picked, 'more' | 'key'> = {}
-  const press = async ({ x, y, shift, key }: Press) => {
-    how = { ...(shift ? { more: true } : {}), ...(key ? { key } : {}) }
-    if (armed) await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
-    // If inspection was turned off meanwhile, the press would go to the page.
-    if (armed) await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+  let finding = false
+  const press = async ({ shift, key, ...spot }: Press) => {
+    // The second press of a double click comes while the first one is being looked up.
+    if (finding) return
+    finding = true
+    try {
+      const at = await elementAt(cdp, frames, spot)
+      // With nothing there, picking goes on.
+      if (at) finish({ ...at, ...(shift ? { more: true } : {}), ...(key ? { key } : {}) })
+    } finally {
+      finding = false
+    }
   }
   const unlisten = cdp.on((method, p, sessionId) => {
     if (method === 'Overlay.inspectNodeRequested') finish({ node: p.backendNodeId, sessionId: sessionId || undefined })
@@ -207,46 +214,19 @@ export async function pickElement(
       ),
     )
     await unlessAborted(signal, ready)
-    armed = true
     // Listen only after inspection is on. An earlier press position is also delivered at this point.
-    mouse?.onPress((p) => void press(p).catch(() => {}))
+    // A failed lookup means that the page or the iframe is going away. Picking goes on or ends with the page.
+    if (!signal.aborted) mouse?.onPress((p) => void press(p).catch(() => {}))
     at = await picked
   } finally {
-    armed = false
     unlisten()
     signal.removeEventListener('abort', stop)
     await Promise.race([Promise.allSettled(frames.sessions().map(off)), sleep(OFF_MS)])
   }
   if (!at || signal.aborted) return undefined
-  const got = await unlessAborted(signal, read(cdp, frames, at))
+  const { node, sessionId, ...how } = at
+  const got = await unlessAborted(signal, read(cdp, frames, { node, sessionId }))
   return got && { ...got, ...how }
-}
-
-/** The largest width a scroll bar can take (it gets wider in CSS pixels when the site is zoomed out). */
-const BAR = 64
-/**
- * The size of the page shown on screen. getLayoutMetrics leaves out the scroll bars, but the window and the phone draw them too.
- * When emulating a phone size, innerWidth may be the zoomed-out width, so add the difference only when it is about the size of a bar.
- */
-export async function viewSize(cdp: Cdp, frames: Frames): Promise<{ width: number; height: number }> {
-  const { clientWidth, clientHeight } = (await cdp.send('Page.getLayoutMetrics')).cssLayoutViewport
-  const [w, h] = await innerSize(cdp, frames).catch(() => [])
-  const full = (all: unknown, client: number) =>
-    typeof all === 'number' && all > client && all - client <= BAR ? all : client
-  return { width: full(w, clientWidth), height: full(h, clientHeight) }
-}
-
-/** Reads in a world that does not mix with the page's code. */
-async function innerSize(cdp: Cdp, frames: Frames): Promise<unknown[]> {
-  const [top] = await frames.list(undefined)
-  if (!top) return []
-  const contextId = await world(cdp, top.id, undefined)
-  const { result } = await cdp.send('Runtime.callFunctionOn', {
-    functionDeclaration: 'function () { return [innerWidth, innerHeight] }',
-    executionContextId: contextId,
-    returnByValue: true,
-  })
-  return Array.isArray(result?.value) ? result.value : []
 }
 
 export async function read(cdp: Cdp, frames: Frames, at: At): Promise<Picked> {
@@ -464,9 +444,6 @@ async function locate(frames: Frames, ref: string): Promise<(At & { frame: strin
   }
   return undefined
 }
-
-const world = async (cdp: Cdp, frameId: string, sessionId: string | undefined): Promise<number> =>
-  (await cdp.send('Page.createIsolatedWorld', { frameId, worldName: WORLD }, sessionId)).executionContextId
 
 const resolve = async (cdp: Cdp, at: At, executionContextId: number): Promise<string | undefined> =>
   (

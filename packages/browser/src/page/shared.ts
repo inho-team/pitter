@@ -6,7 +6,14 @@ import { type Operator } from '../remote.js'
 export type Ref = FrameRef & { node: number }
 export type Point = { x: number; y: number }
 export type ActionResult = { receipt: BrowserReceipt; /** Where it last clicked. */ point?: Point }
-export type Run = { signal: AbortSignal; deadline: number; notes: string[]; point?: Point }
+export type Run = {
+  signal: AbortSignal
+  deadline: number
+  notes: string[]
+  point?: Point
+  /** Why the last finished check could not act yet. Reported if time runs out during the next check. */
+  why?: ActionError | undefined
+}
 export type Dialog = { type: string; message: string }
 export type AttachOptions = {
   /** Who is in control at first (the user, for a new window in a space the user took over). */
@@ -48,3 +55,9 @@ export const GONE =
 
 export const stale = () =>
   new ActionError('stale_ref', 'The page changed, so this ref cannot be used. Read it again with snapshot.')
+
+/** If time ran out, the reason the last check found says more than the timeout. */
+export const explained = (run: Run, e: unknown) =>
+  run.why && e instanceof ActionError && e.code === 'timeout'
+    ? new ActionError(run.why.code, run.why.message, { cause: e })
+    : e

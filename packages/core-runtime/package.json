@@ -3,20 +3,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./adb": "./src/adb.ts",
     "./agent-files": "./src/agent-files.ts",
     "./agent-names": "./src/agent-names.ts",
     "./agent-permissions": "./src/agent-permissions.ts",
     "./answer-parts": "./src/answer-parts.ts",
-    "./avcc": "./src/avcc.ts",
     "./dictation": "./src/dictation.ts",
     "./errors": "./src/errors.ts",
-    "./expect-shape": "./src/expect-shape.ts",
     "./mcp-catalog": "./src/mcp-catalog.ts",
     "./plugin-catalog": "./src/plugin-catalog.ts",
     "./terminal-stream": "./src/terminal-stream.ts",
     "./version": "./src/version.ts",
-    "./visibility-options": "./src/visibility-options.ts",
     "./visual-frame": "./src/visual-frame.ts"
   },
   "scripts": {

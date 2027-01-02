@@ -128,7 +128,7 @@ function runDetails(
           {x.recheck && <span>{selectedTree?.label ?? t('wf.reconnectTree')}</span>}
           {workChoice && (
             <details open={lost || undefined}>
-              <summary style={{ cursor: 'pointer' }}>{t('room.changeLocation')}</summary>
+              <summary>{t('room.changeLocation')}</summary>
               <label>
                 {t('wf.location')}{' '}
                 <select

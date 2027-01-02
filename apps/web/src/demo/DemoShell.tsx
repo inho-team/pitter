@@ -440,7 +440,12 @@ export function DemoShell() {
           <span>{collapsed ? item.title[lang] : item.description[lang]}</span>
         </div>
       )}
-      <Preview key={frameUrl(view)} view={view} next={() => choose(scenarios.find((s) => s.key === 'questions')!)} />
+      {/* The tour continues on the screen size the guest is already looking at. */}
+      <Preview
+        key={frameUrl(view)}
+        view={view}
+        next={() => update({ item: scenarios.find((s) => s.key === 'questions')! })}
+      />
       <footer className="demo-meta">
         <span aria-live="polite">{view.viewport === 'mobile' ? t.mobileView : t.desktopView}</span>
         <span>

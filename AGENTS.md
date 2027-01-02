@@ -29,7 +29,6 @@ Shared repo skills live once under `.agents/skills/<name>/SKILL.md`. `.claude/sk
 - Before starting new work, check `git log` on the latest `origin/main` and review recently merged PRs. If a change already resolves the issue, skip duplicate work.
 - For each issue a PR resolves, include `Fixes #<issue-number>` in the PR body so GitHub closes it on merge. Use `Refs #<issue-number>` for partial work that leaves the issue open.
 - If a PR has been continuously in GitHub's `DIRTY` state (merge conflicts) for more than 48 hours, rebase it, split it into smaller PRs, or close it before adding any new features.
-- Until the 2027-03-01 launch, avoid new features unless they address P0, P1, or security issues. At least one of every three consecutive PRs merged into `main` must fix a bug, address security, refactor code, or improve tests. Check the two most recent merges before choosing the next PR.
 - Pull requests use `.github/PULL_REQUEST_TEMPLATE.md`: `Closes #<n>` or `Refs #<n>`, the change type, every self-check item (write `N/A` only where it does not apply), and the checks you actually ran with results. Report an unverified platform and a remaining failure separately.
 - External contributors propose the change in an issue first and open a PR only after a maintainer agrees in that issue ([contributing guide](docs/contributing.md)).
 
@@ -90,6 +89,7 @@ The folder direction table, new-package checklist and CLI parity steps are in th
 - [Set up the checks](docs/development.md#run-checks) and use `pnpm test` during development. Before committing, run `pnpm check:static` and let the [pre-commit hook](.githooks/README.md) run affected tests. If the hook is not installed, run `pnpm test:affected --staged` after staging. All checks must pass. CI runs the full `pnpm check`.
 - Keep provider response formats inside server adapters. Report unsupported messages without exposing secrets.
 - When you add a screen feature, add its command and skill too, and record it in `scripts/cli-parity.json`. Without a command, give the reason under `user` (only the user may do it) or `screen` (it has no meaning outside the screen), or list it under `todo` if it is not built yet.
+- A route on the phone listener answers only if `packages/server/src/app/phone-surface.json` lists it. Add a line there only when every paired phone should reach the route.
 - A link that came from a message, a page, a terminal or a bot is opened only through `externalUrl` in `@pitter/protocol/external-url`: `openLink` in the web app, `openExternalLink` in the desktop app. Do not call `window.open` or `shell.openExternal` with such a link directly. A call site that opens a screen of the operating system lists that scheme itself, such as `['ms-settings:']`.
 - Changing a Zod schema in `packages/protocol` can break released clients. Run `pnpm api:schema --check`; breaking changes against `packages/protocol/schema/released.json` fail CI. Regenerate with `pnpm api:schema`; `--release` only at release time.
 - Text the user sees follows `DESIGN.md` section 6 and the [ui-copy](.agents/skills/ui-copy/SKILL.md) skill.

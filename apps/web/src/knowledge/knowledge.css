@@ -633,6 +633,6 @@ div.kn-mark {
 }
 @media (prefers-reduced-motion: reduce) {
   .kn-spin {
-    animation-duration: 4s;
+    animation: none;
   }
 }

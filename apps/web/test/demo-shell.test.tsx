@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { DemoShell } from '../src/demo/DemoShell.js'
 
 vi.mock('../src/demo/scenarios.js', () => ({
-  scenarios: ['tour', 'review'].map((key, i) => ({
+  scenarios: ['tour', 'questions', 'review'].map((key, i) => ({
     key,
     group: { en: 'Chats', ko: '대화' },
     title: { en: key, ko: key },
@@ -126,6 +126,20 @@ test.each([true, false])('guest tour follows the frame decision (%s) and resets 
   fireEvent.load(frame())
   expect(steps.textContent).toContain('1 / 2')
   expect(screen.queryByRole('button', { name: /answer questions/ })).toBeNull()
+})
+
+test.each(['desktop', 'mobile'] as const)('the next tour step stays on the %s screen', (viewport) => {
+  history.replaceState(null, '', '?demo=1&lang=en&viewport=' + viewport)
+  render(<DemoShell />)
+  const size = frame().width
+  fireEvent.load(frame())
+  act(() => {
+    frame().contentWindow!.dispatchEvent(new CustomEvent('demo-decision', { detail: true }))
+  })
+  fireEvent.click(screen.getByRole('button', { name: /answer questions/ }))
+  expect(params().scenario).toBe('questions')
+  expect(frame().width).toBe(size)
+  expect(location.search).toContain('viewport=' + viewport)
 })
 
 test('keeps the demo and embedded frame inside the Pages project path', () => {
