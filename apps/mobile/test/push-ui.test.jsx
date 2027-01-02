@@ -19,7 +19,7 @@ import { RequestFailed } from '../src/connection/api'
 const api = { preferences: vi.fn(), enable: vi.fn(), disable: vi.fn(), status: vi.fn(), test: vi.fn() }
 const notifications = {
   DEFAULT_ACTION_IDENTIFIER: 'open',
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { LOW: 4, DEFAULT: 5, HIGH: 6 },
   setNotificationHandler: vi.fn(),
   getPermissionsAsync: vi.fn(),
   requestPermissionsAsync: vi.fn(),
@@ -144,11 +144,19 @@ test('Android renewal creates a channel before reading the token and repeats onl
     'workDone',
     'failed',
     'approval',
+    'pr',
+    'workflow',
+    'usage',
+    'bell',
   ])
   expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith('default', {
     name: 'Pitter',
-    importance: 4,
+    importance: 6,
   })
+  const channel = (id) => notifications.setNotificationChannelAsync.mock.calls.find(([name]) => name === id)[1]
+  expect(channel('pr')).toEqual({ name: 'push.pr', importance: 5, enableVibrate: false })
+  expect(channel('usage')).toEqual({ name: 'push.usage', importance: 4 })
+  for (const id of ['needsYou', 'approval', 'workflow', 'bell']) expect(channel(id).importance).toBe(6)
   expect(notifications.setNotificationChannelAsync).toHaveBeenCalledBefore(notifications.getDevicePushTokenAsync)
   expect(api.enable).toHaveBeenCalledExactlyOnceWith(registration)
   connection.phase.kind = 'offline'
