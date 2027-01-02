@@ -29,6 +29,7 @@ export function useWindowInsets(): EdgeInsets {
 
 /** Whether this is inside the left list column. */
 const Side = createContext(false)
+export const useSide = () => useContext(Side)
 /** Whether this is the first screen of the work area. Only an empty screen lies behind it, so the back button is hidden. */
 const First = createContext(false)
 export const useFirst = () => useContext(First)
@@ -64,7 +65,7 @@ export function WorkPane({ id, modal, children }: { id: string; modal: boolean; 
 
 /** Opens the screen chosen in the list. From the list column, it closes the open screen and opens in its place. */
 export function useGo(): (href: Href) => void {
-  const side = useContext(Side)
+  const side = useSide()
   return (href) => {
     if (side && router.canDismiss()) router.dismissAll()
     router.push(href)
@@ -73,7 +74,7 @@ export function useGo(): (href: Href) => void {
 
 /** Returns the open screen, only in the list column, so that its row shows in the selected color. */
 export function useOpened(): Place['open'] {
-  const side = useContext(Side)
+  const side = useSide()
   const { open } = usePlace()
   return side ? open : undefined
 }

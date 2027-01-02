@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { emptyChannels } from '@pitter/protocol'
-import { advance, Box, Button, button, click, content, Empty, render, router } from './native'
+import { ASSISTANT_ID, emptyChannels } from '@pitter/protocol'
+import { advance, Box, Button, button, click, content, Empty, findButton, render, router } from './native'
 import { connection, data, live, go } from './chat-native'
 import { approvalItem, assistant, hosts, members, sessions, teams, trees } from './fixture'
 import { SETTLE_MS } from '../src/state/press'
@@ -87,6 +87,29 @@ test('home deduplicates shared members and places the assistant above the team',
   expect(rows('Review room')).toHaveLength(1)
   await click('home.dms')
   expect(rows('서하')).toHaveLength(1)
+})
+test('the line above the list counts only what there is and opens it', async () => {
+  connection.lists.tickets = [
+    { id: 't1', status: 'todo' },
+    { id: 't2', status: 'done' },
+  ]
+  await render(<Home />)
+  expect(content()).not.toContain('floor.title')
+  expect(findButton('home.runsWait 0')).toBeUndefined()
+  await click('home.todo 1')
+  expect(go).toHaveBeenCalledExactlyOnceWith('/tickets')
+  const working = labels().find((label) => label.startsWith('home.working'))
+  await click(working)
+  expect(button(working).getAttribute('aria-pressed')).toBe('true')
+  expect(rows('Review room')).toHaveLength(0)
+  await click(working)
+  expect(rows('Review room')).toHaveLength(1)
+})
+test('the assistant opens its settings without a menu of one item', async () => {
+  await render(<Home />)
+  await click('bot.editAssistant')
+  expect(document.querySelector('section')).toBeNull()
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/bot/[id]', params: { id: ASSISTANT_ID } })
 })
 test('Home hides worktrees until the device opts in', async () => {
   await render(<Home />)

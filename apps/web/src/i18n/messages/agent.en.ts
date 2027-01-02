@@ -30,7 +30,7 @@ export const agent = {
     'Review skills, templates and bot instructions for this model? The new chat will ask for a proposed diff only.',
   'maintenance.open': 'Open review chat',
   'maintenance.later': 'Later',
-  'maintenance.mute': 'Don’t ask again for this model',
+  'maintenance.mute': 'Don’t ask again',
   'maintenance.models': 'Models',
   'maintenance.unmute': 'Show reminder',
   'maintenance.changed': '{name} changed models. Review MEMORY.md for duplicate or outdated entries?',

@@ -286,6 +286,7 @@ test('DM tools keep the draft while resizing and offer skills without channel me
 test('room title slot preserves its accessible name, navigation and the standard back button', async () => {
   vi.doMock('expo-status-bar', () => ({ StatusBar: () => null }))
   vi.doMock('../src/ui/columns', () => ({
+    useSide: () => false,
     useColumns: () => 'one',
     useFirst: () => false,
     useWindowInsets: () => ({ top: 0 }),

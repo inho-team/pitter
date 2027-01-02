@@ -4,8 +4,7 @@ import type { ScreenRow } from '../../src/ui/screen-content'
 import { ASSISTANT_ID, memberLabel, memberOf } from '@pitter/protocol'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Surface } from '../../src/ui/press'
-import { ScrollView, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { useAsks, useConnection, useRooms } from '../../src/connection/provider'
 import { asking, t } from '../../src/i18n'
 import { withDm } from '../../src/state/dms'
@@ -15,19 +14,19 @@ import { roomRows, type RoomRow } from '../../src/state/rooms'
 import { needsOf } from '../../src/state/spaces'
 import { askTitle } from '../../src/state/talk'
 import { botsView, spacesView, whoIs, type BotRow } from '../../src/state/views'
-import { isLive, runAsks } from '../../src/state/workflows'
-import { useGo, useOpened, useShowTab } from '../../src/ui/columns'
+import { runAsks } from '../../src/state/workflows'
+import { useGo, useOpened, useShowTab, useSide } from '../../src/ui/columns'
 import { useBotDoor } from '../../src/ui/dm'
 import { FilterButton, FilterNote } from '../../src/ui/filter'
 import { MaintenanceCards } from '../../src/ui/maintenance'
 import { FloatButton, FloatSpace, HeadSearch, HomeMark, MeButton } from '../../src/ui/head'
-import { Icon, type IconName } from '../../src/ui/icons'
+import { Icon } from '../../src/ui/icons'
 import { OutboxLinks } from '../../src/ui/outbox'
 import { CountBadge, Divider, GroupTitle, ListRow } from '../../src/ui/list-row'
 import { assistantName } from '../../src/ui/names'
-import { Button, EDGE, Face, Screen, Waiting } from '../../src/ui/parts'
+import { Button, Face, Screen, Waiting } from '../../src/ui/parts'
 import { Text, useColors, useLargeText } from '../../src/ui/theme'
-import { SIZES } from '../../src/ui/tokens'
+import { PRESS, SIZES } from '../../src/ui/tokens'
 import { useNow } from '../../src/ui/use-now'
 import { useTodayCount } from '../../src/ui/use-schedule'
 
@@ -153,8 +152,7 @@ export default function Home() {
         <Waiting />
       ) : (
         <>
-          <Tiles working={show === 'work'} onWorking={() => setShow(show === 'work' ? 'all' : 'work')} />
-          <Divider />
+          <Summary working={show === 'work'} onWorking={() => setShow(show === 'work' ? 'all' : 'work')} />
           <AskStrip />
           {!all && <FilterNote name={names[show]} onClear={() => setShow('all')} />}
         </>
@@ -163,99 +161,49 @@ export default function Home() {
   )
 }
 
-/** Horizontal cards on top: running work and frequently used screens. */
-function Tiles({ working, onWorking }: { working: boolean; onWorking(): void }) {
+/** One line of counts above the list. Each one opens its list, and a count of zero is left out. */
+function Summary({ working, onWorking }: { working: boolean; onWorking(): void }) {
   const { lists } = useConnection()
   const go = useGo()
-  const today = useTodayCount(useNow())
+  const colors = useColors()
+  const today = useTodayCount(useNow()) ?? 0
   const busy = Object.values(lists.sessions)
     .flat()
     .filter((s) => s.status === 'working' && !s.hidden).length
   const todo = (lists.tickets ?? []).filter((x) => x.status === 'todo').length
   const waits = runAsks(lists).length
-  const running = (lists.workflows?.runs ?? []).filter(isLive).length
-  const count = (n: number) => (n ? t('home.count', { n }) : t('home.none0'))
+  const items = [
+    { n: busy, label: t('home.working', { n: busy }), on: working, run: onWorking },
+    { n: todo, label: t('home.todo', { n: todo }), run: () => go('/tickets') },
+    { n: today, label: t('home.today', { n: today }), run: () => go('/schedule') },
+    { n: waits, label: t('home.runsWait', { n: waits }), run: () => go('/workflows') },
+  ].filter((x) => x.n > 0 || x.on)
+  if (!items.length) return null
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -EDGE, flexGrow: 0 }}
-      contentContainerStyle={{ gap: SIZES['space.2'], paddingHorizontal: EDGE }}
-    >
-      <Tile
-        icon="running"
-        title={t('status.work')}
-        note={count(busy)}
-        tone={busy > 0 ? 'work' : 'muted'}
-        on={working}
-        onPress={onWorking}
-      />
-      <Tile icon="bots" title={t('floor.title')} note={t('floor.open')} onPress={() => go('/floor')} />
-      <Tile
-        icon="ticket"
-        title={t('tab.tickets')}
-        note={todo ? t('home.todo', { n: todo }) : t('home.none0')}
-        onPress={() => go('/tickets')}
-      />
-      <Tile
-        icon="calendar"
-        title={t('cal.title')}
-        note={today === undefined ? '' : today ? t('home.today', { n: today }) : t('home.none0')}
-        onPress={() => go('/schedule')}
-      />
-      <Tile
-        icon="flow"
-        title={t('flow.title')}
-        note={waits ? t('home.runsWait', { n: waits }) : count(running)}
-        tone={waits ? 'need' : 'muted'}
-        onPress={() => go('/workflows')}
-      />
-    </ScrollView>
-  )
-}
-
-function Tile({
-  icon,
-  title,
-  note,
-  tone = 'muted',
-  on,
-  onPress,
-}: {
-  icon: IconName
-  title: string
-  note: string
-  tone?: 'muted' | 'work' | 'need'
-  /** Only set on cards that filter the list. */
-  on?: boolean
-  onPress(): void
-}) {
-  const colors = useColors()
-  return (
-    <Surface
-      accessibilityRole="button"
-      accessibilityLabel={[title, note].filter(Boolean).join(', ')}
-      {...(on === undefined ? {} : { accessibilityState: { selected: on } })}
-      onPress={onPress}
-      style={{
-        minWidth: 108,
-        maxWidth: 200,
-        paddingHorizontal: SIZES['space.3'],
-        paddingVertical: SIZES['space.3'],
-        borderRadius: SIZES['radius.tile'],
-        borderWidth: 1,
-        borderColor: on ? colors.strong : colors.lineSubtle,
-        backgroundColor: on ? colors.control : colors.card,
-      }}
-    >
-      <Icon name={icon} size={23} color={colors.body} />
-      <Text kind="section" color="strong" style={{ marginTop: SIZES['space.2'] }}>
-        {title}
-      </Text>
-      <Text kind="meta" color={tone}>
-        {note}
-      </Text>
-    </Surface>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: SIZES['space.4'] }}>
+      {items.map(({ label, on, run }) => (
+        <Pressable
+          key={label}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          {...(on === undefined ? {} : { accessibilityState: { selected: on } })}
+          onPress={run}
+          style={({ pressed }) => ({
+            minHeight: SIZES['size.touch'],
+            justifyContent: 'center',
+            opacity: pressed ? PRESS.button.opacity : 1,
+          })}
+        >
+          <Text
+            kind="section"
+            color={on ? 'accentText' : 'body'}
+            style={on ? { textDecorationLine: 'underline', textDecorationColor: colors.accentText } : undefined}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   )
 }
 
@@ -263,7 +211,8 @@ function Tile({
 function AskStrip() {
   const { lists } = useConnection()
   const colors = useColors()
-  const large = useLargeText()
+  const side = useSide()
+  const large = useLargeText() || side
   const showTab = useShowTab()
   const asks = useAsks() ?? []
   const needs = needsOf(lists)
@@ -314,7 +263,7 @@ function AskStrip() {
               {title}
             </Text>
             {first && (
-              <Text kind="support" color="muted" numberOfLines={1}>
+              <Text kind="support" color="muted" numberOfLines={side ? 2 : 1}>
                 {askTitle(first.item)}
               </Text>
             )}

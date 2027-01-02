@@ -934,7 +934,17 @@ Unless the user overrides the family, the interface tries Inter, Apple SD Gothic
 
 - If the shorter side is under 600 or width is under 700, use bottom tabs and a single screen, including on landscape phones.
 
-- A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right.
+- A tab screen has the title, my face (Settings), the search field, and the filter button in the head, with the body panel overlapping below. The button for new work floats at the bottom right in `accent.fill`.
+
+- Home starts with one line of counts (working, to do, today, waiting). Each count opens its list, and a count of zero is left out. Do not put dashboard tiles above the list.
+
+- In the list column of an unfolded phone, the name and the last message get their own lines and wrap to two lines.
+
+- The phone app and the phone web page share skin colors, bot icons, and the rounded square avatar. Their menus differ on purpose: the app opens conversations first (Home, DMs, Activity, More), and the web page carries the desktop panels (bots, tickets, spaces).
+
+- On the phone, a setting that is on or off is a switch, one choice from a list is a row with a check at the end, and only picking several uses a square. iOS text fields are filled without a line. A screen has one filled button; the other actions are text buttons. A setting has at most one short line of help.
+
+- Before an action that cannot be undone, ask with a red button on both systems. Android dialogs have one button color, so Android asks in a sheet (`useAskDanger`).
 
 - With a shorter side of at least 600 and width of at least 700, use 20px margins, a maximum content width of 720px, and a maximum sheet width of 480px. Below 900px wide, use a left rail and one screen. Selecting the rail closes the detail view and shows the list.
 

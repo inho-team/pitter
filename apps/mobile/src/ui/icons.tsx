@@ -13,6 +13,8 @@ const box = (x: number, y: number, w: number, h: number, r: number) =>
 
 const PATHS = {
   close: ['M6 6l12 12M18 6L6 18'],
+  camera: [box(3, 7, 18, 13, 2.5), 'M8.500 7l1.500-3h4l1.500 3', ring(12, 13.5, 3.5)],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
   bots: [box(4, 8, 16, 11, 2), 'M12 4v4', 'M9 13v2', 'M15 13v2'],
   branch: [
     ring(7, 5.5, 2.2),

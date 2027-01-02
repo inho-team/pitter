@@ -234,7 +234,7 @@ vi.mock('react-native', () => ({
   ActivityIndicator: Empty,
   useColorScheme: () => 'light',
   View: Box,
-  Keyboard: { dismiss: vi.fn() },
+  Keyboard: { dismiss: vi.fn(), addListener: () => ({ remove: () => {} }) },
   KeyboardAvoidingView: Box,
   Text,
   ScrollView: Box,
@@ -277,7 +277,16 @@ vi.mock('expo-router', () => ({
   useFocusEffect,
 }))
 vi.mock('../src/ui/theme', () => ({ Text, mono: 'monospace', useColors: () => ({}), useLargeText: () => false }))
-vi.mock('../src/ui/field', () => ({ Mark: Empty, Check: Button, Choice: Button, Field, Picker, Swatches: Empty }))
+vi.mock('../src/ui/field', () => ({
+  Mark: Empty,
+  Picked: Empty,
+  Check: Button,
+  Toggle: Button,
+  Choice: Button,
+  Field,
+  Picker,
+  Swatches: Empty,
+}))
 vi.mock('../src/ui/parts', async () => {
   const { ScreenContent } = await import('../src/ui/screen-content')
   return {

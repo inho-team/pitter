@@ -59,6 +59,7 @@ vi.mock('../src/ui/app-lock', () => ({
 }))
 vi.mock('../src/ui/push', () => ({ PushListener: () => <span>listener</span>, PushCard: Empty }))
 vi.mock('../src/ui/columns', () => ({
+  useSide: () => false,
   WindowInsetsProvider: Box,
   StripProvider: Box,
   ColumnsProvider: Box,

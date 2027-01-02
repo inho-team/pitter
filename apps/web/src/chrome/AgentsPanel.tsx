@@ -116,7 +116,8 @@ export function Avatar({
         width: size,
         height: size,
         flex: 'none',
-        borderRadius: '50%',
+        // The phone app and the bot icons use the same rounded square.
+        borderRadius: '26%',
         background: m.color,
         color: 'var(--avatar-on)',
         fontSize: font,

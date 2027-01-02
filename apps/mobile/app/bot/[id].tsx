@@ -287,7 +287,12 @@ function botActions(
       )}
       <Button kind="primary" label={t('bot.save')} busy={busy} disabled={off || !!bad} onPress={save} />
       {member && (!assistant || all?.assistant) && (
-        <Button label={t(assistant ? 'bot.renew' : 'bot.removeBot')} disabled={off} onPress={() => setRemoving(true)} />
+        <Button
+          kind={assistant ? 'text' : 'text-danger'}
+          label={t(assistant ? 'bot.renew' : 'bot.removeBot')}
+          disabled={off}
+          onPress={() => setRemoving(true)}
+        />
       )}
     </>
   )
