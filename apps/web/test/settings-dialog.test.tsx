@@ -153,11 +153,18 @@ test('connected AI: usage checkboxes patch settings', async () => {
   expect(fake.settingsCalls).toEqual([{ usage: { stopAt50: true } }])
 })
 
+/** Opens every closed "More" panel on the device cards. */
+const openMore = () => {
+  const more = screen.queryAllByRole('button', { name: /^Screen, command and app control/, expanded: false })
+  for (const button of more) fireEvent.click(button)
+}
+
 test('daemons: hosts with latency and pairing buttons', async () => {
   const { calls } = rig({ section: 'daemons' })
   await flush()
   expect(screen.getByText('Running')).toBeTruthy()
   expect(screen.getByText('Connected · 12ms')).toBeTruthy()
+  openMore()
   expect(screen.getAllByRole('checkbox', { name: 'Allow app control' })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
   fireEvent.click(screen.getByRole('button', { name: '+ Connect remote computer' }))
@@ -175,6 +182,7 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
     'Connect Pitter background app',
   ]
   for (const name of admin) expect(screen.queryAllByRole('button', { name })).toEqual([])
+  openMore()
   expect(screen.queryByRole('checkbox', { name: 'Allow app control' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
   act(() => fake.client.unlock.gate.answer(false))
@@ -190,6 +198,7 @@ test('daemons on a device: states are visible, managing needs an unlock', async 
   expect(screen.queryByRole('button', { name: '+ Connect remote computer' })).toBeNull()
   await flush()
   expect(screen.getAllByRole('button', { name: 'Connect Pitter background app' })).toHaveLength(2)
+  openMore()
   expect(screen.getAllByRole('checkbox', { name: 'Allow app control' })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }))
   expect(calls.pairing).toBe(1)
@@ -291,11 +300,13 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
   const { ui } = rig({ section: 'daemons', hosts: withScreen })
   await flush()
   expect(screen.getByText('Screen viewing · off')).toBeTruthy()
+  openMore()
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
   ui.unmount()
   const phone = rig({ section: 'daemons', device: true, hosts: withScreen })
   await flush()
   expect(screen.getByText('Screen viewing · off')).toBeTruthy()
+  openMore()
   expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
   // 잠금을 풀면 맥 창과 같이 켜고 끈다.
   fireEvent.click(screen.getByRole('button', { name: 'Unlock to manage' }))
@@ -304,6 +315,7 @@ test('화면 보기: 로컬 창에서는 켜기 단추가 있고, 폰 창에서�
     phone.fake.client.unlock.gate.answer(true)
   })
   await flush()
+  openMore()
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
 })
 
