@@ -21,7 +21,7 @@ pub const COMMON: &[Field] = &[
         "at",
         "time",
         true,
-        "When it appears. Seconds (number), \"n01.start+0.4\", \"n01.end-0.3\", \"n01@word\"",
+        "When it appears (chronology defaults to its first event). Seconds (number), \"n01.start+0.4\", \"n01.end-0.3\", \"n01@word\"",
     ),
     f(
         "until",
@@ -313,6 +313,56 @@ pub const DEFS: &[OverlayDef] = &[
         example: r#"{"type":"image","file":"logo.png","rights":"직접 제작","x":0.1,"y":0.1,"w":0.2,"h":0.2,"at":"n01.start","keys":[{"at":"n01.start+1","x":0.6}]}"#,
     },
     OverlayDef {
+        name: "chronology",
+        desc: "Calendar date, day counter and milestone rail. The first event supplies at by default.",
+        fields: &[
+            f("start", "YYYY-MM-DD", true, "First calendar day"),
+            f(
+                "events",
+                "[{at,date,until?}]",
+                true,
+                "Strictly increasing times. Each date stays visible until the next event or its own until.",
+            ),
+            f(
+                "day_mode",
+                "inclusive | diff",
+                false,
+                "Start at day one or zero",
+            ),
+            f(
+                "day_suffix",
+                "string",
+                false,
+                "Text following the day number (default 일째)",
+            ),
+            f(
+                "date_format",
+                "string",
+                false,
+                "YYYY, M, MM, D and DD (default YYYY. M. D)",
+            ),
+            f(
+                "scrim",
+                "boolean",
+                false,
+                "Dark background behind the label",
+            ),
+            f(
+                "position",
+                "top | bottom",
+                false,
+                "Date position (default top)",
+            ),
+            f(
+                "progress",
+                "{show,position?,milestones?,scale?}",
+                false,
+                "Rail position top or bottom (default bottom). Scale by time or date.",
+            ),
+        ],
+        example: r#"{"type":"chronology","start":"1950-06-25","events":[{"at":0,"date":"1950-06-25"},{"at":3,"date":"1950-06-28"}],"progress":{"show":true,"milestones":true}}"#,
+    },
+    OverlayDef {
         name: "count",
         desc: "Counts a number",
         fields: &[
@@ -481,7 +531,8 @@ mod tests {
                 let mut v = example(d);
                 v.as_object_mut().unwrap().remove(x.name);
                 let ok = validate(&json!([v])).is_empty();
-                assert_eq!(ok, !x.required, "{}.{}", d.name, x.name);
+                let inherited = d.name == "chronology" && x.name == "at";
+                assert_eq!(ok, inherited || !x.required, "{}.{}", d.name, x.name);
             }
         }
     }

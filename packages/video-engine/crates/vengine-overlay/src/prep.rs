@@ -69,6 +69,7 @@ pub(crate) enum Piece {
     },
     /// Image with movement keys
     Moving(Box<MovingPic>),
+    Chronology(Box<crate::chronology::Hud>),
     Count(Box<Counter>),
     Receipt(Box<Receipt>),
     Search(Box<Search>),
@@ -858,6 +859,12 @@ impl Prep<'_> {
                         keys: rk,
                     })));
                 }
+                fade(s.dur)
+            }
+            Spec::Chronology(s) => {
+                p.push(Piece::Chronology(Box::new(crate::chronology::Hud::new(
+                    self, s,
+                )?)));
                 fade(s.dur)
             }
             Spec::Count(s) => {

@@ -1,4 +1,5 @@
 mod caption;
+mod chronology;
 mod geo;
 mod layer;
 mod page;
@@ -10,6 +11,7 @@ mod spec;
 mod wrap;
 
 pub use caption::Caption;
+pub use chronology::diagnostics as chronology_diagnostics;
 pub use layer::OverlayLayer;
 pub use page::PageNumber;
 pub use spec::{TYPES, format_count, validate};
