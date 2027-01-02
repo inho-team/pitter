@@ -11,7 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fix: ['0', '1']
+        include:
+          - { fix: '0', slow: '15', ms: '60000', load: '0' }
+          - { fix: '1', slow: '15', ms: '60000', load: '0' }
+          - { fix: '0', slow: '0', ms: '600000', load: '4' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -26,9 +29,10 @@ jobs:
       - name: Repeat the prompt
         working-directory: apps/desktop
         env:
-          LOAD: '6'
+          LOAD: ${{ matrix.load }}
+          SLOW: ${{ matrix.slow }}
           FIX: ${{ matrix.fix }}
-          PROBE_MS: '420000'
+          PROBE_MS: ${{ matrix.ms }}
         run: |
           for ((i = 0; i < LOAD; i++)); do node -e "const e=Date.now()+600000;while(Date.now()<e);" & done
           pnpm exec vitest run --dir test browser-smoke -t 'asks for each kind'
