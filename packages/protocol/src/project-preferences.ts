@@ -13,7 +13,6 @@ export const projectReviewKeys = [
   'generateDetailsOnOpen',
   'openAfterCreate',
 ] as const
-export type ProjectReviewKey = (typeof projectReviewKeys)[number]
 export const EditorFormatter = z
   .object({
     command: z

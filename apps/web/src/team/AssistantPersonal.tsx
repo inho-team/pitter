@@ -244,7 +244,7 @@ export function AssistantPersonal({ store, onClose }: { store: PitterStore; onCl
         if (e.currentTarget.open && !busy) void load()
       }}
     >
-      <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>{t('assistant.personal')}</summary>
+      <summary className="fold-title">{t('assistant.personal')}</summary>
       {state && (
         <fieldset
           disabled={busy}

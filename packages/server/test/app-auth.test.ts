@@ -179,6 +179,18 @@ test('signed pairing binds the device across HTTP and upgrades and rejects stale
   expect((await connect(ws + '?ticket=' + ticket, {})).status).toBe(401)
 })
 
+test('only requests of a registered device take up room in the replay record', async () => {
+  const { t, ext } = await opened()
+  const { token } = (await (await claimApp(t, ext, { dpop: proof(ext + '/api/v1/pair') })).json()) as AppPaired
+  for (const path of ['/api/v1/ws-ticket', '/api/v1/video/studio-ticket']) {
+    const dpop = proof(ext + path)
+    const call = async (key: string) =>
+      (await fetch(ext + path, { method: 'POST', headers: { ...bearer(key), dpop } })).status
+    // A refused stranger leaves nothing behind, so the same proof still counts as unused.
+    expect([path, await call('stranger'), await call(token), await call(token)]).toEqual([path, 401, 200, 401])
+  }
+})
+
 test('native media reads reuse only a file-specific grant and stop on revocation', async () => {
   const { t, ext } = await opened()
   const { cookie } = await pair(t, ext)

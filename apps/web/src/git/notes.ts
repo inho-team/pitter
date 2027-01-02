@@ -2,7 +2,6 @@ import type { NoteInput, ReviewNote } from '@pitter/protocol'
 import type { WorktreeRef } from '../api/store.js'
 import type { Translate } from '../i18n/index.js'
 
-export type NoteSide = ReviewNote['side']
 /** The lines to attach a note to. */
 export type NoteSpot = Pick<NoteInput, 'side' | 'startLine' | 'endLine' | 'excerpt'>
 
