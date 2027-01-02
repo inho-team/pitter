@@ -22,8 +22,13 @@ export const tasks: Row[] = [
   ...videoReview,
   ['The request changed. Review it and try again.', '요청이 바뀌었어요. 내용을 확인하고 다시 시도해 주세요.'],
   [
-    'Enter a side, symbol, whole quantity and price, like /paper-trade buy DEMO 3 12.30.',
-    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 정수 수량, 가격을 입력해 주세요.',
+    'Enter a side, symbol, quantity and price, like /paper-trade buy DEMO 3 12.30.',
+    '/paper-trade buy DEMO 3 12.30처럼 매수 또는 매도, 종목 기호, 수량, 가격을 입력해 주세요.',
+  ],
+  ['Check the symbol, quantity and price, then try again.', '종목 기호, 수량, 가격을 확인하고 다시 시도해 주세요.'],
+  [
+    'You can sell only what you hold. Check your holdings in Trading and try a smaller quantity.',
+    '보유한 수량까지만 매도할 수 있어요. 트레이딩에서 보유 수량을 확인하고 수량을 줄여 주세요.',
   ],
   ['Simulate a purchase', '모의 매수를 진행할까요?'],
   ['Simulate a sale', '모의 매도를 진행할까요?'],

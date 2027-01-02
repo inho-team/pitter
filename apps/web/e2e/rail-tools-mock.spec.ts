@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test'
+
+test('Trading is added from the rail and records a simulated order', async ({ page }, info) => {
+  await page.goto('/?mock=1&lang=ko')
+  const rail = page.getByRole('navigation', { name: '앱 레일' })
+  await rail.getByRole('button', { name: '도구 추가' }).click()
+  const menu = page.getByRole('menu', { name: '도구 추가' })
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await menu.getByRole('menuitemcheckbox', { name: '트레이딩' }).click()
+  await page.screenshot({ path: info.outputPath('menu.png') })
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await rail.getByRole('button', { name: '트레이딩' }).click()
+  await page.getByLabel('종목 기호').fill('DEMO')
+  await page.getByRole('textbox', { name: '수량' }).fill('3')
+  await page.getByLabel('가격').fill('12.30')
+  await page.getByRole('button', { name: '모의 매수' }).click()
+  await expect(page.getByRole('table', { name: '주문 내역' }).getByRole('cell', { name: '36.90' })).toBeVisible()
+  await expect(page.getByRole('table', { name: '보유 종목' }).getByRole('cell', { name: '12.30' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('trading.png') })
+})
+
+test('the menu stays usable while the rail hides itself', async ({ page }) => {
+  await page.goto('/?mock=1&lang=en')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Auto-hide app rail' }).check()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Show app rail' }).click()
+  const rail = page.getByRole('navigation', { name: 'App rail' })
+  await rail.getByRole('button', { name: 'Add tools' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Videos' }).click()
+  await expect(rail.getByRole('button', { name: 'Videos' })).toBeVisible()
+})

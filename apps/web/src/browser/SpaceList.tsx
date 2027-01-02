@@ -5,7 +5,7 @@ import { GlobeIcon } from '../theme/icons.js'
 const BADGE = {
   waiting: { background: 'var(--redbg)', color: 'var(--redtext)' },
   user: { background: 'var(--tagblue)', color: 'var(--blue)' },
-  running: { background: 'var(--tagamber)', color: 'var(--hash)' },
+  running: { background: 'var(--status-work-bg)', color: 'var(--status-work)' },
   idle: { background: 'var(--taggray)', color: 'var(--text4)' },
   interrupted: { background: 'var(--taggray)', color: 'var(--muted)' },
 }

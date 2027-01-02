@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Member, PitterSettings } from '@pitter/protocol'
 import type { Tab } from '../api/store.js'
 import { useI18n } from '../i18n/index.js'
+import { isShowing } from '../theme/exit.js'
 import { TabIcon, tabTitle } from './TabRow.js'
 
 type Cycle = { ids: string[]; selected: string; origin: string | undefined }
@@ -40,7 +41,7 @@ export function RecentTabs({
   }, [preview])
   useEffect(() => {
     const blocked = () =>
-      document.querySelector('[role="dialog"]:not([data-recent-tabs]),[role="menu"]') ||
+      isShowing('[role="dialog"]:not([data-recent-tabs]),[role="menu"]') ||
       document.activeElement?.closest('[data-screen-pane]')
     function advance(back: boolean) {
       if (blocked() || tabs.length < 2) return set()

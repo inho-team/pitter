@@ -1,0 +1,97 @@
+# Makes the install bundles of the background app and installs each one on a clean computer.
+# release.yml calls this. Signing secrets are not passed in.
+name: Background app
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/background-app.yml'
+      - 'apps/web/src/settings/install-commands.ts'
+      - 'scripts/check-install-command.mjs'
+      - 'packages/daemon/package.json'
+      - 'packages/daemon/scripts/**'
+      - 'packages/daemon/src/install/**'
+      - 'packages/screen-mac/**'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        required: true
+        type: string
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            script: pack:win
+            asset: pitter-background-win-x64.zip
+          - runner: macos-15
+            script: pack:mac
+            asset: pitter-background-mac-arm64.zip
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      # The desktop installers are built from the same shallow checkout. With another depth, the version in daemon.mjs differs from theirs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: pnpm install --frozen-lockfile --filter @pitter/daemon...
+      - run: pnpm --filter @pitter/daemon ${{ matrix.script }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: packages/daemon/out/${{ matrix.asset }}
+          if-no-files-found: error
+
+  install:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            asset: pitter-background-win-x64.zip
+            node: node.exe
+          - runner: macos-15
+            asset: pitter-background-mac-arm64.zip
+            node: runtime/node
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.asset }}
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: Expand-Archive ${{ matrix.asset }} . -Force
+      - if: runner.os == 'macOS'
+        run: unzip -q ${{ matrix.asset }}
+      - name: Install, check that it runs, and remove it
+        working-directory: pitter-background
+        run: |
+          set -euo pipefail
+          ./${{ matrix.node }} daemon.mjs install
+          ./${{ matrix.node }} daemon.mjs status | tee status.txt
+          grep -qx Running <(tr -d '\r' < status.txt)
+          ./${{ matrix.node }} daemon.mjs uninstall --yes
+      - name: Run the command shown in settings, with good and damaged downloads
+        run: node scripts/check-install-command.mjs ${{ matrix.asset }} pitter-background

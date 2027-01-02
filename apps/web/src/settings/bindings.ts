@@ -1,5 +1,6 @@
 import { agentNames } from '@pitter/core-runtime/agent-names'
 import type { Translate } from '../i18n/index.js'
+import { isShowing } from '../theme/exit.js'
 import { useMemo, useSyncExternalStore, useRef, useLayoutEffect, useCallback } from 'react'
 
 const editorActions = [
@@ -50,7 +51,7 @@ export function usePaneKeys(policy: 'terminal-first' | 'pitter-first' | 'vim' | 
     function onKey(e: KeyboardEvent) {
       if (ignoreKey(e)) return
       const pressed = chord(e)
-      if (!pressed || document.querySelector('[role="dialog"]:not(aside[data-region])')) return
+      if (!pressed || isShowing('[role="dialog"]:not(aside[data-region])')) return
       const { bindings, policy } = latest.current
       if (
         !navigator.platform.startsWith('Mac') &&

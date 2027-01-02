@@ -100,6 +100,8 @@ export type CliServices = {
   scenes: SceneCli
   drive?: DriveService
   trendsRoutes?: Hono
+  /** Simulated orders. The command only reads them. */
+  paperTrades: import('../trading/paper-trades.js').PaperTrades
   knowledgeRoutes?: Hono
   design: DesignChecks
   capture: Captures

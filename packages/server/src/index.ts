@@ -173,6 +173,7 @@ async function startOwner(opts: PitterServerOptions, services: ServerServices): 
   const cli = {
     drive: routes.drive,
     trendsRoutes: trendRoutes(flows.trends),
+    paperTrades: tools.paperTrades,
     knowledgeRoutes: knowledgeCliRoutes(knowledge),
     teamRun: agentTeams.request,
     approvals,

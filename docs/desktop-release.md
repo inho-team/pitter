@@ -10,25 +10,41 @@ To restore an installation, go to [Recover a previous version](#recover-a-previo
 2. Run `node scripts/release-version.mjs sync` from the root. Review the desktop package version, Expo version and Android version code. Run `node scripts/release-version.mjs check` to check them against the source file.
 3. Fetch the release tags and run `node scripts/release-version.mjs check vX.Y.Z` with the proposed tag. Both the version and the Android version code must increase. Run `pnpm check` and the platform tests, then commit the changes together for review.
 4. After approval, start a full run on the reviewed main commit with `gh workflow run ci.yml --ref main`. Start the [stress runs](qa-engine.md#stress-runs) on the same commit with `gh workflow run qa-stress.yml --ref main`. Wait for both to succeed, then create and push the new tag at that commit. Never move a published tag or replace its installers. The release workflow checks the tag before building installers for Apple Silicon, Intel Mac and Windows x64. Configure the repository secrets `MAC_CERTIFICATE_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for macOS signing and notarization.
-5. Check the release notes and the four assets on GitHub Releases in both repositories (see [Public release repository](#public-release-repository)). Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`.
+5. Check the release notes and the seven assets on GitHub Releases in both repositories (see [Public release repository](#public-release-repository)). Verify the SHA-256 of each installer against both `SHA256SUMS` and the GitHub asset digest. The expected filenames are `pitter-mac-arm64.dmg`, `pitter-mac-x64.dmg` and `pitter-win-x64.exe`. The other three are the [background app bundles](#background-app-bundles) and their checksums.
 
 The README points to [the latest stable release](https://github.com/inho-team/pitter-releases/releases/latest). Preparing a version leaves that link unchanged. After publication, open it signed out, confirm the tag and compare the available files with the list above. Check the [website downloads](https://pitter.iknow.run/#get) against the same assets. Drafts and nightly prereleases must leave the stable download page unchanged.
 
 ### Verify publication
 
-The stable and nightly jobs compare all four uploaded asset names and SHA-256 digests with the local files. An empty, missing or extra upload, an absent digest or a draft fails the job. A failed check after publication does not withdraw the release. Inspect the tag before taking recovery action. Never overwrite published installers.
+The stable and nightly jobs compare all seven uploaded asset names and SHA-256 digests with the local files. An empty, missing or extra upload, an absent digest or a draft fails the job. A failed check after publication does not withdraw the release. Inspect the tag before taking recovery action. Never overwrite published installers.
 
 The Intel step on v0.6.2 took 91 minutes and 3 seconds to prepare FFmpeg from scratch. The dedicated Intel cache workflow now checks restoration on a second runner. Investigate its logs if another cold build occurs. Nightly publication uses the same installer and upload checks. Both tracks check the latest full run of `ci.yml` on main for the exact release SHA before building. A full run is one from the Monday, Wednesday and Friday schedule or one started by hand. The run and all seven jobs (`check`, `mac`, `secrets`, `smoke`, `cargo-audit`, `video-engine` and `windows`) must succeed. Missing, skipped, pending and failed checks or an API error stop the build. Resolve the failure and rerun the release workflow against the same commit. A PR or push run cannot qualify a tag, because it skips macOS and Windows.
 
 As of 2026-12-28 the main ruleset requires only `smoke`. The proposed ruleset change in #613 adds `check` and `secrets` from GitHub Actions. Repository administrators must apply that change separately. See [CI measurements and operations](ci.md).
 
+### Background app bundles
+
+A computer without the Pitter app can run only the background app, which provides its terminals and screen. [`background-app.yml`](../.github/workflows/background-app.yml) makes `pitter-background-win-x64.zip` and `pitter-background-mac-arm64.zip`, installs each on a clean runner, checks that it runs and removes it. It then runs the install command from settings against good and damaged downloads. The release waits for it. Pull requests that change the bundles run the same jobs.
+
+`BACKGROUND-SHA256SUMS` lists both bundles. Never add them to `SHA256SUMS`. Installed apps rebuild that list from the three installers to check its signature, so another line would stop every automatic update.
+
+Settings show a command that downloads the latest bundle with `curl` and installs it. The Mac bundle is signed ad hoc and not notarized. A copy downloaded with a browser is quarantined and macOS refuses to open it. After an update that changes `krill Screen.app`, macOS asks for its permissions again.
+
+To make a bundle yourself, run `pnpm --filter @pitter/daemon pack:win` on Linux or macOS, or `pack:mac` on a Mac with Apple silicon.
+
 ### Recover an unpublished stable tag
 
 If a build failed before publication and the workflow itself needed a fix, merge the fix into main. Check that neither repository has published the release. Run `gh workflow run release.yml --ref main -f tag=vX.Y.Z` with the existing tag. The tag must match the current version on main, point to a commit in its history and have passed full CI. The runners build that exact commit. Never move the tag. If only the second upload failed, rerun the failed publish job in the original run instead.
 
+### Read an error from a shipped app
+
+The desktop and background app bundles are minified and the packages contain no source maps. To find the source of a line and column in `main.mjs`, check out the release tag, run `pnpm --filter @pitter/desktop build` and use the `.map` file next to the bundle in `apps/desktop/out`.
+
 ## Public release repository
 
 The app, the README and the bug report form use [pitter-releases](https://github.com/inho-team/pitter-releases), which stays public when the source repository becomes private. The publish job uploads the same signed files to the source repository first and to `pitter-releases` second. Clients up to v0.6.2 only read the source repository, so they need one release published there before it becomes private. After that they cannot find updates and need a manual download.
+
+The app also reads two plugin lists from `main` there: `pitter-catalog.json` (official plugins) and `plugin-revocations.json` (blocked plugins). Change them there. Versions up to v0.6.9 read the copies in this repository, so make the same change here while those versions are in use.
 
 The job needs `PITTER_RELEASES_TOKEN` in the `desktop-update-signing` environment. Use a fine-grained token limited to `pitter-releases` with Contents read and write, and record its expiry date. The job stops before publishing anything if the token is missing. If the second upload fails, rerun only the failed job. It keeps the existing release and compares its files again.
 

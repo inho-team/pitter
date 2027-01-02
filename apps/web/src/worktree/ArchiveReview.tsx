@@ -17,8 +17,10 @@ export function ArchiveLink(props: Props) {
   if (!places.length) return null
   return (
     <div
+      className="archive-link"
       style={{
         fontSize: 12,
+        color: 'var(--muted)',
         overflowWrap: 'anywhere',
         display: 'flex',
         alignItems: 'center',
@@ -29,7 +31,7 @@ export function ArchiveLink(props: Props) {
       {places.map((a) => a.location).join(', ')}
       <button
         type="button"
-        className="ui-btn"
+        className="ui-btn small"
         aria-haspopup="dialog"
         title={t('tidy.reviewHint')}
         onClick={() => ('thread' in props ? review() : props.afterSave(review))}

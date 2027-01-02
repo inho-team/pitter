@@ -102,6 +102,8 @@ A synchronous `fs` call blocks the event loop for every other request in flight.
 
 `pnpm lint` checks file length, function length, and complexity against the ceilings in `scripts/lint-limits.json`. Run `node scripts/lint-limits.mjs --ratchet` (or `--prune`) after reducing violations. Both commands lower ceilings and drop obsolete entries. New violations fail.
 
+The same step checks Rust file length and `clippy::too_many_lines` exceptions in `packages/video-engine` against `scripts/video-engine-limits.json`. Run `node scripts/lint-video-engine.mjs --ratchet` after reducing them. Raise a number by hand only with the reason in the PR description.
+
 If an existing exception must grow, run `node scripts/lint-limits.mjs --raise '<exact key>'` and include a separate line in the PR description starting with `--raise <exact key>: ` followed by the reason. Each approved increase requires removing another exception in the same PR. CI checks committed ceilings against the base commit and enforces the production and combined test and script caps in [the lint rules](scripts/lint-limit-rules.mjs). Keep the kind field generated from the file path. Use `node --test scripts/lint-limits.test.mjs` to check the matching rules.
 
 ## Checks by change

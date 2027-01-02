@@ -11,6 +11,7 @@ import { TaskStore, taskView } from '../src/tasks/task-store.js'
 import { type SavedTask } from '../src/storage/records.js'
 import { TeamsService } from '../src/teams/teams.js'
 import { TicketsService } from '../src/teams/tickets.js'
+import { PaperTrades } from '../src/trading/paper-trades.js'
 import { Drafts } from '../src/shared/terminal-draft.js'
 import { agent, from, rig, wt } from './cli-fixture.js'
 
@@ -134,6 +135,7 @@ beforeEach(async () => {
       teamRun: async (_, me) => ({ id: me === 'participant' ? ID : null }),
       tickets: new TicketsService(t.store, teams),
       teams,
+      paperTrades: new PaperTrades(t.store),
       lookup: t.lookup,
       messages,
       sessions,

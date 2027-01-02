@@ -1,7 +1,7 @@
 import * as Updates from 'expo-updates'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import { fetchUpdate, useUpdateAction } from '../updates'
 import { Button, Fact } from './parts'
 import { Text } from './theme'
@@ -10,7 +10,7 @@ import { SIZES } from './tokens'
 /** If running a version received after installation, show when that version was released. */
 export function UpdateFact() {
   if (Updates.isEmbeddedLaunch || !Updates.createdAt) return null
-  const when = Updates.createdAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const when = Updates.createdAt.toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })
   return <Fact name={t('update.applied')} value={when} />
 }
 
