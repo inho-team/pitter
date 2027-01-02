@@ -17,7 +17,9 @@ function invitation(text: string) {
     ) {
       return { target: new URL(address).host, offer: { address, code, id } }
     }
-  } catch {}
+  } catch {
+    // Text that is not a valid invitation has no preview.
+  }
 }
 
 type Props = { api: ExecutionApi; canInvite: boolean }

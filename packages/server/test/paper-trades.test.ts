@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PaperOrder, paperAmounts, paperHoldings, type PaperTradeList } from '@pitter/protocol'
+import {
+  PaperOrder,
+  paperAmounts,
+  paperHoldings,
+  paperQuantity,
+  readQuantity,
+  type PaperTradeList,
+} from '@pitter/protocol'
 import { Hono } from 'hono'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { openStore } from '../src/storage/store.js'
@@ -20,15 +27,22 @@ const order = (patch: object = {}) => ({
 test('amounts stay exact and unusable orders are refused', () => {
   expect(paperAmounts({ price: '0.07', quantity: 999_999 })).toEqual({ price: '0.07', total: '69999.93' })
   expect(paperAmounts({ price: '9999999.99', quantity: 999_999 }).total).toBe('9999989990000.01')
+  expect(paperAmounts({ price: '0.00000289', quantity: 3 })).toEqual({ price: '0.00000289', total: '0.00000867' })
+  expect(paperAmounts({ price: '63754000', quantity: 0.0123 }).total).toBe('784174.20')
+  expect(paperAmounts({ price: '12.30', quantity: 999_998.99999999 }).total).toBe('12299987.69999988')
+  expect(PaperOrder.parse(order({ quantity: 0.00000001 })).quantity).toBe(0.00000001)
   expect(PaperOrder.parse(order({ symbol: '005930' })).symbol).toBe('005930')
   for (const patch of [
     { price: '0' },
     { price: '0.00' },
-    { price: '1.234' },
+    { price: '1.234567891' },
+    { price: '1000000000000' },
     { price: '-1' },
     { price: '1e3' },
     { quantity: 0 },
-    { quantity: 1.5 },
+    { quantity: 0.000000001 },
+    { quantity: 1_000_000 },
+    { quantity: '1' },
     { symbol: 'TWO WORDS' },
     { side: 'short' },
     { account: 'real' },
@@ -67,6 +81,27 @@ test('the history keeps the newest order first, records a repeated order once an
   expect(late.add(PaperOrder.parse(order({ side: 'sell', quantity: 2 })))).toBeUndefined()
   expect(late.list().trades[0]).toMatchObject({ side: 'sell', quantity: 2 })
   expect(late.list().holdings).toEqual([])
+})
+
+test('fractions add up exactly and can be sold out', () => {
+  const trade = (side: 'buy' | 'sell', quantity: number) => ({
+    side,
+    symbol: 'KRW-BTC',
+    quantity,
+    ...paperAmounts({ price: '60000000', quantity }),
+  })
+  const trades = [trade('buy', 0.1), trade('buy', 0.2)]
+  expect(paperHoldings(trades)).toEqual([
+    { symbol: 'KRW-BTC', quantity: 0.3, average: '60000000.00', cost: '18000000.00' },
+  ])
+  expect(paperHoldings([...trades, trade('sell', 0.3)])).toEqual([])
+  expect(['3', '0.01', '0.00000001', '1.', '.5', '1e3', '01', '1000000'].map(readQuantity)).toEqual([
+    3,
+    0.01,
+    0.00000001,
+    ...Array<undefined>(5),
+  ])
+  expect([100, 0.00000001, 1.5].map(paperQuantity)).toEqual(['100', '0.00000001', '1.5'])
 })
 
 test('a sale keeps the average purchase price, and buying again after selling out starts over', () => {

@@ -45,7 +45,7 @@ The repository has two independent Rust workspaces, plus the Windows helper (`pa
   ```
 - License notices: `node --test packages/video-engine/scripts/notices.test.mjs`; keep `NOTICE.md` and `licenses/` current when a dependency changes.
 - `clippy.toml`: `too-many-lines-threshold = 200`, `allow-unwrap-in-tests`, `allow-expect-in-tests`. The workspace also denies `unwrap_used`, `expect_used` and `unsafe_code` (a few FFI sites allow `unsafe_code` with a stated reason). Keep `unwrap`/`expect` in tests only.
-- No Rust file-size ratchet exists yet. Put a new scene kind or subsystem in its own module file under the crate's `src/`, and split a file before it passes roughly 500 lines instead of growing it.
+- `pnpm lint` checks the ceilings in `scripts/video-engine-limits.json`: files over 500 lines of code and functions excused from `clippy::too_many_lines`. After a reduction run `node scripts/lint-video-engine.mjs --ratchet`. Put a new scene kind or subsystem in its own module file under the crate's `src/`, and split a file before it passes roughly 500 lines instead of growing it.
 - FFmpeg decode limits: each audio decode accepts up to 512 MiB of mono 48 kHz float (about 46 minutes) and a five-minute deadline; exceeding either fails instead of trimming. Do not raise these silently.
 - `crates/scenes` (`vengine-footage` and the other scene-kind crates) and `vengine-core` are the largest Rust areas; prefer a new module or crate over extending a large file. CI `video-engine` runs fmt, clippy, tests and the notice test on macOS and renders the hello example on Windows; `cargo-audit` checks `.cargo/audit.toml` expiry dates.
 
